@@ -173,6 +173,17 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
 @starting-style { .ui-dialog[open] { opacity: 0; scale: .97; } .ui-dialog[open]::backdrop { opacity: 0; } }
 .ui-dialog .ui-button:focus-visible { outline-offset: calc(-1 * var(--canvas-ring)); }
 
+/* Drawer: a dialog that slides in from the right edge, inset like the panels. */
+.ui-dialog.ui-drawer {
+  inset: var(--canvas-panel-inset) var(--canvas-panel-inset) var(--canvas-panel-inset) auto; margin: 0;
+  width: min(var(--canvas-drawer-width), calc(100vw - 2 * var(--canvas-panel-inset)));
+  height: calc(100dvh - 2 * var(--canvas-panel-inset)); scale: 1; translate: 32px 0;
+  transition: opacity var(--tactile-out) var(--tactile-ease), translate var(--tactile-out) var(--tactile-ease),
+    overlay var(--tactile-out) allow-discrete, display var(--tactile-out) allow-discrete;
+}
+.ui-dialog.ui-drawer[open] { translate: 0 0; }
+@starting-style { .ui-dialog.ui-drawer[open] { opacity: 0; translate: 32px 0; scale: 1; } }
+
 /* The title bar shared by dialogs and the layers drawer. */
 .ui-header { display: flex; align-items: center; gap: var(--canvas-gap); padding: var(--canvas-padding); padding-left: var(--canvas-layers-heading-inset); flex: none; }
 .ui-header > h2 { margin: 0 auto 0 0; font-size: inherit; font-weight: 500; }
@@ -460,7 +471,7 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
   .ui-switch[aria-checked="true"]:active .ui-switch-thumb { transform: translateX(12px); }
   .ui-button:active:not(:disabled), .ui-select:active, .ui-segment:active { transform: none; }
   .ui-button, .ui-select, .ui-segment { transition-duration: 150ms; }
-  .ui-tooltip, .ui-menu, .ui-spotlight, .ui-dialog, .ui-dialog::backdrop, .ui-select .ui-chevron, .ui-disclosure-panel, .ui-disclosure-toggle .ui-chevron, .ui-disclosure-toggle, .ui-input { transition: none; }
+  .ui-tooltip, .ui-menu, .ui-spotlight, .ui-dialog, .ui-dialog.ui-drawer, .ui-dialog::backdrop, .ui-select .ui-chevron, .ui-disclosure-panel, .ui-disclosure-toggle .ui-chevron, .ui-disclosure-toggle, .ui-input { transition: none; }
   .ui-enter:not([hidden]), .ui-checkbox[aria-checked="true"] .ui-checkbox-mark::after { animation: none; }
 }
 }

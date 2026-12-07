@@ -6,7 +6,7 @@ import {renderInstallGuide} from './install-guide.js';
 import {version} from './version.js';
 import {compareVersions,fetchLatestVersion,isLocalHost} from './update-check.js';
 import {renderUpdate,renderUpdateMessage} from './update-guide.js';
-import {layoutFile,layoutFileName,parseLayoutFile} from './layout-file.js';
+import {createLayouts} from './layouts.js';
 import './device-gate.js';
 import './onboarding.js';
 import { Button, DialPanel, menuKeys, openDialog, closeSelectMenus, positionSelectMenus } from './ui/index.js';
@@ -999,7 +999,7 @@ window.addEventListener('message',event=>{
 // A fit of the selection centres on the whole viewport, as with the Layers drawer
 // closed; "Fit all" keeps to the area the drawer leaves free.
 const fitAll=()=>[...entries,...(textTool?.objects()??[]).map(model=>({model}))];
-function fitEntries(targets,{fullViewport=false}={}) {
+function fitEntries(targets,{fullViewport=false,animated=true}={}) {
   if(!targets.length)return;
   const models=targets.map(target=>target.model);
   const minX=Math.min(...models.map(m=>m.x)),minY=Math.min(...models.map(m=>m.y));
@@ -1009,7 +1009,7 @@ function fitEntries(targets,{fullViewport=false}={}) {
   const to={scale,
     x:clamp(availableLeft+(availableWidth-(maxX-minX)*scale)/2-minX*scale,innerWidth-extent.width*scale,availableLeft),
     y:clamp((innerHeight-(maxY-minY)*scale)/2-minY*scale,innerHeight-extent.height*scale,0)};
-  moveCamera(to,true,'fit');
+  moveCamera(to,animated,'fit');
 }
 function duplicate(entry,offsetX,offsetY=0) {
   if (entries.filter(item => item.model.sourceId).length >= 200) return;
@@ -1137,47 +1137,27 @@ $('#install-open').onclick=()=>openGuide($('#install'),()=>renderInstallGuide($(
 $('#undo').onclick=()=>runHistory('undo');
 $('#redo').onclick=()=>runHistory('redo');
 // ---- Save and load a layout ------------------------------------------------
-// Save downloads the canvas state as a JSON file; Load reads one back. Loading hands the
-// file's state to the same storage the canvas starts from and reloads the page, so it
-// comes up exactly as a saved canvas does. Anything not saved first is replaced.
+// layouts.js owns the dialogs. Loading hands the chosen state to the same storage the
+// canvas starts from and reloads the page, so it comes up exactly as a saved canvas does.
+// Anything not saved first is replaced.
 function hasContent(){return entries.length>0||(textTool?.count()??0)>0||(arrowTool?.count()??0)>0;}
 function syncSaveButton(){const button=$('#save-layout');if(button.hidden===hasContent())button.hidden=!button.hidden;}
-function downloadLayout(){
-  const url=URL.createObjectURL(new Blob([layoutFile(layoutState())],{type:'application/json'}));
-  const link=document.createElement('a');link.href=url;link.download=layoutFileName();
-  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-const loadDialog=$('#load-layout-dialog'),loadFile=$('#load-layout-file');
-let pendingLayout=null;
-function showLoadDialog({text,error=false}){
-  $('#load-layout-text').textContent=text;
-  const cancel=$('#load-layout-cancel');cancel.textContent=error?'Close':'Cancel';
-  if(error)cancel.dataset.align='end';else delete cancel.dataset.align;
-  for(const id of ['#load-layout-save','#load-layout-replace'])$(id).hidden=error;
-  const saveFirst=$('#load-layout-save');saveFirst.disabled=false;saveFirst.textContent='Save current layout first';
-  if(!loadDialog.open)openDialog(loadDialog);
-}
+const fitAfterLoadKey=`${key}:fit-after-load`;
 function applyLayout(state){
+  // A layout kept in the project has no camera and no panel width: those stay as this person has them.
+  const next={...state};
+  if(next.layersWidth===undefined&&layersWidth)next.layersWidth=layersWidth;
+  if(next.layersCollapsed===undefined&&layersCollapsed)next.layersCollapsed=layersCollapsed;
   discardSaves=true;clearTimeout(saveTimer);saveTimer=0;
-  try{localStorage.setItem(key,JSON.stringify(state));}
-  catch{discardSaves=false;showLoadDialog({text:'This browser has no room to keep the layout, so it was not loaded.',error:true});return;}
+  try{
+    localStorage.setItem(key,JSON.stringify(next));
+    if(!state.camera)sessionStorage.setItem(fitAfterLoadKey,'1');
+  }catch{discardSaves=false;throw new Error('This browser has no room to keep the layout, so it was not loaded.');}
   location.reload();
 }
-$('#save-layout').onclick=downloadLayout;
-$('#load-layout').onclick=()=>loadFile.click();
-loadFile.onchange=async()=>{
-  const file=loadFile.files[0];loadFile.value='';
-  if(!file)return;
-  const result=file.size>5e6?{error:'This file is too large to be a saved layout.'}:parseLayoutFile(await file.text());
-  if(result.error){pendingLayout=null;showLoadDialog({text:result.error,error:true});return;}
-  if(!hasContent()){applyLayout(result.state);return;}
-  pendingLayout=result.state;
-  showLoadDialog({text:`Loading "${file.name}" replaces everything on this canvas. Anything you have not saved is lost.`});
-};
-$('#load-layout-cancel').onclick=()=>{pendingLayout=null;loadDialog.close();};
-loadDialog.addEventListener('close',()=>{pendingLayout=null;});
-$('#load-layout-save').onclick=event=>{downloadLayout();event.currentTarget.disabled=true;event.currentTarget.textContent='Saved';};
-$('#load-layout-replace').onclick=()=>{if(pendingLayout)applyLayout(pendingLayout);};
+const layouts=createLayouts({getState:layoutState,hasContent,apply:applyLayout,status:text=>{$('#canvas-status').textContent=text;}});
+$('#save-layout').onclick=()=>layouts.openSave();
+$('#load-layout').onclick=()=>layouts.openLoad();
 $('#fit').onclick=()=>fitEntries(fitAll());
 $('#fit-screen').onclick=()=>fitEntries([...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model}))],{fullViewport:true});
 $('#zoom-reset').onclick=()=>zoomAt(1,innerWidth/2,innerHeight/2,true);
@@ -1293,7 +1273,11 @@ persist();
 // The toolbars are plain markup that this module resizes (Fit all appears or goes,
 // the Layers drawer fills with rows). Keep them invisible until that is done, so a
 // reload never paints the markup's first guess and then jumps to the real state.
-requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.setAttribute('data-ready','')));
+requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  // A layout without a camera (one kept in the project) opens with everything in view.
+  try{if(sessionStorage.getItem(fitAfterLoadKey)){sessionStorage.removeItem(fitAfterLoadKey);fitEntries(fitAll(),{animated:false});}}catch{}
+  document.body.setAttribute('data-ready','');
+}));
 
 // Scrolling over a number field nudges it by 5; up raises it, down lowers it.
 // Trackpads send many small deltas, so they add up to one step per 50 units.

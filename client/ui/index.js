@@ -8,7 +8,7 @@ export { SegmentedControl } from './segmented.js';
 export { Checkbox, Disclosure } from './list.js';
 export { Kbd, Tag, Pill, Badge, Section, Callout, CodeBlock, CommandRow, CopyButton } from './content.js';
 export { Menu, MenuItem, MenuLabel, MenuFooter, menuKeys, isOpen, closeMenu } from './menu.js';
-export { Dialog, DialogBody, DialogFooter, openDialog } from './dialog.js';
+export { Dialog, Drawer, DialogBody, DialogFooter, openDialog } from './dialog.js';
 export { SelectField, IconSelect, closeSelectMenus, positionSelectMenus } from './select.js';
 export { Spotlight } from './spotlight.js';
 export { Switch, Slider, OptionChips, DialPanel } from './dial.js';

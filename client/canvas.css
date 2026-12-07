@@ -351,3 +351,26 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 #device-gate p { max-width: 28ch; margin: 0; font-size: 14px; line-height: 20px; color: var(--canvas-muted); text-wrap: balance; }
 .device-gate-icons { display: flex; gap: 16px; color: var(--canvas-text); }
 .device-gate-icons .ui-icon { width: 32px; height: 32px; }
+
+/* Saving and loading layouts: the Save dialog and the Load drawer. */
+.save-body form { display: grid; gap: var(--canvas-padding); }
+.save-body .layout-name-field { display: grid; gap: var(--canvas-menu-gap); }
+.save-body .layout-name-field .ui-input { width: 100%; box-sizing: border-box; text-align: left; }
+.save-body p { margin: 0; }
+.layouts-error { color: var(--canvas-danger) !important; }
+.layouts-bar { display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding) var(--canvas-padding) var(--canvas-padding) var(--canvas-layers-heading-inset); border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.layouts-bar .ui-input { flex: 1; min-width: 0; width: auto; text-align: left; }
+.layouts-body { padding: var(--canvas-padding); }
+.layouts-note { margin: 0; padding: var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); color: var(--canvas-muted); }
+.layouts-note[hidden] { display: none; }
+.layouts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--canvas-menu-gap); }
+.layout-row { display: flex; align-items: center; gap: var(--canvas-padding); border-radius: var(--canvas-radius); }
+.layout-row:hover, .layout-row:focus-within { background: var(--canvas-button-hover); }
+.layout-open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); border: 0; border-radius: var(--canvas-radius); background: transparent; color: var(--canvas-text); font: inherit; text-align: left; cursor: pointer; }
+.layout-open:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: calc(-1 * var(--canvas-ring)); }
+.layout-name, .layout-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layout-meta { color: var(--canvas-muted); font-size: var(--canvas-guide-label); }
+.layout-actions { display: flex; align-items: center; gap: var(--canvas-menu-gap); padding-right: var(--canvas-padding); }
+.layout-ask { color: var(--canvas-muted); margin-right: var(--canvas-menu-gap); white-space: nowrap; }
+.layout-rename { flex: 1; width: auto; min-width: 0; margin: var(--canvas-padding) var(--canvas-padding) var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); text-align: left; }
+#layouts-folder { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
