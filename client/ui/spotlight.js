@@ -45,9 +45,13 @@ function marked(text, range) {
  *   empty       what to show when `items` is empty
  *   noun        [one, many] of what the list holds, for its messages; ['page', 'pages'] by default
  *   onOpen, onClose
+ *   onDrag      (ids, tabId, event) => boolean; a row pulled out of the panel past a few pixels
+ *               starts a drag of it (or of the whole selection when the row is selected) and the
+ *               panel closes. Return false to refuse it. The drag's own move and release events
+ *               are the host's to follow.
  * The returned element has open(), close() and toggle().
  */
-export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, items, thumbnail, count, empty, noun, remaining = () => Infinity, onAdd, trigger, enabled = () => true, onOpen, onClose }) {
+export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, items, thumbnail, count, empty, noun, remaining = () => Infinity, onAdd, onDrag, trigger, enabled = () => true, onOpen, onClose }) {
   // One pane per tab: its list, its rows, its own highlight and selection.
   const panes = (tabs ?? [{ id: 'items', label, groups, items, thumbnail, count, empty, noun }]).map(tab => ({
     count: () => 0, noun: ['page', 'pages'], ...tab, state: createSpotlightState(), rows: new Map(), unfolded: false,
@@ -256,7 +260,23 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     if (!moved || !row || row.hasAttribute('data-disabled') || row.dataset.id === current.state.active) return;
     current.state.highlight(row.dataset.id); sync();
   });
+  // A press on a row that moves a few pixels is a drag out to the canvas, not a click.
+  let press = null, dragged = false;
+  list.addEventListener('pointerdown', event => {
+    const row = rowOf(event);
+    press = onDrag && event.button === 0 && row && !row.hasAttribute('data-disabled') && !event.target.closest('.ui-checkbox') ? { row, x: event.clientX, y: event.clientY } : null;
+  });
+  document.addEventListener('pointermove', event => {
+    if (!press || Math.hypot(event.clientX - press.x, event.clientY - press.y) < 5) return;
+    const rowId = press.row.dataset.id, { state, order } = current; press = null;
+    const ids = state.selected.has(rowId) ? order.filter(key => state.selected.has(key)) : [rowId];
+    if (ids.length > remaining()) return;
+    if (onDrag(ids, current.id, event) === false) return;
+    dragged = true; input.value = ''; state.clear(); close();
+  });
+  document.addEventListener('pointerup', () => { press = null; setTimeout(() => { dragged = false; }); });
   list.addEventListener('click', event => {
+    if (dragged) return;
     const row = rowOf(event);
     if (!row || row.hasAttribute('data-disabled')) return;
     error = '';

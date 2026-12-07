@@ -482,3 +482,9 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .screen[data-expanded] .screen-header { right: calc(-1 * var(--header-extra, 0px)); }
 .screen[data-expanded] .screen-action { translate: var(--header-extra, 0px) 0; }
 .screen[data-theme-switch] :is(*, *::before, *::after) { transition: none !important; }
+/* Placing new frames: the card at the pointer's bottom right, and the canvas taking the click. */
+.place-ghost { position: fixed; left: 0; top: 0; z-index: 2147483000; width: 80px; height: 52px; border-radius: 6px; overflow: hidden; pointer-events: none; background: var(--canvas-panel); box-shadow: var(--canvas-shadow); display: grid; place-items: center; font-size: 15px; font-weight: 600; line-height: 1; color: var(--canvas-text); font-variant-numeric: tabular-nums; }
+.place-ghost[hidden] { display: none; }
+.place-ghost img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+body[data-placing], body[data-placing] * { cursor: copy !important; }
+body[data-placing] iframe { pointer-events: none; }

@@ -85,18 +85,16 @@ export function duplicateOffset(box, others, extent, gap=80) {
   return null;
 }
 
-// Add pages has its own placement rule; duplication keeps its row wrapping.
-// Plan the whole batch first so a workspace boundary never leaves a partial add.
-export function addedPagePositions(pages, others, extent, gap=100) {
-  const space=workspace(extent),occupied=[...others],positions=[];
-  for(const page of pages){
-    const rightmost=occupied.reduce((right,item)=>!right || item.x+item.width>right.x+right.width?item:right,null);
-    const x=rightmost?rightmost.x+rightmost.width+gap:Math.round((space.width-page.width)/2);
-    const y=rightmost?rightmost.y:Math.round((space.height-page.height)/2);
-    if(x<0 || y<0 || x+page.width>space.width || y+page.height>space.height)return null;
-    positions.push({x,y});occupied.push({...page,x,y});
-  }
-  return positions;
+// Added pages land where the person clicks or drops: the first page's top left at `point`,
+// the rest in a row to its right with `gap` between. A row that would run past the workspace
+// is moved back inside as a whole; null when the row cannot fit at all.
+export function placedPagePositions(pages, point, extent, gap=100) {
+  const space=workspace(extent);
+  const width=pages.reduce((sum,page)=>sum+page.width,0)+gap*(pages.length-1),height=Math.max(...pages.map(page=>page.height));
+  if(!pages.length || width>space.width || height>space.height)return null;
+  const left=Math.round(Math.min(Math.max(point.x,0),space.width-width)),top=Math.round(Math.min(Math.max(point.y,0),space.height-height));
+  let x=left;
+  return pages.map(page=>{const at={x,y:top};x+=page.width+gap;return at;});
 }
 
 // Resizing from a handle ('n', 'ne', 'e', …) by (dx, dy) world pixels.

@@ -346,6 +346,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       schedule();
     },
     count: () => sections.length,
+    objects: () => sections,
     get ids() { return sections.map(s => s.id); },
     get selectedIds() { return [...chosen]; },
     titleOf: id => find(id)?.title,

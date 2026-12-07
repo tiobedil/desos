@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { bounds, intersects, snapRect, duplicateOffset, addedPagePositions } from '../../client/geometry.js';
+import { bounds, intersects, snapRect, duplicateOffset, placedPagePositions } from '../../client/geometry.js';
 assert.equal(intersects({x:0,y:0,width:20,height:20},{x:19,y:19,width:50,height:50}),true,'Partial intersection selects');
 assert.equal(intersects({x:0,y:0,width:20,height:20},{x:20,y:0,width:50,height:50}),false,'Touching an edge without area does not select');
 assert.deepEqual(bounds([{x:10,y:20,width:50,height:30},{x:80,y:90,width:10,height:20}]),{x:10,y:20,width:80,height:90});
@@ -33,13 +33,8 @@ const groupOffset=duplicateOffset(group,[group,{...group,x:16240}],20000);
 assert.ok(groupOffset && group.x+groupOffset.x+group.width<=20000 && group.y+groupOffset.y+group.height<=20000,'Group bounds fit as one translated rectangle');
 console.log('PASS duplicate row wrapping, bounds, earlier free rows, full workspace, group placement');
 
-assert.deepEqual(addedPagePositions([rect(160,160,1440,900)],[],20000),[{x:9280,y:9550}],'First added screen is centered in workspace coordinates');
-assert.deepEqual(addedPagePositions([rect(0,0,200,150)],[rect(50,200,500),rect(400,800,100)],20000),[{x:650,y:200}],'Use the furthest right edge, not the largest x or source position');
-assert.deepEqual(addedPagePositions([rect(0,0,200,150),rect(0,0,400,100)],[rect(50,200,500)],20000),[{x:650,y:200},{x:950,y:200}],'Batch additions append right with exactly 100px gaps');
-assert.deepEqual(addedPagePositions([rect(0,0,200,150),rect(0,0,400,100)],[],20000),[{x:9900,y:9925},{x:10200,y:9925}],'An empty batch starts with a centered screen then appends right');
-const occupied=[rect(19400,100,100)];
-assert.equal(addedPagePositions([rect(0,0,200,100),rect(0,0,400,100)],occupied,20000),null,'Reject the entire batch if any page cannot fit on the right');
-assert.deepEqual(occupied,[rect(19400,100,100)],'Placement does not mutate existing screens');
-assert.equal(addedPagePositions([rect(0,0,200,150)],[rect(0,19900)],20000),null,'Do not silently move a page upward at the bottom boundary');
-assert.deepEqual(addedPagePositions([rect(0,0,200,150)],[rect(0,0,300,200),{id:'t',x:500,y:40,width:120,height:30}],20000),[{x:720,y:40}],'A text object to the right counts as the rightmost object');
-console.log('PASS Add pages workspace centering, rightmost-edge placement, 100px batch gaps, atomic boundary rejection');
+assert.deepEqual(placedPagePositions([rect(0,0,1440,900)],{x:500,y:300},20000),[{x:500,y:300}],'A single page lands with its top left at the point');
+assert.deepEqual(placedPagePositions([rect(0,0,200,150),rect(0,0,400,100)],{x:500,y:300},20000),[{x:500,y:300},{x:800,y:300}],'A batch runs right from the point with 100px gaps');
+assert.deepEqual(placedPagePositions([rect(0,0,200,150),rect(0,0,400,100)],{x:19900,y:-50},20000),[{x:19300,y:0},{x:19600,y:0}],'A row past the edge moves back inside as a whole');
+assert.equal(placedPagePositions([rect(0,0,15000,100),rect(0,0,15000,100)],{x:0,y:0},20000),null,'A row wider than the workspace is refused');
+console.log('PASS Add pages placement at a point, batch row, edge clamp, refusal');

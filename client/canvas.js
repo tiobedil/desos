@@ -15,6 +15,7 @@ import { smartLayout, reorderSmartLayout, nearestSmartSlot } from './smart-selec
 import { createSmartHandles } from './smart-handles.js';
 import { arrangeScreens, arrangeShortcut } from './arrange.js';
 import { Spotlight } from './ui/index.js';
+import { createPlacer } from './place-frames.js';
 import { emptyPages, emptyComponents } from './pages-empty.js';
 import { renderComponentIssues, issuesBanner } from './component-issues.js';
 import { createSeen, watchComponents, changesText } from './component-refresh.js';
@@ -26,7 +27,7 @@ import { createScreenLoader } from './screen-loader.js';
 import { screens, components, componentIssues as scanIssues, componentScan, presets, screenKinds, storageKey } from './screens.js';
 import { componentSourceId, componentThumbnailId, normalizeControls, componentProps } from './registry.js';
 import { createDialFloat } from './dial-float.js';
-import { bounds, intersects, snapRect, snapEdges, resizeBox, duplicateOffset, addedPagePositions, pixelRect } from './geometry.js';
+import { bounds, intersects, snapRect, snapEdges, resizeBox, duplicateOffset, placedPagePositions, pixelRect } from './geometry.js';
 import { createHistory, historyShortcut } from './history.js';
 import { h } from './ui/index.js';
 import { createArrows } from './arrows.js';
@@ -1102,7 +1103,7 @@ window.addEventListener('message',event=>{
 });
 // A fit of the selection centres on the whole viewport, as with the Layers drawer
 // closed; "Fit all" keeps to the area the drawer leaves free.
-const fitAll=()=>[...entries,...(textTool?.objects()??[]).map(model=>({model}))];
+const fitAll=()=>[...entries,...(textTool?.objects()??[]).map(model=>({model})),...(sectionTool?.objects()??[]).map(model=>({model}))];
 function fitEntries(targets,{fullViewport=false,animated=true}={}) {
   if(!targets.length)return;
   const models=targets.map(target=>target.model);
@@ -1181,10 +1182,16 @@ const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeh
   enabled:()=>!document.body.hasAttribute('data-fullscreen')&&!document.querySelector('dialog[open]')&&!document.documentElement.hasAttribute('data-device-blocked'),
   onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;},
   onClose(){seenComponents.markAll();viewport.focus({preventScroll:true});},
-  onAdd(ids){
+  // Picking pages does not add them yet: a card follows the pointer until a click on the canvas places them.
+  onAdd(ids,tabId){if(sourceCount()+ids.length>200)return false;placer.begin(ids,tabId,null,false);return true;},
+  onDrag(ids,tabId,event){if(sourceCount()+ids.length>200)return false;placer.begin(ids,tabId,{x:event.clientX,y:event.clientY},true);return true;}
+});
+const placer=createPlacer({viewport,
+  thumbnail:id=>id.startsWith('component:')?`/canvas/thumbnails/${encodeURIComponent(componentThumbnailId(id.slice('component:'.length)))}.webp`:`/canvas/thumbnails/${encodeURIComponent(id)}.webp`,
+  place(ids,tabId,clientX,clientY){
     const added=ids.map(id=>sources.find(source=>source.id===id)).filter(Boolean);
-    if(sourceCount()+added.length>200)return false;
-    const positions=addedPagePositions(added,[...entries.map(entry=>entry.model),...(textTool?.objects()??[])],extent);
+    if(!added.length || sourceCount()+added.length>200)return false;
+    const positions=placedPagePositions(added,{x:(clientX-camera.x)/camera.scale,y:(clientY-camera.y)/camera.scale},extent);
     if(!positions)return false;
     const before=history.checkpoint(),copies=[];
     for(const [index,source] of added.entries()){
@@ -1192,7 +1199,7 @@ const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeh
       const copy=createEntry({...source,id:crypto.randomUUID(),sourceId:source.id,number,title:titleFor(source,number),...positions[index]},false);
       entries.push(copy);copies.push(copy);
     }
-    selectedEntries.clear();copies.forEach(copy=>selectedEntries.add(copy));updateSelection();fitEntries(copies);commitEdit(before);return true;
+    selectedEntries.clear();copies.forEach(copy=>selectedEntries.add(copy));updateSelection();commitEdit(before);return true;
   }
 });
 document.body.append(addPanel);
