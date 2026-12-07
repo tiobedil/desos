@@ -10,7 +10,7 @@ const DEFAULT_SIZE = { width: 800, height: 500 };
 // section and move it. It grows to fit the description.
 // The ... button is left out when the section is too narrow on screen to hold it.
 export const HEADER = 32;
-const MORE_ROOM = 80;
+const MORE_ROOM = 80, FIT_PADDING = 200;
 
 /**
  * Sections: containers drawn below what is inside them (see section-tree.js).
@@ -20,7 +20,7 @@ const MORE_ROOM = 80;
  * - selectedKeys(): screens and texts selected now; carry() leaves those to their own drag.
  */
 export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange, copyObjects, restoreDocument }) {
-  let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null;
+  let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null, lastHandle = null;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div');layer.id = 'section-layer';world.append(layer);
   const cards = document.createElement('div');cards.id = 'section-cards';
@@ -156,7 +156,15 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     }
     if (tool !== 'cursor') return;
     const handle = event.target.closest('[data-section-handle]');
-    if (handle && selected().length === 1) { const s = selected()[0];begin(event, 'resize', { part: handle.dataset.sectionHandle, section: s, base: { ...s } });return; }
+    if (handle && selected().length === 1) {
+      const s = selected()[0], part = handle.dataset.sectionHandle, now = performance.now();
+      // A double press on a side or corner pulls just that side (or both sides of the corner) to what the section holds, FIT_PADDING away.
+      if (lastHandle && lastHandle.part === part && lastHandle.id === s.id && now - lastHandle.time < 400) {
+        lastHandle = null;event.preventDefault();event.stopPropagation();fitSide(s, part);return;
+      }
+      lastHandle = { part, id: s.id, time: now };
+      begin(event, 'resize', { part, section: s, base: { ...s } });return;
+    }
     // Only the header grabs a section: a press on its body is the canvas's, for a marquee over what is inside.
     const hit = event.target.closest('.section-card'), section = hit && find(hit.dataset.sectionId);
     if (!section) return;
@@ -196,6 +204,18 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     for (const key of exclude) set.delete(key);
     const items = [...set].map(key => ({ key, rect: rectOf(key) })).filter(i => i.rect).map(i => ({ ...i, x: i.rect.x, y: i.rect.y }));
     return { roots, items, carry: roots.map(s => gather(s)) };
+  }
+  function fitSide(section, part) {
+    const inside = descendants(section.id, parents).map(rectOf).filter(Boolean);
+    if (!inside.length) return;
+    const box = bounds(inside), before = checkpoint();
+    let left = section.x, top = section.y, right = section.x + section.width, bottom = section.y + section.height;
+    if (part.includes('w')) left = Math.max(0, box.x - FIT_PADDING);
+    if (part.includes('e')) right = Math.min(extent.width, box.x + box.width + FIT_PADDING);
+    if (part.includes('n')) top = Math.max(0, box.y - FIT_PADDING);
+    if (part.includes('s')) bottom = Math.min(extent.height, box.y + box.height + FIT_PADDING);
+    Object.assign(section, { x: Math.round(left), y: Math.round(top), width: Math.round(Math.max(SECTION_MIN, right - left)), height: Math.round(Math.max(SECTION_MIN, bottom - top)) });
+    commit(before);onChange();schedule();
   }
   function startMove(event) {
     begin(event, 'move', { group: moving() });
@@ -321,6 +341,8 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       title.hidden = !section.showTitle && !editingTitle;
       // An empty description only shows, as a prompt, on a selected section.
       description.hidden = !editingDescription && (!section.showDescription || (!section.description && !chosen.has(section.id)));
+      // Empty, it is a prompt on the title's line (kept there while it is being typed in).
+      if (!editingDescription) description.toggleAttribute('data-inline', !section.description);
       const left = camera.x + section.x * camera.scale, top = camera.y + section.y * camera.scale, width = section.width * camera.scale;
       Object.assign(card.style, { left: `${left}px`, width: `${width}px`, zIndex: String(rank(keyOf(section))) });
       card.toggleAttribute('data-selected', chosen.has(section.id));

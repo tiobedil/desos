@@ -128,7 +128,8 @@ members, nested sections, and those arrows and decisions; selected sections also
 along with a drag or nudge of screens and texts. Deleting a section keeps its
 members, one level up. A section has a 32px header strip on its top edge (`.section-card`, in screen
 space so it keeps its size at any zoom), styled like a screen's header: the title
-(13px), the description under it in muted text (the strip grows to fit it), and a ... button at its right end
+(13px), the description under it in muted text (the strip grows to fit it; an empty
+description's prompt, shown while selected, sits beside the title so the height holds), and a ... button at its right end
 that opens `#section-menu` to show or hide either (left out below 80px on screen).
 The header is the only place that moves a section. A click on its body selects it
 (Shift adds or removes it); a drag on its body draws a marquee, as on the empty
@@ -145,11 +146,22 @@ aspect ratio (a side handle grows the other side around its middle), Option/Alt 
 the middle still so opposite sides mirror, and both combine. Edge snapping is off
 while either is held. Each screen has a 32px header strip (`.screen-header`, a shade
 darker than a section) behind its title and icons; pressing it selects and moves the
-screen, double-clicking renames it. When not every icon fits the header, all of
-them give way to one ... button that opens `#screen-actions-menu` (Dark mode, Refresh,
+screen, double-clicking renames it. The icons sit 4px in from the header's top,
+bottom and right (24px buttons, 28px apart). While the header has room for every icon
+and 40px of title, all of them show; otherwise all of them give way to one ... button that opens `#screen-actions-menu` (Dark mode, Refresh,
 Open fullscreen, and Switch orientation for phones and tablets). An arrow to a screen's
 top side meets the header's top (a negative `inset` on that side only, `withHeader`);
-every other point of a screen stays in world units, so zooming never changes an arrow. A selected screen's outline takes in
+every other point of a screen stays in world units, so zooming never changes an arrow. Below 10% zoom
+(`HEADER_FLOOR`) the header stops keeping its 32px on screen and shrinks with the canvas,
+empty (`data-tiny`, `--header-unit`).
+
+Double-clicking a selected section's side handle moves that side to the bounds of what it
+holds plus 200px (`FIT_PADDING`); a corner handle does both of its sides. Holding
+Option/Alt with something selected draws red measurements (`client/measure.js`): from the
+selection's bounds to the nearest thing facing each side, or to the inside edge of the
+section holding it when that is nearer; with the pointer on a thing, only to that thing
+(all four inside gaps when it holds the selection). Option/Alt-dragging a number field
+(`client/scrub.js`) changes it by one step per pixel, ten with Shift, up to raise. A selected screen's outline takes in
 the header, which turns a faded accent with accent icons. Anything dragged inside a
 section snaps its middle to the section's middle on either axis first
 (`centerSnap` in `client/sections.js`).

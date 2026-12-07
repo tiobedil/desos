@@ -13,7 +13,7 @@ body { margin: 0; font: var(--canvas-font)/1.5 system-ui,sans-serif; color: var(
 .screen-title[contenteditable] { width: max-content; min-width: 1ch; cursor: text; background: var(--canvas-panel); border-radius: var(--canvas-radius); padding: var(--canvas-rename-padding); outline: var(--canvas-ring) solid var(--canvas-focus); text-overflow: clip; box-shadow: var(--canvas-shadow-button); }
 .screen iframe { box-shadow: var(--canvas-shadow); display: block; width: 100%; height: 100%; border: 0; background: var(--canvas-panel); }
 .screen[data-fullscreen]::after { display: none; }
-.screen[data-selected]::after { content: ''; position: absolute; inset: calc(var(--screen-outline, 1px) * -32) 0 0; border-radius: calc(var(--screen-outline, 1px) * 8) calc(var(--screen-outline, 1px) * 8) 0 0; outline: var(--screen-outline) solid var(--canvas-accent); outline-offset: calc(var(--screen-outline) * -1); pointer-events: none; }
+.screen[data-selected]::after { content: ''; position: absolute; inset: calc(var(--header-unit, 1px) * -32) 0 0; border-radius: calc(var(--header-unit, 1px) * 8) calc(var(--header-unit, 1px) * 8) 0 0; outline: var(--screen-outline) solid var(--canvas-accent); outline-offset: calc(var(--screen-outline) * -1); pointer-events: none; }
 /* Drawn just inside the edge, like the selection box's border, so the two lines land on the same pixels. */
 /* One screen alone: its own outline (rounded with the header) is the selection outline; the box keeps only the handles. */
 #selection[data-single] { border-color: transparent; }
@@ -77,7 +77,7 @@ body[data-space] #viewport { cursor: grab; } body[data-gesture="pan"] #viewport 
 
 /* The small controls above a screen are bare buttons (ui/button.js) with this skin.
    When they do not all fit the screen width, they all give way to one ... button that opens a menu of them. */
-.screen .screen-action { position: absolute; right: 0; bottom: 100%; width: 28px; height: 32px; transform-origin: right bottom; border-radius: var(--canvas-radius); color: var(--canvas-muted); cursor: pointer; transition: background-color var(--tactile-press) var(--tactile-ease), color var(--tactile-press) var(--tactile-ease), box-shadow var(--tactile-press) var(--tactile-ease); }
+.screen .screen-action { position: absolute; right: 0; bottom: 100%; width: 24px; height: 24px; transform-origin: right bottom; border-radius: var(--canvas-radius); color: var(--canvas-muted); cursor: pointer; transition: background-color var(--tactile-press) var(--tactile-ease), color var(--tactile-press) var(--tactile-ease), box-shadow var(--tactile-press) var(--tactile-ease); }
 .screen .screen-action:hover, .screen .screen-more[aria-expanded="true"] { color: var(--canvas-text); background: var(--canvas-button-hover); }
 .screen .screen-action:active { transform: scale(.92); background: var(--canvas-button-pressed); color: var(--canvas-text); }
 .screen .screen-action:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); }
@@ -448,13 +448,15 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .section-card { position: absolute; display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-height: 32px; padding: 6px 4px 6px 8px; border-radius: 8px 8px 0 0; background: var(--canvas-frame-header); pointer-events: auto; cursor: move; overflow: hidden; }
 .section-card[data-selected] { background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-surface)); }
 .section-words { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* An empty description's prompt sits beside the title, so selecting a section never makes its header taller. */
+.section-words:has(> .section-description[data-inline]:not([hidden])) { flex-direction: row; align-items: baseline; gap: 8px; }
 .section-words > [hidden] { display: none; }
-.section-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--canvas-text); outline: none; }
+.section-title { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--canvas-text); outline: none; }
 .section-card[data-selected] .section-title { color: var(--canvas-accent); }
 .section-description { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--canvas-font); line-height: 1.3; color: var(--canvas-muted); outline: none; }
 .section-description:empty::before { content: attr(data-placeholder); color: color-mix(in oklab, var(--canvas-muted) 60%, transparent); }
 :is(.section-title, .section-description)[contenteditable] { overflow: visible; text-overflow: clip; cursor: text; user-select: text; -webkit-user-select: text; }
-.section-more { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--canvas-radius); background: transparent; color: var(--canvas-muted); cursor: pointer; }
+.section-more { flex: none; align-self: flex-start; margin-top: -2px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--canvas-radius); background: transparent; color: var(--canvas-muted); cursor: pointer; }
 .section-more[hidden] { display: none; }
 .section-more svg { width: 20px; height: 20px; fill: currentColor; }
 .section-more:hover, .section-more[aria-expanded="true"] { background: var(--canvas-button-hover); color: var(--canvas-text); }
@@ -469,7 +471,7 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 
 /* The header strip above each screen: title and icons sit on it, and it moves the screen. */
 :root { --canvas-frame-header: color-mix(in oklab, var(--canvas-surface), #000 7%); }
-.screen-header { position: absolute; left: 0; right: 0; bottom: 100%; height: calc(var(--screen-outline, 1px) * 32); background: var(--canvas-frame-header); border-radius: calc(var(--screen-outline, 1px) * 8) calc(var(--screen-outline, 1px) * 8) 0 0; cursor: move; }
+.screen-header { position: absolute; left: 0; right: 0; bottom: 100%; height: calc(var(--header-unit, 1px) * 32); background: var(--canvas-frame-header); border-radius: calc(var(--header-unit, 1px) * 8) calc(var(--header-unit, 1px) * 8) 0 0; cursor: move; }
 
 /* The section menu's rows read as a label and a switch, not as pressed buttons. */
 #section-menu .section-menu-row { gap: 24px; justify-content: space-between; }
@@ -488,3 +490,14 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .place-ghost img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 body[data-placing], body[data-placing] * { cursor: copy !important; }
 body[data-placing] iframe { pointer-events: none; }
+/* Zoomed far out the header shrinks with the canvas and holds nothing. */
+.screen[data-tiny] :is(.screen-title, .screen-action) { display: none !important; }
+/* Option/Alt held: distances from the selection, in canvas pixels. */
+:root { --canvas-measure: oklch(0.62 0.21 25); }
+#measure { position: absolute; inset: 0; pointer-events: none; z-index: var(--canvas-node-layer); }
+.measure-line { position: absolute; box-sizing: border-box; }
+.measure-line[data-axis="x"] { height: 0; border-top: 1px solid var(--canvas-measure); }
+.measure-line[data-axis="y"] { width: 0; border-left: 1px solid var(--canvas-measure); }
+.measure-label { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 1px 4px; border-radius: 4px; background: var(--canvas-measure); color: oklch(1 0 0); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Option/Alt over a number field: it can be dragged up and down. */
+body[data-scrubbing], body[data-scrubbing] * { cursor: ns-resize !important; }

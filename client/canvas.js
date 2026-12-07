@@ -16,6 +16,8 @@ import { createSmartHandles } from './smart-handles.js';
 import { arrangeScreens, arrangeShortcut } from './arrange.js';
 import { Spotlight } from './ui/index.js';
 import { createPlacer } from './place-frames.js';
+import { createMeasure } from './measure.js';
+import { enableScrub } from './scrub.js';
 import { emptyPages, emptyComponents } from './pages-empty.js';
 import { renderComponentIssues, issuesBanner } from './component-issues.js';
 import { createSeen, watchComponents, changesText } from './component-refresh.js';
@@ -60,7 +62,7 @@ const initialX=$('#layers').getBoundingClientRect().right+initialInset-(screens[
 const camera = { x: finite(saved.camera?.x, initialX, -extent.width * 2, extent.width), y: finite(saved.camera?.y, 60, -extent.height * 2, extent.height), scale: finite(saved.camera?.scale, .8, MIN_ZOOM_FLOOR, 2) };
 let objectOrder=Array.isArray(saved.objectOrder)?saved.objectOrder.filter(id=>typeof id==='string'):[],objectRanks=new Map();
 let selected = null, gesture = null, frameRequest = 0, saveTimer, pendingMove = null, discardSaves = false;
-let cachedWorkArea = null, cameraMotion = null, arrowTool, textTool, sectionTool;
+let cachedWorkArea = null, cameraMotion = null, arrowTool, textTool, sectionTool, measure;
 const selectedEntries = new Set();
 const groupGrab = document.createElement('div');groupGrab.id='group-grab';groupGrab.hidden=true;selection.prepend(groupGrab);
 const marquee = document.createElement('div');marquee.id='marquee';marquee.hidden=true;viewport.append(marquee);
@@ -92,10 +94,13 @@ function renderContact(){
   contact.style.transform=`translate(${camera.x+(entry.model.x+state.x)*camera.scale}px,${camera.y+(entry.model.y+state.y)*camera.scale}px) translate(-50%,-50%)`;
 }
 const HEADER_INSET=4,HEADER_HEIGHT=32;
+// Zoomed out past HEADER_FLOOR, a screen's header stops keeping its size on screen: it shrinks
+// with the canvas, empty (no title or icons). headerUnit is one header pixel in world units.
+const TITLE_ROOM=40,HEADER_FLOOR=.1,headerUnit=()=>1/Math.max(camera.scale,HEADER_FLOOR);
 // A screen as arrows see it: an arrow to its top side meets the top of its header strip (a fixed
 // height on screen). Only that one side moves out: the others, and every point along a side,
 // stay in world units, so zooming never changes an arrow's shape.
-const withHeader=m=>({...m,inset:{top:-HEADER_HEIGHT/camera.scale}});
+const withHeader=m=>({...m,inset:{top:-HEADER_HEIGHT*headerUnit()}});
 function createEntry(definition, loadSaved = true) {
   const value = loadSaved ? saved.screens?.[definition.id] : null;
   const preset = Object.hasOwn(presets, value?.preset) ? value.preset : definition.preset;
@@ -509,21 +514,22 @@ function render(now) {
     entry.orientation.title=`Switch to ${landscape?'portrait':'landscape'}`;
     entry.orientation.setAttribute('aria-pressed',String(landscape));
     entry.orientation.querySelector('svg').style.rotate=landscape?'0deg':'90deg';
-    // All the icons when they fit (with the title's room); otherwise only a ... button that opens a menu of them.
+    // Every icon while the header has room for them and some of the title; otherwise only a ... button that opens a menu of them.
     const row=m.missing?[]:[entry.fullscreen,entry.refresh,entry.theme,...(canRotate?[entry.orientation]:[])];
-    const fit=Math.floor((m.width*camera.scale-2*HEADER_INSET)/28),folded=fit>=row.length?row.length:0,shown=row.length-folded;
+    const roomy=m.width*camera.scale>=row.length*28+3*HEADER_INSET+TITLE_ROOM,folded=roomy?0:row.length,shown=row.length-folded;
     if(entry.paintScale!==camera.scale || entry.paintWidth!==m.width || entry.paintCanRotate!==canRotate || entry.paintShown!==shown){
       entry.paintCanRotate=canRotate;entry.paintShown=shown;
       element.toggleAttribute('data-folded',folded>0);
       // The header strip keeps HEADER_INSET screen pixels between its ends and the title and icons.
       row.forEach((b,i)=>{
-        b.style.transform=`translateX(${-(i*28+HEADER_INSET)/camera.scale}px) scale(${1/camera.scale})`;
+        b.style.transform=`translate(${-(i*28+HEADER_INSET)/camera.scale}px,${-HEADER_INSET/camera.scale}px) scale(${1/camera.scale})`;
         b.toggleAttribute('data-fold',i>=shown);b.style.setProperty('--i',Math.max(0,i-shown));
       });
-      entry.more.style.transform=`translateX(${-(shown*28+HEADER_INSET)/camera.scale}px) scale(${1/camera.scale})`;
+      entry.more.style.transform=`translate(${-(shown*28+HEADER_INSET)/camera.scale}px,${-HEADER_INSET/camera.scale}px) scale(${1/camera.scale})`;
       title.style.transform = `translateX(${HEADER_INSET*2/camera.scale}px) scale(${1/camera.scale})`;
       title.style.maxWidth = `${Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4-3*HEADER_INSET)}px`;
       element.style.setProperty('--screen-outline', `${1/camera.scale}px`);
+      element.style.setProperty('--header-unit', `${headerUnit()}px`);element.toggleAttribute('data-tiny',camera.scale<HEADER_FLOOR);
       entry.paintScale=camera.scale;entry.paintWidth=m.width;
     }
     const x = camera.x+m.x*camera.scale, y = camera.y+m.y*camera.scale;
@@ -538,8 +544,8 @@ function render(now) {
   if (selectedEntries.size || mixedTexts.length>1) {
     const chosen=[...selectedEntries],box = bounds([...chosen.map(entry=>entry.model),...mixedTexts]);
     // The outline takes in the header strip of a screen along the top.
-    const lift=chosen.some(entry=>entry.model.y===box.y)?HEADER_HEIGHT:0;
-    Object.assign(selection.style,{left:`${camera.x+box.x*camera.scale}px`,top:`${camera.y+box.y*camera.scale-lift}px`,width:`${box.width*camera.scale}px`,height:`${box.height*camera.scale+lift}px`,borderRadius:lift?'8px 8px 0 0':''});
+    const unit=camera.scale*headerUnit(),lift=chosen.some(entry=>entry.model.y===box.y)?HEADER_HEIGHT*unit:0;
+    Object.assign(selection.style,{left:`${camera.x+box.x*camera.scale}px`,top:`${camera.y+box.y*camera.scale-lift}px`,width:`${box.width*camera.scale}px`,height:`${box.height*camera.scale+lift}px`,borderRadius:lift?`${8*unit}px ${8*unit}px 0 0`:''});
     selection.toggleAttribute('data-single',chosen.length===1&&!mixedTexts.length);
     markOffscreenSelection(box);
     const reordering=gesture?.kind==='reorder';
@@ -550,6 +556,7 @@ function render(now) {
   sectionTool?.render();
   textTool?.render();
   arrowTool?.render();
+  measure?.render();
   // After the arrow and text toolbars have their place, so the screen bars can stay clear of them.
   keepInspectorsInView();
   if (document.activeElement !== $('#zoom')) $('#zoom').value = `${Math.round(camera.scale*100)}%`;
@@ -1429,6 +1436,10 @@ const preview=createFullscreen({
 });
 textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.capture().sections??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
 arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??(sectionTool?.count()??0)+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
+measure=createMeasure({viewport,camera,
+  objects:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,x:t.x,y:t.y,width:t.width,height:t.height})),...(sectionTool?.objects()??[]).map(s=>({key:`section:${s.id}`,x:s.x,y:s.y,width:s.width,height:s.height}))],
+  selection:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)]});
+enableScrub();
 sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sections,savedParents:saved.sectionParents,
   keys:()=>[...entries.map(entry=>`screen:${entry.model.id}`),...textTool.ids.map(id=>`text:${id}`)],
   targets:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,...t}))],
