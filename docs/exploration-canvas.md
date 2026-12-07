@@ -147,8 +147,9 @@ while either is held. Each screen has a 32px header strip (`.screen-header`, a s
 darker than a section) behind its title and icons; pressing it selects and moves the
 screen, double-clicking renames it. When not every icon fits the header, all of
 them give way to one ... button that opens `#screen-actions-menu` (Dark mode, Refresh,
-Open fullscreen, and Switch orientation for phones and tablets). Arrows treat the
-header as part of the screen, so an arrow to its top side meets the header's top. A selected screen's outline takes in
+Open fullscreen, and Switch orientation for phones and tablets). An arrow to a screen's
+top side meets the header's top (a negative `inset` on that side only, `withHeader`);
+every other point of a screen stays in world units, so zooming never changes an arrow. A selected screen's outline takes in
 the header, which turns a faded accent with accent icons. Anything dragged inside a
 section snaps its middle to the section's middle on either axis first
 (`centerSnap` in `client/sections.js`).

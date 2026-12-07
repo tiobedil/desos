@@ -92,8 +92,10 @@ function renderContact(){
   contact.style.transform=`translate(${camera.x+(entry.model.x+state.x)*camera.scale}px,${camera.y+(entry.model.y+state.y)*camera.scale}px) translate(-50%,-50%)`;
 }
 const HEADER_INSET=4,HEADER_HEIGHT=32;
-// A screen as arrows see it: its header strip (a fixed height on screen) is part of it, so an arrow meets the header's top.
-const withHeader=m=>({...m,y:m.y-HEADER_HEIGHT/camera.scale,height:m.height+HEADER_HEIGHT/camera.scale});
+// A screen as arrows see it: an arrow to its top side meets the top of its header strip (a fixed
+// height on screen). Only that one side moves out: the others, and every point along a side,
+// stay in world units, so zooming never changes an arrow's shape.
+const withHeader=m=>({...m,inset:{top:-HEADER_HEIGHT/camera.scale}});
 function createEntry(definition, loadSaved = true) {
   const value = loadSaved ? saved.screens?.[definition.id] : null;
   const preset = Object.hasOwn(presets, value?.preset) ? value.preset : definition.preset;

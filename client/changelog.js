@@ -30,6 +30,7 @@ export const entries = [
       { type: 'new', text: 'Option/Alt-drag a section\'s header to copy it with everything inside: screens, texts, arrows and decisions.' },
       { type: 'improved', text: 'Selecting a section together with what is inside it keeps only the section selected, so moving it moves everything once and arrows keep their shape.' },
       { type: 'fixed', text: 'Arrows meet the top of a screen\'s header instead of running into it.' },
+      { type: 'fixed', text: 'Zooming in or out no longer adds bends to arrows or shifts decisions.' },
       { type: 'fixed', text: 'A fullscreen screen no longer shows thin accent lines down the sides.' },
       { type: 'new', text: 'Hold Shift while resizing a screen or section to keep its proportions, Option/Alt to resize it from the middle, or both together.' },
       { type: 'new', text: 'Each screen has a header strip with its name and icons. Drag anywhere on it to move the screen; it stays visible inside a section.' },
