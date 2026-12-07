@@ -155,7 +155,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     const open = h('button', { type: 'button', class: 'layout-open', 'aria-label': `Load ${item.name}` },
       h('span', { class: 'layout-name' }, item.name), h('span', { class: 'layout-meta' }, metaOf(item)));
     open.onclick = () => loadFromProject(item);
-    const more = Button({ variant: 'ghost', icon: 'dots-row', label: `More actions for ${item.name}`, tooltip: 'More', 'aria-haspopup': 'menu', onClick: () => openMenu(more, li, item) });
+    const more = Button({ variant: 'ghost', icon: 'dots-row', label: `More actions for ${item.name}`, tooltip: 'More', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onClick: () => openMenu(more, li, item) });
     li.append(open, h('div', { class: 'layout-actions' }, more));
     return li;
   }
@@ -183,6 +183,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     if (isShown(menu) && target?.button === button) { closeMenu(); return; }
     closeMenu();
     target = { button, li, item };
+    button.setAttribute('aria-expanded', 'true');
     menu.showPopover();
     place(menu, button, 'end');
     menu.focus({ preventScroll: true });
@@ -204,6 +205,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     closeSure(false);
     if (!isShown(menu)) return;
     menu.hidePopover();
+    target?.button.setAttribute('aria-expanded', 'false');
     if (refocus && target?.button.isConnected) target.button.focus({ preventScroll: true });
   }
   menuKeys(menu);
