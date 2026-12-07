@@ -13,11 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: 'The icons above each screen now keep pace with the zoom, and an empty text box survives being resized.',
+    summary: 'You can now save a layout to a JSON file and load it back, and the zoom shortcuts moved into a three-dots menu. The icons above each screen keep pace with the zoom, an empty text box survives being resized, and dialogs have even spacing.',
     items: [
       { type: 'new', text: 'Save your layout as a JSON file and load it back later, from two new buttons beside Undo and Redo. Loading over a canvas that has content asks first, and lets you save it before it is replaced.' },
       { type: 'improved', text: 'Zoom to 100%, Fit all and Fit to screen now sit in a three-dots menu on the zoom bar. All three are always listed, and a greyed-out one tells you what to do to use it.' },
       { type: 'improved', text: 'The menu button at the top left is now a hamburger icon.' },
+      { type: 'improved', text: 'Dialogs now have even spacing around their text and buttons, and an error message has its Close button on the right.' },
       { type: 'fixed', text: 'The icons above a screen now resize right away when you zoom, with no lag.' },
       { type: 'fixed', text: 'Resizing an empty text box no longer makes it disappear, and you can pull it wider.' },
     ],

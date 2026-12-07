@@ -19,6 +19,15 @@ The in-app Change log (More menu → Change log) reads `client/changelog.js`.
   the code did ("Zoom stays smooth with 100+ screens", not "refactor render loop").
 - Never add build, CI, release, refactor, test or docs work. If the user cannot
   see or feel it, it does not belong.
+- **Check on every turn, not once.** Polishing a screen, dialog, icon, spacing, label
+  or tooltip counts, including a follow-up fix to something added earlier in the same
+  unreleased entry, and a style rule that other screens share (it changes them too).
+  Before you report a change as done, run `pnpm check:changelog`. It fails when
+  `client/` or `src/` changed and `client/changelog.js` did not. Then re-read the
+  `unreleased` items and `summary` against everything done this session, and add what is missing.
+  `pnpm check:changelog --none "reason"` is only for a change nobody can see or feel;
+  state the reason in your final message.
+- Say in your final message which Change log items you added, or why none.
 
 ## Commit messages
 

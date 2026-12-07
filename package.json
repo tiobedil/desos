@@ -41,7 +41,8 @@
   },
   "scripts": {
     "dev": "node dev/serve.mjs",
-    "test": "node tests/run.mjs"
+    "test": "node tests/run.mjs",
+    "check:changelog": "node scripts/check-changelog.mjs"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
