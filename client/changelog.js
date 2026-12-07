@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '0.7.0',
+    date: '2026-12-07T15:52:59.132Z',
     summary: 'Layouts can now be saved into the project and loaded by anyone on the branch, from a new Load drawer with search, rename, and delete with undo, or moved around as a JSON file. Pages that were removed from the project stay as faded frames instead of vanishing. The zoom shortcuts moved into a three-dots menu. New elbow arrows run only across and up and can be reshaped segment by segment, any arrow can carry text, sections group screens, texts and arrows into titled areas that move together, and decision diamonds let a flow branch; they snap like screens and stay between screens when the layout changes. The canvas is twice as wide and tall, with room to zoom out further. The icons above each screen keep pace with the zoom, an empty text box survives being resized, and dialogs have even spacing.',
     items: [
       { type: 'new', text: 'Sections: pick the Section tool (S) next to Cursor and drag a box to group screens, texts, arrows and other sections. Moving a section moves everything in it; click it anywhere to select it, move it by its header, and drag inside it to select what it holds.' },
