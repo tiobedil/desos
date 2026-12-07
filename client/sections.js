@@ -1,0 +1,329 @@
+import { bounds, snapRect, snapEdges } from './geometry.js';
+import { readSections, readParents, ancestors, descendants, sectionAt, SECTION_MAX, SECTION_MIN } from './section-tree.js';
+
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+const DIRECTIONS = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], ['se', 100, 100], ['s', 50, 100], ['sw', 0, 100], ['w', 0, 50]];
+const DEFAULT_SIZE = { width: 800, height: 500 };
+// The title card floats above the section and everything in it, in screen space, so it keeps
+// the same size at every zoom. It sits this far in from the section's top left corner, and
+// is left out when the section is too small on screen to hold it.
+const CARD_INSET = 16, CARD_ROOM = 140;
+
+/**
+ * Sections: containers drawn below what is inside them (see section-tree.js).
+ * - targets(): every screen and text as { key, x, y, width, height }.
+ * - objectOf(key): the live model of a screen or text, to move it.
+ * - gather(box): arrows and decisions inside a box; returns move(dx, dy) for them.
+ * - selectedKeys(): screens and texts selected now; carry() leaves those to their own drag.
+ */
+export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange }) {
+  let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null;
+  const chosen = new Set(), elements = new Map();
+  const layer = document.createElement('div');layer.id = 'section-layer';world.append(layer);
+  const cards = document.createElement('div');cards.id = 'section-cards';
+  const nodes = document.createElement('div');nodes.id = 'section-nodes';viewport.append(cards, nodes);
+  const frame = document.createElement('div');frame.className = 'section-frame';frame.hidden = true;nodes.append(frame);
+  const outlines = document.createElement('div');nodes.append(outlines);
+  for (const [direction, x, y] of DIRECTIONS) {
+    const handle = document.createElement('button');handle.type = 'button';handle.className = 'handle';handle.dataset.sectionHandle = direction;
+    handle.setAttribute('aria-label', `Resize section ${direction}`);handle.style.cssText = `left:${x}%;top:${y}%;cursor:${direction}-resize`;
+    if (direction.length === 1) handle.dataset.side = x === 50 ? 'horizontal' : 'vertical';
+    frame.append(handle);
+  }
+  const toolbar = document.querySelector('#section-inspector');
+  const toggles = { showTitle: toolbar.querySelector('#section-show-title'), showDescription: toolbar.querySelector('#section-show-description') };
+  const find = id => sections.find(s => s.id === id);
+  const selected = () => sections.filter(s => chosen.has(s.id));
+  const pointAt = event => ({ x: (event.clientX - camera.x) / camera.scale, y: (event.clientY - camera.y) / camera.scale });
+  const keyOf = s => `section:${s.id}`;
+  const rectOf = key => key.startsWith('section:') ? find(key.slice(8)) : objectOf(key);
+  const status = text => { document.querySelector('#canvas-status').textContent = text; };
+  function prune() {
+    const valid = new Set([...keys(), ...sections.map(keyOf)]);
+    parents = readParents(parents, valid, new Set(sections.map(s => s.id)));
+  }
+  parents = savedParents ?? {};prune();
+
+  function choose(section, toggle = false) {
+    if (!toggle) { clearOthers();chosen.clear(); }
+    if (section) { if (toggle && chosen.has(section.id)) chosen.delete(section.id);else chosen.add(section.id); }
+    schedule();
+  }
+
+  // ---- Membership ---------------------------------------------------------
+  // After a move, each moved thing belongs to the innermost section holding its middle.
+  function adopt(moved) {
+    for (const key of moved) {
+      const rect = rectOf(key);if (!rect) continue;
+      const skip = new Set(key.startsWith('section:') ? [key.slice(8), ...descendants(key.slice(8), parents).filter(k => k.startsWith('section:')).map(k => k.slice(8))] : []);
+      const section = sectionAt(rect, sections, skip);
+      if (section) parents[key] = section.id;else delete parents[key];
+    }
+    onChange();
+  }
+  // Moving layers into a section in the drawer: the section grows to hold them, so the
+  // canvas shows what the drawer says. Null takes them out to `outside` (the section the
+  // drop row is in, or the top level).
+  function place(moved, sectionId) {
+    for (const key of moved) {
+      if (sectionId && (key === `section:${sectionId}` || ancestors(`section:${sectionId}`, parents).includes(key.slice(8)) && key.startsWith('section:'))) continue;
+      if (sectionId) parents[key] = sectionId;else delete parents[key];
+    }
+    let section = sectionId && find(sectionId);
+    while (section) {
+      const inside = descendants(section.id, parents).filter(k => parents[k] === section.id).map(rectOf).filter(Boolean);
+      if (inside.length) {
+        const box = bounds([section, ...inside.map(r => ({ x: r.x - 40, y: r.y - 40, width: r.width + 80, height: r.height + 80 }))]);
+        Object.assign(section, { x: Math.max(0, box.x), y: Math.max(0, box.y), width: Math.min(box.width, extent.width), height: Math.min(box.height, extent.height) });
+      }
+      section = find(parents[keyOf(section)]);
+    }
+    onChange();
+  }
+
+  // ---- Elements -----------------------------------------------------------
+  function element(section) {
+    let el = elements.get(section.id);
+    if (el) return el;
+    el = document.createElement('div');el.className = 'section';el.dataset.sectionId = section.id;
+    const card = document.createElement('div');card.className = 'section-card';card.dataset.sectionId = section.id;
+    const title = document.createElement('div');title.className = 'section-title';title.dataset.sectionField = 'title';
+    const description = document.createElement('div');description.className = 'section-description';description.dataset.sectionField = 'description';description.dataset.placeholder = 'Add a description';
+    card.append(title, description);el.card = card;cards.append(card);layer.append(el);elements.set(section.id, el);
+    for (const field of [title, description]) {
+      field.addEventListener('keydown', event => {
+        if (editing?.field !== field) return;
+        event.stopPropagation();
+        if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault();field.blur(); }
+        if (event.key === 'Escape') { event.preventDefault();editing.cancelled = true;field.blur(); }
+      });
+      field.addEventListener('blur', () => finishEdit(field));
+    }
+    return el;
+  }
+  function edit(section, name) {
+    if (editing) editing.field.blur();
+    const field = element(section).card.querySelector(`[data-section-field="${name}"]`);
+    editing = { section, name, field, before: checkpoint(), cancelled: false };
+    field.contentEditable = 'plaintext-only';field.spellcheck = false;field.textContent = section[name];
+    field.focus({ preventScroll: true });getSelection()?.selectAllChildren(field);schedule();
+  }
+  function finishEdit(field) {
+    if (editing?.field !== field) return;
+    const { section, name, before, cancelled } = editing;editing = null;
+    field.removeAttribute('contenteditable');
+    const value = field.innerText.replace(/\s+$/, '').slice(0, name === 'title' ? 200 : 500);
+    if (!cancelled && value !== section[name]) { section[name] = name === 'title' ? value.trim() || 'Section' : value;commit(before);onChange(); }
+    field.textContent = section[name];schedule();
+  }
+
+  // ---- Pointer ------------------------------------------------------------
+  function begin(event, kind, extra = {}) {
+    stopCanvas();event.preventDefault();event.stopPropagation();viewport.focus({ preventScroll: true });
+    drag = { id: event.pointerId, kind, origin: pointAt(event), before: checkpoint(), moved: false, ...extra };
+    document.body.dataset.sectionDrag = '';viewport.setPointerCapture(event.pointerId);schedule();
+  }
+  viewport.addEventListener('pointerdown', event => {
+    if (drag || event.button !== 0 || document.body.hasAttribute('data-fullscreen') || document.body.hasAttribute('data-space') || event.target.closest('#section-inspector')) return;
+    if (editing && !editing.field.contains(event.target)) editing.field.blur();
+    if (tool === 'section') {
+      if (sections.length >= SECTION_MAX) { event.preventDefault();event.stopPropagation();status(`The canvas supports up to ${SECTION_MAX} sections.`);return; }
+      const point = pointAt(event);
+      begin(event, 'create', { point });return;
+    }
+    if (tool !== 'cursor') return;
+    const handle = event.target.closest('[data-section-handle]');
+    if (handle && selected().length === 1) { const s = selected()[0];begin(event, 'resize', { part: handle.dataset.sectionHandle, section: s, base: { ...s } });return; }
+    const hit = event.target.closest('.section, .section-card'), section = hit && find(hit.dataset.sectionId);
+    if (!section) return;
+    const field = event.target.closest('[data-section-field]');
+    if (field && editing?.field === field) return;
+    const now = performance.now(), again = lastPress && lastPress.id === section.id && now - lastPress.time < 400 && Math.hypot(event.clientX - lastPress.x, event.clientY - lastPress.y) < 6;
+    lastPress = again || event.shiftKey ? null : { id: section.id, time: now, x: event.clientX, y: event.clientY };
+    if (again && field) { event.preventDefault();event.stopPropagation();choose(section);edit(section, field.dataset.sectionField);return; }
+    if (event.shiftKey) { event.preventDefault();event.stopPropagation();choose(section, true);return; }
+    if (!chosen.has(section.id)) choose(section);
+    // Picked along with screens or texts: the whole selection moves together.
+    if (selectedKeys().length) { event.preventDefault();event.stopPropagation();moveWithOthers(event);return; }
+    startMove(event);
+  }, true);
+  // What moves with the chosen sections: them, everything inside them, and the arrows and
+  // decisions lying inside them. `exclude` is what another drag already moves.
+  function moving(exclude = new Set()) {
+    const roots = selected().filter(s => !ancestors(keyOf(s), parents).some(id => chosen.has(id)));
+    const set = new Set();
+    for (const s of roots) { set.add(keyOf(s));for (const key of descendants(s.id, parents)) set.add(key); }
+    for (const key of exclude) set.delete(key);
+    const items = [...set].map(key => ({ key, rect: rectOf(key) })).filter(i => i.rect).map(i => ({ ...i, x: i.rect.x, y: i.rect.y }));
+    return { roots, items, carry: roots.map(s => gather(s)) };
+  }
+  function startMove(event) {
+    begin(event, 'move', { group: moving() });
+  }
+  function shift(group, dx, dy) {
+    for (const item of group.items) { item.rect.x = item.x + dx;item.rect.y = item.y + dy; }
+    for (const carry of group.carry) carry(dx, dy);
+  }
+  function move(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    edgePan?.track(event, move);
+    const point = pointAt(event), dx = point.x - drag.origin.x, dy = point.y - drag.origin.y;
+    if (!drag.moved && Math.hypot(dx, dy) * camera.scale < 3 && drag.kind !== 'create') return;
+    drag.moved = true;
+    const tolerance = 6 / camera.scale;
+    if (drag.kind === 'move') {
+      const { group } = drag, box = bounds(group.items.map(i => ({ x: i.x, y: i.y, width: i.rect.width, height: i.rect.height })));
+      const keysMoving = new Set(group.items.map(i => i.key));
+      const others = [...targets(), ...sections.map(s => ({ key: keyOf(s), x: s.x, y: s.y, width: s.width, height: s.height }))].filter(t => !keysMoving.has(t.key));
+      const snap = snapRect({ ...box, x: box.x + dx, y: box.y + dy }, others, tolerance);
+      const ox = Math.round(clamp(snap.x, 0, extent.width - box.width)) - box.x, oy = Math.round(clamp(snap.y, 0, extent.height - box.height)) - box.y;
+      shift(group, ox, oy);drawGuides(snap.guides);
+    } else if (drag.kind === 'resize') {
+      const { base, part, section } = drag, next = { ...base };
+      if (part.includes('e')) next.width = Math.max(SECTION_MIN, Math.min(base.width + dx, extent.width - base.x));
+      if (part.includes('s')) next.height = Math.max(SECTION_MIN, Math.min(base.height + dy, extent.height - base.y));
+      if (part.includes('w')) { next.width = Math.max(SECTION_MIN, Math.min(base.width - dx, base.x + base.width));next.x = base.x + base.width - next.width; }
+      if (part.includes('n')) { next.height = Math.max(SECTION_MIN, Math.min(base.height - dy, base.y + base.height));next.y = base.y + base.height - next.height; }
+      const edges = { x: part.includes('e') ? 'max' : part.includes('w') ? 'min' : null, y: part.includes('s') ? 'max' : part.includes('n') ? 'min' : null };
+      const snap = snapEdges(next, edges, [...targets(), ...sections.filter(s => s !== section)], tolerance);
+      if (snap.width >= SECTION_MIN && snap.height >= SECTION_MIN) Object.assign(next, { x: snap.x, y: snap.y, width: snap.width, height: snap.height });
+      Object.assign(section, { x: Math.round(next.x), y: Math.round(next.y), width: Math.round(next.width), height: Math.round(next.height) });
+      drawGuides(snap.guides);
+    } else if (drag.kind === 'create') {
+      const a = drag.point;
+      drag.rect = { x: Math.round(clamp(Math.min(a.x, point.x), 0, extent.width)), y: Math.round(clamp(Math.min(a.y, point.y), 0, extent.height)) };
+      drag.rect.width = Math.round(Math.min(Math.abs(point.x - a.x), extent.width - drag.rect.x));drag.rect.height = Math.round(Math.min(Math.abs(point.y - a.y), extent.height - drag.rect.y));
+    }
+    schedule();
+  }
+  function release() {
+    const previous = drag;drag = null;edgePan?.stop();drawGuides([]);
+    if (viewport.hasPointerCapture(previous.id)) viewport.releasePointerCapture(previous.id);
+    delete document.body.dataset.sectionDrag;return previous;
+  }
+  function finish(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    move(event);const previous = release();
+    if (previous.kind === 'create') {
+      // A click puts down a section of the default size; a drag draws its size.
+      let rect = previous.rect;
+      if (!rect || rect.width * camera.scale < 8 || rect.height * camera.scale < 8) {
+        rect = { x: Math.round(clamp(previous.point.x, 0, extent.width - DEFAULT_SIZE.width)), y: Math.round(clamp(previous.point.y, 0, extent.height - DEFAULT_SIZE.height)), ...DEFAULT_SIZE };
+      }
+      rect.width = Math.max(SECTION_MIN, rect.width);rect.height = Math.max(SECTION_MIN, rect.height);
+      const section = { id: crypto.randomUUID(), ...rect, title: 'Section', description: '', showTitle: true, showDescription: true };
+      const parent = sectionAt(section, sections);
+      sections.push(section);if (parent) parents[keyOf(section)] = parent.id;
+      // What the new section fully covers goes inside it, unless it sits deeper in another section.
+      const covered = r => r.x >= section.x && r.y >= section.y && r.x + r.width <= section.x + section.width && r.y + r.height <= section.y + section.height;
+      const levels = new Set([null, ...(parent ? [parent.id, ...ancestors(`section:${parent.id}`, parents)] : [])]);
+      for (const t of [...targets(), ...sections.filter(s => s !== section).map(s => ({ key: keyOf(s), ...s }))]) if (levels.has(parents[t.key] ?? null) && covered(t)) parents[t.key] = section.id;
+      clearOthers();chosen.clear();chosen.add(section.id);setTool('cursor');
+      commit(previous.before);onChange();schedule();return;
+    }
+    if (!previous.moved) { schedule();return; }
+    if (previous.kind === 'move') adopt(previous.group.roots.map(keyOf));
+    commit(previous.before);schedule();
+  }
+  function cancel() {
+    if (!drag) return false;
+    const previous = release();
+    if (previous.kind === 'move') shift(previous.group, 0, 0);
+    if (previous.kind === 'resize') Object.assign(previous.section, previous.base);
+    schedule();return true;
+  }
+  window.addEventListener('pointermove', move);window.addEventListener('pointerup', finish);window.addEventListener('pointercancel', cancel);
+  window.addEventListener('keydown', event => {
+    if (document.body.hasAttribute('data-fullscreen') || document.querySelector('dialog[open]') || event.target.closest?.('input,textarea,select,[contenteditable],.icon-options')) return;
+    if (event.key === 'Escape') { if (!cancel()) { chosen.clear();schedule(); } return; }
+    if (event.key.toLowerCase() === 's' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) setTool('section');
+  });
+  document.addEventListener('tio-canvas:tool', event => { tool = event.detail;if (tool !== 'cursor') chosen.clear();schedule(); });
+  toolbar.addEventListener('submit', event => event.preventDefault());
+  for (const [name, button] of Object.entries(toggles)) button.addEventListener('click', () => {
+    const list = selected();if (!list.length) return;
+    const value = !list.every(s => s[name]), before = checkpoint();
+    for (const s of list) s[name] = value;
+    commit(before);schedule();
+  });
+
+  // ---- Render -------------------------------------------------------------
+  const screenRect = r => ({ left: camera.x + r.x * camera.scale, top: camera.y + r.y * camera.scale, width: r.width * camera.scale, height: r.height * camera.scale });
+  function render() {
+    layer.style.setProperty('--canvas-zoom', camera.scale);
+    for (const [id, el] of elements) if (!find(id)) { el.remove();el.card.remove();elements.delete(id); }
+    for (const section of sections) {
+      const el = element(section), card = el.card, [title, description] = card.children;
+      Object.assign(el.style, { left: `${section.x}px`, top: `${section.y}px`, width: `${section.width}px`, height: `${section.height}px`, zIndex: String(rank(keyOf(section))) });
+      el.toggleAttribute('data-selected', chosen.has(section.id));
+      const editingTitle = editing?.section === section && editing.name === 'title', editingDescription = editing?.section === section && editing.name === 'description';
+      if (!editingTitle && title.textContent !== section.title) title.textContent = section.title;
+      if (!editingDescription && description.textContent !== section.description) description.textContent = section.description;
+      title.hidden = !section.showTitle && !editingTitle;
+      // An empty description only shows, as a prompt, on a selected section.
+      description.hidden = !editingDescription && (!section.showDescription || (!section.description && !chosen.has(section.id)));
+      const room = section.width * camera.scale - 2 * CARD_INSET;
+      card.hidden = (title.hidden && description.hidden) || room < CARD_ROOM - 2 * CARD_INSET;
+      Object.assign(card.style, { left: `${camera.x + section.x * camera.scale + CARD_INSET}px`, top: `${camera.y + section.y * camera.scale + CARD_INSET}px`, maxWidth: `${Math.max(0, room)}px`, zIndex: String(rank(keyOf(section))) });
+      card.toggleAttribute('data-selected', chosen.has(section.id));
+    }
+    const list = selected(), single = list.length === 1 && !selectedKeys().length;
+    frame.hidden = !single;
+    if (single) { const r = screenRect(list[0]);Object.assign(frame.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }); }
+    const ghost = drag?.kind === 'create' && drag.rect ? [drag.rect] : [];
+    outlines.replaceChildren(...[...(single ? [] : list), ...ghost].map(s => {
+      const r = screenRect(s), box = document.createElement('div');box.className = 'section-outline';
+      Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });return box;
+    }));
+    toolbar.hidden = !list.length || !!drag || !!selectedKeys().length;
+    if (!toolbar.hidden) {
+      for (const [name, button] of Object.entries(toggles)) button.setAttribute('aria-pressed', String(list.every(s => s[name])));
+      const main = document.querySelector('#edit-tools').getBoundingClientRect(), inset = parseFloat(getComputedStyle(toolbar).getPropertyValue('--canvas-panel-inset'));
+      const center = Math.max(inset + toolbar.offsetWidth / 2, Math.min(innerWidth - inset - toolbar.offsetWidth / 2, main.left + main.width / 2));
+      toolbar.style.left = `${center}px`;toolbar.style.bottom = `${innerHeight - main.top + inset}px`;
+    }
+  }
+  // Deleting a section keeps what was inside it, one level up.
+  function removeSelected() {
+    if (!chosen.size) return;
+    for (const id of chosen) {
+      const up = parents[`section:${id}`];
+      for (const [key, parent] of Object.entries(parents)) if (parent === id) { if (up && !chosen.has(up)) parents[key] = up;else delete parents[key]; }
+    }
+    sections = sections.filter(s => !chosen.has(s.id));chosen.clear();prune();onChange();schedule();
+  }
+  return {
+    render, cancel, removeSelected, adopt, place, prune,
+    parentOf: key => parents[key] ?? null,
+    get parents() { return parents; },
+    capture: () => ({ sections: structuredClone(sections), parents: { ...parents } }),
+    restore(value, ids = []) {
+      if (drag) release();if (editing) { editing.field.removeAttribute('contenteditable');editing = null; }
+      sections = readSections(value?.sections);parents = { ...(value?.parents ?? {}) };prune();
+      chosen.clear();for (const id of ids) if (find(id)) chosen.add(id);schedule();
+    },
+    // Selected sections, and what is inside them, go along with a drag of screens and texts.
+    carry(dx, dy) {
+      if (!dx && !dy || !chosen.size) return;
+      const group = moving(new Set(selectedKeys()));
+      for (const item of group.items) { item.rect.x += dx;item.rect.y += dy; }
+      for (const carry of group.carry) carry(dx, dy);
+      schedule();
+    },
+    count: () => sections.length,
+    get ids() { return sections.map(s => s.id); },
+    get selectedIds() { return [...chosen]; },
+    titleOf: id => find(id)?.title,
+    rename(id, value) { const s = find(id), next = value.trim().slice(0, 200) || 'Section';if (!s || s.title === next) return false;s.title = next;return true; },
+    find,
+    clearSelection() { if (chosen.size) { chosen.clear();schedule(); } },
+    select(ids) { chosen.clear();for (const id of ids) if (find(id)) chosen.add(id);schedule(); },
+    selectAll() { for (const s of sections) chosen.add(s.id);schedule(); },
+    // A marquee takes a section only when it covers the whole of it.
+    selectRect(box, initial = []) {
+      chosen.clear();for (const id of initial) if (find(id)) chosen.add(id);
+      if (box) for (const s of sections) if (s.x >= box.x && s.y >= box.y && s.x + s.width <= box.x + box.width && s.y + s.height <= box.y + box.height) chosen.add(s.id);
+      schedule();
+    },
+  };
+}

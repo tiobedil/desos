@@ -114,6 +114,23 @@ along each track (`dashPieces`), so overlapping dashed lines coincide; the full
 path then only carries the arrowheads. A label keeps its distance from the nearer
 end (`from`, `distance`), or its fraction when it sits within 10% of the middle.
 
+Sections (`client/sections.js`, `client/section-tree.js`): the Section tool (S, next to
+Cursor) draws a container; a click puts down an 800×500 one. What the new section fully
+covers joins it, unless it already sits deeper in another section. Membership is a
+map from layer key (`screen:`, `text:`, `section:`) to section id, saved as
+`sectionParents` next to `sections`. A dragged screen, text or section joins the
+innermost section holding its middle (or none). Dropping layers beside a row in the
+Layers drawer puts them in that row's section; the middle half of a section row drops
+into it, and the section grows to hold them (40px margin). Sections are drawn below
+everything else, inner sections above outer ones; arrows and decisions are not
+members but move with a section when they lie inside it. Moving a section moves its
+members, nested sections, and those arrows and decisions; selected sections also go
+along with a drag or nudge of screens and texts. Deleting a section keeps its
+members, one level up. The title and description sit in a card 16px in from the
+section's top left, in screen space (constant size), hidden when the section is
+narrower than 140px on screen; either can be hidden from `#section-inspector`. The
+section's layer name is its title (`Section` when empty).
+
 Edge panning (`client/edge-pan.js`): during any drag (screens, texts, arrows and
 their ends, bends, segments, labels, decisions, resize, reorder, marquee) a pointer
 within 72px of a window edge pans the canvas toward it, at up to 1600px per second

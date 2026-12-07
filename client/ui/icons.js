@@ -7,6 +7,7 @@ const shapes = {
   arrow: '<path d="M4 16 16 4M6 4h10v10"/>',
   elbow: '<path d="M4 17V8h12m-4-4 4 4-4 4"/>',
   text: '<path d="M4 5.5V4h12v1.5M10 4v12M7.5 16h5"/>',
+  section: '<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M6 7.5h5"/>',
   plus: '<path d="M10 4v12M4 10h12"/>',
   search: '<circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/>',
   undo: '<path d="m7 4-4 4 4 4M3 8h8a5 5 0 0 1 0 10"/>',

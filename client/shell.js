@@ -28,6 +28,13 @@ function arrowInspector() {
     Button({ id: 'arrow-add-label', icon: 'text', hidden: true, 'data-label-free': '', tooltip: 'Add text on the arrow (or double-click the arrow)' }, 'Add text'));
 }
 
+// A section shows a title and a short description on its top left; either can be hidden.
+function sectionInspector() {
+  return Toolbar({ as: 'form', id: 'section-inspector', label: 'Section settings', hidden: true, enter: true },
+    Button({ id: 'section-show-title', pressed: true, tooltip: 'Show or hide the title' }, 'Title'),
+    Button({ id: 'section-show-description', pressed: true, tooltip: 'Show or hide the description' }, 'Description'));
+}
+
 function textInspector() {
   const format = (id, icon, label, shortcut) => Button({ id, icon, label, tooltip: true, shortcut, pressed: false, dataset: { textFormat: true } });
   return Toolbar({ as: 'form', id: 'text-inspector', label: 'Text settings', hidden: true, enter: true },
@@ -56,6 +63,7 @@ function tools() {
   return [
     Toolbar({ as: 'nav', id: 'edit-tools', label: 'Canvas controls' },
       tool('tool-cursor', 'cursor', 'Cursor tool', 'Cursor', 'v', true),
+      tool('tool-section', 'section', 'Section tool', 'Section', 's', false),
       ButtonGroup({ label: 'Arrow' },
         tool('tool-arrow', 'arrow', 'Arrow tool', 'Arrow', 'a', false),
         // The caret points up to the menu it opens, and turns down while the menu is open.
@@ -181,7 +189,7 @@ function deviceGate() {
 
 export function buildShell() {
   return [
-    h('main', { id: 'viewport', 'aria-label': 'Exploration canvas', tabIndex: 0 }, h('div', { id: 'world' }), arrowInspector(), textInspector(), selection(), h('div', { id: 'offscreen-selection', hidden: true, 'aria-hidden': 'true' })),
+    h('main', { id: 'viewport', 'aria-label': 'Exploration canvas', tabIndex: 0 }, h('div', { id: 'world' }), arrowInspector(), textInspector(), sectionInspector(), selection(), h('div', { id: 'offscreen-selection', hidden: true, 'aria-hidden': 'true' })),
     ...tools(), layersDrawer(), previewControls(), ...dialogs(), ...menus(), deviceGate(),
     h('div', { id: 'canvas-toast', class: 'ui-enter', hidden: true },
       h('p', { id: 'canvas-status', role: 'status' }),

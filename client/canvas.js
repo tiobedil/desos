@@ -33,6 +33,8 @@ import { createArrows } from './arrows.js';
 import { createTexts } from './text.js';
 import { extent } from './extent.js';
 import { createEdgePan } from './edge-pan.js';
+import { createSections } from './sections.js';
+import { treeOrder, layerRows } from './section-tree.js';
 
 const $ = selector => document.querySelector(selector);
 const viewport = $('#viewport'), world = $('#world'), selection = $('#selection');
@@ -57,7 +59,7 @@ const initialX=$('#layers').getBoundingClientRect().right+initialInset-(screens[
 const camera = { x: finite(saved.camera?.x, initialX, -extent.width * 2, extent.width), y: finite(saved.camera?.y, 60, -extent.height * 2, extent.height), scale: finite(saved.camera?.scale, .8, MIN_ZOOM_FLOOR, 2) };
 let objectOrder=Array.isArray(saved.objectOrder)?saved.objectOrder.filter(id=>typeof id==='string'):[],objectRanks=new Map();
 let selected = null, gesture = null, frameRequest = 0, saveTimer, pendingMove = null, discardSaves = false;
-let cachedWorkArea = null, cameraMotion = null, arrowTool, textTool;
+let cachedWorkArea = null, cameraMotion = null, arrowTool, textTool, sectionTool;
 const selectedEntries = new Set();
 const groupGrab = document.createElement('div');groupGrab.id='group-grab';groupGrab.hidden=true;selection.prepend(groupGrab);
 const marquee = document.createElement('div');marquee.id='marquee';marquee.hidden=true;viewport.append(marquee);
@@ -238,6 +240,12 @@ let layersCollapsed=saved.layersCollapsed===true,layersWidth=Number.isFinite(sav
 const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollapsed,width:layersWidth,
   onResize(value){layersWidth=value;cachedWorkArea=null;schedule();persist();},
   onSelect(id,shift){
+    if(isSectionLayer(id)){
+      const model=sectionTool?.find(id.slice(8));if(!model)return;
+      selectLayers(shift?[...currentLayerSelection(),id]:[id]);
+      if(!shift){const x=camera.x+model.x*camera.scale,y=camera.y+model.y*camera.scale;if(x+model.width*camera.scale<=0||y+model.height*camera.scale<=0||x>=innerWidth||y>=innerHeight)fitEntries([{model}]);}
+      return;
+    }
     if(isTextLayer(id)){
       const model=textTool?.objects().find(t=>t.id===textLayerId(id));if(!model)return;
       selectLayers(shift?[...currentLayerSelection(),id]:[id]);
@@ -249,25 +257,46 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     if(!shift && !entry.visible)fitEntries([entry]);
   },
   onSelectMany:selectLayers,
-  onDrop(ids,target,before){applyLayerOrder(dropLayers(objectOrder,ids.map(layerKey),layerKey(target),before));},
-  onRename(id,label){const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);},
+  onDrop(ids,target,before,into){
+    const keys=ids.map(layerKey),targetKey=layerKey(target);
+    // Into a section row: inside that section, on top. Beside a row: in the same section as that row.
+    const section=into?targetKey.slice(8):sectionTool?.parentOf(targetKey)??null;
+    const next=into?[...objectOrder.filter(id=>!keys.includes(id)),...keys]:dropLayers(objectOrder,keys,targetKey,before);
+    const moved=keys.some(key=>(sectionTool?.parentOf(key)??null)!==section);
+    if(!moved){applyLayerOrder(next);return;}
+    stop();const before_=history.checkpoint();objectOrder=next;sectionTool.place(keys,section);syncObjectOrder();
+    entries.sort((a,b)=>objectRanks.get(`screen:${a.model.id}`)-objectRanks.get(`screen:${b.model.id}`));
+    syncLayers(true);schedule();commitEdit(before_);
+  },
+  onRename(id,label){
+    if(isSectionLayer(id)){beginSectionRename(id.slice(8),label);return;}
+    const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
+  },
   onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();}
 });
 function syncObjectOrder(){
-  const ids=[...entries.map(e=>`screen:${e.model.id}`),...(arrowTool?.ids??[]).map(id=>`arrow:${id}`),...(textTool?.ids??[]).map(id=>`text:${id}`)],wanted=new Set(ids);
+  const ids=[...entries.map(e=>`screen:${e.model.id}`),...(arrowTool?.ids??[]).map(id=>`arrow:${id}`),...(textTool?.ids??[]).map(id=>`text:${id}`),...(sectionTool?.ids??[]).map(id=>`section:${id}`)],wanted=new Set(ids);
   objectOrder=[...new Set(objectOrder.filter(id=>wanted.has(id)))];
   const existing=new Set(objectOrder);
   for(const id of ids)if(!existing.has(id)){objectOrder.push(id);existing.add(id);}
-  objectRanks=new Map(objectOrder.map((id,index)=>[id,index+1]));
+  // Sections are drawn below everything else, a section below the sections inside it
+  // (section-tree.js), so arrows, screens and texts are never hidden by one.
+  sectionTool?.prune();
+  const drawn=treeOrder(objectOrder,sectionTool?.parents??{});
+  const section=id=>id.startsWith('section:');
+  objectRanks=new Map([...drawn.filter(section),...drawn.filter(id=>!section(id))].map((id,index)=>[id,index+1]));
 }
-// The Layers drawer lists screens and texts. A screen's layer id is its model id; a text's is "text:" and its id.
-const isTextLayer=id=>id.startsWith('text:'),textLayerId=id=>id.slice(5),layerKey=id=>isTextLayer(id)?id:`screen:${id}`;
-const currentLayerSelection=()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]).map(id=>`text:${id}`)];
+// The Layers drawer lists sections, screens and texts. A screen's layer id is its model id; a text's
+// is "text:" and its id, a section's "section:" and its id.
+const isTextLayer=id=>id.startsWith('text:'),textLayerId=id=>id.slice(5),isSectionLayer=id=>id.startsWith('section:');
+const layerKey=id=>isTextLayer(id)||isSectionLayer(id)?id:`screen:${id}`;
+const currentLayerSelection=()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)];
 function selectLayers(ids){
   const wanted=new Set(ids);
   selectedEntries.clear();for(const entry of entries)if(wanted.has(entry.model.id))selectedEntries.add(entry);
   arrowTool?.clearSelection();
   textTool?.selectRect(null,ids.filter(isTextLayer).map(textLayerId));
+  sectionTool?.select(ids.filter(isSectionLayer).map(id=>id.slice(8)));
   updateSelection(true);
 }
 // A text layer is named by its content on one line; a text with no content reads "Text".
@@ -286,10 +315,12 @@ let layerSignature='';
 function syncLayers(force=false){
   const byScreen=new Map(entries.map(entry=>[`screen:${entry.model.id}`,entry.model])),byText=new Map((textTool?.layers()??[]).map(text=>[`text:${text.id}`,text]));
   const items=[];
-  for(const key of objectOrder){
+  // Rows come top first, each section followed by what is inside it; the drawer takes them bottom first.
+  for(const {key,depth} of layerRows(objectOrder.filter(id=>!id.startsWith('arrow:')),sectionTool?.parents??{}).reverse()){
     const model=byScreen.get(key);
-    if(model)items.push({id:model.id,kind:'screen',title:model.title,preset:model.preset,component:isComponent(model)});
-    else if(byText.has(key))items.push({id:key,kind:'text',title:textTitle(byText.get(key).html)});
+    if(model)items.push({id:model.id,kind:'screen',title:model.title,preset:model.preset,component:isComponent(model),depth});
+    else if(byText.has(key))items.push({id:key,kind:'text',title:textTitle(byText.get(key).html),depth});
+    else if(isSectionLayer(key)&&sectionTool?.find(key.slice(8)))items.push({id:key,kind:'section',title:sectionTool.titleOf(key.slice(8)),depth});
   }
   const selection=currentLayerSelection(),signature=JSON.stringify([items,selection]);
   if(!force && signature===layerSignature)return;
@@ -320,7 +351,7 @@ function arrangeSelection(action){
 
 function captureDocument() {
   syncObjectOrder();
-  return {objectOrder:[...objectOrder],arrows:arrowTool?.capture()??[],decisions:arrowTool?.captureDecisions()??[],arrowSelection:arrowTool?.selectedIds??[],texts:textTool?.capture()??[],textSelection:textTool?.selectedIds??[],models:entries.map(entry=>({...entry.model})),selection:[...selectedEntries].map(entry=>entry.model.id),sources:sources.map(source=>source.id)};
+  return {objectOrder:[...objectOrder],sections:sectionTool?.capture(),sectionSelection:sectionTool?.selectedIds??[],arrows:arrowTool?.capture()??[],decisions:arrowTool?.captureDecisions()??[],arrowSelection:arrowTool?.selectedIds??[],texts:textTool?.capture()??[],textSelection:textTool?.selectedIds??[],models:entries.map(entry=>({...entry.model})),selection:[...selectedEntries].map(entry=>entry.model.id),sources:sources.map(source=>source.id)};
 }
 function restoreDocument(snapshot) {
   const wanted = new Set(snapshot.models.map(model=>model.id));
@@ -337,7 +368,7 @@ function restoreDocument(snapshot) {
   entries.sort((a,b)=>(order.get(a.model.id)??Infinity)-(order.get(b.model.id)??Infinity));
   selectedEntries.clear();
   for(const entry of entries)if(snapshot.selection.includes(entry.model.id))selectedEntries.add(entry);
-  updateSelection();arrowTool?.restore(snapshot.arrows,snapshot.arrowSelection,snapshot.decisions);textTool?.restore(snapshot.texts??[],snapshot.textSelection);objectOrder=[...(snapshot.objectOrder??[])];syncObjectOrder();persist();
+  updateSelection();arrowTool?.restore(snapshot.arrows,snapshot.arrowSelection,snapshot.decisions);textTool?.restore(snapshot.texts??[],snapshot.textSelection);sectionTool?.restore(snapshot.sections,snapshot.sectionSelection);objectOrder=[...(snapshot.objectOrder??[])];syncObjectOrder();persist();
 }
 const history=createHistory(captureDocument,restoreDocument);
 function updateHistory() {
@@ -377,9 +408,24 @@ function beginRename(entry, title=entry.title) {
     syncTitle(entry);syncLayers(true);if(!cancelled)commitEdit(before);
   },{once:true});
 }
+// A section's layer name is its title: renaming one renames the other.
+function beginSectionRename(id,label){
+  if(label.isContentEditable)return;
+  stop();sectionTool.select([id]);const before=history.checkpoint();
+  label.contentEditable='plaintext-only';label.spellcheck=false;label.setAttribute('role','textbox');label.setAttribute('aria-label','Section title');label.focus();
+  getSelection()?.selectAllChildren(label);
+  let cancelled=false;
+  const onKey=event=>{if(event.key==='Enter'){event.preventDefault();label.blur();}if(event.key==='Escape'){event.preventDefault();event.stopPropagation();cancelled=true;label.blur();}};
+  label.addEventListener('keydown',onKey);
+  label.addEventListener('blur',()=>{
+    label.removeAttribute('contenteditable');label.removeAttribute('role');label.removeAttribute('aria-label');label.removeEventListener('keydown',onKey);
+    const changed=!cancelled&&sectionTool.rename(id,label.textContent);
+    label.textContent=sectionTool.titleOf(id)??label.textContent;syncLayers(true);schedule();if(changed)commitEdit(before);
+  },{once:true});
+}
 function layoutState() {
     syncObjectOrder();
-    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined, removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
+    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined, removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
 }
 function save() {
     if (discardSaves) return;
@@ -486,6 +532,7 @@ function render(now) {
   } else { smartHandles.update([],camera,null,{enabled:false}); markOffscreenSelection(null); }
   updateGap();
   renderContact();
+  sectionTool?.render();
   textTool?.render();
   arrowTool?.render();
   // After the arrow and text toolbars have their place, so the screen bars can stay clear of them.
@@ -513,7 +560,7 @@ function syncViewMenu(){
 function keepInspectorsInView(){
   const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--canvas-panel-inset'))||0;
   // Fixed bars: the layers, the bottom toolbars, and the arrow and text toolbars above them.
-  const panels=[$('#layers'),...document.querySelectorAll('nav'),...[$('#arrow-inspector'),$('#text-inspector')].filter(el=>!el.hidden)].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+  const panels=[$('#layers'),...document.querySelectorAll('nav'),...[$('#arrow-inspector'),$('#text-inspector'),$('#section-inspector')].filter(el=>!el.hidden)].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
   for(const bar of [$('#inspector'),$('#group-inspector')]){
     bar.style.translate='';
     if(bar.hidden)continue;
@@ -587,7 +634,7 @@ function syncGroupUi(){
 }
 function updateSelection(preserveArrows=false) {
   closeSelectMenus();
-  if(selectedEntries.size && !preserveArrows){arrowTool?.clearSelection();textTool?.clearSelection();}
+  if(selectedEntries.size && !preserveArrows){arrowTool?.clearSelection();textTool?.clearSelection();sectionTool?.clearSelection();}
   selected = selectedEntries.size === 1 ? [...selectedEntries][0] : null;
   for (const item of entries) {
     item.element.toggleAttribute('data-selected', selectedEntries.has(item));
@@ -606,7 +653,7 @@ function updateSelection(preserveArrows=false) {
   schedule();
 }
 function select(entry, toggle = false) {
-  if (!toggle) {selectedEntries.clear();arrowTool?.clearSelection();textTool?.clearSelection();}
+  if (!toggle) {selectedEntries.clear();arrowTool?.clearSelection();textTool?.clearSelection();sectionTool?.clearSelection();}
   if (entry) {
     if (toggle && selectedEntries.has(entry)) selectedEntries.delete(entry);
     else selectedEntries.add(entry);
@@ -627,7 +674,7 @@ function deleteSelection() {
   for (const entry of deletableEntries()) {
     selectedEntries.delete(entry);loader.dispose(entry);entry.element.remove();entries.splice(entries.indexOf(entry),1);
   }
-  arrowTool?.removeSelected();textTool?.removeSelected();updateSelection();commitEdit(before);
+  arrowTool?.removeSelected();textTool?.removeSelected();sectionTool?.removeSelected();updateSelection();commitEdit(before);
 }
 let presetGroup;
 for (const [id,preset] of Object.entries(presets)) {
@@ -702,7 +749,7 @@ function start(kind,event,entry=null) {
   if(event.target instanceof Element && !typingInText)viewport.focus({preventScroll:true});
   gesture = { duplicate:kind==='move' && event.altKey, kind, x:event.screenX,y:event.screenY, camera:{...camera}, entry, model:entry?{...entry.model}:null,
     models: [...selectedEntries].map(item=>({entry:item,model:{...item.model}})),texts:kind==='move'?(textTool?.selectedModels()??[]).map(model=>({model,x:model.x,y:model.y})):[],
-    clientX:event.clientX,clientY:event.clientY,initialArrows:event.shiftKey?(arrowTool?.selectedIds??[]):[],initialTexts:event.shiftKey?(textTool?.selectedIds??[]):[],initial: new Set(event.shiftKey ? selectedEntries : []),before:!['pan','marquee'].includes(kind)?history.checkpoint():null };
+    clientX:event.clientX,clientY:event.clientY,initialArrows:event.shiftKey?(arrowTool?.selectedIds??[]):[],initialTexts:event.shiftKey?(textTool?.selectedIds??[]):[],initialSections:event.shiftKey?(sectionTool?.selectedIds??[]):[],initial: new Set(event.shiftKey ? selectedEntries : []),before:!['pan','marquee'].includes(kind)?history.checkpoint():null };
   if(kind==='marquee') {
     if(!event.shiftKey)select(null);
     // A press starts a fresh gesture, not a replay of the last rectangle.
@@ -755,6 +802,7 @@ function applyMove(event) {
     }
     arrowTool?.selectRect(dragging?worldBox:null,g.initialArrows);
     textTool?.selectRect(dragging?worldBox:null,g.initialTexts);
+    sectionTool?.selectRect(dragging?worldBox:null,g.initialSections);
   } else if(g.kind==='reorder'){
     if(!g.moved && Math.hypot(dx,dy)<3)return;
     g.moved=true;
@@ -802,7 +850,7 @@ function applyMove(event) {
     for(const item of g.models){item.entry.model.x=item.model.x+x;item.entry.model.y=item.model.y+y;}
     for(const t of g.texts){t.model.x=t.x+x;t.model.y=t.y+y;}
     // Selected decisions and arrows go along; copies made with Option leave them where they are.
-    if(!g.duplicated){g.carried??={x:0,y:0};arrowTool?.carry(x-g.carried.x,y-g.carried.y);g.carried={x,y};}
+    if(!g.duplicated){g.carried??={x:0,y:0};arrowTool?.carry(x-g.carried.x,y-g.carried.y);sectionTool?.carry(x-g.carried.x,y-g.carried.y);g.carried={x,y};}
     const lines=g.axis?snap.guides.filter(line=>line.kind==='gap'?line.axis!==g.axis:line.axis===g.axis):snap.guides;
     if(g.axis){const horizontal=g.axis==='x';lines.push({axis:horizontal?'y':'x',value:original[horizontal?'y':'x']+original[horizontal?'height':'width']/2,from:Math.min(original[g.axis],original[g.axis]+(horizontal?x:y)),to:Math.max(original[g.axis]+original[horizontal?'width':'height'],original[g.axis]+(horizontal?x:y)+original[horizontal?'width':'height']),kind:'axis'});}
     drawGuides(lines);
@@ -852,6 +900,8 @@ function stop() {
     previous.models.forEach((item,index)=>Object.assign(item.entry.model,previous.plan?.[index]??item.model));
     updateSelection();
   }
+  // What was dragged now belongs to the section it was dropped in (or to none).
+  if(previous?.kind==='move' && previous.moved)sectionTool?.adopt([...previous.models.map(item=>`screen:${item.entry.model.id}`),...previous.texts.map(t=>`text:${t.model.id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)]);
   if(previous?.shiftToggle && !previous.moved)select(previous.shiftToggle,true);
   if(previous?.emptyClick && !previous.moved)select(null);
   if(previous?.before)commitEdit(previous.before);else if(previous)persist();
@@ -900,7 +950,7 @@ function nudgeSelection(event){
   const ox=clamp(dx*step,-mx,extent.width-Mx),oy=clamp(dy*step,-my,extent.height-My);
   if(!ox&&!oy)return;
   stop();nudgeBefore??=history.checkpoint();
-  models.forEach(m=>{m.x+=ox;m.y+=oy;});arrowTool?.carry(ox,oy);
+  models.forEach(m=>{m.x+=ox;m.y+=oy;});arrowTool?.carry(ox,oy);sectionTool?.carry(ox,oy);
   updateSelection(true);schedule();
 }
 function keyboard(event) {
@@ -919,7 +969,7 @@ function keyboard(event) {
   if(event.type==='keydown' && !typing && layerAction){event.preventDefault();moveLayers(layerAction);}
   if(event.type==='keydown' && !typing && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase()==='a'){
     event.preventDefault();stop();
-    entries.forEach(entry=>selectedEntries.add(entry));arrowTool?.selectAll();textTool?.selectRect(null,textTool.ids);updateSelection(true);
+    entries.forEach(entry=>selectedEntries.add(entry));arrowTool?.selectAll();textTool?.selectRect(null,textTool.ids);sectionTool?.selectAll();updateSelection(true);
     return;
   }
   const historyAction=historyShortcut(event);
@@ -927,7 +977,7 @@ function keyboard(event) {
   if (event.type === 'keydown' && (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'd' && !typing && (selectedEntries.size || textTool?.selectedIds.length)) {
     event.preventDefault(); if (!event.repeat) duplicateSelection();
   }
-  if (event.type==='keydown' && !typing && ['Backspace','Delete'].includes(event.key) && (selectedEntries.size || arrowTool?.selectedIds.length || textTool?.selectedIds.length)) {event.preventDefault();deleteSelection();}
+  if (event.type==='keydown' && !typing && ['Backspace','Delete'].includes(event.key) && (selectedEntries.size || arrowTool?.selectedIds.length || textTool?.selectedIds.length || sectionTool?.selectedIds.length)) {event.preventDefault();deleteSelection();}
   if(event.key==='Escape') cancelReorder();
 }
 window.addEventListener('keydown',keyboard);window.addEventListener('keyup',keyboard);window.addEventListener('blur',endNudge);
@@ -1176,7 +1226,7 @@ $('#redo').onclick=()=>runHistory('redo');
 // layouts.js owns the dialogs. Loading hands the chosen state to the same storage the
 // canvas starts from and reloads the page, so it comes up exactly as a saved canvas does.
 // Anything not saved first is replaced.
-function hasContent(){return entries.length>0||(textTool?.count()??0)>0||(arrowTool?.count()??0)>0;}
+function hasContent(){return entries.length>0||(textTool?.count()??0)>0||(arrowTool?.count()??0)>0||(sectionTool?.count()??0)>0;}
 function syncSaveButton(){const button=$('#save-layout'),off=!hasContent();if(button.disabled!==off)button.disabled=off;}
 const fitAfterLoadKey=`${key}:fit-after-load`;
 function applyLayout(state){
@@ -1310,8 +1360,18 @@ const preview=createFullscreen({
   onEnter(entry){cameraMotion=null;stop();clearContact();delete document.body.dataset.space;select(entry);if(!entry.iframe)mount(entry);entry.dialFloat?.setActive(true);schedule();},
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
-textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects()],drawGuides,carry:(dx,dy)=>arrowTool?.carry(dx,dy)});
-arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??1,objects:()=>[...entries.map(entry=>entry.model),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
+textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.capture().sections??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys)});
+arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??(sectionTool?.count()??0)+1,objects:()=>[...entries.map(entry=>entry.model),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
+sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sections,savedParents:saved.sectionParents,
+  keys:()=>[...entries.map(entry=>`screen:${entry.model.id}`),...textTool.ids.map(id=>`text:${id}`)],
+  targets:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,...t}))],
+  objectOf:key=>key.startsWith('text:')?textTool.model(key.slice(5)):entries.find(entry=>`screen:${entry.model.id}`===key)?.model,
+  gather:box=>arrowTool.gather(box),checkpoint:()=>history.checkpoint(),commit:commitEdit,schedule,stopCanvas:()=>{cameraMotion=null;stop();},
+  clearOthers:()=>{selectedEntries.clear();arrowTool?.clearSelection();textTool?.clearSelection();updateSelection(true);},
+  rank:key=>objectRanks.get(key)??1,drawGuides,setTool:value=>arrowTool.setTool(value),moveWithOthers:event=>start('move',event),
+  selectedKeys:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...textTool.selectedIds.map(id=>`text:${id}`)],
+  onChange:()=>{syncObjectOrder();syncLayers(true);}});
+syncObjectOrder();
 updateSelection();
 updateHistory();
 // Migrate any fractional geometry from older saved layouts on first load.

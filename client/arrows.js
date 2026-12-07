@@ -72,7 +72,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
   const decisionElements = new Map();
   const toolbar = document.querySelector('#arrow-inspector');
   const fields = { update() { for (const field of toolbar.querySelectorAll('.ui-select-field')) field.sync(); }, close: closeSelectMenus };
-  const cursorButton = document.querySelector('#tool-cursor'), arrowButton = document.querySelector('#tool-arrow'), textButton = document.querySelector('#tool-text');
+  const sectionButton = document.querySelector('#tool-section'), cursorButton = document.querySelector('#tool-cursor'), arrowButton = document.querySelector('#tool-arrow'), textButton = document.querySelector('#tool-text');
   const pointAt = event => ({ x: (event.clientX - camera.x) / camera.scale, y: (event.clientY - camera.y) / camera.scale });
   const screenPoint = point => ({ x: camera.x + point.x * camera.scale, y: camera.y + point.y * camera.scale });
   const selected = () => arrows.filter(a => chosen.has(a.id));
@@ -84,12 +84,12 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
   function setTool(value) {
     cancel();stopCanvas();fields.close();tool = value;
     document.body.dataset.canvasTool = tool;
-    cursorButton.setAttribute('aria-pressed', String(tool === 'cursor'));arrowButton.setAttribute('aria-pressed', String(tool === 'arrow'));textButton.setAttribute('aria-pressed', String(tool === 'text'));
-    if (tool === 'arrow' || tool === 'text') { clearScreens();chosen.clear(); }
+    cursorButton.setAttribute('aria-pressed', String(tool === 'cursor'));sectionButton.setAttribute('aria-pressed', String(tool === 'section'));arrowButton.setAttribute('aria-pressed', String(tool === 'arrow'));textButton.setAttribute('aria-pressed', String(tool === 'text'));
+    if (tool === 'arrow' || tool === 'text' || tool === 'section') { clearScreens();chosen.clear();chosenDecisions.clear(); }
     document.dispatchEvent(new CustomEvent('tio-canvas:tool', { detail: tool }));
     schedule();
   }
-  cursorButton.onclick = () => setTool('cursor');arrowButton.onclick = () => setTool('arrow');
+  cursorButton.onclick = () => setTool('cursor');sectionButton.onclick = () => setTool('section');arrowButton.onclick = () => setTool('arrow');
   // The Arrow tool draws one of two kinds, picked from the menu beside it: a straight
   // arrow (which can also bend into an arc) or an elbow arrow (level and upright segments).
   const kindButton = document.querySelector('#tool-arrow-kind'), kindMenu = document.querySelector('#arrow-kind-menu');
@@ -736,6 +736,23 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     follow,
     settle,
     carry,
+    // Decisions with their middle in a box, and arrows with both ends in it (free or held by
+    // something in it), as they are now; the function moves them by (dx, dy) from there.
+    gather(box) {
+      const inside = p => p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height, all = allObjects();
+      const ds = decisions.filter(inside).map(d => ({ d, x: d.x, y: d.y }));
+      const as = arrows.filter(a => { const g = arrowGeometry(a, all);return inside(g.start) && inside(g.end); }).map(a => structuredClone(a));
+      return (dx, dy) => {
+        for (const { d, x, y } of ds) { d.x = x + dx;d.y = y + dy;carried.add(d.id); }
+        for (const original of as) {
+          const target = arrows.find(a => a.id === original.id);if (!target) continue;
+          for (const name of ['start', 'end']) if (!original[name].binding) target[name] = { x: original[name].x + dx, y: original[name].y + dy };
+          if (original.route) target.route = moveRoute(original.route, dx, dy);
+          carried.add(original.id);
+        }
+        schedule();
+      };
+    },
     selectAll() { for (const a of arrows) chosen.add(a.id);for (const d of decisions) chosenDecisions.add(d.id);schedule(); },
     get selectedDecisionIds() { return [...chosenDecisions]; },
     restore(value, ids, savedDecisions) { rebase = true;following = null;carried.clear();cancel();arrows = readArrows(value);decisions = readDecisions(savedDecisions);chosen.clear();chosenDecisions.clear();for (const id of Array.isArray(ids) ? ids : [ids]) if (arrows.some(a => a.id === id)) chosen.add(id);schedule(); },

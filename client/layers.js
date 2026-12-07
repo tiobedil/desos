@@ -78,7 +78,8 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     grip.addEventListener('pointermove',move);
     grip.addEventListener('lostpointercapture',up,{once:true});
   });
-  // Items run bottom to top: { id, kind: 'screen' | 'text', title, preset, component }. A component frame has its own icon. A text layer is named by
+  // Items run bottom to top: { id, kind: 'screen' | 'text' | 'section', title, preset, component, depth }. `depth` is how
+  // many sections the item is inside; its row is indented by that much. A component frame has its own icon. A text layer is named by
   // its content and cannot be renamed; `selection` is a set of layer ids.
   function update(items,selection){
     count.textContent=String(items.length);root.toggleAttribute('data-empty',!items.length);
@@ -95,10 +96,11 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
           h('span',{class:'layer-label'}));
         row=h('li',{},button);rows.set(id,row);
       }
-      const button=row.firstElementChild,kind=itemKind==='text'?'text':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
+      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
+      button.style.setProperty('--layer-depth',String(item.depth??0));
       if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
       if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip='Drag to select, or drag the grip to reorder';
-      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':item.component?'Component':presets[preset]?.label??'Custom'}`);button.setAttribute('aria-pressed',String(selected.has(id)));
+      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':item.component?'Component':presets[preset]?.label??'Custom'}`);button.setAttribute('aria-pressed',String(selected.has(id)));
       const next=previous?previous.nextElementSibling:list.firstElementChild;
       if(next!==row)list.insertBefore(row,next);previous=row;
     }
@@ -110,13 +112,20 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   function clearDrop(){line.hidden=true;}
   function targetAt(y){
     const candidates=[...list.children].filter(row=>row!==line).map(row=>[row.firstElementChild.dataset.layerId,row]).filter(([id])=>!drag.ids.includes(id));
-    for(const [id,row] of candidates){const r=row.getBoundingClientRect();if(y<r.bottom)return{id,before:y<r.top+r.height/2};}
+    for(const [id,row] of candidates){
+      const r=row.getBoundingClientRect();if(y>=r.bottom)continue;
+      // The middle half of a section row drops into the section.
+      if(row.firstElementChild.dataset.kind==='section' && y>r.top+r.height/4 && y<r.bottom-r.height/4)return{id,into:true};
+      return{id,before:y<r.top+r.height/2};
+    }
     return candidates.length?{id:candidates.at(-1)[0],before:false}:null;
   }
   function preview(){
     if(!drag?.moved)return;
     drag.target=targetAt(drag.y);
-    if(drag.target){
+    for(const row of rows.values())row.firstElementChild.toggleAttribute('data-drop-into',drag.target?.into===true&&row===rows.get(drag.target.id));
+    if(drag.target?.into)clearDrop();
+    else if(drag.target){
       const row=rows.get(drag.target.id),half=parseFloat(getComputedStyle(root).getPropertyValue('--canvas-layer-gap'))/2;
       const y=(drag.target.before?row.offsetTop-half:row.offsetTop+row.offsetHeight+half)-line.offsetHeight/2;
       const show=line.hidden;
@@ -134,7 +143,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     scrollFrame=requestAnimationFrame(autoScroll);
   }
   function cancel(){
-    const old=drag;drag=null;cancelAnimationFrame(scrollFrame);clearDrop();ghost.hidden=true;delete document.body.dataset.layerDrag;
+    const old=drag;drag=null;cancelAnimationFrame(scrollFrame);clearDrop();for(const row of rows.values())row.firstElementChild.removeAttribute('data-drop-into');ghost.hidden=true;delete document.body.dataset.layerDrag;
     for(const row of rows.values())delete row.dataset.dragging;
     if(old && root.hasPointerCapture(old.pointer))root.releasePointerCapture(old.pointer);
   }
@@ -183,7 +192,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     if(old.moved){
       if(old.target){
         const tops=new Map([...rows].map(([id,row])=>[id,row.getBoundingClientRect().top]));
-        onDrop(old.ids,old.target.id,old.target.before);
+        onDrop(old.ids,old.target.id,old.target.before,old.target.into===true);
         if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const [id,row] of rows){
           const delta=tops.get(id)-row.getBoundingClientRect().top;
           if(delta)row.animate([{transform:`translateY(${delta}px)`},{transform:'none'}],{duration:180,easing:'cubic-bezier(0.23, 1, 0.32, 1)'});

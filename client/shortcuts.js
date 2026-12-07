@@ -34,6 +34,8 @@ const sections = [
     ['Arrow tool', [['A']]],
     ['Elbow arrow tool', [['E']]],
     ['Text tool', [['T']]],
+    ['Section tool', [['S']]],
+    ['Edit a section title or description', [[{ g: 'Double-click it' }]]],
     ['Edit selected text', [['Enter']]],
     ['Bold or italic: selected words, or the whole text', [['mod', 'B'], ['mod', 'I']]],
     ['Back to cursor tool and clear arrow selection', [['Esc']]],
