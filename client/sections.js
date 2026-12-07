@@ -434,6 +434,14 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       sections = readSections(value?.sections);parents = { ...(value?.parents ?? {}) };prune();
       chosen.clear();for (const id of ids) if (find(id)) chosen.add(id);schedule();
     },
+    // Deleting a section deletes what is in it: this chooses the sections inside the chosen ones
+    // and hands back the other layers inside them and the chosen sections' areas (for arrows).
+    chooseContents() {
+      const roots = selected().filter(s => !ancestors(keyOf(s), parents).some(id => chosen.has(id)));
+      const keys = roots.flatMap(s => descendants(s.id, parents));
+      for (const key of keys) if (key.startsWith('section:')) chosen.add(key.slice(8));
+      return { keys: keys.filter(key => !key.startsWith('section:')), boxes: roots.map(s => ({ x: s.x, y: s.y, width: s.width, height: s.height })) };
+    },
     // The chosen sections (outermost only) with their header strips, in world units.
     selectionBox() {
       const roots = moving(new Set(selectedKeys())).roots;

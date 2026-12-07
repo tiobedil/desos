@@ -136,8 +136,11 @@ inside it, header included (the header is a child of the section element, scaled
 screen size). Arrows are drawn over everything. Arrows and decisions are not
 members but move with a section when they lie inside it. Moving a section moves its
 members, nested sections, and those arrows and decisions; selected sections also go
-along with a drag or nudge of screens and texts. Deleting a section keeps its
-members, one level up. A section has a 32px header strip on its top edge (`.section-card`, scaled back
+along with a drag or nudge of screens and texts. Deleting a section deletes everything inside
+it: screens, texts, nested sections, and the arrows and decisions in its area. Option/Alt+H
+or V with a single screen, text or section selected centres it across the section holding
+it, or across the visible canvas when none does (`centerSingle`); a section takes what is
+inside it along. A section has a 32px header strip on its top edge (`.section-card`, scaled back
 so it keeps its size at any zoom), styled like a screen's header: the title
 (13px), the description under it in muted text (the strip grows to fit it; an empty
 description's prompt, shown while selected, sits beside the title so the height holds; a new section starts with its description hidden), and a ... button at its right end

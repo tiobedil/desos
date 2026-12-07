@@ -379,6 +379,22 @@ function arrangeSelection(action){
   updateSelection(true);commitEdit(before);
 }
 
+// Option/Alt+H or V with one layer selected: centre it across the section holding it, or across
+// the visible canvas when no section holds it. A section takes what is inside it along.
+function centerSingle(action){
+  const entry=[...selectedEntries][0],text=textTool?.selectedModels()[0],sectionId=sectionTool?.selectedIds[0];
+  const key=entry?`screen:${entry.model.id}`:text?`text:${text.id}`:`section:${sectionId}`;
+  const model=entry?.model??text??sectionTool.find(sectionId);if(!model)return;
+  const parent=sectionTool?.find(sectionTool.parentOf(key)??'');
+  const area=parent??{x:-camera.x/camera.scale,y:-camera.y/camera.scale,width:innerWidth/camera.scale,height:innerHeight/camera.scale};
+  const [axis,size]=action==='horizontal-center'?['x','width']:['y','height'];
+  const to=Math.round(Math.max(0,Math.min((extent[size]??Infinity)-model[size],area[axis]+(area[size]-model[size])/2))),delta=to-model[axis];
+  if(!delta)return;
+  stop();const before=history.checkpoint();
+  if(sectionId)sectionTool.carry(axis==='x'?delta:0,axis==='y'?delta:0);else model[axis]=to;
+  if(!parent)sectionTool?.adopt([key]);
+  syncObjectOrder();syncLayers(true);updateSelection(true);commitEdit(before);
+}
 function captureDocument() {
   syncObjectOrder();
   return {objectOrder:[...objectOrder],sections:sectionTool?.capture(),sectionSelection:sectionTool?.selectedIds??[],arrows:arrowTool?.capture()??[],decisions:arrowTool?.captureDecisions()??[],arrowSelection:arrowTool?.selectedIds??[],texts:textTool?.capture()??[],textSelection:textTool?.selectedIds??[],models:entries.map(entry=>({...entry.model})),selection:[...selectedEntries].map(entry=>entry.model.id),sources:sources.map(source=>source.id)};
@@ -706,6 +722,14 @@ function deletableEntries() {
 }
 function deleteSelection() {
   stop();const before=history.checkpoint();
+  // A section goes with everything inside it: screens, texts, sections, arrows and decisions.
+  if(sectionTool?.selectedIds.length){
+    const {keys,boxes}=sectionTool.chooseContents();
+    for(const entry of entries)if(keys.includes(`screen:${entry.model.id}`))selectedEntries.add(entry);
+    const texts=keys.filter(key=>key.startsWith('text:')).map(key=>key.slice(5));
+    if(texts.length)textTool.selectRect(null,[...textTool.selectedIds,...texts]);
+    arrowTool?.selectInside(boxes);
+  }
   for (const entry of deletableEntries()) {
     selectedEntries.delete(entry);loader.dispose(entry);entry.element.remove();entries.splice(entries.indexOf(entry),1);
   }
@@ -1011,6 +1035,7 @@ function keyboard(event) {
   if(event.type==='keydown' && !typing && (selectedEntries.size || textTool?.selectedIds.length) && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey && !event.target.closest?.('#layers,#screen-context,#layers-menu,dialog,select,.ui-dial-panel') && !gesture){event.preventDefault();nudgeSelection(event);return;}
   const arrangeAction=arrangeShortcut(event);
   if(event.type==='keydown' && !typing && arrangeAction && selectedEntries.size+(textTool?.selectedIds.length??0)>1){event.preventDefault();if(!event.repeat)arrangeSelection(arrangeAction);return;}
+  if(event.type==='keydown' && !typing && ['horizontal-center','vertical-center'].includes(arrangeAction) && selectedEntries.size+(textTool?.selectedIds.length??0)+(sectionTool?.selectedIds.length??0)===1){event.preventDefault();if(!event.repeat)centerSingle(arrangeAction);return;}
   const layerAction=layerShortcut(event);
   if(event.type==='keydown' && !typing && event.shiftKey && ['Digit1','Digit2'].includes(event.code) && !event.metaKey && !event.ctrlKey && !event.altKey){event.preventDefault();if(!event.repeat)(event.code==='Digit1'?fitEntries(fitAll()):fitEntries([...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model}))],{fullViewport:true}));}
   if(event.type==='keydown' && !typing && layerAction){event.preventDefault();moveLayers(layerAction);}

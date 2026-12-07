@@ -769,6 +769,14 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
       // The copies stay where they are: they do not follow the screens the drag moves.
       schedule();
     },
+    // Adds to the selection what gather() would move with these boxes.
+    selectInside(boxes) {
+      if (!boxes.length) return;
+      const all = allObjects(), inside = p => boxes.some(box => p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height);
+      for (const d of decisions) if (inside(d)) chosenDecisions.add(d.id);
+      for (const a of arrows) { const g = arrowGeometry(a, all);if (inside(g.start) && inside(g.end)) chosen.add(a.id); }
+      schedule();
+    },
     // Leaves out of the selection what gather() would move with these boxes.
     deselectInside(boxes) {
       if (!boxes.length || !chosen.size && !chosenDecisions.size) return;

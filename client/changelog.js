@@ -50,6 +50,8 @@ export const entries = [
       { type: 'fixed', text: 'With Option/Alt held, pointing at a floating toolbar measures to what is under it on the canvas.' },
       { type: 'new', text: 'Right-click a section for the same Duplicate and Delete menu as a screen.' },
       { type: 'new', text: 'Duplicate sections with Cmd+D, along with everything inside them.' },
+      { type: 'improved', text: 'Deleting a section now deletes everything inside it too.' },
+      { type: 'new', text: 'Option/Alt+H or V with one thing selected centres it in its section, or in view when it is not in one.' },
       { type: 'improved', text: 'A copied section and everything in it now sit right below the originals in Layers.' },
       { type: 'new', text: 'Drag layers to any nesting level: under the last layer of a section, move left to drop below the section or right to drop inside it, and the drop line shows which.' },
       { type: 'fixed', text: 'Nested sections show in the right order in Layers: a section only ever sits inside a larger one that covers it, and layouts with a mixed-up order are put right on load.' },
