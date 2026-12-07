@@ -7,7 +7,7 @@ const DIRECTIONS = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], 
 // Text objects live in the world like screens. The element is the text; the
 // selection frame and its handles are separate, in screen space, so a pull past
 // a limit can stretch the frame while the words stay exactly as they are.
-export function createTexts({ viewport, world, camera, extent, saved, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas, setTool, snapTargets, drawGuides, carry, companions, duplicateCompanions, discardCompanions }) {
+export function createTexts({ viewport, world, camera, edgePan, extent, saved, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas, setTool, snapTargets, drawGuides, carry, companions, duplicateCompanions, discardCompanions }) {
   let texts = readTexts(saved), tool = 'cursor', drag = null, editing = null, editBefore = null, settleTimer = 0, lastPress = null, selDrag = null;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div'); layer.id = 'text-layer'; world.append(layer);
@@ -266,7 +266,7 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
   }, true);
   function move(event) {
     if (!drag || event.pointerId !== drag.id) return;
-    drag.last = event;
+    drag.last = event;edgePan?.track(event, move);
     const { kind, text, origin, base } = drag, point = pointAt(event), dx = point.x - origin.x, dy = point.y - origin.y;
     if (!drag.moved && kind !== 'create' && Math.hypot(dx, dy) * camera.scale < 3) return;
     drag.moved = true;
@@ -316,7 +316,7 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
     schedule();
   }
   function release() {
-    const previous = drag; drag = null;
+    const previous = drag; drag = null;edgePan?.stop();
     if (viewport.hasPointerCapture?.(previous.id)) viewport.releasePointerCapture(previous.id);
     delete document.body.dataset.textDrag; drawGuides([]);
     return previous;

@@ -114,6 +114,13 @@ along each track (`dashPieces`), so overlapping dashed lines coincide; the full
 path then only carries the arrowheads. A label keeps its distance from the nearer
 end (`from`, `distance`), or its fraction when it sits within 10% of the middle.
 
+Edge panning (`client/edge-pan.js`): during any drag (screens, texts, arrows and
+their ends, bends, segments, labels, decisions, resize, reorder, marquee) a pointer
+within 72px of a window edge pans the canvas toward it, at up to 1600px per second
+growing with the square of how close it is, full speed past the edge. It starts only
+after the pointer has been clear of the edges during that drag. Each step replays
+the drag with the same pointer, so the held object stays under it.
+
 When screens move or change size (drag, nudge, resize, preset, gap fields,
 arrange, smart reorder), decisions, elbow bends and free arrow ends keep their
 place between them (`client/arrow-follow.js`). Each coordinate is pinned per axis

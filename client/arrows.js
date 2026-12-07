@@ -46,7 +46,7 @@ function decisionPath(width, height, boxed, pointed = new Set()) {
   const side = (name, points) => pointed.has(name) ? points : [];
   return roundedPath([[p, p], ...side('top', [[cx - b, p], [cx, 0], [cx + b, p]]), [r, p], ...side('right', [[r, cy - b], [width, cy], [r, cy + b]]), [r, d], ...side('bottom', [[cx + b, d], [cx, height], [cx - b, d]]), [p, d], ...side('left', [[p, cy + b], [0, cy], [p, cy - b]])].map(([x, y]) => ({ x, y })), DECISION_RADIUS);
 }
-export function createArrows({ viewport, world, camera, objects, screens, movingIds, drawGuides, moveWithScreens, saved, savedDecisions, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas }) {
+export function createArrows({ viewport, world, camera, edgePan, objects, screens, movingIds, drawGuides, moveWithScreens, saved, savedDecisions, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas }) {
   let arrows = readArrows(saved), tool = 'cursor', drag = null, hover = null, arrowKind = 'straight';
   const chosen = new Set(), chosenDecisions = new Set();
   let decisions = readDecisions(savedDecisions);
@@ -197,6 +197,7 @@ export function createArrows({ viewport, world, camera, objects, screens, moving
   function move(event) {
     if (!drag) { if (tool === 'arrow') { hover = pointAt(event);schedule(); }return; }
     if (event.pointerId !== drag.id) return;
+    edgePan?.track(event, move);
     if (drag.part === 'decision') {
       const point = pointAt(event), dx = point.x - drag.origin.x, dy = point.y - drag.origin.y;
       if (!drag.moved && Math.hypot(dx, dy) * camera.scale < 3) return;
@@ -258,7 +259,7 @@ export function createArrows({ viewport, world, camera, objects, screens, moving
   }
   function finish(event) {
     if (!drag || event.pointerId !== drag.id) return;
-    move(event);const previous = drag;drag = null;drawGuides([]);
+    move(event);edgePan?.stop();const previous = drag;drag = null;drawGuides([]);
     if (viewport.hasPointerCapture(previous.id)) viewport.releasePointerCapture(previous.id);
     delete document.body.dataset.arrowDrag;
     // Segments an edit squeezed to nothing go, so lining one up with its neighbours takes the bend away.
@@ -272,7 +273,7 @@ export function createArrows({ viewport, world, camera, objects, screens, moving
   }
   function cancel() {
     if (!drag) return false;
-    const previous = drag;drag = null;drawGuides([]);
+    edgePan?.stop();const previous = drag;drag = null;drawGuides([]);
     if (viewport.hasPointerCapture(previous.id)) viewport.releasePointerCapture(previous.id);
     if (previous.part === 'decision') for (const item of previous.group) Object.assign(item.decision, { x: item.x, y: item.y });
     if (previous.created) { arrows.splice(arrows.indexOf(previous.arrow), 1);chosen.clear(); }

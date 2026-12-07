@@ -32,6 +32,7 @@ import { h } from './ui/index.js';
 import { createArrows } from './arrows.js';
 import { createTexts } from './text.js';
 import { extent } from './extent.js';
+import { createEdgePan } from './edge-pan.js';
 
 const $ = selector => document.querySelector(selector);
 const viewport = $('#viewport'), world = $('#world'), selection = $('#selection');
@@ -426,17 +427,7 @@ function render(now) {
   // Keep the request marked as pending while flushing to avoid a second frame.
   flushMove();
   frameRequest = 0;
-  // The camera and frames share the same 0..extent workspace. Never pan
-  // beyond its edges; center only when an axis fits inside the viewport.
-  const panAxis = (position, viewportSize, size, inset=0) => {
-    const room = viewportSize - inset - size * camera.scale;
-    return room >= 0 ? inset+room / 2 : clamp(position, viewportSize-size*camera.scale, inset);
-  };
-  if(!preview.entry){
-    camera.scale = Math.max(camera.scale, minScale());
-    camera.x = panAxis(camera.x, innerWidth, extent.width, workArea().left);
-    camera.y = panAxis(camera.y, innerHeight, extent.height);
-  }
+  if(!preview.entry)limitCamera();
   let dotSpacing=24*camera.scale;while(dotSpacing<12)dotSpacing*=2;
   viewport.style.backgroundSize=`${dotSpacing}px ${dotSpacing}px`;
   viewport.style.backgroundPosition=`${camera.x}px ${camera.y}px`;
@@ -725,15 +716,33 @@ function move(event) {
   if(gesture.kind==='move' && event.altKey)gesture.duplicate=true;
   pendingMove={screenX:event.screenX,screenY:event.screenY,clientX:event.clientX,clientY:event.clientY,shiftKey:event.shiftKey,altKey:event.altKey,metaKey:event.metaKey,ctrlKey:event.ctrlKey};
   gesture.lastPointer=pendingMove;
+  if(gesture.kind!=='pan' && event.clientX!==undefined)edgePan.track(event,move);
   schedule();
 }
+// The camera and frames share the same 0..extent workspace. Never pan
+// beyond its edges; center only when an axis fits inside the viewport.
+function limitCamera(){
+  const panAxis = (position, viewportSize, size, inset=0) => {
+    const room = viewportSize - inset - size * camera.scale;
+    return room >= 0 ? inset+room / 2 : clamp(position, viewportSize-size*camera.scale, inset);
+  };
+  camera.scale = Math.max(camera.scale, minScale());
+  camera.x = panAxis(camera.x, innerWidth, extent.width, workArea().left);
+  camera.y = panAxis(camera.y, innerHeight, extent.height);
+}
+// Dragging near a window edge pans the canvas (see edge-pan.js); every drag shares it.
+const edgePan=createEdgePan({camera,limit:limitCamera,schedule:()=>schedule()});
 function applyMove(event) {
   if (!gesture) return;
-  const g=gesture, dx=event.screenX-g.x, dy=event.screenY-g.y;
+  const g=gesture;
+  // How far the canvas has panned under the drag (edge panning): the pointer moved that much
+  // less across the canvas than across the screen.
+  const px=g.kind==='pan'?0:camera.x-g.camera.x,py=g.kind==='pan'?0:camera.y-g.camera.y;
+  const dx=event.screenX-g.x-px, dy=event.screenY-g.y-py;
   if (g.kind==='pan') { camera.x=g.camera.x+dx; camera.y=g.camera.y+dy; }
   else if (g.kind==='marquee') {
-    const x=g.clientX+dx,y=g.clientY+dy;
-    const box={x:Math.min(g.clientX,x),y:Math.min(g.clientY,y),width:Math.abs(dx),height:Math.abs(dy)};
+    const sx=g.clientX+px,sy=g.clientY+py,x=sx+dx,y=sy+dy;
+    const box={x:Math.min(sx,x),y:Math.min(sy,y),width:Math.abs(dx),height:Math.abs(dy)};
     const dragging=(box.width>2 || box.height>2) && box.width>0 && box.height>0;
     marquee.hidden=!dragging;
     Object.assign(marquee.style,{left:`${box.x}px`,top:`${box.y}px`,width:`${box.width}px`,height:`${box.height}px`});
@@ -837,7 +846,7 @@ function startReorder(entry,event){
   document.body.dataset.gesture='reorder';schedule();
 }
 function stop() {
-  flushMove();const previous=gesture;gesture=null;
+  edgePan.stop();flushMove();const previous=gesture;gesture=null;
   if(previous?.kind==='reorder'){
     previous.entry.element.removeAttribute('data-reordering');
     previous.models.forEach((item,index)=>Object.assign(item.entry.model,previous.plan?.[index]??item.model));
@@ -850,7 +859,7 @@ function stop() {
 }
 function cancelReorder(){
   if(gesture?.kind!=='reorder')return false;
-  pendingMove=null;const previous=gesture;gesture=null;
+  edgePan.stop();pendingMove=null;const previous=gesture;gesture=null;
   previous.entry.element.removeAttribute('data-reordering');
   previous.models.forEach(item=>Object.assign(item.entry.model,item.model));
   delete document.body.dataset.gesture;updateSelection();return true;
@@ -1301,8 +1310,8 @@ const preview=createFullscreen({
   onEnter(entry){cameraMotion=null;stop();clearContact();delete document.body.dataset.space;select(entry);if(!entry.iframe)mount(entry);entry.dialFloat?.setActive(true);schedule();},
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
-textTool=createTexts({viewport,world,camera,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects()],drawGuides,carry:(dx,dy)=>arrowTool?.carry(dx,dy)});
-arrowTool=createArrows({viewport,world,camera,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??1,objects:()=>[...entries.map(entry=>entry.model),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
+textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects()],drawGuides,carry:(dx,dy)=>arrowTool?.carry(dx,dy)});
+arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??1,objects:()=>[...entries.map(entry=>entry.model),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
 updateSelection();
 updateHistory();
 // Migrate any fractional geometry from older saved layouts on first load.
