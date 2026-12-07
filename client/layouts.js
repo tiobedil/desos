@@ -172,8 +172,8 @@ export function createLayouts({ getState, hasContent, apply, status }) {
   const menu = $('#layout-menu'), sure = $('#layout-confirm'), deleteItem = $('#layout-delete');
   let target = null;
   const isShown = element => element.matches(':popover-open');
-  function place(element, anchor, align) {
-    const box = anchor.getBoundingClientRect(), width = element.offsetWidth, height = element.offsetHeight, gap = 4, inset = 8;
+  function place(element, anchor, align, gap = 4) {
+    const box = anchor.getBoundingClientRect(), width = element.offsetWidth, height = element.offsetHeight, inset = 8;
     const left = align === 'end' ? box.right - width : box.left;
     element.style.left = `${Math.max(inset, Math.min(left, innerWidth - width - inset))}px`;
     element.style.top = `${box.bottom + gap + height > innerHeight - inset ? Math.max(inset, box.top - gap - height) : box.bottom + gap}px`;
@@ -190,7 +190,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
   function openSure() {
     $('#layout-confirm-text').textContent = 'Delete this layout?';
     sure.showPopover();
-    place(sure, menu, 'end');
+    place(sure, menu, 'end', 8);
     deleteItem.setAttribute('aria-expanded', 'true');
     $('#layout-confirm-keep').focus({ preventScroll: true });
   }

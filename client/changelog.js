@@ -20,7 +20,7 @@ export const entries = [
       { type: 'new', text: 'A page that was removed from the project stays on the canvas as a faded frame that says so, and it comes back to life if the page returns.' },
       { type: 'improved', text: 'When the Load drawer has no layouts to list, its message sits in the middle, centred, in a narrow column.' },
       { type: 'improved', text: 'The short messages above the bottom toolbar now have a close button and go away by themselves after 5 seconds. Pointing at one keeps it open.' },
-      { type: 'improved', text: 'Deleting a layout asks in a small box under its three-dots menu, with a red Delete button. Clicking outside or pressing Escape closes the box first, then the menu, and never the drawer.' },
+      { type: 'improved', text: 'Deleting a layout asks in a small box under its three-dots menu, with a red Delete button. Clicking outside or pressing Escape closes the box first, then the menu, and never the drawer. The Delete item stays highlighted while the box is open.' },
       { type: 'new', text: 'Deleting a layout shows its message inside the Load drawer, with an Undo button that puts the layout back.' },
       { type: 'fixed', text: 'The list in a select menu no longer has less room at the bottom than at the top and sides when it has only a few options.' },
       { type: 'improved', text: 'The Save dialog gives the grey note more room under the name field.' },

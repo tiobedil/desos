@@ -137,6 +137,7 @@ button, select, input { font: inherit; color: inherit; }
 /* Text that would spill out of its control ends in an ellipsis; the tooltip shows it in full (tooltip.js). */
 .ui-truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-menu-item { justify-content: flex-start; gap: var(--canvas-padding); width: 100%; text-align: left; }
+.ui-menu-item[aria-expanded="true"]:not(:disabled) { background: var(--canvas-button-hover); }
 .ui-menu-item[data-icon-only] { width: var(--canvas-control); justify-content: center; }
 .ui-menu-item:active:not(:disabled):not([data-icon-only]) { transform: none; }
 .ui-menu-label { display: flex; align-items: center; gap: var(--canvas-chevron-gap); padding: var(--canvas-menu-gap) var(--canvas-padding); color: var(--canvas-muted); font-size: var(--canvas-guide-label); font-weight: 400; }
