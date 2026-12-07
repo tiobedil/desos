@@ -282,6 +282,7 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
 /* Callout({ children }): a sentence worth noticing. */
 .ui-callout { margin: 0 calc(-1 * var(--canvas-gap)) var(--canvas-layers-heading-inset); padding: var(--canvas-padding) var(--canvas-gap); border-radius: var(--canvas-radius); background: color-mix(in oklch, var(--canvas-accent) 14%, transparent); color: light-dark(oklch(0.42 0.2 330), oklch(0.82 0.12 330)); }
 .ui-callout strong { font-weight: 600; }
+.ui-callout[data-variant="neutral"] { margin: 0; background: var(--canvas-well); color: var(--canvas-muted); }
 
 /* ---- Tooltip -----------------------------------------------------------------
    One for the whole canvas, driven by attributes (see tooltip.js): data-tooltip,

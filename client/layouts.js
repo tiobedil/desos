@@ -1,7 +1,7 @@
 // Saving a layout and loading one back: the Save dialog, the Load drawer, and the
 // request that replaces the canvas. Layouts are kept in the project (the dev server
 // writes them, see src/layouts.js) or travel as a downloaded file.
-import { h, Button, openDialog } from './ui/index.js';
+import { h, Button, openDialog, menuKeys } from './ui/index.js';
 import { layoutFile, layoutFileName, parseLayoutFile, cleanName, defaultLayoutName } from './layout-file.js';
 
 const BASE = '/canvas/api/layouts';
@@ -142,11 +142,11 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     setNote(parts.join(' '));
   }
   function render() {
+    closeMenu();
     const query = search.value.trim().toLowerCase();
     const shown = items.filter(item => !query || `${item.name} ${item.createdBy}`.toLowerCase().includes(query));
     list.replaceChildren(...shown.map(row));
     noteFor(shown);
-    $('#layouts-folder').textContent = available === false ? '' : `Layouts live in ${folder}. Commit them to share with your team.`;
   }
   // A row is the layout's name and details as one button, then Rename and Delete.
   function row(item) {
@@ -154,11 +154,32 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     const open = h('button', { type: 'button', class: 'layout-open', 'aria-label': `Load ${item.name}` },
       h('span', { class: 'layout-name' }, item.name), h('span', { class: 'layout-meta' }, metaOf(item)));
     open.onclick = () => loadFromProject(item);
-    const rename = Button({ variant: 'ghost', icon: 'edit', label: `Rename ${item.name}`, tooltip: 'Rename', onClick: () => beginRename(li, item) });
-    const remove = Button({ variant: 'ghost', tone: 'danger', icon: 'trash', label: `Delete ${item.name}`, tooltip: 'Delete', onClick: () => askDelete(li, item) });
-    li.append(open, h('div', { class: 'layout-actions' }, rename, remove));
+    const more = Button({ variant: 'ghost', icon: 'dots-row', label: `More actions for ${item.name}`, tooltip: 'More', 'aria-haspopup': 'menu', onClick: () => openMenu(more, li, item) });
+    li.append(open, h('div', { class: 'layout-actions' }, more));
     return li;
   }
+  // One menu serves every row: Rename and Delete for the row it was opened from.
+  const menu = $('#layout-menu');
+  let target = null, chose = false;
+  function openMenu(button, li, item) {
+    target = { button, li, item }; chose = false;
+    menu.showPopover();
+    const box = button.getBoundingClientRect(), width = menu.offsetWidth, height = menu.offsetHeight, gap = 4, inset = 8;
+    menu.style.left = `${Math.max(inset, Math.min(box.right - width, innerWidth - width - inset))}px`;
+    menu.style.top = `${box.bottom + gap + height > innerHeight - inset ? Math.max(inset, box.top - gap - height) : box.bottom + gap}px`;
+    menu.focus({ preventScroll: true });
+  }
+  function closeMenu() { if (menu.matches(':popover-open')) menu.hidePopover(); }
+  menu.addEventListener('toggle', event => {
+    if (event.newState === 'closed' && !chose && target?.button.isConnected) target.button.focus({ preventScroll: true });
+  });
+  menuKeys(menu);
+  menu.addEventListener('click', event => {
+    const choice = event.target.closest('#layout-rename,#layout-delete');
+    if (!choice || !target) return;
+    const { li, item } = target; chose = true; menu.hidePopover();
+    if (choice.id === 'layout-rename') beginRename(li, item); else askDelete(li, item);
+  });
   const failed = error => { if (!(error instanceof ApiError)) throw error; if (error.unavailable) available = false; lastFailure = error.message; };
   async function refresh() { loading = !items.length; render(); await fetchList(); loading = false; render(); }
   async function loadFromProject(item) {

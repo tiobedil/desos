@@ -1,7 +1,7 @@
 // The canvas's own interface, assembled from the component library. Nothing here
 // styles anything: it names parts and puts them in order. Ids are the hooks the
 // rest of the canvas finds them by.
-import { h, Button, Toolbar, Divider, Field, Input, Panel, Header, Badge, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
+import { h, Button, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
   Dialog, Drawer, DialogBody, DialogFooter, SegmentedControl } from './ui/index.js';
 import { ChangelogFooter } from './changelog.js';
 
@@ -95,20 +95,24 @@ function dialogs() {
         h('form', { id: 'save-layout-form', novalidate: true },
           Field({ label: 'Name', className: 'layout-name-field' }, Input({ id: 'save-layout-name', maxlength: 100, autocomplete: 'off', spellcheck: false })),
           h('p', { id: 'save-layout-error', class: 'layouts-error', role: 'alert', hidden: true }),
-          h('p', { id: 'save-layout-hint' }))),
+          Callout({ id: 'save-layout-hint', variant: 'neutral' }))),
       DialogFooter({},
         Button({ id: 'save-layout-cancel' }, 'Cancel'),
-        Button({ id: 'save-layout-download', dataset: { align: 'end' } }, 'Download file'),
+        Button({ id: 'save-layout-download', icon: 'download', dataset: { align: 'end' } }, 'Download file'),
         Button({ id: 'save-layout-project', variant: 'primary', type: 'submit', form: 'save-layout-form' }, 'Save to project'))),
-    Drawer({ id: 'layouts-drawer', title: 'Load layout', returnFocus: () => document.getElementById('layers-more') },
-      h('div', { class: 'layouts-bar' },
-        Input({ id: 'layouts-search', type: 'search', placeholder: 'Search layouts', 'aria-label': 'Search layouts', autocomplete: 'off', spellcheck: false }),
+    Drawer({ id: 'layouts-drawer', title: 'Load layout', returnFocus: () => document.getElementById('layers-more'),
+      headerEnd: [
         Button({ id: 'layouts-upload', icon: 'upload' }, 'Upload file'),
-        h('input', { id: 'load-layout-file', type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' })),
+        h('input', { id: 'load-layout-file', type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' })] },
+      h('div', { class: 'layouts-bar' },
+        Input({ id: 'layouts-search', type: 'search', placeholder: 'Search layouts', 'aria-label': 'Search layouts', autocomplete: 'off', spellcheck: false })),
       DialogBody({ className: 'layouts-body' },
         h('p', { id: 'layouts-note', class: 'layouts-note', role: 'status' }),
         h('ul', { id: 'layouts-list', class: 'layouts-list', 'aria-label': 'Saved layouts' })),
-      DialogFooter({}, h('p', { id: 'layouts-folder' }))),
+      // Inside the drawer, so it can be used while the drawer is modal.
+      Menu({ id: 'layout-menu', label: 'Layout actions' },
+        MenuItem({ id: 'layout-rename', icon: 'edit' }, 'Rename'),
+        MenuItem({ id: 'layout-delete', icon: 'trash', danger: true }, 'Delete'))),
     Dialog({ id: 'load-layout-dialog', title: 'Load layout', size: 'fit', returnFocus: () => document.getElementById('layouts-drawer').open ? document.getElementById('layouts-search') : document.getElementById('layers-more') },
       DialogBody({ padded: true, className: 'load-body', 'aria-live': 'polite' }, h('p', { id: 'load-layout-text' })),
       DialogFooter({},
