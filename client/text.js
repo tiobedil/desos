@@ -441,6 +441,7 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
   return {
     render, cancel, removeSelected,
     capture: () => structuredClone(texts),
+    count: () => texts.length,
     restore(value, ids) {
       drag && release(); if (editing) { elementOf(editing)?.removeAttribute('contenteditable'); editing = null; editBefore = null; }
       texts = readTexts(value); chosen.clear();

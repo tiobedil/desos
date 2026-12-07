@@ -218,6 +218,7 @@ export function createArrows({ viewport, world, camera, objects, saved, checkpoi
   return {
     render,
     capture: () => structuredClone(arrows),
+    count: () => arrows.length,
     restore(value, ids) { cancel();arrows = readArrows(value);chosen.clear();for (const id of Array.isArray(ids) ? ids : [ids]) if (arrows.some(a => a.id === id)) chosen.add(id);schedule(); },
     get ids() { return arrows.map(a => a.id); },
     get selectedIds() { return [...chosen]; },

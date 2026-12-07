@@ -15,6 +15,7 @@ export const entries = [
     unreleased: true,
     summary: 'The icons above each screen now keep pace with the zoom, and an empty text box survives being resized.',
     items: [
+      { type: 'new', text: 'Save your layout as a JSON file and load it back later, from two new buttons beside Undo and Redo. Loading over a canvas that has content asks first, and lets you save it before it is replaced.' },
       { type: 'improved', text: 'Zoom to 100%, Fit all and Fit to screen now sit in a three-dots menu on the zoom bar. All three are always listed, and a greyed-out one tells you what to do to use it.' },
       { type: 'improved', text: 'The menu button at the top left is now a hamburger icon.' },
       { type: 'fixed', text: 'The icons above a screen now resize right away when you zoom, with no lag.' },

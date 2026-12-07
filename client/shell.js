@@ -2,7 +2,7 @@
 // styles anything: it names parts and puts them in order. Ids are the hooks the
 // rest of the canvas finds them by.
 import { h, Button, Toolbar, Divider, Field, Input, Panel, Header, Badge, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
-  Dialog, DialogBody, SegmentedControl } from './ui/index.js';
+  Dialog, DialogBody, DialogFooter, SegmentedControl } from './ui/index.js';
 import { ChangelogFooter } from './changelog.js';
 
 const moreButton = () => document.querySelector('#layers-more');
@@ -55,6 +55,10 @@ function tools() {
       Divider(),
       Button({ id: 'add', variant: 'primary', icon: 'plus', label: 'Add pages and components', tooltip: true, shortcut: 'mod+k', iconOnly: true }, Badge({ hidden: true }))),
     Toolbar({ as: 'nav', id: 'history-tools', label: 'History controls' },
+      Button({ id: 'save-layout', icon: 'download', label: 'Save layout', tooltip: 'Download this layout as a JSON file', hidden: true }),
+      Button({ id: 'load-layout', icon: 'upload', label: 'Load layout', tooltip: 'Open a layout from a JSON file' }),
+      h('input', { id: 'load-layout-file', type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' }),
+      Divider(),
       Button({ id: 'undo', icon: 'undo', label: 'Undo', tooltip: true, shortcut: 'mod+z', disabled: true }),
       Button({ id: 'redo', icon: 'redo', label: 'Redo', tooltip: true, shortcut: 'shift+mod+z', disabled: true })),
     Toolbar({ as: 'nav', id: 'zoom-tools', label: 'Canvas zoom controls' },
@@ -90,6 +94,12 @@ function dialogs() {
     Dialog({ id: 'changelog', title: 'Change log', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'changelog-body' }), ChangelogFooter()),
     Dialog({ id: 'install', title: 'Install in a project', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'install-body' })),
     Dialog({ id: 'component-issues', title: 'Fix your components', size: 'fit', returnFocus: () => document.getElementById('add') }, DialogBody({ padded: true, className: 'issues-body' })),
+    Dialog({ id: 'load-layout-dialog', title: 'Load layout', size: 'fit', returnFocus: () => document.getElementById('load-layout') },
+      DialogBody({ padded: true, className: 'load-body', 'aria-live': 'polite' }, h('p', { id: 'load-layout-text' })),
+      DialogFooter({},
+        Button({ id: 'load-layout-cancel' }, 'Cancel'),
+        Button({ id: 'load-layout-save', dataset: { align: 'end' } }, 'Save current layout first'),
+        Button({ id: 'load-layout-replace', variant: 'primary' }, 'Replace canvas'))),
     Dialog({ id: 'update', title: 'Update', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'update-body', 'aria-live': 'polite' })),
   ];
 }

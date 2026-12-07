@@ -6,6 +6,7 @@ import {renderInstallGuide} from './install-guide.js';
 import {version} from './version.js';
 import {compareVersions,fetchLatestVersion,isLocalHost} from './update-check.js';
 import {renderUpdate,renderUpdateMessage} from './update-guide.js';
+import {layoutFile,layoutFileName,parseLayoutFile} from './layout-file.js';
 import './device-gate.js';
 import './onboarding.js';
 import { Button, DialPanel, menuKeys, openDialog, closeSelectMenus, positionSelectMenus } from './ui/index.js';
@@ -51,7 +52,7 @@ const initialInset=parseFloat(getComputedStyle(document.documentElement).getProp
 const initialX=$('#layers').getBoundingClientRect().right+initialInset-(screens[0]?.x??0)*.8;
 const camera = { x: finite(saved.camera?.x, initialX, -extent.width * 2, extent.width), y: finite(saved.camera?.y, 60, -extent.height * 2, extent.height), scale: finite(saved.camera?.scale, .8, MIN_ZOOM_FLOOR, 2) };
 let objectOrder=Array.isArray(saved.objectOrder)?saved.objectOrder.filter(id=>typeof id==='string'):[],objectRanks=new Map();
-let selected = null, gesture = null, frameRequest = 0, saveTimer, pendingMove = null;
+let selected = null, gesture = null, frameRequest = 0, saveTimer, pendingMove = null, discardSaves = false;
 let cachedWorkArea = null, cameraMotion = null, arrowTool, textTool;
 const selectedEntries = new Set();
 const groupGrab = document.createElement('div');groupGrab.id='group-grab';groupGrab.hidden=true;selection.prepend(groupGrab);
@@ -354,11 +355,16 @@ function beginRename(entry, title=entry.title) {
     syncTitle(entry);syncLayers(true);if(!cancelled)commitEdit(before);
   },{once:true});
 }
-function save() {
+function layoutState() {
     syncObjectOrder();
-    try { localStorage.setItem(key, JSON.stringify({ version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], texts:textTool?.capture()??[], order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined, removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:undefined})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) })); } catch {}
+    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], texts:textTool?.capture()??[], order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined, removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:undefined})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
+}
+function save() {
+    if (discardSaves) return;
+    try { localStorage.setItem(key, JSON.stringify(layoutState())); } catch {}
 }
 function persist() {
+  syncSaveButton();
   clearTimeout(saveTimer); saveTimer = setTimeout(save, 150);
 }
 // A change made in the last 150ms would be lost if the tab closed now.
@@ -1130,6 +1136,48 @@ $('#changelog-open').onclick=()=>openGuide($('#changelog'),()=>renderChangelog($
 $('#install-open').onclick=()=>openGuide($('#install'),()=>renderInstallGuide($('#install .install-body')));
 $('#undo').onclick=()=>runHistory('undo');
 $('#redo').onclick=()=>runHistory('redo');
+// ---- Save and load a layout ------------------------------------------------
+// Save downloads the canvas state as a JSON file; Load reads one back. Loading hands the
+// file's state to the same storage the canvas starts from and reloads the page, so it
+// comes up exactly as a saved canvas does. Anything not saved first is replaced.
+function hasContent(){return entries.length>0||(textTool?.count()??0)>0||(arrowTool?.count()??0)>0;}
+function syncSaveButton(){const button=$('#save-layout');if(button.hidden===hasContent())button.hidden=!button.hidden;}
+function downloadLayout(){
+  const url=URL.createObjectURL(new Blob([layoutFile(layoutState())],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download=layoutFileName();
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const loadDialog=$('#load-layout-dialog'),loadFile=$('#load-layout-file');
+let pendingLayout=null;
+function showLoadDialog({text,error=false}){
+  $('#load-layout-text').textContent=text;
+  const cancel=$('#load-layout-cancel');cancel.textContent=error?'Close':'Cancel';
+  if(error)cancel.dataset.align='end';else delete cancel.dataset.align;
+  for(const id of ['#load-layout-save','#load-layout-replace'])$(id).hidden=error;
+  const saveFirst=$('#load-layout-save');saveFirst.disabled=false;saveFirst.textContent='Save current layout first';
+  if(!loadDialog.open)openDialog(loadDialog);
+}
+function applyLayout(state){
+  discardSaves=true;clearTimeout(saveTimer);saveTimer=0;
+  try{localStorage.setItem(key,JSON.stringify(state));}
+  catch{discardSaves=false;showLoadDialog({text:'This browser has no room to keep the layout, so it was not loaded.',error:true});return;}
+  location.reload();
+}
+$('#save-layout').onclick=downloadLayout;
+$('#load-layout').onclick=()=>loadFile.click();
+loadFile.onchange=async()=>{
+  const file=loadFile.files[0];loadFile.value='';
+  if(!file)return;
+  const result=file.size>5e6?{error:'This file is too large to be a saved layout.'}:parseLayoutFile(await file.text());
+  if(result.error){pendingLayout=null;showLoadDialog({text:result.error,error:true});return;}
+  if(!hasContent()){applyLayout(result.state);return;}
+  pendingLayout=result.state;
+  showLoadDialog({text:`Loading "${file.name}" replaces everything on this canvas. Anything you have not saved is lost.`});
+};
+$('#load-layout-cancel').onclick=()=>{pendingLayout=null;loadDialog.close();};
+loadDialog.addEventListener('close',()=>{pendingLayout=null;});
+$('#load-layout-save').onclick=event=>{downloadLayout();event.currentTarget.disabled=true;event.currentTarget.textContent='Saved';};
+$('#load-layout-replace').onclick=()=>{if(pendingLayout)applyLayout(pendingLayout);};
 $('#fit').onclick=()=>fitEntries(fitAll());
 $('#fit-screen').onclick=()=>fitEntries([...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model}))],{fullViewport:true});
 $('#zoom-reset').onclick=()=>zoomAt(1,innerWidth/2,innerHeight/2,true);
