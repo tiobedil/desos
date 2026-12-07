@@ -753,6 +753,30 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
         schedule();
       };
     },
+    // Copies, in place, the decisions in these boxes and the arrows with both ends in them.
+    // A copied arrow's ends hold on to the copies of what the originals held (`ids`: old → new).
+    copyInside(boxes, ids) {
+      const all = allObjects(), inside = p => boxes.some(box => p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height);
+      const ds = decisions.filter(inside), as = arrows.filter(a => { const g = arrowGeometry(a, all);return inside(g.start) && inside(g.end); });
+      if (decisions.length + ds.length > 500 || arrows.length + as.length > 1000) return;
+      const map = new Map(ids);
+      for (const d of ds) { const copy = { ...structuredClone(d), id: crypto.randomUUID() };decisions.push(copy);map.set(d.id, copy.id);carried.add(copy.id); }
+      for (const a of as) {
+        const copy = { ...structuredClone(a), id: crypto.randomUUID() };
+        for (const name of ['start', 'end']) if (copy[name].binding) copy[name].binding.objectId = map.get(copy[name].binding.objectId) ?? copy[name].binding.objectId;
+        arrows.push(copy);carried.add(copy.id);
+      }
+      // The copies stay where they are: they do not follow the screens the drag moves.
+      schedule();
+    },
+    // Leaves out of the selection what gather() would move with these boxes.
+    deselectInside(boxes) {
+      if (!boxes.length || !chosen.size && !chosenDecisions.size) return;
+      const all = allObjects(), inside = p => boxes.some(box => p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height);
+      for (const d of decisions) if (chosenDecisions.has(d.id) && inside(d)) chosenDecisions.delete(d.id);
+      for (const a of arrows) if (chosen.has(a.id)) { const g = arrowGeometry(a, all);if (inside(g.start) && inside(g.end)) chosen.delete(a.id); }
+      schedule();
+    },
     selectAll() { for (const a of arrows) chosen.add(a.id);for (const d of decisions) chosenDecisions.add(d.id);schedule(); },
     get selectedDecisionIds() { return [...chosenDecisions]; },
     restore(value, ids, savedDecisions) { rebase = true;following = null;carried.clear();cancel();arrows = readArrows(value);decisions = readDecisions(savedDecisions);chosen.clear();chosenDecisions.clear();for (const id of Array.isArray(ids) ? ids : [ids]) if (arrows.some(a => a.id === id)) chosen.add(id);schedule(); },

@@ -126,10 +126,17 @@ everything else, inner sections above outer ones; arrows and decisions are not
 members but move with a section when they lie inside it. Moving a section moves its
 members, nested sections, and those arrows and decisions; selected sections also go
 along with a drag or nudge of screens and texts. Deleting a section keeps its
-members, one level up. The title (16px) and description sit in a card 8px above the
-section's top left corner, and a ... button above its top right corner opens
-`#section-menu` to show or hide either; both are in screen space (constant size) and
-left out when the section is narrower than 80px on screen. The
+members, one level up. A section has a 32px header strip on its top edge (`.section-card`, in screen
+space so it keeps its size at any zoom), styled like a screen's header: the title
+(13px), the description after it in muted text, and a ... button at its right end
+that opens `#section-menu` to show or hide either (left out below 80px on screen).
+The header is the only place that grabs a section: pressing its body starts a
+marquee, as on the empty canvas, so what is inside can be box-selected at any zoom.
+Option/Alt-dragging the header leaves a copy of the section in place with everything
+inside it (screens keep their names; texts, nested sections, and the arrows and
+decisions in its area are copied and wired to the copies); Escape during the drag
+takes the copy back. A marquee or Select all that takes a section drops what lies in
+it from the selection (`absorbIntoSections`), so each thing moves once. The
 section's layer name is its title (`Section` when empty).
 
 Resizing a screen or a section (`resizeBox` in `client/geometry.js`): Shift keeps the
@@ -137,8 +144,10 @@ aspect ratio (a side handle grows the other side around its middle), Option/Alt 
 the middle still so opposite sides mirror, and both combine. Edge snapping is off
 while either is held. Each screen has a 32px header strip (`.screen-header`, a shade
 darker than a section) behind its title and icons; pressing it selects and moves the
-screen, double-clicking renames it. When the icons open out wider than the
-screen, the header grows right (`--header-extra`). A selected screen's outline takes in
+screen, double-clicking renames it. When not every icon fits the header, all of
+them give way to one ... button that opens `#screen-actions-menu` (Dark mode, Refresh,
+Open fullscreen, and Switch orientation for phones and tablets). Arrows treat the
+header as part of the screen, so an arrow to its top side meets the header's top. A selected screen's outline takes in
 the header, which turns a faded accent with accent icons. Anything dragged inside a
 section snaps its middle to the section's middle on either axis first
 (`centerSnap` in `client/sections.js`).

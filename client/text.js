@@ -461,6 +461,13 @@ export function createTexts({ viewport, world, camera, edgePan, extent, saved, c
     selectedModels: () => selected(),
     model: id => find(id),
     selectOnly(id) { const text = find(id); if (text && !chosen.has(id)) choose(text); },
+    // Copies of these texts in the same place, unselected; returns old id → new id.
+    copyInPlace(ids) {
+      const map = new Map(), sources = ids.map(find).filter(Boolean);
+      if (texts.length + sources.length > 500) return map;
+      for (const t of sources) { const copy = { ...structuredClone(t), id: crypto.randomUUID() };texts.push(copy);map.set(t.id, copy.id); }
+      schedule();return map;
+    },
     duplicateSelected(dx = 24, dy = dx) {
       const sources = selected();
       if (!sources.length || texts.length + sources.length > 500) return null;

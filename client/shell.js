@@ -156,6 +156,12 @@ function menus() {
       ...[['section-show-title', 'showTitle', 'Show title'], ['section-show-description', 'showDescription', 'Show description']].map(([id, name, text]) =>
         MenuItem({ id, role: 'menuitemcheckbox', checked: true, className: 'section-menu-row', dataset: { sectionToggle: name } }, h('span', {}, text),
           h('span', { class: 'ui-switch', 'aria-hidden': 'true', 'aria-checked': 'true' }, h('span', { class: 'ui-switch-thumb' }))))),
+    // A screen's ... button, when its icons do not fit: the same actions, by name.
+    Menu({ id: 'screen-actions-menu', label: 'Screen actions' },
+      MenuItem({ icon: 'theme', dataset: { screenAction: 'theme' } }, h('span', {}, 'Dark mode')),
+      MenuItem({ icon: 'refresh', dataset: { screenAction: 'refresh' } }, h('span', {}, 'Refresh')),
+      MenuItem({ icon: 'fullscreen', dataset: { screenAction: 'fullscreen' } }, h('span', {}, 'Open fullscreen')),
+      MenuItem({ icon: 'portrait', dataset: { screenAction: 'orientation' } }, h('span', {}, 'Switch to landscape'))),
     Menu({ id: 'zoom-menu', label: 'Zoom options' },
       // Always listed; disabled, with a hint on what enables them, while they would do nothing.
       MenuItem({ id: 'zoom-reset', icon: 'zoom-actual', tooltip: 'Show the canvas at actual size', 'data-tooltip-disabled': 'Already at actual size. Zoom in or out to use this.' }, 'Zoom to 100%'),

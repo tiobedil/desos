@@ -35,7 +35,7 @@ import { createTexts } from './text.js';
 import { extent } from './extent.js';
 import { createEdgePan } from './edge-pan.js';
 import { createSections } from './sections.js';
-import { treeOrder, layerRows } from './section-tree.js';
+import { treeOrder, layerRows, descendants } from './section-tree.js';
 
 const $ = selector => document.querySelector(selector);
 const viewport = $('#viewport'), world = $('#world'), selection = $('#selection');
@@ -92,6 +92,8 @@ function renderContact(){
   contact.style.transform=`translate(${camera.x+(entry.model.x+state.x)*camera.scale}px,${camera.y+(entry.model.y+state.y)*camera.scale}px) translate(-50%,-50%)`;
 }
 const HEADER_INSET=4,HEADER_HEIGHT=32;
+// A screen as arrows see it: its header strip (a fixed height on screen) is part of it, so an arrow meets the header's top.
+const withHeader=m=>({...m,y:m.y-HEADER_HEIGHT/camera.scale,height:m.height+HEADER_HEIGHT/camera.scale});
 function createEntry(definition, loadSaved = true) {
   const value = loadSaved ? saved.screens?.[definition.id] : null;
   const preset = Object.hasOwn(presets, value?.preset) ? value.preset : definition.preset;
@@ -143,11 +145,9 @@ function createEntry(definition, loadSaved = true) {
     updateSelection();schedule();commitEdit(before);
   });
   fullscreen.addEventListener('click',()=>preview.enter(entry));
-  // When the icon row is wider than the screen it folds into one ... button and opens while the pointer is on it.
-  const actions=[orientation,theme,refresh,fullscreen,more];
-  const expand=open=>element.toggleAttribute('data-expanded',open);
-  more.addEventListener('pointerenter',()=>expand(true));more.addEventListener('click',()=>expand(true));
-  for(const b of actions)b.addEventListener('pointerleave',event=>{if(!actions.includes(event.relatedTarget))expand(false);});
+  // When the icon row is wider than the screen, one ... button stands in for all of it and opens a menu of them.
+  more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');
+  more.addEventListener('click',()=>openScreenActions(entry));
   theme.addEventListener('click',()=>{
     const dark=!entry.dark;
     for(const target of targets()){target.dark=dark;target.theme.setAttribute('aria-pressed',String(dark));applyScreenTheme(target);}
@@ -507,12 +507,11 @@ function render(now) {
     entry.orientation.title=`Switch to ${landscape?'portrait':'landscape'}`;
     entry.orientation.setAttribute('aria-pressed',String(landscape));
     entry.orientation.querySelector('svg').style.rotate=landscape?'0deg':'90deg';
-    // Icons that fit stay in the row; the rest fold behind a ... button and slide in on hover.
+    // All the icons when they fit (with the title's room); otherwise only a ... button that opens a menu of them.
     const row=m.missing?[]:[entry.fullscreen,entry.refresh,entry.theme,...(canRotate?[entry.orientation]:[])];
-    const fit=Math.floor(m.width*camera.scale/28),folded=fit>=row.length?0:row.length-Math.max(0,fit-1),shown=row.length-folded;
+    const fit=Math.floor((m.width*camera.scale-2*HEADER_INSET)/28),folded=fit>=row.length?row.length:0,shown=row.length-folded;
     if(entry.paintScale!==camera.scale || entry.paintWidth!==m.width || entry.paintCanRotate!==canRotate || entry.paintShown!==shown){
       entry.paintCanRotate=canRotate;entry.paintShown=shown;
-      if(!folded)element.removeAttribute('data-expanded');
       element.toggleAttribute('data-folded',folded>0);
       // The header strip keeps HEADER_INSET screen pixels between its ends and the title and icons.
       row.forEach((b,i)=>{
@@ -523,8 +522,6 @@ function render(now) {
       title.style.transform = `translateX(${HEADER_INSET*2/camera.scale}px) scale(${1/camera.scale})`;
       title.style.maxWidth = `${Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4-3*HEADER_INSET)}px`;
       element.style.setProperty('--screen-outline', `${1/camera.scale}px`);
-      // Opened out, the icons can need more room than the screen is wide: the header grows to the right to hold them.
-      element.style.setProperty('--header-extra', `${Math.max(0,(row.length*28+2*HEADER_INSET)/camera.scale-m.width)}px`);
       entry.paintScale=camera.scale;entry.paintWidth=m.width;
     }
     const x = camera.x+m.x*camera.scale, y = camera.y+m.y*camera.scale;
@@ -819,6 +816,7 @@ function applyMove(event) {
     arrowTool?.selectRect(dragging?worldBox:null,g.initialArrows);
     textTool?.selectRect(dragging?worldBox:null,g.initialTexts);
     sectionTool?.selectRect(dragging?worldBox:null,g.initialSections);
+    absorbIntoSections();
   } else if(g.kind==='reorder'){
     if(!g.moved && Math.hypot(dx,dy)<3)return;
     g.moved=true;
@@ -943,7 +941,7 @@ viewport.addEventListener('pointerdown',event=>{
     event.preventDefault();select(entry,event.shiftKey);
     if(event.altKey && selectedEntries.has(entry))start('move',event,entry);
   }
-  else if (event.button===0 && (event.target===viewport || event.target===world)) start('marquee',event);
+  else if (event.button===0 && (event.target===viewport || event.target===world || event.target.matches('.section'))) start('marquee',event);
 });
 groupGrab.addEventListener('pointerdown',event=>{
   if(event.button!==0 || document.body.hasAttribute('data-space'))return;
@@ -989,7 +987,7 @@ function keyboard(event) {
   if(event.type==='keydown' && !typing && layerAction){event.preventDefault();moveLayers(layerAction);}
   if(event.type==='keydown' && !typing && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase()==='a'){
     event.preventDefault();stop();
-    entries.forEach(entry=>selectedEntries.add(entry));arrowTool?.selectAll();textTool?.selectRect(null,textTool.ids);sectionTool?.selectAll();updateSelection(true);
+    entries.forEach(entry=>selectedEntries.add(entry));arrowTool?.selectAll();textTool?.selectRect(null,textTool.ids);sectionTool?.selectAll();absorbIntoSections();updateSelection(true);
     return;
   }
   const historyAction=historyShortcut(event);
@@ -1104,6 +1102,20 @@ window.addEventListener('message',event=>{
 // A fit of the selection centres on the whole viewport, as with the Layers drawer
 // closed; "Fit all" keeps to the area the drawer leaves free.
 const fitAll=()=>[...entries,...(textTool?.objects()??[]).map(model=>({model})),...(sectionTool?.objects()??[]).map(model=>({model}))];
+// A selected section stands for everything inside it: what lies in a selected section (screens,
+// texts, sections, and the arrows and decisions in its area) leaves the selection, so a drag
+// moves each thing once, with the section.
+function absorbIntoSections(){
+  const ids=sectionTool?.selectedIds??[];if(!ids.length)return;
+  const inner=new Set(ids.flatMap(id=>descendants(id,sectionTool.parents)));
+  const kept=ids.filter(id=>!inner.has(`section:${id}`));
+  if(kept.length!==ids.length)sectionTool.select(kept);
+  let changed=false;
+  for(const entry of [...selectedEntries])if(inner.has(`screen:${entry.model.id}`)){selectedEntries.delete(entry);changed=true;}
+  const texts=textTool?.selectedIds??[];if(texts.some(id=>inner.has(`text:${id}`)))textTool.selectRect(null,texts.filter(id=>!inner.has(`text:${id}`)));
+  arrowTool?.deselectInside(kept.map(id=>sectionTool.find(id)).filter(Boolean));
+  if(changed)updateSelection(true);
+}
 function fitEntries(targets,{fullViewport=false,animated=true}={}) {
   if(!targets.length)return;
   const models=targets.map(target=>target.model);
@@ -1116,13 +1128,13 @@ function fitEntries(targets,{fullViewport=false,animated=true}={}) {
     y:clamp((innerHeight-(maxY-minY)*scale)/2-minY*scale,innerHeight-extent.height*scale,0)};
   moveCamera(to,animated,'fit');
 }
-function duplicate(entry,offsetX,offsetY=0) {
+function duplicate(entry,offsetX,offsetY=0,keepName=false) {
   if (entries.filter(item => item.model.sourceId).length >= 200) return;
   const sourceId = entry.model.sourceId ?? entry.model.id;
   const source = sources.find(screen => screen.id === sourceId);
   // A frame for a removed page has no source to number from: its copy is another such frame.
   const number = entry.model.missing ? entry.model.number : nextNumber(sourceId);
-  const model = { ...entry.model, id:crypto.randomUUID(),sourceId,number,name:undefined,title:entry.model.missing?entry.model.title:titleFor(source,number),x:entry.model.x+offsetX,y:entry.model.y+offsetY };
+  const model = { ...entry.model, id:crypto.randomUUID(),sourceId,number,name:keepName?entry.model.name:undefined,title:keepName||entry.model.missing?entry.model.title:titleFor(source,number),x:entry.model.x+offsetX,y:entry.model.y+offsetY };
   const copy = createEntry(model,false);entries.push(copy);return copy;
 }
 // A text-led Option drag carries the selected screens along; these copy and undo-copy them.
@@ -1204,6 +1216,26 @@ const placer=createPlacer({viewport,
 });
 document.body.append(addPanel);
 // Native popover dismissal and dialog focus handling keep overlays keyboard-safe.
+// The ... menu of a screen whose icons do not fit: every one of them, by name.
+const screenActions=$('#screen-actions-menu');let screenActionsFor=null;
+function openScreenActions(entry){
+  if(screenActionsFor===entry && screenActions.matches(':popover-open')){screenActions.hidePopover();return;}
+  screenActionsFor=entry;
+  const canRotate=!entry.orientation.hidden,landscape=entry.model.width>entry.model.height;
+  const rotate=screenActions.querySelector('[data-screen-action="orientation"]');rotate.hidden=!canRotate;
+  rotate.querySelector('.ui-button-label, span:last-child').textContent=landscape?'Switch to portrait':'Switch to landscape';
+  screenActions.querySelector('[data-screen-action="theme"] span:last-child').textContent=entry.dark?'Light mode':'Dark mode';
+  screenActions.showPopover();entry.more.setAttribute('aria-expanded','true');
+  const r=entry.more.getBoundingClientRect();
+  Object.assign(screenActions.style,{position:'fixed',margin:'0',left:`${Math.max(8,Math.min(innerWidth-screenActions.offsetWidth-8,r.right-screenActions.offsetWidth))}px`,top:`${Math.min(r.bottom+4,innerHeight-screenActions.offsetHeight-8)}px`});
+  screenActions.focus({preventScroll:true});
+}
+screenActions.addEventListener('toggle',event=>{if(event.newState==='closed'){screenActionsFor?.more.setAttribute('aria-expanded','false');screenActionsFor=null;}});
+screenActions.addEventListener('click',event=>{
+  const name=event.target.closest('[data-screen-action]')?.dataset.screenAction,entry=screenActionsFor;if(!name||!entry)return;
+  screenActions.hidePopover();entry[name].click();
+});
+menuKeys(screenActions,{onEscape:()=>screenActions.hidePopover()});
 const context=$('#screen-context');
 let contextTrigger=null;
 function closeContext(){if(context.matches(':popover-open'))context.hidePopover();}
@@ -1387,7 +1419,7 @@ const preview=createFullscreen({
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
 textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.capture().sections??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
-arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??(sectionTool?.count()??0)+1,objects:()=>[...entries.map(entry=>entry.model),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
+arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??(sectionTool?.count()??0)+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
 sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sections,savedParents:saved.sectionParents,
   keys:()=>[...entries.map(entry=>`screen:${entry.model.id}`),...textTool.ids.map(id=>`text:${id}`)],
   targets:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,...t}))],
@@ -1396,6 +1428,16 @@ sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sec
   clearOthers:()=>{selectedEntries.clear();arrowTool?.clearSelection();textTool?.clearSelection();updateSelection(true);},
   rank:key=>objectRanks.get(key)??1,drawGuides,setTool:value=>arrowTool.setTool(value),moveWithOthers:event=>start('move',event),
   selectedKeys:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...textTool.selectedIds.map(id=>`text:${id}`)],
+  restoreDocument:snapshot=>{restoreDocument(snapshot);},
+  // Option/Alt+drag of a section: copies of its screens, texts, arrows and decisions, in place.
+  copyObjects(keys,boxes){
+    const map=new Map(),ids=new Map();
+    const screens=keys.filter(key=>key.startsWith('screen:')).map(key=>entries.find(entry=>`screen:${entry.model.id}`===key)).filter(Boolean);
+    if(sourceCount()+screens.length<=200)for(const entry of screens){const copy=duplicate(entry,0,0,true);if(copy){map.set(`screen:${entry.model.id}`,`screen:${copy.model.id}`);ids.set(entry.model.id,copy.model.id);}}
+    for(const [from,to] of textTool.copyInPlace(keys.filter(key=>key.startsWith('text:')).map(key=>key.slice(5)))){map.set(`text:${from}`,`text:${to}`);ids.set(from,to);}
+    arrowTool.copyInside(boxes,ids);
+    return map;
+  },
   onChange:()=>{syncObjectOrder();syncLayers(true);}});
 syncObjectOrder();
 updateSelection();

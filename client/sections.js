@@ -4,10 +4,12 @@ import { readSections, readParents, ancestors, descendants, sectionAt, SECTION_M
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const DIRECTIONS = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], ['se', 100, 100], ['s', 50, 100], ['sw', 0, 100], ['w', 0, 50]];
 const DEFAULT_SIZE = { width: 800, height: 500 };
-// The title card and the ... button float just outside the section, above its top left and
-// top right corners, in screen space, so they keep the same size at every zoom. Both are
-// left out when the section is too narrow on screen to hold them.
-const CARD_GAP = 8, MORE_SIZE = 28, ROOM = 80;
+// A section's header strip sits on its top edge, as wide as the section and HEADER pixels
+// tall in screen space (the same at every zoom), like a screen's header. It holds the title,
+// the description and a ... button; it is the only place to grab a section and move it.
+// The ... button is left out when the section is too narrow on screen to hold it.
+export const HEADER = 32;
+const MORE_ROOM = 80;
 
 /**
  * Sections: containers drawn below what is inside them (see section-tree.js).
@@ -16,7 +18,7 @@ const CARD_GAP = 8, MORE_SIZE = 28, ROOM = 80;
  * - gather(box): arrows and decisions inside a box; returns move(dx, dy) for them.
  * - selectedKeys(): screens and texts selected now; carry() leaves those to their own drag.
  */
-export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange }) {
+export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange, copyObjects, restoreDocument }) {
   let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div');layer.id = 'section-layer';world.append(layer);
@@ -102,13 +104,14 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     if (el) return el;
     el = document.createElement('div');el.className = 'section';el.dataset.sectionId = section.id;
     const card = document.createElement('div');card.className = 'section-card';card.dataset.sectionId = section.id;
+    const words = document.createElement('div');words.className = 'section-words';
     const title = document.createElement('div');title.className = 'section-title';title.dataset.sectionField = 'title';
     const description = document.createElement('div');description.className = 'section-description';description.dataset.sectionField = 'description';description.dataset.placeholder = 'Add a description';
     const more = document.createElement('button');more.type = 'button';more.className = 'section-more';more.dataset.sectionId = section.id;
     more.setAttribute('aria-label', 'Section options');more.setAttribute('aria-haspopup', 'menu');more.setAttribute('aria-expanded', 'false');more.dataset.tooltip = 'Section options';
     more.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="15.5" cy="10" r="1.4"/></svg>';
     more.addEventListener('click', () => openMenu(section.id, more));
-    card.append(title, description);el.card = card;el.more = more;cards.append(card, more);layer.append(el);elements.set(section.id, el);
+    words.append(title, description);card.append(words, more);el.card = card;el.more = more;el.fields = { title, description };cards.append(card);layer.append(el);elements.set(section.id, el);
     for (const field of [title, description]) {
       field.addEventListener('keydown', event => {
         if (editing?.field !== field) return;
@@ -153,7 +156,8 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     if (tool !== 'cursor') return;
     const handle = event.target.closest('[data-section-handle]');
     if (handle && selected().length === 1) { const s = selected()[0];begin(event, 'resize', { part: handle.dataset.sectionHandle, section: s, base: { ...s } });return; }
-    const hit = event.target.closest('.section, .section-card'), section = hit && find(hit.dataset.sectionId);
+    // Only the header grabs a section: a press on its body is the canvas's, for a marquee over what is inside.
+    const hit = event.target.closest('.section-card'), section = hit && find(hit.dataset.sectionId);
     if (!section) return;
     const field = event.target.closest('[data-section-field]');
     if (field && editing?.field === field) return;
@@ -165,7 +169,23 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     // Picked along with screens or texts: the whole selection moves together.
     if (selectedKeys().length) { event.preventDefault();event.stopPropagation();moveWithOthers(event);return; }
     startMove(event);
+    // Option/Alt+drag leaves a copy of the sections, and all inside them, where they were.
+    if (event.altKey && copyObjects) { copyInPlace(drag.group.roots);drag.copied = true;onChange();schedule(); }
   }, true);
+  // Copies the sections, what is inside them and the arrows and decisions in their area, in
+  // place. Called after the drag has taken hold of the originals, so the copies stay behind.
+  function copyInPlace(roots) {
+    const keys = [...new Set(roots.flatMap(s => [keyOf(s), ...descendants(s.id, parents)]))];
+    const inner = keys.filter(key => key.startsWith('section:'));
+    if (sections.length + inner.length > SECTION_MAX) return;
+    const map = new Map();
+    for (const key of inner) { const copy = { ...structuredClone(find(key.slice(8))), id: crypto.randomUUID() };sections.push(copy);map.set(key, keyOf(copy)); }
+    for (const [from, to] of copyObjects(keys.filter(key => !key.startsWith('section:')), roots)) map.set(from, to);
+    for (const [from, to] of map) {
+      const parent = parents[from];if (!parent) continue;
+      parents[to] = map.get(`section:${parent}`)?.slice(8) ?? parent;
+    }
+  }
   // What moves with the chosen sections: them, everything inside them, and the arrows and
   // decisions lying inside them. `exclude` is what another drag already moves.
   function moving(exclude = new Set()) {
@@ -248,6 +268,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     if (!drag) return false;
     const previous = release();
     if (previous.kind === 'move') shift(previous.group, 0, 0);
+    if (previous.copied) restoreDocument(previous.before);
     if (previous.kind === 'resize') Object.assign(previous.section, previous.base);
     schedule();return true;
   }
@@ -288,9 +309,9 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   const screenRect = r => ({ left: camera.x + r.x * camera.scale, top: camera.y + r.y * camera.scale, width: r.width * camera.scale, height: r.height * camera.scale });
   function render() {
     layer.style.setProperty('--canvas-zoom', camera.scale);
-    for (const [id, el] of elements) if (!find(id)) { el.remove();el.card.remove();el.more.remove();elements.delete(id); }
+    for (const [id, el] of elements) if (!find(id)) { el.remove();el.card.remove();elements.delete(id); }
     for (const section of sections) {
-      const el = element(section), card = el.card, [title, description] = card.children;
+      const el = element(section), card = el.card, { title, description } = el.fields;
       Object.assign(el.style, { left: `${section.x}px`, top: `${section.y}px`, width: `${section.width}px`, height: `${section.height}px`, zIndex: String(rank(keyOf(section))) });
       el.toggleAttribute('data-selected', chosen.has(section.id));
       const editingTitle = editing?.section === section && editing.name === 'title', editingDescription = editing?.section === section && editing.name === 'description';
@@ -299,21 +320,19 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       title.hidden = !section.showTitle && !editingTitle;
       // An empty description only shows, as a prompt, on a selected section.
       description.hidden = !editingDescription && (!section.showDescription || (!section.description && !chosen.has(section.id)));
-      const left = camera.x + section.x * camera.scale, top = camera.y + section.y * camera.scale, width = section.width * camera.scale, roomy = width >= ROOM;
-      card.hidden = (title.hidden && description.hidden) || !roomy;
-      Object.assign(card.style, { left: `${left}px`, maxWidth: `${Math.max(0, width - MORE_SIZE - CARD_GAP)}px`, zIndex: String(rank(keyOf(section))) });
-      if (!card.hidden) card.style.top = `${top - CARD_GAP - card.offsetHeight}px`;
+      const left = camera.x + section.x * camera.scale, top = camera.y + section.y * camera.scale, width = section.width * camera.scale;
+      Object.assign(card.style, { left: `${left}px`, top: `${top - HEADER}px`, width: `${width}px`, zIndex: String(rank(keyOf(section))) });
       card.toggleAttribute('data-selected', chosen.has(section.id));
-      el.more.hidden = !roomy;
-      Object.assign(el.more.style, { left: `${left + width - MORE_SIZE}px`, top: `${top - CARD_GAP - MORE_SIZE}px`, zIndex: String(rank(keyOf(section))) });
+      el.more.hidden = width < MORE_ROOM;
     }
     const list = selected(), single = list.length === 1 && !selectedKeys().length;
     frame.hidden = !single;
-    if (single) { const r = screenRect(list[0]);Object.assign(frame.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }); }
+    // The selection outline takes in the header.
+    if (single) { const r = screenRect(list[0]);Object.assign(frame.style, { left: `${r.left}px`, top: `${r.top - HEADER}px`, width: `${r.width}px`, height: `${r.height + HEADER}px` }); }
     const ghost = drag?.kind === 'create' && drag.rect ? [drag.rect] : [];
     outlines.replaceChildren(...[...(single ? [] : list), ...ghost].map(s => {
-      const r = screenRect(s), box = document.createElement('div');box.className = 'section-outline';
-      Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });return box;
+      const r = screenRect(s), box = document.createElement('div'), lift = s === drag?.rect ? 0 : HEADER;box.className = 'section-outline';
+      Object.assign(box.style, { left: `${r.left}px`, top: `${r.top - lift}px`, width: `${r.width}px`, height: `${r.height + lift}px` });return box;
     }));
     if (menuFor && !find(menuFor)) menu.hidePopover?.();
   }
