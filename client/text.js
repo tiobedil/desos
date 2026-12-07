@@ -223,20 +223,25 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
   window.addEventListener('pointerup', endSelDrag); window.addEventListener('pointercancel', endSelDrag);
   document.addEventListener('selectionchange', () => { if (editing) schedule(); });
 
+  // A text stops at the width of its words, but a blank one has none yet, so it may grow as far as the canvas edge.
+  const resizeLimit = (text, part) => elementOf(text).textContent.trim() ? maxWidth(text) : part?.includes('w') ? text.x + text.width : extent.width - text.x;
+
   // ---- Pointer ------------------------------------------------------------
   function begin(event, text, kind, part) {
     if (drag || event.button !== 0) return;
-    stopCanvas(); event.preventDefault(); event.stopPropagation(); viewport.focus({ preventScroll: true });
+    stopCanvas(); event.preventDefault(); event.stopPropagation(); if (editing !== text) viewport.focus({ preventScroll: true });
     clearTimeout(settleTimer); delete frame.dataset.settling;
     const before = kind === 'create' ? editBefore : checkpoint(), origin = pointAt(event);
     drag = { id: event.pointerId, kind, part, text, before, origin, moved: false, over: { w: 0, h: 0 },
-      originals: selected().map(t => ({ text: t, x: t.x, y: t.y })), companions: kind === 'move' ? companions().map(model => ({ model, x: model.x, y: model.y })) : [], base: { x: text.x, y: text.y, width: text.width, height: text.height, fit: text.fit, fitWidth: text.fitWidth }, maxW: kind === 'resize' ? maxWidth(text) : 0 };
+      originals: selected().map(t => ({ text: t, x: t.x, y: t.y })), companions: kind === 'move' ? companions().map(model => ({ model, x: model.x, y: model.y })) : [], base: { x: text.x, y: text.y, width: text.width, height: text.height, fit: text.fit, fitWidth: text.fitWidth }, maxW: kind === 'resize' ? resizeLimit(text, part) : 0 };
     document.body.dataset.textDrag = ''; viewport.setPointerCapture(event.pointerId); schedule();
   }
   viewport.addEventListener('pointerdown', event => {
     if (document.body.hasAttribute('data-fullscreen') || document.body.hasAttribute('data-space') || event.button !== 0 || event.target.closest('#text-inspector')) return;
-    if (editing && !elementOf(editing).contains(event.target) && !event.target.closest('.icon-options')) finishEdit();
     const handle = event.target.closest('[data-text-handle]');
+    // A blank text would be thrown away when editing ends, so pulling its own handle keeps the edit open.
+    const resizingBlank = !!handle && !!editing && selected()[0] === editing && !elementOf(editing).textContent.trim();
+    if (editing && !resizingBlank && !elementOf(editing).contains(event.target) && !event.target.closest('.icon-options')) finishEdit();
     if (handle && selected().length === 1) { begin(event, selected()[0], 'resize', handle.dataset.textHandle); return; }
     const hit = event.target.closest('.text-object'), text = hit && find(hit.dataset.textId);
     if (tool === 'text') {

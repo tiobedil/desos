@@ -59,7 +59,7 @@ body[data-space] #viewport { cursor: grab; } body[data-gesture="pan"] #viewport 
 
 /* The small controls above a screen are bare buttons (ui/button.js) with this skin.
    Icons that do not fit the screen width fold behind a ... button and slide in on hover. */
-.screen .screen-action { position: absolute; right: 0; bottom: 100%; width: 28px; height: 32px; transform-origin: right bottom; border-radius: var(--canvas-radius); color: var(--canvas-muted); cursor: pointer; transition: background-color var(--tactile-press) var(--tactile-ease), color var(--tactile-press) var(--tactile-ease), transform var(--tactile-press) var(--tactile-ease), box-shadow var(--tactile-press) var(--tactile-ease); }
+.screen .screen-action { position: absolute; right: 0; bottom: 100%; width: 28px; height: 32px; transform-origin: right bottom; border-radius: var(--canvas-radius); color: var(--canvas-muted); cursor: pointer; transition: background-color var(--tactile-press) var(--tactile-ease), color var(--tactile-press) var(--tactile-ease), box-shadow var(--tactile-press) var(--tactile-ease); }
 .screen .screen-action:hover { color: var(--canvas-text); background: var(--canvas-button-hover); }
 .screen .screen-action:active { transform: scale(.92); background: var(--canvas-button-pressed); color: var(--canvas-text); }
 .screen .screen-action:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); }

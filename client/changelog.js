@@ -13,8 +13,11 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'The icons above each screen now keep pace with the zoom, and an empty text box survives being resized.',
+    items: [
+      { type: 'fixed', text: 'The icons above a screen now resize right away when you zoom, with no lag.' },
+      { type: 'fixed', text: 'Resizing an empty text box no longer makes it disappear, and you can pull it wider.' },
+    ],
   },
   {
     version: '0.6.0',
