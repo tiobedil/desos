@@ -94,6 +94,14 @@ pixels, like an arrow label. Decisions move by dragging, delete with Delete, and
 are saved in the layout as `decisions`. Removing one leaves its arrows where
 they were, unattached.
 
+Moving a bend, an elbow segment, a free arrow end, or a decision snaps within 6
+screen pixels, with an accent guide across the canvas while it holds. Straight
+comes first: a segment in line with a parallel one, a free end level or upright
+with the other end, a decision in line with the far end of an arrow joined to
+it. Otherwise it lines up with the edges and centres of screens and texts, the
+centres of other decisions, and the ends and bends of other arrows (arrows joined
+to a moving decision are not references). Decision corners are rounded (4px).
+
 Arrows can remain free or bind either endpoint to any position along an object's
 four edges. Bindings store an object ID, side, and normalized edge position, so
 the geometry is not coupled to screens. The four side-center dots use the same

@@ -20,6 +20,7 @@ export const entries = [
       { type: 'new', text: 'A page that was removed from the project stays on the canvas as a faded frame that says so, and it comes back to life if the page returns.' },
       { type: 'improved', text: 'When the Load drawer has no layouts to list, its message sits in the middle, centred, in a narrow column.' },
       { type: 'improved', text: 'The short messages above the bottom toolbar now have a close button and go away by themselves after 5 seconds. Pointing at one keeps it open.' },
+      { type: 'improved', text: 'Moving an arrow end, a bend, an elbow segment or a decision snaps it straight first, then in line with screens and other arrows, with a guide line while it holds. Decisions have softer corners.' },
       { type: 'new', text: 'Decisions: double-click the free end of an arrow to add a diamond where the flow branches, then drag new arrows out of its corners. Double-click it to write in it.' },
       { type: 'improved', text: 'The Arrow tool and its type menu now look like one button, and the caret flips while the menu is open.' },
       { type: 'improved', text: 'Text on an arrow sits in a box the colour of the arrow, with white text.' },

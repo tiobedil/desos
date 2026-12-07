@@ -304,11 +304,14 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#c
 #arrow-decisions { display: contents; }
 .decision { position: absolute; pointer-events: none; }
 .decision-shape { position: absolute; inset: 0; overflow: visible; }
-.decision-fill { fill: var(--canvas-arrow-ink); stroke: var(--canvas-arrow-ink); stroke-width: 3; stroke-linejoin: round; pointer-events: auto; cursor: move; }
+.decision-fill { fill: var(--canvas-arrow-ink); stroke: none; pointer-events: auto; cursor: move; }
 .decision[data-selected] .decision-fill { stroke: var(--canvas-accent); stroke-width: 2; }
 .decision-text { position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box; width: max-content; max-width: 280px; min-width: 16px; padding: 4px 8px; color: var(--canvas-arrow-on-ink); font-size: 16px; line-height: 1.35; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: auto; cursor: move; user-select: none; -webkit-user-select: none; outline: none; }
 .decision:not([data-boxed]) .decision-text { visibility: hidden; }
 .decision-text[data-editing] { min-height: 1.35em; cursor: text; user-select: text; -webkit-user-select: text; }
+.arrow-guide { position: absolute; background: var(--canvas-accent); pointer-events: none; }
+.arrow-guide[data-axis="x"] { top: 0; bottom: 0; width: 1px; translate: -.5px 0; }
+.arrow-guide[data-axis="y"] { left: 0; right: 0; height: 1px; translate: 0 -.5px; }
 .arrow-group-box { position: absolute; border: var(--canvas-border) solid var(--canvas-accent); pointer-events: none; }
 .arrow-snap { position: absolute; translate: -50% -50%; width: var(--canvas-smart-dot); height: var(--canvas-smart-dot); border-radius: 50%; border: var(--canvas-border) solid var(--canvas-accent); background: var(--canvas-panel); }
 .arrow-snap[data-active] { background: var(--canvas-accent); }
