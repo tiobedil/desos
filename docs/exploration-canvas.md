@@ -55,7 +55,7 @@ empty space or a screen edge to create a connector. Completing an arrow returns
 to Cursor and selects it. Escape cancels an unfinished gesture and returns to
 Cursor. Space-drag and middle-button pan still work in either tool.
 
-The caret beside the Arrow tool opens the arrow types: Arrow (A), the straight
+The Arrow tool and its caret are one `ButtonGroup` (two buttons on one surface, split by a hairline). The caret points up to the menu it opens and turns down while it is open. It opens the arrow types: Arrow (A), the straight
 arrow above, and Elbow arrow (E), whose line is made only of horizontal and
 vertical segments. The chosen type's icon goes on the tool. The arrow toolbar's
 first field switches selected arrows between the two types.
@@ -77,10 +77,22 @@ automatic route.
 
 Either type of arrow can carry one text label: double-click the line (or use Add
 text in the arrow toolbar), type, then press Enter or click away; Shift+Enter
-starts a new line. The label sits in a box on the board's colour, at most 300
+starts a new line. The label sits in a box filled with the arrow's colour (`--canvas-arrow-ink`: the line colour at the arrow fade over the board) with white text, since that grey is too light for dark text, at most 300
 canvas pixels wide, and longer text wraps. Drag the box to slide it along the
 line; it is kept as a fraction of the way along, so it follows the arrow when the
 arrow or its screens move. Emptying the text removes the label.
+
+Double-click a free end of a selected arrow to put a decision there: a diamond in
+the arrow's colour, joined to the arrow at the corner facing it so the end does
+not move. (An end attached to something must be pulled off first.) Its four
+corners are attach points like a screen's side midpoints: a selected decision
+shows a handle on each free corner, and dragging one draws a branch of the same
+type, width and pattern as the arrow coming in. The Arrow tool also snaps to the
+corners. Double-click a decision to type in it; with text it becomes a box with
+a small point on each side, as wide as the text needs and at most 300 canvas
+pixels, like an arrow label. Decisions move by dragging, delete with Delete, and
+are saved in the layout as `decisions`. Removing one leaves its arrows where
+they were, unattached.
 
 Arrows can remain free or bind either endpoint to any position along an object's
 four edges. Bindings store an object ID, side, and normalized edge position, so

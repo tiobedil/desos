@@ -1,7 +1,7 @@
 // The canvas component library. Import from here; styles are ui.css and tokens.css.
 export { h, cx, step } from './dom.js';
 export { Icon, setIcon, Chevron, iconNames } from './icons.js';
-export { Button, setPressed } from './button.js';
+export { Button, ButtonGroup, setPressed } from './button.js';
 export { Panel, Toolbar, Divider, Header } from './panel.js';
 export { Input, Field } from './field.js';
 export { SegmentedControl } from './segmented.js';

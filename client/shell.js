@@ -1,7 +1,7 @@
 // The canvas's own interface, assembled from the component library. Nothing here
 // styles anything: it names parts and puts them in order. Ids are the hooks the
 // rest of the canvas finds them by.
-import { h, Button, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
+import { h, Button, ButtonGroup, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
   Dialog, Drawer, DialogBody, DialogFooter, SegmentedControl } from './ui/index.js';
 import { ChangelogFooter } from './changelog.js';
 
@@ -23,7 +23,7 @@ function arrowInspector() {
     Divider({ hidden: true, 'data-curved-only': '' }),
     Button({ id: 'arrow-straight', hidden: true, 'data-curved-only': '' }, 'Reset to straight'),
     Divider({ hidden: true, 'data-shaped-only': '' }),
-    Button({ id: 'arrow-reset-route', icon: 'route-reset', hidden: true, 'data-shaped-only': '' }, 'Reset bends'),
+    Button({ id: 'arrow-reset-route', hidden: true, 'data-shaped-only': '' }, 'Reset bends'),
     Divider({ hidden: true, 'data-label-free': '' }),
     Button({ id: 'arrow-add-label', icon: 'text', hidden: true, 'data-label-free': '', tooltip: 'Add text on the arrow (or double-click the arrow)' }, 'Add text'));
 }
@@ -56,8 +56,10 @@ function tools() {
   return [
     Toolbar({ as: 'nav', id: 'edit-tools', label: 'Canvas controls' },
       tool('tool-cursor', 'cursor', 'Cursor tool', 'Cursor', 'v', true),
-      tool('tool-arrow', 'arrow', 'Arrow tool', 'Arrow', 'a', false),
-      Button({ id: 'tool-arrow-kind', className: 'tool-kind', icon: 'chevron-down', iconOnly: true, label: 'Arrow types', tooltip: 'Arrow types', 'aria-haspopup': 'menu', 'aria-controls': 'arrow-kind-menu', 'aria-expanded': 'false' }),
+      ButtonGroup({ label: 'Arrow' },
+        tool('tool-arrow', 'arrow', 'Arrow tool', 'Arrow', 'a', false),
+        // The caret points up to the menu it opens, and turns down while the menu is open.
+        Button({ id: 'tool-arrow-kind', className: 'tool-kind', icon: 'chevron-up', iconOnly: true, label: 'Arrow types', tooltip: 'Arrow types', 'aria-haspopup': 'menu', 'aria-controls': 'arrow-kind-menu', 'aria-expanded': 'false', popovertarget: 'arrow-kind-menu' })),
       tool('tool-text', 'text', 'Text tool', 'Text', 't', false),
       Divider(),
       Button({ id: 'add', variant: 'primary', icon: 'plus', label: 'Add pages and components', tooltip: true, shortcut: 'mod+k', iconOnly: true }, Badge({ hidden: true }))),

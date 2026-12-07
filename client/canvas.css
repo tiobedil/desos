@@ -36,8 +36,8 @@ nav { position: fixed; bottom: var(--canvas-toolbar-bottom); left: 50%; transfor
   #edit-tools { bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: var(--canvas-panel-inset); right: auto; transform: none; }
 }
 /* The small caret beside the Arrow tool that opens the arrow types. */
-#edit-tools .tool-kind { width: 16px; margin-left: calc(-1 * var(--canvas-gap) + 2px); padding: 0; }
-#edit-tools .tool-kind .ui-icon { width: 12px; height: 12px; }
+.tool-kind.ui-button { width: 20px; padding: 0; }
+.tool-kind .ui-icon { width: 12px; height: 12px; }
 #arrow-kind-menu .menu-key { margin-left: auto; padding-left: var(--canvas-gap); font: inherit; color: var(--canvas-muted); }
 #arrow-inspector, #text-inspector { position: fixed; translate: -50% 0; white-space: nowrap; }
 body:not([data-ready]) :is(#layers,.layers-grip,#edit-tools,#history-tools,#zoom-tools,#arrow-inspector,#text-inspector,#selection) { visibility: hidden; }
@@ -291,12 +291,24 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#c
 .arrow-segment:hover::before, .arrow-segment:focus-visible::before { background: var(--canvas-smart-ink); }
 .arrow-segment:focus-visible { outline: none; }
 .arrow-bend::before { border-radius: 2px; }
-/* Text on an arrow: a box on the board's own colour, so the line seems to pass behind it.
+/* The colour an arrow is seen in (its ink at the arrow fade, over the board), and the text that reads on it.
+   That grey is too light for dark text in both themes, so the text is white. */
+:root { --canvas-arrow-ink: color-mix(in oklab, var(--canvas-text) calc(var(--canvas-arrow-fade) * 100%), var(--canvas-surface)); --canvas-arrow-on-ink: #fff; }
+/* Text on an arrow: a box filled with the arrow's colour, so the line runs into it.
    300px wide at most (in canvas pixels); longer text wraps. */
 #arrow-labels { display: contents; }
-.arrow-label { position: absolute; translate: -50% -50%; box-sizing: border-box; width: max-content; max-width: 300px; min-width: 16px; min-height: calc(1.35em + 8px); padding: 4px 8px; border-radius: 6px; background: var(--canvas-surface); color: var(--canvas-text); font-size: 16px; line-height: 1.35; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: auto; cursor: move; user-select: none; -webkit-user-select: none; outline: none; }
-.arrow-label[data-selected] { box-shadow: 0 0 0 1px var(--canvas-accent); }
-.arrow-label[data-editing] { cursor: text; user-select: text; -webkit-user-select: text; box-shadow: 0 0 0 1px var(--canvas-accent); }
+.arrow-label { position: absolute; translate: -50% -50%; box-sizing: border-box; width: max-content; max-width: 300px; min-width: 16px; min-height: calc(1.35em + 8px); padding: 4px 8px; border-radius: 6px; background: var(--canvas-arrow-ink); color: var(--canvas-arrow-on-ink); font-size: 16px; line-height: 1.35; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: auto; cursor: move; user-select: none; -webkit-user-select: none; outline: none; }
+.arrow-label[data-selected] { box-shadow: 0 0 0 2px var(--canvas-accent); }
+.arrow-label[data-editing] { cursor: text; user-select: text; -webkit-user-select: text; box-shadow: 0 0 0 2px var(--canvas-accent); }
+/* Decisions: a diamond in the arrow's colour; with text, a box with a point on each side. */
+#arrow-decisions { display: contents; }
+.decision { position: absolute; pointer-events: none; }
+.decision-shape { position: absolute; inset: 0; overflow: visible; }
+.decision-fill { fill: var(--canvas-arrow-ink); stroke: var(--canvas-arrow-ink); stroke-width: 3; stroke-linejoin: round; pointer-events: auto; cursor: move; }
+.decision[data-selected] .decision-fill { stroke: var(--canvas-accent); stroke-width: 2; }
+.decision-text { position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box; width: max-content; max-width: 280px; min-width: 16px; padding: 4px 8px; color: var(--canvas-arrow-on-ink); font-size: 16px; line-height: 1.35; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: auto; cursor: move; user-select: none; -webkit-user-select: none; outline: none; }
+.decision:not([data-boxed]) .decision-text { visibility: hidden; }
+.decision-text[data-editing] { min-height: 1.35em; cursor: text; user-select: text; -webkit-user-select: text; }
 .arrow-group-box { position: absolute; border: var(--canvas-border) solid var(--canvas-accent); pointer-events: none; }
 .arrow-snap { position: absolute; translate: -50% -50%; width: var(--canvas-smart-dot); height: var(--canvas-smart-dot); border-radius: 50%; border: var(--canvas-border) solid var(--canvas-accent); background: var(--canvas-panel); }
 .arrow-snap[data-active] { background: var(--canvas-accent); }
@@ -304,7 +316,7 @@ body[data-canvas-tool="arrow"] #viewport { cursor: crosshair; }
 body[data-canvas-tool="text"] #viewport { cursor: text; }
 body[data-canvas-tool="arrow"] .screen:not([data-fullscreen]) iframe,body[data-canvas-tool="text"] .screen:not([data-fullscreen]) iframe,body[data-arrow-drag] iframe,body[data-text-drag] iframe { pointer-events: none; }
 body[data-arrow-drag] { user-select: none; }
-body[data-fullscreen] :is(#arrow-layer,#arrow-labels,#arrow-snaps,#arrow-nodes,#arrow-inspector,#text-layer,#text-nodes,#text-inspector) { display: none; }
+body[data-fullscreen] :is(#arrow-layer,#arrow-labels,#arrow-decisions,#arrow-snaps,#arrow-nodes,#arrow-inspector,#text-layer,#text-nodes,#text-inspector) { display: none; }
 
 /* Spatial reorder controls are separate from the Layers stacking controls. */
 #smart-handles { position: absolute; inset: calc(-1 * var(--canvas-border)); pointer-events: none; }

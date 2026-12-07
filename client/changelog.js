@@ -13,13 +13,16 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: 'Layouts can now be saved into the project and loaded by anyone on the branch, from a new Load drawer with search, rename, and delete with undo, or moved around as a JSON file. Pages that were removed from the project stay as faded frames instead of vanishing. The zoom shortcuts moved into a three-dots menu. New elbow arrows run only across and up and can be reshaped segment by segment, and any arrow can carry text. The canvas is twice as wide and tall, with room to zoom out further. The icons above each screen keep pace with the zoom, an empty text box survives being resized, and dialogs have even spacing.',
+    summary: 'Layouts can now be saved into the project and loaded by anyone on the branch, from a new Load drawer with search, rename, and delete with undo, or moved around as a JSON file. Pages that were removed from the project stay as faded frames instead of vanishing. The zoom shortcuts moved into a three-dots menu. New elbow arrows run only across and up and can be reshaped segment by segment, any arrow can carry text, and decision diamonds let a flow branch. The canvas is twice as wide and tall, with room to zoom out further. The icons above each screen keep pace with the zoom, an empty text box survives being resized, and dialogs have even spacing.',
     items: [
       { type: 'new', text: 'Save your layout into the project, so a teammate on the same branch can load it, or download it as a JSON file. Save and Load are at the top of the hamburger menu, and Cmd+S saves.' },
       { type: 'new', text: 'Load opens a drawer on the left with a search box, every layout saved in the project, and Upload file. Each layout has a three-dots menu to rename or delete it.' },
       { type: 'new', text: 'A page that was removed from the project stays on the canvas as a faded frame that says so, and it comes back to life if the page returns.' },
       { type: 'improved', text: 'When the Load drawer has no layouts to list, its message sits in the middle, centred, in a narrow column.' },
       { type: 'improved', text: 'The short messages above the bottom toolbar now have a close button and go away by themselves after 5 seconds. Pointing at one keeps it open.' },
+      { type: 'new', text: 'Decisions: double-click the free end of an arrow to add a diamond where the flow branches, then drag new arrows out of its corners. Double-click it to write in it.' },
+      { type: 'improved', text: 'The Arrow tool and its type menu now look like one button, and the caret flips while the menu is open.' },
+      { type: 'improved', text: 'Text on an arrow sits in a box the colour of the arrow, with white text.' },
       { type: 'new', text: 'Elbow arrows: pick Elbow arrow from the menu beside the Arrow tool (or press E) for lines that only run across and up. Drag any segment or bend to reshape it, double-click to add or remove a bend, and Reset bends to start over.' },
       { type: 'new', text: 'Put text on any arrow: double-click the line and type. The text stays on the line when you drag it, and wraps after 300px.' },
       { type: 'new', text: 'The canvas is twice as wide and twice as tall, and you can zoom out much further to see the whole of it.' },

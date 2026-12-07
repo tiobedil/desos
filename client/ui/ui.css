@@ -46,8 +46,16 @@ button, select, input { font: inherit; color: inherit; }
 .ui-menu-footer .ui-button { height: 28px; box-sizing: border-box; border: var(--canvas-border) solid var(--canvas-line); box-shadow: none; }
 .ui-menu-footer .ui-button[data-variant="accent"], .ui-menu-footer .ui-button[data-primary] { border-color: var(--canvas-accent); }
 .ui-button[data-size="sm"] { height: 28px; padding-inline: 10px; border-radius: 6px; font-weight: 500; }
+/* ButtonGroup: one button's surface, its parts split by a hairline. */
+.ui-button-group { display: inline-flex; align-items: stretch; flex: none; border-radius: var(--canvas-radius); background: var(--canvas-button); box-shadow: var(--canvas-shadow-button); }
+.ui-button-group > .ui-button { background: transparent; box-shadow: none; border-radius: 0; }
+.ui-button-group > .ui-button:first-child { border-start-start-radius: var(--canvas-radius); border-end-start-radius: var(--canvas-radius); }
+.ui-button-group > .ui-button:last-child { border-start-end-radius: var(--canvas-radius); border-end-end-radius: var(--canvas-radius); }
+.ui-button-group > .ui-button + .ui-button { box-shadow: inset var(--canvas-hairline) 0 0 var(--canvas-line); }
+.ui-button-group > .ui-button:active:not(:disabled) { transform: none; }
 /* Chosen: sunk into a well, and it stays there under the pointer. */
 .ui-button:is([aria-pressed="true"], [aria-checked="true"], [aria-haspopup="menu"][aria-expanded="true"]):not(:disabled, [data-variant="bare"]) { background: var(--canvas-selected); color: var(--canvas-text); box-shadow: var(--canvas-inset); }
+.ui-button-group > .ui-button + .ui-button:is([aria-pressed="true"], [aria-checked="true"], [aria-haspopup="menu"][aria-expanded="true"]):not(:disabled) { box-shadow: var(--canvas-inset), inset var(--canvas-hairline) 0 0 var(--canvas-line); }
 
 .ui-button[data-variant="primary"] { background: var(--canvas-primary); color: var(--canvas-on-primary); box-shadow: var(--canvas-shadow-primary); }
 .ui-button[data-variant="primary"]:hover:not(:disabled) { background: var(--canvas-primary-hover); }

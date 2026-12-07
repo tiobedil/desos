@@ -29,3 +29,12 @@ export function Button({ variant = 'secondary', size, tone, icon, iconOnly, labe
 
 /** Set a toggle button's state. */
 export function setPressed(button, value) { button.setAttribute('aria-pressed', String(value)); }
+
+/**
+ * Two or more buttons drawn as one: a single surface, the parts split by a hairline.
+ * Each part keeps its own pressed, hover and disabled state.
+ *   ButtonGroup({ label: 'Arrow' }, Button({ icon: 'arrow', label: 'Arrow tool' }), Button({ icon: 'chevron-up', label: 'Arrow types' }))
+ */
+export function ButtonGroup({ label, className, ...attrs } = {}, ...buttons) {
+  return h('div', { ...attrs, class: cx('ui-button-group', className), role: 'group', 'aria-label': label }, ...buttons);
+}

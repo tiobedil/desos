@@ -42,7 +42,7 @@ export const defaultLayoutName = (date = new Date()) => {
 /** What the state must be for the canvas to load it. Returns an error in words, or null. */
 export function stateProblem(state) {
   if (!isObject(state) || state.version !== 1) return 'This layout was saved by a version of the canvas that cannot be loaded here.';
-  for (const name of ['arrows', 'texts', 'instances', 'removedSources', 'order', 'objectOrder'])
+  for (const name of ['arrows', 'decisions', 'texts', 'instances', 'removedSources', 'order', 'objectOrder'])
     if (state[name] !== undefined && !Array.isArray(state[name])) return 'This layout file is damaged and cannot be loaded.';
   if (state.screens !== undefined && !isObject(state.screens)) return 'This layout file is damaged and cannot be loaded.';
   if (JSON.stringify(state).length >= MAX_STATE_LENGTH) return 'This layout is too large to load.';
