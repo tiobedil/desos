@@ -137,7 +137,11 @@ aspect ratio (a side handle grows the other side around its middle), Option/Alt 
 the middle still so opposite sides mirror, and both combine. Edge snapping is off
 while either is held. Each screen has a 32px header strip (`.screen-header`, a shade
 darker than a section) behind its title and icons; pressing it selects and moves the
-screen, double-clicking renames it.
+screen, double-clicking renames it. When the icons open out wider than the
+screen, the header grows right (`--header-extra`). A selected screen's outline takes in
+the header, which turns a faded accent with accent icons. Anything dragged inside a
+section snaps its middle to the section's middle on either axis first
+(`centerSnap` in `client/sections.js`).
 
 Edge panning (`client/edge-pan.js`): during any drag (screens, texts, arrows and
 their ends, bends, segments, labels, decisions, resize, reorder, marquee) a pointer

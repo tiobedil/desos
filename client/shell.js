@@ -152,8 +152,10 @@ function menus() {
       MenuItem({ id: 'arrow-kind-elbow', role: 'menuitemradio', checked: false, icon: 'elbow', dataset: { arrowKind: 'elbow' }, 'aria-keyshortcuts': 'E' }, 'Elbow arrow', h('kbd', { class: 'menu-key' }, 'E'))),
     // A section's ... button, above its top right corner: show or hide its title and description.
     Menu({ id: 'section-menu', label: 'Section options' },
-      MenuItem({ id: 'section-show-title', role: 'menuitemcheckbox', checked: true, icon: 'text', dataset: { sectionToggle: 'showTitle' } }, 'Show title'),
-      MenuItem({ id: 'section-show-description', role: 'menuitemcheckbox', checked: true, icon: 'document', dataset: { sectionToggle: 'showDescription' } }, 'Show description')),
+      // Each row is a switch, drawn at its right end. Hiding keeps the words for showing again.
+      ...[['section-show-title', 'showTitle', 'Show title'], ['section-show-description', 'showDescription', 'Show description']].map(([id, name, text]) =>
+        MenuItem({ id, role: 'menuitemcheckbox', checked: true, className: 'section-menu-row', dataset: { sectionToggle: name } }, h('span', {}, text),
+          h('span', { class: 'ui-switch', 'aria-hidden': 'true', 'aria-checked': 'true' }, h('span', { class: 'ui-switch-thumb' }))))),
     Menu({ id: 'zoom-menu', label: 'Zoom options' },
       // Always listed; disabled, with a hint on what enables them, while they would do nothing.
       MenuItem({ id: 'zoom-reset', icon: 'zoom-actual', tooltip: 'Show the canvas at actual size', 'data-tooltip-disabled': 'Already at actual size. Zoom in or out to use this.' }, 'Zoom to 100%'),

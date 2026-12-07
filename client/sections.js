@@ -81,6 +81,21 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     onChange();
   }
 
+  // Something moved inside a section snaps its middle to the section's middle, across and
+  // up and down, ahead of any other snap. `snap` is a snapRect result for `box` (where the
+  // drag puts it), changed in place; sections in `skip` (the ones moving) do not count.
+  function centerSnap(snap, box, tolerance, skip = new Set()) {
+    const section = sectionAt(box, sections, skip);if (!section) return snap;
+    for (const [axis, size, cross, crossSize] of [['x', 'width', 'y', 'height'], ['y', 'height', 'x', 'width']]) {
+      const middle = section[axis] + section[size] / 2;
+      if (Math.abs(box[axis] + box[size] / 2 - middle) > tolerance) continue;
+      snap[axis] = middle - box[size] / 2;
+      snap.guides = snap.guides.filter(g => g.kind === 'gap' ? g.axis !== cross : g.axis !== axis);
+      snap.guides.push({ axis, value: middle, from: section[cross], to: section[cross] + section[crossSize], kind: 'align' });
+    }
+    return snap;
+  }
+
   // ---- Elements -----------------------------------------------------------
   function element(section) {
     let el = elements.get(section.id);
@@ -179,7 +194,8 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       const { group } = drag, box = bounds(group.items.map(i => ({ x: i.x, y: i.y, width: i.rect.width, height: i.rect.height })));
       const keysMoving = new Set(group.items.map(i => i.key));
       const others = [...targets(), ...sections.map(s => ({ key: keyOf(s), x: s.x, y: s.y, width: s.width, height: s.height }))].filter(t => !keysMoving.has(t.key));
-      const snap = snapRect({ ...box, x: box.x + dx, y: box.y + dy }, others, tolerance);
+      const proposal = { ...box, x: box.x + dx, y: box.y + dy };
+      const snap = centerSnap(snapRect(proposal, others, tolerance), proposal, tolerance, new Set(group.items.filter(i => i.key.startsWith('section:')).map(i => i.key.slice(8))));
       const ox = Math.round(clamp(snap.x, 0, extent.width - box.width)) - box.x, oy = Math.round(clamp(snap.y, 0, extent.height - box.height)) - box.y;
       shift(group, ox, oy);drawGuides(snap.guides);
     } else if (drag.kind === 'resize') {
@@ -250,11 +266,12 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   });
   document.addEventListener('tio-canvas:tool', event => { tool = event.detail;if (tool !== 'cursor') chosen.clear();schedule(); });
   // The ... menu: show or hide the title and the description of the section it was opened from.
+  const paintToggle = (item, on) => { item.setAttribute('aria-checked', String(on));item.querySelector('.ui-switch').setAttribute('aria-checked', String(on)); };
   function openMenu(id, button) {
     const section = find(id);if (!section) return;
     if (menuFor === id && menu.matches(':popover-open')) { menu.hidePopover();return; }
     menuFor = id;
-    for (const item of menu.querySelectorAll('[data-section-toggle]')) item.setAttribute('aria-checked', String(section[item.dataset.sectionToggle]));
+    for (const item of menu.querySelectorAll('[data-section-toggle]')) paintToggle(item, section[item.dataset.sectionToggle]);
     menu.showPopover();button.setAttribute('aria-expanded', 'true');
     const r = button.getBoundingClientRect();
     Object.assign(menu.style, { position: 'fixed', margin: '0', left: `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth))}px`, top: `${r.bottom + 4}px` });
@@ -263,7 +280,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   menu.addEventListener('click', event => {
     const item = event.target.closest('[data-section-toggle]'), section = menuFor && find(menuFor);if (!item || !section) return;
     const name = item.dataset.sectionToggle, before = checkpoint();
-    section[name] = !section[name];item.setAttribute('aria-checked', String(section[name]));
+    section[name] = !section[name];paintToggle(item, section[name]);
     commit(before);schedule();
   });
 
@@ -311,6 +328,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   }
   return {
     render, cancel, removeSelected, adopt, place, prune,
+    centerSnap: (snap, box, tolerance) => centerSnap(snap, box, tolerance, new Set(chosen)),
     parentOf: key => parents[key] ?? null,
     get parents() { return parents; },
     capture: () => ({ sections: structuredClone(sections), parents: { ...parents } }),

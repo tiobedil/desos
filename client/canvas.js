@@ -87,7 +87,7 @@ function renderContact(){
   contact.hidden=false;contact.style.setProperty('--contact-scale',camera.scale);
   contact.style.transform=`translate(${camera.x+(entry.model.x+state.x)*camera.scale}px,${camera.y+(entry.model.y+state.y)*camera.scale}px) translate(-50%,-50%)`;
 }
-const HEADER_INSET=4;
+const HEADER_INSET=4,HEADER_HEIGHT=32;
 function createEntry(definition, loadSaved = true) {
   const value = loadSaved ? saved.screens?.[definition.id] : null;
   const preset = Object.hasOwn(presets, value?.preset) ? value.preset : definition.preset;
@@ -519,6 +519,8 @@ function render(now) {
       title.style.transform = `translateX(${HEADER_INSET*2/camera.scale}px) scale(${1/camera.scale})`;
       title.style.maxWidth = `${Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4-3*HEADER_INSET)}px`;
       element.style.setProperty('--screen-outline', `${1/camera.scale}px`);
+      // Opened out, the icons can need more room than the screen is wide: the header grows to the right to hold them.
+      element.style.setProperty('--header-extra', `${Math.max(0,(row.length*28+2*HEADER_INSET)/camera.scale-m.width)}px`);
       entry.paintScale=camera.scale;entry.paintWidth=m.width;
     }
     const x = camera.x+m.x*camera.scale, y = camera.y+m.y*camera.scale;
@@ -532,7 +534,9 @@ function render(now) {
   const mixedTexts=textTool?.selectedModels()??[];
   if (selectedEntries.size || mixedTexts.length>1) {
     const chosen=[...selectedEntries],box = bounds([...chosen.map(entry=>entry.model),...mixedTexts]);
-    Object.assign(selection.style,{left:`${camera.x+box.x*camera.scale}px`,top:`${camera.y+box.y*camera.scale}px`,width:`${box.width*camera.scale}px`,height:`${box.height*camera.scale}px`});
+    // The outline takes in the header strip of a screen along the top.
+    const lift=chosen.some(entry=>entry.model.y===box.y)?HEADER_HEIGHT:0;
+    Object.assign(selection.style,{left:`${camera.x+box.x*camera.scale}px`,top:`${camera.y+box.y*camera.scale-lift}px`,width:`${box.width*camera.scale}px`,height:`${box.height*camera.scale+lift}px`});
     markOffscreenSelection(box);
     const reordering=gesture?.kind==='reorder';
     smartHandles.update(chosen,camera,box,{enabled:reordering || (!gesture && !mixedTexts.length && !!smartLayout(chosen.map(entry=>entry.model))),active:reordering?gesture.entry:null,destination:reordering?gesture.plan?.[gesture.sourceIndex]:null});
@@ -852,6 +856,7 @@ function applyMove(event) {
     g.axis=event.shiftKey?(Math.abs(dx)>=Math.abs(dy)?'x':'y'):null;
     const proposal={...original,x:original.x+(g.axis==='y'?0:dx/camera.scale),y:original.y+(g.axis==='x'?0:dy/camera.scale)};
     const snap=snapRect(proposal,[...entries.filter(entry=>!selectedEntries.has(entry)).map(entry=>entry.model),...(textTool?.objects()??[]).filter(o=>!g.texts.some(t=>t.model.id===o.id))],6/camera.scale);
+    sectionTool?.centerSnap(snap,proposal,6/camera.scale);
     if(g.axis==='x')snap.y=original.y;if(g.axis==='y')snap.x=original.x;
     const x=Math.round(clamp(snap.x,0,extent.width-original.width))-original.x,y=Math.round(clamp(snap.y,0,extent.height-original.height))-original.y;
     for(const item of g.models){item.entry.model.x=item.model.x+x;item.entry.model.y=item.model.y+y;}
@@ -1370,7 +1375,7 @@ const preview=createFullscreen({
   onEnter(entry){cameraMotion=null;stop();clearContact();delete document.body.dataset.space;select(entry);if(!entry.iframe)mount(entry);entry.dialFloat?.setActive(true);schedule();},
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
-textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.capture().sections??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys)});
+textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.capture().sections??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
 arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??(sectionTool?.count()??0)+1,objects:()=>[...entries.map(entry=>entry.model),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
 sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sections,savedParents:saved.sectionParents,
   keys:()=>[...entries.map(entry=>`screen:${entry.model.id}`),...textTool.ids.map(id=>`text:${id}`)],
