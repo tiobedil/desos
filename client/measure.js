@@ -52,7 +52,7 @@ export function measurements(box, others, hovered = null) {
 }
 
 export function createMeasure({ viewport, camera, objects, selection }) {
-  const layer = document.createElement('div');layer.id = 'measure';layer.setAttribute('aria-hidden', 'true');viewport.append(layer);
+  const layer = document.createElement('div');layer.id = 'measure';layer.setAttribute('aria-hidden', 'true');document.body.append(layer);
   let holding = false, pointer = null;
   const on = value => { if (holding !== value) { holding = value;render(); } };
   addEventListener('keydown', event => { if (event.key === 'Alt') on(true); else if (holding && !event.altKey) on(false); }, true);

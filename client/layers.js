@@ -7,7 +7,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   const list=root.querySelector('ol'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#screens-count');
   const rows=new Map(),ghost=document.createElement('div');ghost.className='layer-ghost';ghost.hidden=true;ghost.setAttribute('aria-hidden','true');ghost.inert=true;document.body.append(ghost);
   let current=[],selected=new Set(),drag=null,scrollFrame=0,info=new Map(),folding=false;
-  const FOLD_MS=180,FOLD_EASE='cubic-bezier(0.23, 1, 0.32, 1)',gapOf=()=>parseFloat(getComputedStyle(root).getPropertyValue('--canvas-layer-gap'))||0;
+  const FOLD_MS=180,FOLD_EASE='cubic-bezier(0.23, 1, 0.32, 1)';
   function setCollapsed(value){
     root.toggleAttribute('data-collapsed',value);list.hidden=value;
     toggle.setAttribute('aria-expanded',String(!value));toggle.setAttribute('aria-label',`${value?'Expand':'Minimize'} Layers`);toggle.title=`${value?'Expand':'Minimize'} Layers`;
@@ -94,7 +94,8 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       rows.delete(id);
       if(!motion){row.remove();continue;}
       row.dataset.leaving='';row.inert=true;
-      row.animate([{height:`${row.offsetHeight}px`,opacity:1},{height:'0px',opacity:0,marginBlock:`${-gapOf()/2}px`}],{duration:FOLD_MS,easing:FOLD_EASE}).onfinish=()=>row.remove();
+      // fill: forwards keeps it closed until it is removed, or it would flash back for a frame.
+      row.animate([{height:`${row.offsetHeight}px`,marginTop:getComputedStyle(row).marginTop,opacity:1},{height:'0px',marginTop:'0px',opacity:0}],{duration:FOLD_MS,easing:FOLD_EASE,fill:'forwards'}).finished.then(()=>row.remove(),()=>row.remove());
     }
     const fresh=new Set();
     let previous=null;
@@ -118,7 +119,8 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       let next=previous?previous.nextElementSibling:list.firstElementChild;while(next?.hasAttribute('data-leaving'))next=next.nextElementSibling;
       if(next!==row)list.insertBefore(row,next);previous=row;
     }
-    if(motion)for(const row of fresh){const height=row.offsetHeight;row.animate([{height:'0px',opacity:0,marginBlock:`${-gapOf()/2}px`},{height:`${height}px`,opacity:1}],{duration:FOLD_MS,easing:FOLD_EASE});}
+    // The gap between rows is each row's top margin, so it closes and opens with the row.
+    if(motion)for(const row of fresh){const height=row.offsetHeight,margin=getComputedStyle(row).marginTop;row.animate([{height:'0px',marginTop:'0px',opacity:0},{height:`${height}px`,marginTop:margin,opacity:1}],{duration:FOLD_MS,easing:FOLD_EASE});}
     if(focused && rows.has(focused) && document.activeElement?.dataset.layerId!==focused)rows.get(focused).firstElementChild.focus({preventScroll:true});
   }
   // The drop position is one line between two rows. It slides from gap to gap, and

@@ -450,10 +450,15 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     clearSelection() { if (chosen.size) { chosen.clear();schedule(); } },
     select(ids) { chosen.clear();for (const id of ids) if (find(id)) chosen.add(id);schedule(); },
     selectAll() { for (const s of sections) chosen.add(s.id);schedule(); },
-    // A marquee takes a section only when it covers the whole of it.
-    selectRect(box, initial = []) {
+    // A marquee takes every section it touches (header included), like screens, except the
+    // sections it started in: a marquee drawn inside a section picks what that section holds.
+    selectRect(box, initial = [], start = null) {
       chosen.clear();for (const id of initial) if (find(id)) chosen.add(id);
-      if (box) for (const s of sections) if (s.x >= box.x && s.y >= box.y && s.x + s.width <= box.x + box.width && s.y + s.height <= box.y + box.height) chosen.add(s.id);
+      if (box) for (const s of sections) {
+        const top = s.y - (elements.get(s.id)?.lift ?? HEADER) / camera.scale;
+        if (start && start.x >= s.x && start.x <= s.x + s.width && start.y >= top && start.y <= s.y + s.height) continue;
+        if (box.x <= s.x + s.width && box.x + box.width >= s.x && box.y <= s.y + s.height && box.y + box.height >= top) chosen.add(s.id);
+      }
       schedule();
     },
   };

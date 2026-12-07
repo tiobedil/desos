@@ -493,7 +493,8 @@ body[data-placing] iframe { pointer-events: none; }
 .screen[data-tiny] :is(.screen-title, .screen-action) { display: none !important; }
 /* Option/Alt held: distances from the selection, in canvas pixels. */
 :root { --canvas-measure: oklch(0.62 0.21 25); }
-#measure { position: absolute; inset: 0; pointer-events: none; z-index: var(--canvas-node-layer); }
+/* Measurements sit over the floating toolbars and panels. */
+#measure { position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--canvas-layer-z) + 1); }
 .measure-line { position: absolute; box-sizing: border-box; }
 .measure-line[data-axis="x"] { height: 0; border-top: 1px solid var(--canvas-measure); }
 .measure-line[data-axis="y"] { width: 0; border-left: 1px solid var(--canvas-measure); }

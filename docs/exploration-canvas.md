@@ -126,7 +126,9 @@ last row of a section it can go inside the section, at its end, or below the sec
 itself. The drop line starts (with a dot) where a row at that level starts its icon. A
 section that gains layers this way grows to hold them (40px margin). A section with
 contents has a chevron at the end of its row (up while open, down while folded) that folds
-them away, the rows closing up and fading over 180ms (`layerFolds`, kept per person like
+them away, the rows closing up and fading over 180ms (their top margin, the gap between rows, closes
+with them). Selecting a layer inside a folded section, on the canvas or anywhere, opens the
+sections around it so its row shows (`layerFolds`, kept per person like
 the panel width). Everything is drawn in the Layers order: a section right
 below what is inside it, so a section higher in the list covers a lower one and all
 inside it, header included (the header is a child of the section element, scaled back to
@@ -141,7 +143,8 @@ description's prompt, shown while selected, sits beside the title so the height 
 that opens `#section-menu` to show or hide either (left out below 80px on screen).
 The header is the only place that moves a section. A click on its body selects it
 (Shift adds or removes it); a drag on its body draws a marquee, as on the empty
-canvas, so what is inside can be box-selected at any zoom.
+canvas, so what is inside can be box-selected at any zoom. A marquee takes every section it
+touches, header included, like screens, except the sections it started in.
 Option/Alt-dragging the header leaves a copy of the section in place with everything
 inside it (screens keep their names; texts, nested sections, and the arrows and
 decisions in its area are copied and wired to the copies); Escape during the drag
@@ -172,7 +175,8 @@ parent is the smallest larger section covering all of it, it takes in what it fu
 covers from its own level or above, and members whose middle it no longer holds move to
 its parent. A section is never nested in a smaller one; a saved layout that says so is
 settled again, largest section first, when it loads. Holding
-Option/Alt with something selected draws red measurements (`client/measure.js`): from the
+Option/Alt with something selected draws red measurements (`client/measure.js`, a fixed
+layer over the toolbars and panels): from the
 selection's bounds to the nearest thing facing each side, or to the inside edge of the
 section holding it when that is nearer; with the pointer on a thing, only to that thing
 (all four inside gaps when it holds the selection). Option/Alt-dragging a number field

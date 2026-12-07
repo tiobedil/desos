@@ -332,6 +332,7 @@ function textTitle(html){
   return title;
 }
 let layerSignature='';
+let layerSelectionSeen=new Set();
 function syncLayers(force=false){
   const byScreen=new Map(entries.map(entry=>[`screen:${entry.model.id}`,entry.model])),byText=new Map((textTool?.layers()??[]).map(text=>[`text:${text.id}`,text]));
   const items=[];
@@ -339,6 +340,10 @@ function syncLayers(force=false){
   const parents=sectionTool?.parents??{},rowsTop=layerRows(objectOrder.filter(id=>!id.startsWith('arrow:')),parents);
   const children=new Map();for(const {key} of rowsTop){const p=parents[key];if(p)children.set(p,(children.get(p)??0)+1);}
   const hidden=key=>{for(let p=parents[key];p;p=parents[`section:${p}`])if(layerFolds.has(p))return true;return false;};
+  // A layer that just got selected opens the folded sections around it, so its row shows.
+  const selection=currentLayerSelection();let opened=false;
+  for(const id of selection)if(!layerSelectionSeen.has(id))for(let p=parents[layerKey(id)];p;p=parents[`section:${p}`])if(layerFolds.delete(p))opened=true;
+  layerSelectionSeen=new Set(selection);if(opened)queueMicrotask(persist);
   for(const {key,depth} of rowsTop.reverse()){
     if(hidden(key))continue;
     const parent=parents[key]?`section:${parents[key]}`:null;
@@ -347,7 +352,7 @@ function syncLayers(force=false){
     else if(byText.has(key))items.push({id:key,kind:'text',title:textTitle(byText.get(key).html),depth,parent});
     else if(isSectionLayer(key)&&sectionTool?.find(key.slice(8))){const id=key.slice(8);items.push({id:key,kind:'section',title:sectionTool.titleOf(id),depth,parent,children:children.get(id)??0,folded:layerFolds.has(id)});}
   }
-  const selection=currentLayerSelection(),signature=JSON.stringify([items,selection]);
+  const signature=JSON.stringify([items,selection]);
   if(!force && signature===layerSignature)return;
   layerSignature=signature;drawer.update(items,selection);
 }
@@ -832,7 +837,7 @@ function applyMove(event) {
     }
     arrowTool?.selectRect(dragging?worldBox:null,g.initialArrows);
     textTool?.selectRect(dragging?worldBox:null,g.initialTexts);
-    sectionTool?.selectRect(dragging?worldBox:null,g.initialSections);
+    sectionTool?.selectRect(dragging?worldBox:null,g.initialSections,{x:(sx-camera.x)/camera.scale,y:(sy-camera.y)/camera.scale});
     absorbIntoSections();
   } else if(g.kind==='reorder'){
     if(!g.moved && Math.hypot(dx,dy)<3)return;
