@@ -9,7 +9,7 @@ export const MAX_NAME_LENGTH = 100;
 export const LAYOUT_ID = /^lay-[0-9a-f]{8}$/;
 // Where the camera is and how wide the Layers panel is belong to one person, not to a
 // layout: a file shared in the project leaves them out so nobody moves anyone else's view.
-const PERSONAL = ['camera', 'layersWidth', 'layersCollapsed'];
+const PERSONAL = ['camera', 'layersWidth', 'layersCollapsed', 'layerFolds'];
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 

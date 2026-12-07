@@ -254,6 +254,8 @@ if(Array.isArray(saved.order)){
   entries.sort((a,b)=>(order.get(a.model.id)??Infinity)-(order.get(b.model.id)??Infinity));
 }
 let layersCollapsed=saved.layersCollapsed===true,layersWidth=Number.isFinite(saved.layersWidth)?saved.layersWidth:0;
+// Sections folded in the Layers drawer (their section ids): only how this person views the list.
+const layerFolds=new Set(Array.isArray(saved.layerFolds)?saved.layerFolds.filter(id=>typeof id==='string').slice(0,200):[]);
 const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollapsed,width:layersWidth,
   onResize(value){layersWidth=value;cachedWorkArea=null;schedule();persist();},
   onSelect(id,shift){
@@ -289,19 +291,20 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     if(isSectionLayer(id)){beginSectionRename(id.slice(8),label);return;}
     const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
   },
-  onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();}
+  onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();},
+  onFold(id){const section=id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();}
 });
 function syncObjectOrder(){
   const ids=[...entries.map(e=>`screen:${e.model.id}`),...(arrowTool?.ids??[]).map(id=>`arrow:${id}`),...(textTool?.ids??[]).map(id=>`text:${id}`),...(sectionTool?.ids??[]).map(id=>`section:${id}`)],wanted=new Set(ids);
   objectOrder=[...new Set(objectOrder.filter(id=>wanted.has(id)))];
   const existing=new Set(objectOrder);
   for(const id of ids)if(!existing.has(id)){objectOrder.push(id);existing.add(id);}
-  // Sections are drawn below everything else, a section below the sections inside it
-  // (section-tree.js), so arrows, screens and texts are never hidden by one.
+  // Drawn in the Layers order: each section right below what is inside it (section-tree.js), so a
+  // section higher in the list covers a lower section and all inside it. Arrows go over all of it.
   sectionTool?.prune();
   const drawn=treeOrder(objectOrder,sectionTool?.parents??{});
-  const section=id=>id.startsWith('section:');
-  objectRanks=new Map([...drawn.filter(section),...drawn.filter(id=>!section(id))].map((id,index)=>[id,index+1]));
+  const arrow=id=>id.startsWith('arrow:');
+  objectRanks=new Map([...drawn.filter(id=>!arrow(id)),...drawn.filter(arrow)].map((id,index)=>[id,index+1]));
 }
 // The Layers drawer lists sections, screens and texts. A screen's layer id is its model id; a text's
 // is "text:" and its id, a section's "section:" and its id.
@@ -333,11 +336,16 @@ function syncLayers(force=false){
   const byScreen=new Map(entries.map(entry=>[`screen:${entry.model.id}`,entry.model])),byText=new Map((textTool?.layers()??[]).map(text=>[`text:${text.id}`,text]));
   const items=[];
   // Rows come top first, each section followed by what is inside it; the drawer takes them bottom first.
-  for(const {key,depth} of layerRows(objectOrder.filter(id=>!id.startsWith('arrow:')),sectionTool?.parents??{}).reverse()){
+  const parents=sectionTool?.parents??{},rowsTop=layerRows(objectOrder.filter(id=>!id.startsWith('arrow:')),parents);
+  const children=new Map();for(const {key} of rowsTop){const p=parents[key];if(p)children.set(p,(children.get(p)??0)+1);}
+  const hidden=key=>{for(let p=parents[key];p;p=parents[`section:${p}`])if(layerFolds.has(p))return true;return false;};
+  for(const {key,depth} of rowsTop.reverse()){
+    if(hidden(key))continue;
+    const parent=parents[key]?`section:${parents[key]}`:null;
     const model=byScreen.get(key);
-    if(model)items.push({id:model.id,kind:'screen',title:model.title,preset:model.preset,component:isComponent(model),depth});
-    else if(byText.has(key))items.push({id:key,kind:'text',title:textTitle(byText.get(key).html),depth});
-    else if(isSectionLayer(key)&&sectionTool?.find(key.slice(8)))items.push({id:key,kind:'section',title:sectionTool.titleOf(key.slice(8)),depth});
+    if(model)items.push({id:model.id,kind:'screen',title:model.title,preset:model.preset,component:isComponent(model),depth,parent});
+    else if(byText.has(key))items.push({id:key,kind:'text',title:textTitle(byText.get(key).html),depth,parent});
+    else if(isSectionLayer(key)&&sectionTool?.find(key.slice(8))){const id=key.slice(8);items.push({id:key,kind:'section',title:sectionTool.titleOf(id),depth,parent,children:children.get(id)??0,folded:layerFolds.has(id)});}
   }
   const selection=currentLayerSelection(),signature=JSON.stringify([items,selection]);
   if(!force && signature===layerSignature)return;
@@ -442,7 +450,7 @@ function beginSectionRename(id,label){
 }
 function layoutState() {
     syncObjectOrder();
-    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined, removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
+    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined,layerFolds:[...layerFolds].filter(id=>sectionTool?.find(id)), removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
 }
 function save() {
     if (discardSaves) return;
@@ -1308,6 +1316,7 @@ function applyLayout(state){
   const next={...state};
   if(next.layersWidth===undefined&&layersWidth)next.layersWidth=layersWidth;
   if(next.layersCollapsed===undefined&&layersCollapsed)next.layersCollapsed=layersCollapsed;
+  if(next.layerFolds===undefined&&layerFolds.size)next.layerFolds=[...layerFolds];
   discardSaves=true;clearTimeout(saveTimer);saveTimer=0;
   try{
     localStorage.setItem(key,JSON.stringify(next));

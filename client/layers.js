@@ -3,10 +3,10 @@ import { h, Icon, setIcon } from './ui/index.js';
 import { rubberBand } from './text-format.js';
 import { BOUNCE, spring } from './bounce.js';
 export function deviceKind(preset,presets){return presets[preset]?.device??'custom';}
-export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany}){
+export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany,onFold}){
   const list=root.querySelector('ol'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#screens-count');
   const rows=new Map(),ghost=document.createElement('div');ghost.className='layer-ghost';ghost.hidden=true;ghost.setAttribute('aria-hidden','true');ghost.inert=true;document.body.append(ghost);
-  let current=[],selected=new Set(),drag=null,scrollFrame=0;
+  let current=[],selected=new Set(),drag=null,scrollFrame=0,info=new Map();
   function setCollapsed(value){
     root.toggleAttribute('data-collapsed',value);list.hidden=value;
     toggle.setAttribute('aria-expanded',String(!value));toggle.setAttribute('aria-label',`${value?'Expand':'Minimize'} Layers`);toggle.title=`${value?'Expand':'Minimize'} Layers`;
@@ -78,13 +78,15 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     grip.addEventListener('pointermove',move);
     grip.addEventListener('lostpointercapture',up,{once:true});
   });
-  // Items run bottom to top: { id, kind: 'screen' | 'text' | 'section', title, preset, component, depth }. `depth` is how
-  // many sections the item is inside; its row is indented by that much. A component frame has its own icon. A text layer is named by
+  // Items run bottom to top: { id, kind: 'screen' | 'text' | 'section', title, preset, component, depth, parent, children, folded }.
+  // `depth` is how many sections the item is inside; its row is indented by that much, and `parent` is the
+  // layer id of the section it is in. A section with `children` has a chevron that folds its rows away
+  // (`folded`: they are left out of `items`). A component frame has its own icon. A text layer is named by
   // its content and cannot be renamed; `selection` is a set of layer ids.
   function update(items,selection){
     count.textContent=String(items.length);root.toggleAttribute('data-empty',!items.length);
     const focused=document.activeElement?.dataset.layerId;
-    current=items.map(item=>item.id);selected=new Set(selection);
+    current=items.map(item=>item.id);selected=new Set(selection);info=new Map(items.map(item=>[item.id,item]));
     const wanted=new Set(current);
     for(const [id,row] of rows)if(!wanted.has(id)){row.remove();rows.delete(id);}
     let previous=null;
@@ -93,11 +95,15 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       if(!row){
         const button=h('button',{type:'button',class:'layer-row ui-row',dataset:{layerId:id,rangeId:id}},
           h('span',{class:'layer-grab',dataset:{reorder:true},'aria-hidden':'true'},Icon('grabber',{className:'layer-grabber'}),Icon('custom',{className:'layer-device'})),
-          h('span',{class:'layer-label'}));
+          h('span',{class:'layer-label'}),
+          h('span',{class:'layer-fold',dataset:{fold:''},role:'button','aria-label':'Fold','aria-expanded':'true',hidden:true},Icon('chevron-down')));
         row=h('li',{},button);rows.set(id,row);
       }
       const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
       button.style.setProperty('--layer-depth',String(item.depth??0));
+      const fold=button.querySelector('.layer-fold');fold.hidden=!item.children;
+      if(item.children){fold.setAttribute('aria-expanded',String(!item.folded));fold.setAttribute('aria-label',`${item.folded?'Show':'Hide'} what is in ${title}`);fold.dataset.tooltip=item.folded?'Show contents':'Hide contents';}
+      button.toggleAttribute('data-folded',!!item.folded);
       if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
       if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip='Drag to select, or drag the grip to reorder';
       button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':item.component?'Component':presets[preset]?.label??'Custom'}`);button.setAttribute('aria-pressed',String(selected.has(id)));
@@ -110,29 +116,48 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   // a pointer outside the list keeps it at the nearest end instead of removing it.
   const line=document.createElement('div');line.className='layer-drop-line';line.setAttribute('aria-hidden','true');line.inert=true;line.hidden=true;list.append(line);
   function clearDrop(){line.hidden=true;}
-  function targetAt(y){
-    const candidates=[...list.children].filter(row=>row!==line).map(row=>[row.firstElementChild.dataset.layerId,row]).filter(([id])=>!drag.ids.includes(id));
-    for(const [id,row] of candidates){
-      const r=row.getBoundingClientRect();if(y>=r.bottom)continue;
-      // The middle half of a section row drops into the section.
-      if(row.firstElementChild.dataset.kind==='section' && y>r.top+r.height/4 && y<r.bottom-r.height/4)return{id,into:true};
-      return{id,before:y<r.top+r.height/2};
+  // Where a drop lands. Over the middle half of a section row: into that section, on top.
+  // Otherwise in the gap nearest the pointer, at a nesting level picked by how far right the
+  // pointer is: the gap under the last row of a section can be inside that section (indented)
+  // or below the section itself (less indented), and the line shows which.
+  const nest=()=>parseFloat(getComputedStyle(root).getPropertyValue('--canvas-layer-nest'))||16;
+  const depthOf=id=>info.get(id)?.depth??0;
+  function targetAt(x,y){
+    const moving=id=>{for(let at=id;at;at=info.get(at)?.parent)if(drag.ids.includes(at))return true;return false;};
+    const visible=[...list.children].filter(row=>row!==line).map(row=>row.firstElementChild.dataset.layerId).filter(id=>!moving(id));
+    if(!visible.length)return null;
+    let gap=visible.length;
+    for(const [index,id] of visible.entries()){
+      const r=rows.get(id).getBoundingClientRect();if(y>=r.bottom)continue;
+      if(info.get(id)?.kind==='section' && y>r.top+r.height/4 && y<r.bottom-r.height/4)return{id,into:true};
+      gap=y<r.top+r.height/2?index:index+1;break;
     }
-    return candidates.length?{id:candidates.at(-1)[0],before:false}:null;
+    const above=visible[gap-1],below=visible[gap];
+    const emptySection=id=>info.get(id)?.kind==='section'&&!info.get(id)?.children;
+    const min=below?depthOf(below):0,max=Math.max(min,above?depthOf(above)+(emptySection(above)?1:0):0);
+    const first=rows.get(visible[0]).firstElementChild,base=first.getBoundingClientRect().left+parseFloat(getComputedStyle(first).paddingInlineStart)-depthOf(visible[0])*nest();
+    const depth=Math.min(max,Math.max(min,Math.floor((x-base)/nest())));
+    const place={gap,above,below,depth};
+    if(below && depthOf(below)===depth)return{...place,id:below,before:true};
+    if(above && depth===depthOf(above)+1)return{...place,id:above,into:true,end:true};
+    let at=above;while(at && depthOf(at)>depth)at=info.get(at).parent;
+    return at?{...place,id:at,before:false}:{...place,id:below,before:true};
   }
   function preview(){
     if(!drag?.moved)return;
-    drag.target=targetAt(drag.y);
-    for(const row of rows.values())row.firstElementChild.toggleAttribute('data-drop-into',drag.target?.into===true&&row===rows.get(drag.target.id));
-    if(drag.target?.into)clearDrop();
-    else if(drag.target){
-      const row=rows.get(drag.target.id),half=parseFloat(getComputedStyle(root).getPropertyValue('--canvas-layer-gap'))/2;
-      const y=(drag.target.before?row.offsetTop-half:row.offsetTop+row.offsetHeight+half)-line.offsetHeight/2;
+    drag.target=targetAt(drag.pointerX,drag.y);
+    const t=drag.target,onRow=t?.into&&!t.end;
+    for(const row of rows.values())row.firstElementChild.toggleAttribute('data-drop-into',onRow&&row===rows.get(t.id));
+    if(onRow||!t)clearDrop();
+    else{
+      // The line sits in the gap and starts where a row at the drop's level starts its icon.
+      const half=parseFloat(getComputedStyle(root).getPropertyValue('--canvas-layer-gap'))/2;
+      const y=(t.below?rows.get(t.below).offsetTop-half:rows.get(t.above).offsetTop+rows.get(t.above).offsetHeight+half)-line.offsetHeight/2;
       const show=line.hidden;
       if(show){line.style.transition='none';line.hidden=false;}
-      line.style.transform=`translateY(${y}px)`;
+      line.style.transform=`translateY(${y}px)`;line.style.setProperty('--drop-depth',String(t.depth));
       if(show){line.offsetWidth;line.style.transition='';}
-    }else clearDrop();
+    }
     ghost.style.transform=`translate(${drag.pointerX-drag.offsetX}px,${drag.y-drag.offset}px)`;
   }
   function autoScroll(){
@@ -148,6 +173,13 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     if(old && root.hasPointerCapture(old.pointer))root.releasePointerCapture(old.pointer);
   }
   const rangeSelection=createRangeSelection({root:list,items:()=>[...current].reverse(),selected:()=>[...selected],onChange:onSelectMany,toggleModifiers:true});
+  // The chevron on a section row folds its contents away; it never selects or drags the row.
+  list.addEventListener('pointerdown',event=>{
+    const fold=event.target.closest?.('[data-fold]');if(!fold)return;
+    event.preventDefault();event.stopPropagation();
+    onFold?.(fold.closest('[data-layer-id]').dataset.layerId);
+  },true);
+  list.addEventListener('click',event=>{if(event.target.closest?.('[data-fold]')){event.preventDefault();event.stopPropagation();}},true);
   list.addEventListener('dblclick',event=>{
     const label=event.target.closest('.layer-label');
     if(!label || label.isContentEditable || label.closest('[data-kind="text"]'))return;

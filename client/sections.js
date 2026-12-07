@@ -23,8 +23,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null, lastHandle = null;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div');layer.id = 'section-layer';world.append(layer);
-  const cards = document.createElement('div');cards.id = 'section-cards';
-  const nodes = document.createElement('div');nodes.id = 'section-nodes';viewport.append(cards, nodes);
+  const nodes = document.createElement('div');nodes.id = 'section-nodes';viewport.append(nodes);
   const frame = document.createElement('div');frame.className = 'section-frame';frame.hidden = true;nodes.append(frame);
   const outlines = document.createElement('div');nodes.append(outlines);
   for (const [direction, x, y] of DIRECTIONS) {
@@ -122,7 +121,8 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     more.setAttribute('aria-label', 'Section options');more.setAttribute('aria-haspopup', 'menu');more.setAttribute('aria-expanded', 'false');more.dataset.tooltip = 'Section options';
     more.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="15.5" cy="10" r="1.4"/></svg>';
     more.addEventListener('click', () => openMenu(section.id, more));
-    words.append(title, description);card.append(words, more);el.card = card;el.more = more;el.fields = { title, description };cards.append(card);layer.append(el);elements.set(section.id, el);
+    // The header is part of the section on the canvas, so a section drawn over it covers its header too.
+    words.append(title, description);card.append(words, more);el.card = card;el.more = more;el.fields = { title, description };el.append(card);layer.append(el);elements.set(section.id, el);
     for (const field of [title, description]) {
       field.addEventListener('keydown', event => {
         if (editing?.field !== field) return;
@@ -372,11 +372,12 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       description.hidden = !editingDescription && (!section.showDescription || (!section.description && !chosen.has(section.id)));
       // Empty, it is a prompt on the title's line (kept there while it is being typed in).
       if (!editingDescription) description.toggleAttribute('data-inline', !section.description);
-      const left = camera.x + section.x * camera.scale, top = camera.y + section.y * camera.scale, width = section.width * camera.scale;
-      Object.assign(card.style, { left: `${left}px`, width: `${width}px`, zIndex: String(rank(keyOf(section))) });
+      const width = section.width * camera.scale;
+      // Inside the section (scaled with the canvas), it is scaled back to keep its size on screen.
+      Object.assign(card.style, { left: `${-1 / camera.scale}px`, width: `${width}px`, transform: `scale(${1 / camera.scale})` });
       card.toggleAttribute('data-selected', chosen.has(section.id));
       el.more.hidden = width < MORE_ROOM;
-      el.lift = card.offsetHeight || HEADER;card.style.top = `${top - el.lift}px`;
+      el.lift = card.offsetHeight || HEADER;card.style.top = `${-el.lift / camera.scale}px`;
     }
     const list = selected(), single = list.length === 1 && !selectedKeys().length;
     frame.hidden = !single;

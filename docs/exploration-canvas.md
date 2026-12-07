@@ -119,15 +119,22 @@ Cursor) draws a container; a click puts down an 800×500 one. What the new secti
 covers joins it, unless it already sits deeper in another section. Membership is a
 map from layer key (`screen:`, `text:`, `section:`) to section id, saved as
 `sectionParents` next to `sections`. A dragged screen, text or section joins the
-innermost section holding its middle (or none). Dropping layers beside a row in the
-Layers drawer puts them in that row's section; the middle half of a section row drops
-into it, and the section grows to hold them (40px margin). Sections are drawn below
-everything else, inner sections above outer ones; arrows and decisions are not
+innermost section holding its middle (or none). In the Layers drawer the middle half of
+a section row drops into it, on top. A drop between rows lands at a nesting level picked
+by how far right the pointer is, between the levels of the rows around the gap: under the
+last row of a section it can go inside the section, at its end, or below the section
+itself. The drop line starts (with a dot) where a row at that level starts its icon. A
+section that gains layers this way grows to hold them (40px margin). A section with
+contents has a chevron at the end of its row that folds them away (`layerFolds`, kept per
+person like the panel width). Everything is drawn in the Layers order: a section right
+below what is inside it, so a section higher in the list covers a lower one and all
+inside it, header included (the header is a child of the section element, scaled back to
+screen size). Arrows are drawn over everything. Arrows and decisions are not
 members but move with a section when they lie inside it. Moving a section moves its
 members, nested sections, and those arrows and decisions; selected sections also go
 along with a drag or nudge of screens and texts. Deleting a section keeps its
-members, one level up. A section has a 32px header strip on its top edge (`.section-card`, in screen
-space so it keeps its size at any zoom), styled like a screen's header: the title
+members, one level up. A section has a 32px header strip on its top edge (`.section-card`, scaled back
+so it keeps its size at any zoom), styled like a screen's header: the title
 (13px), the description under it in muted text (the strip grows to fit it; an empty
 description's prompt, shown while selected, sits beside the title so the height holds), and a ... button at its right end
 that opens `#section-menu` to show or hide either (left out below 80px on screen).

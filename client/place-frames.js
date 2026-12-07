@@ -24,7 +24,7 @@ export function createPlacer({ viewport, thumbnail, place }) {
   // The canvas itself (or what is drawn on it) is under the point, not a toolbar or panel.
   function onCanvas(x, y) {
     const hit = document.elementFromPoint(x, y);
-    return !!hit && (hit === viewport || !!hit.closest('#world, #section-cards, #section-nodes'));
+    return !!hit && (hit === viewport || !!hit.closest('#world, #section-nodes'));
   }
   function begin(ids, tabId, at, dragging = false) {
     end();
