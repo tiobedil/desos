@@ -6,7 +6,8 @@ export function deviceKind(preset,presets){return presets[preset]?.device??'cust
 export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany,onFold}){
   const list=root.querySelector('ol'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#screens-count');
   const rows=new Map(),ghost=document.createElement('div');ghost.className='layer-ghost';ghost.hidden=true;ghost.setAttribute('aria-hidden','true');ghost.inert=true;document.body.append(ghost);
-  let current=[],selected=new Set(),drag=null,scrollFrame=0,info=new Map();
+  let current=[],selected=new Set(),drag=null,scrollFrame=0,info=new Map(),folding=false;
+  const FOLD_MS=180,FOLD_EASE='cubic-bezier(0.23, 1, 0.32, 1)',gapOf=()=>parseFloat(getComputedStyle(root).getPropertyValue('--canvas-layer-gap'))||0;
   function setCollapsed(value){
     root.toggleAttribute('data-collapsed',value);list.hidden=value;
     toggle.setAttribute('aria-expanded',String(!value));toggle.setAttribute('aria-label',`${value?'Expand':'Minimize'} Layers`);toggle.title=`${value?'Expand':'Minimize'} Layers`;
@@ -87,8 +88,15 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     count.textContent=String(items.length);root.toggleAttribute('data-empty',!items.length);
     const focused=document.activeElement?.dataset.layerId;
     current=items.map(item=>item.id);selected=new Set(selection);info=new Map(items.map(item=>[item.id,item]));
-    const wanted=new Set(current);
-    for(const [id,row] of rows)if(!wanted.has(id)){row.remove();rows.delete(id);}
+    const wanted=new Set(current),motion=folding&&!matchMedia('(prefers-reduced-motion: reduce)').matches;folding=false;
+    // Rows a fold hides close up and fade; rows it shows open and fade in (FOLD_MS).
+    for(const [id,row] of rows)if(!wanted.has(id)){
+      rows.delete(id);
+      if(!motion){row.remove();continue;}
+      row.dataset.leaving='';row.inert=true;
+      row.animate([{height:`${row.offsetHeight}px`,opacity:1},{height:'0px',opacity:0,marginBlock:`${-gapOf()/2}px`}],{duration:FOLD_MS,easing:FOLD_EASE}).onfinish=()=>row.remove();
+    }
+    const fresh=new Set();
     let previous=null;
     for(const item of [...items].reverse()){
       const {id,title,preset,kind:itemKind}=item;let row=rows.get(id);
@@ -97,7 +105,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
           h('span',{class:'layer-grab',dataset:{reorder:true},'aria-hidden':'true'},Icon('grabber',{className:'layer-grabber'}),Icon('custom',{className:'layer-device'})),
           h('span',{class:'layer-label'}),
           h('span',{class:'layer-fold',dataset:{fold:''},role:'button','aria-label':'Fold','aria-expanded':'true',hidden:true},Icon('chevron-down')));
-        row=h('li',{},button);rows.set(id,row);
+        row=h('li',{},button);rows.set(id,row);fresh.add(row);
       }
       const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
       button.style.setProperty('--layer-depth',String(item.depth??0));
@@ -107,9 +115,10 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
       if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip='Drag to select, or drag the grip to reorder';
       button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':item.component?'Component':presets[preset]?.label??'Custom'}`);button.setAttribute('aria-pressed',String(selected.has(id)));
-      const next=previous?previous.nextElementSibling:list.firstElementChild;
+      let next=previous?previous.nextElementSibling:list.firstElementChild;while(next?.hasAttribute('data-leaving'))next=next.nextElementSibling;
       if(next!==row)list.insertBefore(row,next);previous=row;
     }
+    if(motion)for(const row of fresh){const height=row.offsetHeight;row.animate([{height:'0px',opacity:0,marginBlock:`${-gapOf()/2}px`},{height:`${height}px`,opacity:1}],{duration:FOLD_MS,easing:FOLD_EASE});}
     if(focused && rows.has(focused) && document.activeElement?.dataset.layerId!==focused)rows.get(focused).firstElementChild.focus({preventScroll:true});
   }
   // The drop position is one line between two rows. It slides from gap to gap, and
@@ -124,7 +133,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   const depthOf=id=>info.get(id)?.depth??0;
   function targetAt(x,y){
     const moving=id=>{for(let at=id;at;at=info.get(at)?.parent)if(drag.ids.includes(at))return true;return false;};
-    const visible=[...list.children].filter(row=>row!==line).map(row=>row.firstElementChild.dataset.layerId).filter(id=>!moving(id));
+    const visible=[...list.children].filter(row=>row!==line&&!row.hasAttribute('data-leaving')).map(row=>row.firstElementChild.dataset.layerId).filter(id=>!moving(id));
     if(!visible.length)return null;
     let gap=visible.length;
     for(const [index,id] of visible.entries()){
@@ -146,7 +155,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   function preview(){
     if(!drag?.moved)return;
     drag.target=targetAt(drag.pointerX,drag.y);
-    const t=drag.target,onRow=t?.into&&!t.end;
+    const t=drag.target,onRow=!!t?.into&&!t.end;
     for(const row of rows.values())row.firstElementChild.toggleAttribute('data-drop-into',onRow&&row===rows.get(t.id));
     if(onRow||!t)clearDrop();
     else{
@@ -177,7 +186,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   list.addEventListener('pointerdown',event=>{
     const fold=event.target.closest?.('[data-fold]');if(!fold)return;
     event.preventDefault();event.stopPropagation();
-    onFold?.(fold.closest('[data-layer-id]').dataset.layerId);
+    folding=true;onFold?.(fold.closest('[data-layer-id]').dataset.layerId);folding=false;
   },true);
   list.addEventListener('click',event=>{if(event.target.closest?.('[data-fold]')){event.preventDefault();event.stopPropagation();}},true);
   list.addEventListener('dblclick',event=>{

@@ -125,8 +125,9 @@ by how far right the pointer is, between the levels of the rows around the gap: 
 last row of a section it can go inside the section, at its end, or below the section
 itself. The drop line starts (with a dot) where a row at that level starts its icon. A
 section that gains layers this way grows to hold them (40px margin). A section with
-contents has a chevron at the end of its row that folds them away (`layerFolds`, kept per
-person like the panel width). Everything is drawn in the Layers order: a section right
+contents has a chevron at the end of its row (up while open, down while folded) that folds
+them away, the rows closing up and fading over 180ms (`layerFolds`, kept per person like
+the panel width). Everything is drawn in the Layers order: a section right
 below what is inside it, so a section higher in the list covers a lower one and all
 inside it, header included (the header is a child of the section element, scaled back to
 screen size). Arrows are drawn over everything. Arrows and decisions are not
@@ -136,7 +137,7 @@ along with a drag or nudge of screens and texts. Deleting a section keeps its
 members, one level up. A section has a 32px header strip on its top edge (`.section-card`, scaled back
 so it keeps its size at any zoom), styled like a screen's header: the title
 (13px), the description under it in muted text (the strip grows to fit it; an empty
-description's prompt, shown while selected, sits beside the title so the height holds), and a ... button at its right end
+description's prompt, shown while selected, sits beside the title so the height holds; a new section starts with its description hidden), and a ... button at its right end
 that opens `#section-menu` to show or hide either (left out below 80px on screen).
 The header is the only place that moves a section. A click on its body selects it
 (Shift adds or removes it); a drag on its body draws a marquee, as on the empty
@@ -165,7 +166,8 @@ empty (`data-tiny`, `--header-unit`).
 Double-clicking a selected section's side handle moves that side to the bounds of what it
 holds plus 200px (`FIT_PADDING`), counting the header strips of the screens and sections
 inside it; a corner handle does both of its sides, and Option/Alt with the double-click does
-all four. Drawing or resizing a section settles it (`settle` in `client/sections.js`): its
+all four. The sides glide there over 240ms (ease-out) and the change is saved once, at the
+end; starting another drag finishes it at once. Drawing or resizing a section settles it (`settle` in `client/sections.js`): its
 parent is the smallest larger section covering all of it, it takes in what it fully
 covers from its own level or above, and members whose middle it no longer holds move to
 its parent. A section is never nested in a smaller one; a saved layout that says so is

@@ -10,7 +10,7 @@ const DEFAULT_SIZE = { width: 800, height: 500 };
 // section and move it. It grows to fit the description.
 // The ... button is left out when the section is too narrow on screen to hold it.
 export const HEADER = 32;
-const MORE_ROOM = 80, FIT_PADDING = 200;
+const MORE_ROOM = 80, FIT_PADDING = 200, FIT_MS = 240;
 
 /**
  * Sections: containers drawn below what is inside them (see section-tree.js).
@@ -20,7 +20,7 @@ const MORE_ROOM = 80, FIT_PADDING = 200;
  * - selectedKeys(): screens and texts selected now; carry() leaves those to their own drag.
  */
 export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange, copyObjects, restoreDocument, headerHeight = () => 0 }) {
-  let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null, lastHandle = null;
+  let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null, lastHandle = null, fitMotion = null;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div');layer.id = 'section-layer';world.append(layer);
   const nodes = document.createElement('div');nodes.id = 'section-nodes';viewport.append(nodes);
@@ -152,6 +152,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
 
   // ---- Pointer ------------------------------------------------------------
   function begin(event, kind, extra = {}) {
+    fitMotion?.finish();
     stopCanvas();event.preventDefault();event.stopPropagation();viewport.focus({ preventScroll: true });
     drag = { id: event.pointerId, kind, origin: pointAt(event), before: checkpoint(), moved: false, ...extra };
     document.body.dataset.sectionDrag = '';viewport.setPointerCapture(event.pointerId);schedule();
@@ -247,8 +248,21 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     if (part.includes('e')) right = Math.min(extent.width, box.x + box.width + FIT_PADDING);
     if (part.includes('n')) top = Math.max(0, box.y - FIT_PADDING);
     if (part.includes('s')) bottom = Math.min(extent.height, box.y + box.height + FIT_PADDING);
-    Object.assign(section, { x: Math.round(left), y: Math.round(top), width: Math.round(Math.max(SECTION_MIN, right - left)), height: Math.round(Math.max(SECTION_MIN, bottom - top)) });
-    commit(before);onChange();schedule();
+    const from = { x: section.x, y: section.y, width: section.width, height: section.height };
+    const to = { x: Math.round(left), y: Math.round(top), width: Math.round(Math.max(SECTION_MIN, right - left)), height: Math.round(Math.max(SECTION_MIN, bottom - top)) };
+    // The sides glide to their new place (FIT_MS, ease-out); the edit is saved once, at the end.
+    fitMotion?.finish();
+    const done = () => { fitMotion = null;Object.assign(section, to);commit(before);onChange();schedule(); };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done();return; }
+    const start = performance.now();let frame = 0;
+    const step = now => {
+      const t = Math.min(1, (now - start) / FIT_MS), k = 1 - (1 - t) ** 5;
+      for (const name of ['x', 'y', 'width', 'height']) section[name] = from[name] + (to[name] - from[name]) * k;
+      schedule();
+      if (t < 1) frame = requestAnimationFrame(step);else done();
+    };
+    fitMotion = { finish() { cancelAnimationFrame(frame);done(); } };
+    frame = requestAnimationFrame(step);
   }
   function startMove(event) {
     begin(event, 'move', { group: moving() });
@@ -304,7 +318,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
         rect = { x: Math.round(clamp(previous.point.x, 0, extent.width - DEFAULT_SIZE.width)), y: Math.round(clamp(previous.point.y, 0, extent.height - DEFAULT_SIZE.height)), ...DEFAULT_SIZE };
       }
       rect.width = Math.max(SECTION_MIN, rect.width);rect.height = Math.max(SECTION_MIN, rect.height);
-      const section = { id: crypto.randomUUID(), ...rect, title: 'Section', description: '', showTitle: true, showDescription: true };
+      const section = { id: crypto.randomUUID(), ...rect, title: 'Section', description: '', showTitle: true, showDescription: false };
       sections.push(section);settle(section);
       clearOthers();chosen.clear();chosen.add(section.id);setTool('cursor');
       commit(previous.before);onChange();schedule();return;
@@ -341,13 +355,20 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   function openMenu(id, button) {
     const section = find(id);if (!section) return;
     if (menuFor === id && menu.matches(':popover-open')) { menu.hidePopover();return; }
+    // A press on the same ... button already closed the menu (light dismiss, whose toggle event
+    // may still be on its way): leave it closed.
+    if (menuFor === id || (closed?.id === id && performance.now() - closed.time < 500)) { closed = null;menuFor = null;syncMores();return; }
     menuFor = id;
     for (const item of menu.querySelectorAll('[data-section-toggle]')) paintToggle(item, section[item.dataset.sectionToggle]);
-    menu.showPopover();button.setAttribute('aria-expanded', 'true');
+    menu.showPopover();syncMores();
     const r = button.getBoundingClientRect();
     Object.assign(menu.style, { position: 'fixed', margin: '0', left: `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth))}px`, top: `${r.bottom + 4}px` });
   }
-  menu.addEventListener('toggle', event => { if (event.newState === 'closed') { elements.get(menuFor)?.more.setAttribute('aria-expanded', 'false');menuFor = null; } });
+  // Only the ... button of the section the open menu belongs to looks pressed. The close of a
+  // menu that another ... button reopened arrives after the reopen, so it is checked, not trusted.
+  const syncMores = () => { const open = menu.matches(':popover-open');for (const [id, el] of elements) el.more.setAttribute('aria-expanded', String(open && id === menuFor)); };
+  let closed = null;
+  menu.addEventListener('toggle', event => { if (event.newState === 'closed' && !menu.matches(':popover-open')) { closed = { id: menuFor, time: performance.now() };menuFor = null; } syncMores(); });
   menu.addEventListener('click', event => {
     const item = event.target.closest('[data-section-toggle]'), section = menuFor && find(menuFor);if (!item || !section) return;
     const name = item.dataset.sectionToggle, before = checkpoint();

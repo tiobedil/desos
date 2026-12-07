@@ -505,7 +505,10 @@ body[data-scrubbing], body[data-scrubbing] * { cursor: ns-resize !important; }
 .layer-fold[hidden] { display: none; }
 .layer-fold svg { width: 16px; height: 16px; transition: rotate 160ms var(--canvas-snap-ease); }
 .layer-fold:hover { background: var(--canvas-button-hover); color: var(--canvas-text); }
-.layer-row[data-folded] .layer-fold svg { rotate: -90deg; }
+/* Open, the chevron points up; folded, down. */
+.layer-fold svg { rotate: 180deg; }
+.layer-row[data-folded] .layer-fold svg { rotate: 0deg; }
+.layers-drawer li { overflow: clip; overflow-clip-margin: 4px; }
 @media (prefers-reduced-motion: reduce) { .layer-fold svg { transition: none; } }
 /* The drop line starts where a row at the drop's level starts, with a dot, so "inside the
    section, at its end" and "below the section" read apart. */

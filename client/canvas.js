@@ -1244,17 +1244,21 @@ document.body.append(addPanel);
 const screenActions=$('#screen-actions-menu');let screenActionsFor=null;
 function openScreenActions(entry){
   if(screenActionsFor===entry && screenActions.matches(':popover-open')){screenActions.hidePopover();return;}
+  if(screenActionsFor===entry || (screenActionsClosed?.entry===entry && performance.now()-screenActionsClosed.time<500)){screenActionsClosed=null;screenActionsFor=null;syncScreenMores();return;}
   screenActionsFor=entry;
   const canRotate=!entry.orientation.hidden,landscape=entry.model.width>entry.model.height;
   const rotate=screenActions.querySelector('[data-screen-action="orientation"]');rotate.hidden=!canRotate;
   rotate.querySelector('.ui-button-label, span:last-child').textContent=landscape?'Switch to portrait':'Switch to landscape';
   screenActions.querySelector('[data-screen-action="theme"] span:last-child').textContent=entry.dark?'Light mode':'Dark mode';
-  screenActions.showPopover();entry.more.setAttribute('aria-expanded','true');
+  screenActions.showPopover();syncScreenMores();
   const r=entry.more.getBoundingClientRect();
   Object.assign(screenActions.style,{position:'fixed',margin:'0',left:`${Math.max(8,Math.min(innerWidth-screenActions.offsetWidth-8,r.right-screenActions.offsetWidth))}px`,top:`${Math.min(r.bottom+4,innerHeight-screenActions.offsetHeight-8)}px`});
   screenActions.focus({preventScroll:true});
 }
-screenActions.addEventListener('toggle',event=>{if(event.newState==='closed'){screenActionsFor?.more.setAttribute('aria-expanded','false');screenActionsFor=null;}});
+// Only the ... button of the screen the open menu belongs to looks pressed (a late close event is checked, not trusted).
+function syncScreenMores(){const open=screenActions.matches(':popover-open');for(const entry of entries)entry.more.setAttribute('aria-expanded',String(open&&entry===screenActionsFor));}
+let screenActionsClosed=null;
+screenActions.addEventListener('toggle',event=>{if(event.newState==='closed'&&!screenActions.matches(':popover-open')){screenActionsClosed={entry:screenActionsFor,time:performance.now()};screenActionsFor=null;}syncScreenMores();});
 screenActions.addEventListener('click',event=>{
   const name=event.target.closest('[data-screen-action]')?.dataset.screenAction,entry=screenActionsFor;if(!name||!entry)return;
   screenActions.hidePopover();entry[name].click();
