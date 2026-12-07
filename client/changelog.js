@@ -29,6 +29,7 @@ export const entries = [
       { type: 'improved', text: 'Arrows are a solid grey instead of see-through, so crossing or overlapping arrows no longer look darker.' },
       { type: 'fixed', text: 'Dashed arrows lying on top of each other line their dashes up instead of filling each other\'s gaps.' },
       { type: 'improved', text: 'Elbow arrows have softly rounded corners.' },
+      { type: 'fixed', text: 'With a screen and an arrow or text selected together, the screen\'s size bar moves clear of the arrow or text toolbar instead of sitting on top of it.' },
       { type: 'new', text: 'Select several decisions and drag one to move them all, with the arrows between them.' },
       { type: 'new', text: 'Decisions: double-click the free end of an arrow to add a diamond where the flow branches, then drag new arrows out of its corners. Double-click it to write in it.' },
       { type: 'improved', text: 'The Arrow tool and its type menu now look like one button, and the caret flips while the menu is open.' },

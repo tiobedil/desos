@@ -489,7 +489,6 @@ function render(now) {
   if (selectedEntries.size || mixedTexts.length>1) {
     const chosen=[...selectedEntries],box = bounds([...chosen.map(entry=>entry.model),...mixedTexts]);
     Object.assign(selection.style,{left:`${camera.x+box.x*camera.scale}px`,top:`${camera.y+box.y*camera.scale}px`,width:`${box.width*camera.scale}px`,height:`${box.height*camera.scale}px`});
-    keepInspectorsInView();
     markOffscreenSelection(box);
     const reordering=gesture?.kind==='reorder';
     smartHandles.update(chosen,camera,box,{enabled:reordering || (!gesture && !mixedTexts.length && !!smartLayout(chosen.map(entry=>entry.model))),active:reordering?gesture.entry:null,destination:reordering?gesture.plan?.[gesture.sourceIndex]:null});
@@ -498,6 +497,8 @@ function render(now) {
   renderContact();
   textTool?.render();
   arrowTool?.render();
+  // After the arrow and text toolbars have their place, so the screen bars can stay clear of them.
+  keepInspectorsInView();
   if (document.activeElement !== $('#zoom')) $('#zoom').value = `${Math.round(camera.scale*100)}%`;
   const zoomTarget=cameraMotion?.kind==='zoom'?cameraMotion.to.scale:camera.scale;
   $('#zoom-out').disabled=zoomTarget<=minScale()+1e-9;$('#zoom-in').disabled=zoomTarget>=2;
@@ -520,7 +521,8 @@ function syncViewMenu(){
 // the bottom toolbars) instead of behind them, all with the panels' inset.
 function keepInspectorsInView(){
   const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--canvas-panel-inset'))||0;
-  const panels=[$('#layers'),...document.querySelectorAll('nav')].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+  // Fixed bars: the layers, the bottom toolbars, and the arrow and text toolbars above them.
+  const panels=[$('#layers'),...document.querySelectorAll('nav'),...[$('#arrow-inspector'),$('#text-inspector')].filter(el=>!el.hidden)].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
   for(const bar of [$('#inspector'),$('#group-inspector')]){
     bar.style.translate='';
     if(bar.hidden)continue;
