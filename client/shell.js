@@ -155,6 +155,8 @@ export function buildShell() {
   return [
     h('main', { id: 'viewport', 'aria-label': 'Exploration canvas', tabIndex: 0 }, h('div', { id: 'world' }), arrowInspector(), textInspector(), selection(), h('div', { id: 'offscreen-selection', hidden: true, 'aria-hidden': 'true' })),
     ...tools(), layersDrawer(), previewControls(), ...dialogs(), ...menus(), deviceGate(),
-    h('p', { id: 'canvas-status', role: 'status', class: 'ui-enter' }),
+    h('div', { id: 'canvas-toast', class: 'ui-enter', hidden: true },
+      h('p', { id: 'canvas-status', role: 'status' }),
+      Button({ id: 'canvas-toast-close', variant: 'ghost', icon: 'close', label: 'Dismiss message', tooltip: 'Dismiss' })),
   ];
 }

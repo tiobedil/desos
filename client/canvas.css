@@ -37,9 +37,11 @@ nav { position: fixed; bottom: var(--canvas-toolbar-bottom); left: 50%; transfor
 }
 #arrow-inspector, #text-inspector { position: fixed; translate: -50% 0; white-space: nowrap; }
 body:not([data-ready]) :is(#layers,.layers-grip,#edit-tools,#history-tools,#zoom-tools,#arrow-inspector,#text-inspector,#selection) { visibility: hidden; }
-#canvas-status { position: fixed; bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: 50%; translate: -50% 0; padding: var(--canvas-padding); max-width: calc(100vw - 2 * var(--canvas-toolbar-bottom)); background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); z-index: var(--canvas-contact-layer); pointer-events: none; }
-#canvas-status:empty { display: none; animation: none; }
-@media (prefers-reduced-motion: reduce) { #canvas-status { animation: none; } }
+#canvas-toast { position: fixed; bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); padding-left: calc(2 * var(--canvas-padding)); max-width: calc(100vw - 2 * var(--canvas-toolbar-bottom)); box-sizing: border-box; background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); z-index: var(--canvas-contact-layer); }
+#canvas-toast[hidden] { display: none; }
+#canvas-status { margin: 0; min-width: 0; }
+#canvas-toast-close { flex: none; width: 24px; height: 24px; }
+@media (prefers-reduced-motion: reduce) { #canvas-toast { animation: none; } }
 
 /* Resize handles, the marquee and the guides. */
 .handle { position: absolute; width: var(--canvas-handle); height: var(--canvas-handle); background: var(--canvas-panel); border: var(--canvas-border) solid var(--canvas-accent); pointer-events: auto; transform: translate(-50%,-50%); padding: 0; border-radius: 0; }
@@ -209,7 +211,7 @@ body[data-layer-drag] .layer-grab { cursor: grabbing; }
 /* Preview is host-viewport fullscreen, not a second document or browser window. */
 body[data-fullscreen] #viewport { background: var(--canvas-surface); }
 body[data-fullscreen] #world { position: fixed; inset: 0; transform: none !important; will-change: auto; }
-body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#canvas-status),body[data-fullscreen] .screen:not([data-fullscreen]),.screen[data-fullscreen] :is(.screen-title,.screen-action) { display: none; }
+body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#canvas-toast),body[data-fullscreen] .screen:not([data-fullscreen]),.screen[data-fullscreen] :is(.screen-title,.screen-action) { display: none; }
 .screen[data-fullscreen] { position: absolute; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; outline: none; }
 .screen[data-fullscreen] iframe { box-shadow: none; }
 /* The floating menu button matches Interface Kit's minimised button: a 44px circle,

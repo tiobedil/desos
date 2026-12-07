@@ -1,0 +1,75 @@
+{
+  "format": "tio-canvas-layout",
+  "version": 1,
+  "id": "lay-7fe66cd5",
+  "name": "Layout 07-12-2026 12:02",
+  "createdAt": "2026-12-07T05:03:02.529Z",
+  "createdBy": "tiobedil",
+  "state": {
+    "version": 1,
+    "objectOrder": [
+      "screen:c32ec937-6bac-45f6-8f38-1cc53f52b22b",
+      "screen:52df3fb9-1830-45ef-ab3b-0b67996ad442"
+    ],
+    "arrows": [],
+    "texts": [],
+    "order": [
+      "c32ec937-6bac-45f6-8f38-1cc53f52b22b",
+      "52df3fb9-1830-45ef-ab3b-0b67996ad442"
+    ],
+    "removedSources": [
+      "home",
+      "sample",
+      "update-states",
+      "empty-components",
+      "arrow-straighten",
+      "layers-resize",
+      "edge-glow"
+    ],
+    "instances": [
+      {
+        "id": "c32ec937-6bac-45f6-8f38-1cc53f52b22b",
+        "sourceId": "component:button",
+        "number": 0,
+        "title": "Button"
+      },
+      {
+        "id": "52df3fb9-1830-45ef-ab3b-0b67996ad442",
+        "sourceId": "component:copy-button",
+        "number": 0,
+        "title": "CopyButton"
+      }
+    ],
+    "screens": {
+      "c32ec937-6bac-45f6-8f38-1cc53f52b22b": {
+        "x": 9450,
+        "y": 5325,
+        "width": 1100,
+        "height": 600,
+        "preset": "custom",
+        "title": "Button",
+        "props": {
+          "text": "Add pages",
+          "variant": "secondary",
+          "size": "md",
+          "tone": "none",
+          "icon": "none",
+          "pressed": false,
+          "disabled": false
+        }
+      },
+      "52df3fb9-1830-45ef-ab3b-0b67996ad442": {
+        "x": 10650,
+        "y": 5325,
+        "width": 1100,
+        "height": 600,
+        "preset": "custom",
+        "title": "CopyButton",
+        "props": {
+          "label": "Copy prompt",
+          "text": "Text that lands on the clipboard"
+        }
+      }
+    }
+  }
+}

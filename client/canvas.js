@@ -7,6 +7,7 @@ import {version} from './version.js';
 import {compareVersions,fetchLatestVersion,isLocalHost} from './update-check.js';
 import {renderUpdate,renderUpdateMessage} from './update-guide.js';
 import {createLayouts} from './layouts.js';
+import {watchToast} from './toast.js';
 import './device-gate.js';
 import './onboarding.js';
 import { Button, DialPanel, menuKeys, openDialog, closeSelectMenus, positionSelectMenus } from './ui/index.js';
@@ -1176,6 +1177,7 @@ function applyLayout(state){
   }catch{discardSaves=false;throw new Error('This browser has no room to keep the layout, so it was not loaded.');}
   location.reload();
 }
+watchToast();
 const layouts=createLayouts({getState:layoutState,hasContent,apply:applyLayout,status:text=>{$('#canvas-status').textContent=text;}});
 $('#save-layout').onclick=()=>layouts.openSave();
 $('#load-layout').onclick=()=>layouts.openLoad();

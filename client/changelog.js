@@ -19,6 +19,7 @@ export const entries = [
       { type: 'new', text: 'Load opens a drawer on the left with a search box, every layout saved in the project, and Upload file. You can rename or delete a layout right in its row.' },
       { type: 'new', text: 'A page that was removed from the project stays on the canvas as a faded frame that says so, and it comes back to life if the page returns.' },
       { type: 'improved', text: 'When the Load drawer has no layouts to list, its message sits in the middle, centred, in a narrow column.' },
+      { type: 'improved', text: 'The short messages above the bottom toolbar now have a close button and go away by themselves after 5 seconds. Pointing at one keeps it open.' },
       { type: 'improved', text: 'Loading a layout over a canvas that has content asks first, and lets you save what is there before it is replaced.' },
       { type: 'improved', text: 'Zoom to 100%, Fit all and Fit to screen now sit in a three-dots menu on the zoom bar. All three are always listed, and a greyed-out one tells you what to do to use it.' },
       { type: 'improved', text: 'The menu button at the top left is now a hamburger icon.' },
