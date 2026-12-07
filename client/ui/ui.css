@@ -91,6 +91,9 @@ button, select, input { font: inherit; color: inherit; }
   text-align: center;
   transition: background-color var(--tactile-press) var(--tactile-ease), box-shadow var(--tactile-press) var(--tactile-ease), opacity var(--tactile-press) var(--tactile-ease);
 }
+.ui-input-wrap { position: relative; display: flex; flex: 1; min-width: 0; }
+.ui-input-wrap > .ui-icon { position: absolute; left: var(--canvas-padding); top: 50%; translate: 0 -50%; color: var(--canvas-muted); }
+.ui-input-wrap > .ui-input { width: 100%; box-sizing: border-box; padding-left: calc(var(--canvas-padding) + var(--canvas-icon-size) + var(--canvas-chevron-gap)); text-align: left; }
 .ui-input[type="number"] { appearance: textfield; }
 .ui-input::-webkit-inner-spin-button, .ui-input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .ui-input:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: var(--canvas-ring); }

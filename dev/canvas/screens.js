@@ -44,8 +44,8 @@ export const components = [
   dom('Actions', 'icon', 'Icon', { name: icons, size: { type: 'number', min: 12, max: 96, step: 2, value: 20 } },
     (m, p) => { const icon = m.Icon(p.name); icon.style.width = icon.style.height = `${p.size}px`; return icon; }),
 
-  dom('Forms', 'input', 'Input', { type: ['text', 'number'], value: '1440', placeholder: 'Width', disabled: false },
-    (m, p) => m.Input({ type: p.type, value: p.value, placeholder: p.placeholder, disabled: p.disabled })),
+  dom('Forms', 'input', 'Input', { type: ['text', 'number'], icon: ['none', 'search'], value: '1440', placeholder: 'Width', disabled: false },
+    (m, p) => m.Input({ type: p.type, icon: p.icon === 'none' ? undefined : p.icon, value: p.value, placeholder: p.placeholder, disabled: p.disabled })),
   dom('Forms', 'field', 'Field', { label: 'W', value: '1440', disabled: false },
     (m, p) => m.Field({ label: p.label }, m.Input({ type: 'number', value: p.value, disabled: p.disabled }))),
   dom('Forms', 'checkbox', 'Checkbox', { checked: true }, (m, p) => {

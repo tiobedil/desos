@@ -105,7 +105,7 @@ function dialogs() {
         Button({ id: 'layouts-upload', icon: 'upload' }, 'Upload file'),
         h('input', { id: 'load-layout-file', type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' })] },
       h('div', { class: 'layouts-bar' },
-        Input({ id: 'layouts-search', type: 'search', placeholder: 'Search layouts', 'aria-label': 'Search layouts', autocomplete: 'off', spellcheck: false })),
+        Input({ id: 'layouts-search', icon: 'search', type: 'search', placeholder: 'Search layouts', 'aria-label': 'Search layouts', autocomplete: 'off', spellcheck: false })),
       DialogBody({ className: 'layouts-body' },
         h('p', { id: 'layouts-note', class: 'layouts-note', role: 'status' }),
         h('ul', { id: 'layouts-list', class: 'layouts-list', 'aria-label': 'Saved layouts' })),
