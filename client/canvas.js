@@ -26,7 +26,7 @@ import { createScreenLoader } from './screen-loader.js';
 import { screens, components, componentIssues as scanIssues, componentScan, presets, screenKinds, storageKey } from './screens.js';
 import { componentSourceId, componentThumbnailId, normalizeControls, componentProps } from './registry.js';
 import { createDialFloat } from './dial-float.js';
-import { bounds, intersects, snapRect, snapEdges, duplicateOffset, addedPagePositions, pixelRect } from './geometry.js';
+import { bounds, intersects, snapRect, snapEdges, resizeBox, duplicateOffset, addedPagePositions, pixelRect } from './geometry.js';
 import { createHistory, historyShortcut } from './history.js';
 import { h } from './ui/index.js';
 import { createArrows } from './arrows.js';
@@ -87,6 +87,7 @@ function renderContact(){
   contact.hidden=false;contact.style.setProperty('--contact-scale',camera.scale);
   contact.style.transform=`translate(${camera.x+(entry.model.x+state.x)*camera.scale}px,${camera.y+(entry.model.y+state.y)*camera.scale}px) translate(-50%,-50%)`;
 }
+const HEADER_INSET=4;
 function createEntry(definition, loadSaved = true) {
   const value = loadSaved ? saved.screens?.[definition.id] : null;
   const preset = Object.hasOwn(presets, value?.preset) ? value.preset : definition.preset;
@@ -104,6 +105,9 @@ function createEntry(definition, loadSaved = true) {
   if (controls) { model.props = componentProps(controls, value?.props ?? definition.props); model.dialsMinimized = (value?.dialsMinimized ?? definition.dialsMinimized) === true; }
   const element = document.createElement('section'); element.className = 'screen'; element.dataset.id = model.id;
   if (controls) element.dataset.kind = 'component';
+  // The header strip above a screen holds its title and icons. Pressing anywhere on it selects
+  // and moves the screen, like the title; it is darker than a section so it shows inside one.
+  const header = document.createElement('div'); header.className = 'screen-header'; header.setAttribute('aria-hidden', 'true');
   const title = document.createElement('button'); title.className = 'screen-title'; title.textContent = model.title; title.setAttribute('aria-label', `Select or move ${model.title}`);
   // The row of small controls above a screen: bare buttons that bring their own skin (canvas.css).
   const action=(name,icon,label,tooltip,pressed)=>Button({variant:'bare',className:`screen-action screen-${name}`,icon,label,title:tooltip,pressed});
@@ -112,7 +116,7 @@ function createEntry(definition, loadSaved = true) {
   const more=action('more','dots-horizontal',`More actions for ${model.title}`,'More');
   const fullscreen=action('fullscreen','fullscreen',`Open ${model.title} fullscreen`,'Open fullscreen');
   const orientation=action('orientation','portrait');
-  element.append(title,orientation,theme,refresh,fullscreen,more); world.append(element);
+  element.append(header,title,orientation,theme,refresh,fullscreen,more); world.append(element);
   // A page the project no longer has: no page to show, only a note in its place.
   if (model.missing) {
     element.dataset.missing = '';
@@ -149,13 +153,15 @@ function createEntry(definition, loadSaved = true) {
     stop();
     mount(entry,!!entry.iframe);
   });
-  title.addEventListener('pointerdown', event => {
+  const grab = event => {
     if (title.isContentEditable || event.button !== 0 || document.body.hasAttribute('data-space')) return;
     const toggleAfterClick=event.shiftKey && selectedEntries.has(entry);
     if (event.shiftKey && !toggleAfterClick) select(entry, true);
     else if (!event.shiftKey && !selectedEntries.has(entry)) select(entry);
     if (selectedEntries.has(entry)){start('move', event, entry);if(toggleAfterClick)gesture.shiftToggle=entry;}
-  });
+  };
+  title.addEventListener('pointerdown', grab);header.addEventListener('pointerdown', grab);
+  header.addEventListener('dblclick', event => { event.preventDefault(); beginRename(entry); });
   title.addEventListener('click', event => { if (!title.isContentEditable && event.detail === 0) select(entry, event.shiftKey); });
   title.addEventListener('dblclick',event=>{event.preventDefault();beginRename(entry);});
   if (controls) {
@@ -504,13 +510,14 @@ function render(now) {
       entry.paintCanRotate=canRotate;entry.paintShown=shown;
       if(!folded)element.removeAttribute('data-expanded');
       element.toggleAttribute('data-folded',folded>0);
+      // The header strip keeps HEADER_INSET screen pixels between its ends and the title and icons.
       row.forEach((b,i)=>{
-        b.style.transform=`translateX(${-i*28/camera.scale}px) scale(${1/camera.scale})`;
+        b.style.transform=`translateX(${-(i*28+HEADER_INSET)/camera.scale}px) scale(${1/camera.scale})`;
         b.toggleAttribute('data-fold',i>=shown);b.style.setProperty('--i',Math.max(0,i-shown));
       });
-      entry.more.style.transform=`translateX(${-shown*28/camera.scale}px) scale(${1/camera.scale})`;
-      title.style.transform = `scale(${1/camera.scale})`;
-      title.style.maxWidth = `${Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4)}px`;
+      entry.more.style.transform=`translateX(${-(shown*28+HEADER_INSET)/camera.scale}px) scale(${1/camera.scale})`;
+      title.style.transform = `translateX(${HEADER_INSET*2/camera.scale}px) scale(${1/camera.scale})`;
+      title.style.maxWidth = `${Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4-3*HEADER_INSET)}px`;
       element.style.setProperty('--screen-outline', `${1/camera.scale}px`);
       entry.paintScale=camera.scale;entry.paintWidth=m.width;
     }
@@ -560,7 +567,7 @@ function syncViewMenu(){
 function keepInspectorsInView(){
   const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--canvas-panel-inset'))||0;
   // Fixed bars: the layers, the bottom toolbars, and the arrow and text toolbars above them.
-  const panels=[$('#layers'),...document.querySelectorAll('nav'),...[$('#arrow-inspector'),$('#text-inspector'),$('#section-inspector')].filter(el=>!el.hidden)].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+  const panels=[$('#layers'),...document.querySelectorAll('nav'),...[$('#arrow-inspector'),$('#text-inspector')].filter(el=>!el.hidden)].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
   for(const bar of [$('#inspector'),$('#group-inspector')]){
     bar.style.translate='';
     if(bar.hidden)continue;
@@ -856,12 +863,13 @@ function applyMove(event) {
     drawGuides(lines);
   } else {
     const m=g.entry.model, base=g.model, x=dx/camera.scale,y=dy/camera.scale;
-    if (g.kind.includes('e')) m.width=Math.round(clamp(base.width+x,160,Math.min(3840,Math.floor(extent.width-base.x))));
-    if (g.kind.includes('s')) m.height=Math.round(clamp(base.height+y,160,Math.min(3840,Math.floor(extent.height-base.y))));
-    if (g.kind.includes('w')) { m.width=Math.round(clamp(base.width-x,160,Math.min(3840,Math.floor(base.x+base.width)))); m.x=base.x+base.width-m.width; }
-    if (g.kind.includes('n')) { m.height=Math.round(clamp(base.height-y,160,Math.min(3840,Math.floor(base.y+base.height)))); m.y=base.y+base.height-m.height; }
+    // Shift keeps the aspect ratio, Option/Alt resizes around the middle; both can be held.
+    const next=resizeBox(base,g.kind,x,y,{ratio:!!event.shiftKey,center:!!event.altKey,minWidth:160,minHeight:160,maxWidth:3840,maxHeight:3840});
+    const width=Math.round(Math.min(next.width,extent.width)),height=Math.round(Math.min(next.height,extent.height));
+    Object.assign(m,{width,height,x:Math.round(clamp(next.x,0,extent.width-width)),y:Math.round(clamp(next.y,0,extent.height-height))});
     // Same magnetic edges as moving: a dragged edge lines up with other objects' edges and centres.
-    const others=[...entries.filter(entry=>entry!==g.entry).map(entry=>entry.model),...(textTool?.objects()??[])];
+    // Not while Shift or Option/Alt shape the box: snapping one edge would break the ratio or the mirror.
+    const others=event.shiftKey||event.altKey?[]:[...entries.filter(entry=>entry!==g.entry).map(entry=>entry.model),...(textTool?.objects()??[])];
     const snap=snapEdges(m,{x:g.kind.includes('w')?'min':g.kind.includes('e')?'max':null,y:g.kind.includes('n')?'min':g.kind.includes('s')?'max':null},others,6/camera.scale);
     const lines=[];
     for(const [axis,size] of [['x','width'],['y','height']]){
@@ -956,8 +964,10 @@ function nudgeSelection(event){
 function keyboard(event) {
   if(preview.entry || document.querySelector('dialog[open]'))return;
   if(document.body.hasAttribute('data-layer-drag'))return;
-  if(event.key==='Shift' && gesture?.kind==='move' && gesture.lastPointer)move({...gesture.lastPointer,shiftKey:event.type==='keydown'});
-  if(event.key==='Alt' && gesture?.kind==='move' && gesture.lastPointer)move({...gesture.lastPointer,altKey:event.type==='keydown'});
+  // Shift and Option/Alt change a move or a resize the moment they are pressed or let go.
+  const reshaping=gesture && gesture.lastPointer && !['pan','marquee','reorder'].includes(gesture.kind);
+  if(event.key==='Shift' && reshaping)move({...gesture.lastPointer,shiftKey:event.type==='keydown'});
+  if(event.key==='Alt' && reshaping)move({...gesture.lastPointer,altKey:event.type==='keydown'});
   const typing=event.target?.closest?.('input,textarea,select,.icon-options,[contenteditable]:not([contenteditable="false"])');
   if (event.code==='Space' && !typing && !event.target.closest?.('#layers,.ui-dial-panel')) { if(event.type==='keydown') {event.preventDefault();document.body.dataset.space='';} else delete document.body.dataset.space; }
   if(event.type==='keyup' && event.key.startsWith('Arrow'))endNudge();

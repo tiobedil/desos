@@ -17,7 +17,10 @@ export const entries = [
     items: [
       { type: 'new', text: 'Sections: pick the Section tool (S) next to Cursor and drag a box to group screens, texts, arrows and other sections. Moving a section moves everything in it.' },
       { type: 'new', text: 'Drop a screen or text into a section on the canvas, or drag its layer onto a section in the Layers panel. Layers inside a section are listed under it, indented.' },
-      { type: 'new', text: 'A section has a title and a short description in a card on its top left that keeps its size at any zoom. Double-click to edit them, hide either from the section toolbar, and rename the section from its layer: the title and the layer name are the same.' },
+      { type: 'new', text: 'A section has a title and a short description in a card just above its top left corner that keeps its size at any zoom. Double-click to edit them, hide either from the ... button above its top right corner, and rename the section from its layer: the title and the layer name are the same.' },
+      { type: 'new', text: 'Hold Shift while resizing a screen or section to keep its proportions, Option/Alt to resize it from the middle, or both together.' },
+      { type: 'new', text: 'Each screen has a header strip with its name and icons. Drag anywhere on it to move the screen; it stays visible inside a section.' },
+      { type: 'fixed', text: 'Opening a menu no longer trips an error when a tooltip tries to appear at the same moment.' },
       { type: 'fixed', text: 'Undo now also covers moving or editing a decision on its own.' },
       { type: 'new', text: 'Save your layout into the project, so a teammate on the same branch can load it, or download it as a JSON file. Save and Load are at the top of the hamburger menu, and Cmd+S saves.' },
       { type: 'new', text: 'Load opens a drawer on the left with a search box, every layout saved in the project, and Upload file. Each layout has a three-dots menu to rename or delete it.' },

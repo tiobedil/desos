@@ -28,13 +28,6 @@ function arrowInspector() {
     Button({ id: 'arrow-add-label', icon: 'text', hidden: true, 'data-label-free': '', tooltip: 'Add text on the arrow (or double-click the arrow)' }, 'Add text'));
 }
 
-// A section shows a title and a short description on its top left; either can be hidden.
-function sectionInspector() {
-  return Toolbar({ as: 'form', id: 'section-inspector', label: 'Section settings', hidden: true, enter: true },
-    Button({ id: 'section-show-title', pressed: true, tooltip: 'Show or hide the title' }, 'Title'),
-    Button({ id: 'section-show-description', pressed: true, tooltip: 'Show or hide the description' }, 'Description'));
-}
-
 function textInspector() {
   const format = (id, icon, label, shortcut) => Button({ id, icon, label, tooltip: true, shortcut, pressed: false, dataset: { textFormat: true } });
   return Toolbar({ as: 'form', id: 'text-inspector', label: 'Text settings', hidden: true, enter: true },
@@ -157,6 +150,10 @@ function menus() {
     Menu({ id: 'arrow-kind-menu', label: 'Arrow types' },
       MenuItem({ id: 'arrow-kind-straight', role: 'menuitemradio', checked: true, icon: 'arrow', dataset: { arrowKind: 'straight' }, 'aria-keyshortcuts': 'A' }, 'Arrow', h('kbd', { class: 'menu-key' }, 'A')),
       MenuItem({ id: 'arrow-kind-elbow', role: 'menuitemradio', checked: false, icon: 'elbow', dataset: { arrowKind: 'elbow' }, 'aria-keyshortcuts': 'E' }, 'Elbow arrow', h('kbd', { class: 'menu-key' }, 'E'))),
+    // A section's ... button, above its top right corner: show or hide its title and description.
+    Menu({ id: 'section-menu', label: 'Section options' },
+      MenuItem({ id: 'section-show-title', role: 'menuitemcheckbox', checked: true, icon: 'text', dataset: { sectionToggle: 'showTitle' } }, 'Show title'),
+      MenuItem({ id: 'section-show-description', role: 'menuitemcheckbox', checked: true, icon: 'document', dataset: { sectionToggle: 'showDescription' } }, 'Show description')),
     Menu({ id: 'zoom-menu', label: 'Zoom options' },
       // Always listed; disabled, with a hint on what enables them, while they would do nothing.
       MenuItem({ id: 'zoom-reset', icon: 'zoom-actual', tooltip: 'Show the canvas at actual size', 'data-tooltip-disabled': 'Already at actual size. Zoom in or out to use this.' }, 'Zoom to 100%'),
@@ -189,7 +186,7 @@ function deviceGate() {
 
 export function buildShell() {
   return [
-    h('main', { id: 'viewport', 'aria-label': 'Exploration canvas', tabIndex: 0 }, h('div', { id: 'world' }), arrowInspector(), textInspector(), sectionInspector(), selection(), h('div', { id: 'offscreen-selection', hidden: true, 'aria-hidden': 'true' })),
+    h('main', { id: 'viewport', 'aria-label': 'Exploration canvas', tabIndex: 0 }, h('div', { id: 'world' }), arrowInspector(), textInspector(), selection(), h('div', { id: 'offscreen-selection', hidden: true, 'aria-hidden': 'true' })),
     ...tools(), layersDrawer(), previewControls(), ...dialogs(), ...menus(), deviceGate(),
     h('div', { id: 'canvas-toast', class: 'ui-enter', hidden: true },
       h('p', { id: 'canvas-status', role: 'status' }),

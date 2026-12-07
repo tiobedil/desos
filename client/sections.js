@@ -1,13 +1,13 @@
-import { bounds, snapRect, snapEdges } from './geometry.js';
+import { bounds, snapRect, snapEdges, resizeBox } from './geometry.js';
 import { readSections, readParents, ancestors, descendants, sectionAt, SECTION_MAX, SECTION_MIN } from './section-tree.js';
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const DIRECTIONS = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], ['se', 100, 100], ['s', 50, 100], ['sw', 0, 100], ['w', 0, 50]];
 const DEFAULT_SIZE = { width: 800, height: 500 };
-// The title card floats above the section and everything in it, in screen space, so it keeps
-// the same size at every zoom. It sits this far in from the section's top left corner, and
-// is left out when the section is too small on screen to hold it.
-const CARD_INSET = 16, CARD_ROOM = 140;
+// The title card and the ... button float just outside the section, above its top left and
+// top right corners, in screen space, so they keep the same size at every zoom. Both are
+// left out when the section is too narrow on screen to hold them.
+const CARD_GAP = 8, MORE_SIZE = 28, ROOM = 80;
 
 /**
  * Sections: containers drawn below what is inside them (see section-tree.js).
@@ -30,8 +30,8 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     if (direction.length === 1) handle.dataset.side = x === 50 ? 'horizontal' : 'vertical';
     frame.append(handle);
   }
-  const toolbar = document.querySelector('#section-inspector');
-  const toggles = { showTitle: toolbar.querySelector('#section-show-title'), showDescription: toolbar.querySelector('#section-show-description') };
+  const menu = document.querySelector('#section-menu');
+  let menuFor = null;
   const find = id => sections.find(s => s.id === id);
   const selected = () => sections.filter(s => chosen.has(s.id));
   const pointAt = event => ({ x: (event.clientX - camera.x) / camera.scale, y: (event.clientY - camera.y) / camera.scale });
@@ -89,7 +89,11 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     const card = document.createElement('div');card.className = 'section-card';card.dataset.sectionId = section.id;
     const title = document.createElement('div');title.className = 'section-title';title.dataset.sectionField = 'title';
     const description = document.createElement('div');description.className = 'section-description';description.dataset.sectionField = 'description';description.dataset.placeholder = 'Add a description';
-    card.append(title, description);el.card = card;cards.append(card);layer.append(el);elements.set(section.id, el);
+    const more = document.createElement('button');more.type = 'button';more.className = 'section-more';more.dataset.sectionId = section.id;
+    more.setAttribute('aria-label', 'Section options');more.setAttribute('aria-haspopup', 'menu');more.setAttribute('aria-expanded', 'false');more.dataset.tooltip = 'Section options';
+    more.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="15.5" cy="10" r="1.4"/></svg>';
+    more.addEventListener('click', () => openMenu(section.id, more));
+    card.append(title, description);el.card = card;el.more = more;cards.append(card, more);layer.append(el);elements.set(section.id, el);
     for (const field of [title, description]) {
       field.addEventListener('keydown', event => {
         if (editing?.field !== field) return;
@@ -124,7 +128,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     document.body.dataset.sectionDrag = '';viewport.setPointerCapture(event.pointerId);schedule();
   }
   viewport.addEventListener('pointerdown', event => {
-    if (drag || event.button !== 0 || document.body.hasAttribute('data-fullscreen') || document.body.hasAttribute('data-space') || event.target.closest('#section-inspector')) return;
+    if (drag || event.button !== 0 || document.body.hasAttribute('data-fullscreen') || document.body.hasAttribute('data-space') || event.target.closest('.section-more')) return;
     if (editing && !editing.field.contains(event.target)) editing.field.blur();
     if (tool === 'section') {
       if (sections.length >= SECTION_MAX) { event.preventDefault();event.stopPropagation();status(`The canvas supports up to ${SECTION_MAX} sections.`);return; }
@@ -166,7 +170,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   }
   function move(event) {
     if (!drag || event.pointerId !== drag.id) return;
-    edgePan?.track(event, move);
+    drag.last = event;edgePan?.track(event, move);
     const point = pointAt(event), dx = point.x - drag.origin.x, dy = point.y - drag.origin.y;
     if (!drag.moved && Math.hypot(dx, dy) * camera.scale < 3 && drag.kind !== 'create') return;
     drag.moved = true;
@@ -179,13 +183,12 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       const ox = Math.round(clamp(snap.x, 0, extent.width - box.width)) - box.x, oy = Math.round(clamp(snap.y, 0, extent.height - box.height)) - box.y;
       shift(group, ox, oy);drawGuides(snap.guides);
     } else if (drag.kind === 'resize') {
-      const { base, part, section } = drag, next = { ...base };
-      if (part.includes('e')) next.width = Math.max(SECTION_MIN, Math.min(base.width + dx, extent.width - base.x));
-      if (part.includes('s')) next.height = Math.max(SECTION_MIN, Math.min(base.height + dy, extent.height - base.y));
-      if (part.includes('w')) { next.width = Math.max(SECTION_MIN, Math.min(base.width - dx, base.x + base.width));next.x = base.x + base.width - next.width; }
-      if (part.includes('n')) { next.height = Math.max(SECTION_MIN, Math.min(base.height - dy, base.y + base.height));next.y = base.y + base.height - next.height; }
+      // Shift keeps the aspect ratio, Option/Alt resizes around the middle; both can be held.
+      const { base, part, section } = drag, shaped = event.shiftKey || event.altKey;
+      const next = resizeBox(base, part, dx, dy, { ratio: !!event.shiftKey, center: !!event.altKey, minWidth: SECTION_MIN, minHeight: SECTION_MIN, maxWidth: extent.width, maxHeight: extent.height });
+      next.x = clamp(next.x, 0, extent.width - next.width);next.y = clamp(next.y, 0, extent.height - next.height);
       const edges = { x: part.includes('e') ? 'max' : part.includes('w') ? 'min' : null, y: part.includes('s') ? 'max' : part.includes('n') ? 'min' : null };
-      const snap = snapEdges(next, edges, [...targets(), ...sections.filter(s => s !== section)], tolerance);
+      const snap = snapEdges(next, edges, shaped ? [] : [...targets(), ...sections.filter(s => s !== section)], tolerance);
       if (snap.width >= SECTION_MIN && snap.height >= SECTION_MIN) Object.assign(next, { x: snap.x, y: snap.y, width: snap.width, height: snap.height });
       Object.assign(section, { x: Math.round(next.x), y: Math.round(next.y), width: Math.round(next.width), height: Math.round(next.height) });
       drawGuides(snap.guides);
@@ -233,17 +236,34 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     schedule();return true;
   }
   window.addEventListener('pointermove', move);window.addEventListener('pointerup', finish);window.addEventListener('pointercancel', cancel);
+  // Shift and Option/Alt change a resize the moment they are pressed or let go.
+  const reshape = event => {
+    if (!['Shift', 'Alt'].includes(event.key) || drag?.kind !== 'resize' || !drag.last) return false;
+    move({ pointerId: drag.id, clientX: drag.last.clientX, clientY: drag.last.clientY, shiftKey: event.shiftKey, altKey: event.altKey });return true;
+  };
+  window.addEventListener('keyup', reshape);
   window.addEventListener('keydown', event => {
     if (document.body.hasAttribute('data-fullscreen') || document.querySelector('dialog[open]') || event.target.closest?.('input,textarea,select,[contenteditable],.icon-options')) return;
     if (event.key === 'Escape') { if (!cancel()) { chosen.clear();schedule(); } return; }
+    if (reshape(event)) return;
     if (event.key.toLowerCase() === 's' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) setTool('section');
   });
   document.addEventListener('tio-canvas:tool', event => { tool = event.detail;if (tool !== 'cursor') chosen.clear();schedule(); });
-  toolbar.addEventListener('submit', event => event.preventDefault());
-  for (const [name, button] of Object.entries(toggles)) button.addEventListener('click', () => {
-    const list = selected();if (!list.length) return;
-    const value = !list.every(s => s[name]), before = checkpoint();
-    for (const s of list) s[name] = value;
+  // The ... menu: show or hide the title and the description of the section it was opened from.
+  function openMenu(id, button) {
+    const section = find(id);if (!section) return;
+    if (menuFor === id && menu.matches(':popover-open')) { menu.hidePopover();return; }
+    menuFor = id;
+    for (const item of menu.querySelectorAll('[data-section-toggle]')) item.setAttribute('aria-checked', String(section[item.dataset.sectionToggle]));
+    menu.showPopover();button.setAttribute('aria-expanded', 'true');
+    const r = button.getBoundingClientRect();
+    Object.assign(menu.style, { position: 'fixed', margin: '0', left: `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth))}px`, top: `${r.bottom + 4}px` });
+  }
+  menu.addEventListener('toggle', event => { if (event.newState === 'closed') { elements.get(menuFor)?.more.setAttribute('aria-expanded', 'false');menuFor = null; } });
+  menu.addEventListener('click', event => {
+    const item = event.target.closest('[data-section-toggle]'), section = menuFor && find(menuFor);if (!item || !section) return;
+    const name = item.dataset.sectionToggle, before = checkpoint();
+    section[name] = !section[name];item.setAttribute('aria-checked', String(section[name]));
     commit(before);schedule();
   });
 
@@ -251,7 +271,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   const screenRect = r => ({ left: camera.x + r.x * camera.scale, top: camera.y + r.y * camera.scale, width: r.width * camera.scale, height: r.height * camera.scale });
   function render() {
     layer.style.setProperty('--canvas-zoom', camera.scale);
-    for (const [id, el] of elements) if (!find(id)) { el.remove();el.card.remove();elements.delete(id); }
+    for (const [id, el] of elements) if (!find(id)) { el.remove();el.card.remove();el.more.remove();elements.delete(id); }
     for (const section of sections) {
       const el = element(section), card = el.card, [title, description] = card.children;
       Object.assign(el.style, { left: `${section.x}px`, top: `${section.y}px`, width: `${section.width}px`, height: `${section.height}px`, zIndex: String(rank(keyOf(section))) });
@@ -262,10 +282,13 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       title.hidden = !section.showTitle && !editingTitle;
       // An empty description only shows, as a prompt, on a selected section.
       description.hidden = !editingDescription && (!section.showDescription || (!section.description && !chosen.has(section.id)));
-      const room = section.width * camera.scale - 2 * CARD_INSET;
-      card.hidden = (title.hidden && description.hidden) || room < CARD_ROOM - 2 * CARD_INSET;
-      Object.assign(card.style, { left: `${camera.x + section.x * camera.scale + CARD_INSET}px`, top: `${camera.y + section.y * camera.scale + CARD_INSET}px`, maxWidth: `${Math.max(0, room)}px`, zIndex: String(rank(keyOf(section))) });
+      const left = camera.x + section.x * camera.scale, top = camera.y + section.y * camera.scale, width = section.width * camera.scale, roomy = width >= ROOM;
+      card.hidden = (title.hidden && description.hidden) || !roomy;
+      Object.assign(card.style, { left: `${left}px`, maxWidth: `${Math.max(0, width - MORE_SIZE - CARD_GAP)}px`, zIndex: String(rank(keyOf(section))) });
+      if (!card.hidden) card.style.top = `${top - CARD_GAP - card.offsetHeight}px`;
       card.toggleAttribute('data-selected', chosen.has(section.id));
+      el.more.hidden = !roomy;
+      Object.assign(el.more.style, { left: `${left + width - MORE_SIZE}px`, top: `${top - CARD_GAP - MORE_SIZE}px`, zIndex: String(rank(keyOf(section))) });
     }
     const list = selected(), single = list.length === 1 && !selectedKeys().length;
     frame.hidden = !single;
@@ -275,13 +298,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       const r = screenRect(s), box = document.createElement('div');box.className = 'section-outline';
       Object.assign(box.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });return box;
     }));
-    toolbar.hidden = !list.length || !!drag || !!selectedKeys().length;
-    if (!toolbar.hidden) {
-      for (const [name, button] of Object.entries(toggles)) button.setAttribute('aria-pressed', String(list.every(s => s[name])));
-      const main = document.querySelector('#edit-tools').getBoundingClientRect(), inset = parseFloat(getComputedStyle(toolbar).getPropertyValue('--canvas-panel-inset'));
-      const center = Math.max(inset + toolbar.offsetWidth / 2, Math.min(innerWidth - inset - toolbar.offsetWidth / 2, main.left + main.width / 2));
-      toolbar.style.left = `${center}px`;toolbar.style.bottom = `${innerHeight - main.top + inset}px`;
-    }
+    if (menuFor && !find(menuFor)) menu.hidePopover?.();
   }
   // Deleting a section keeps what was inside it, one level up.
   function removeSelected() {

@@ -126,10 +126,18 @@ everything else, inner sections above outer ones; arrows and decisions are not
 members but move with a section when they lie inside it. Moving a section moves its
 members, nested sections, and those arrows and decisions; selected sections also go
 along with a drag or nudge of screens and texts. Deleting a section keeps its
-members, one level up. The title and description sit in a card 16px in from the
-section's top left, in screen space (constant size), hidden when the section is
-narrower than 140px on screen; either can be hidden from `#section-inspector`. The
+members, one level up. The title (16px) and description sit in a card 8px above the
+section's top left corner, and a ... button above its top right corner opens
+`#section-menu` to show or hide either; both are in screen space (constant size) and
+left out when the section is narrower than 80px on screen. The
 section's layer name is its title (`Section` when empty).
+
+Resizing a screen or a section (`resizeBox` in `client/geometry.js`): Shift keeps the
+aspect ratio (a side handle grows the other side around its middle), Option/Alt holds
+the middle still so opposite sides mirror, and both combine. Edge snapping is off
+while either is held. Each screen has a 32px header strip (`.screen-header`, a shade
+darker than a section) behind its title and icons; pressing it selects and moves the
+screen, double-clicking renames it.
 
 Edge panning (`client/edge-pan.js`): during any drag (screens, texts, arrows and
 their ends, bends, segments, labels, decisions, resize, reorder, marquee) a pointer
