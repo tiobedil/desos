@@ -59,11 +59,13 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     stopSpring?.();collapseMotion?.cancel();grip.setPointerCapture(event.pointerId);document.body.dataset.layersResize='';placeGrip();
     const min=px('--canvas-layers-width'),max=Math.max(min,Math.min(px('--canvas-layers-max-width'),innerWidth-2*px('--canvas-panel-inset'))),pull=px('--canvas-layers-pull');
     const startX=event.clientX,startY=event.clientY,startW=root.getBoundingClientRect().width;let w=startW,shown=false;
-    const hold=setTimeout(()=>{shown=true;showSize(startX,startY,w);},2000);
+    // The number stops at the min and max: the stretch past them springs back, so it never counts.
+    const shownWidth=()=>Math.min(max,Math.max(min,w));
+    const hold=setTimeout(()=>{shown=true;showSize(startX,startY,shownWidth());},2000);
     const move=e=>{
       if(!shown&&Math.hypot(e.clientX-startX,e.clientY-startY)>=3)clearTimeout(hold);
       const raw=startW+e.clientX-startX;w=raw>max?max+rubberBand(raw-max,pull):raw<min?min-rubberBand(min-raw,pull):raw;setWidth(w);
-      if(shown)showSize(e.clientX,e.clientY,w);
+      if(shown)showSize(e.clientX,e.clientY,shownWidth());
     };
     const up=()=>{
       clearTimeout(hold);if(sizeTip.matches(':popover-open'))sizeTip.hidePopover();

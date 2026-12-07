@@ -110,14 +110,15 @@ body[data-gesture] .ui-dial-panel, body[data-space] .ui-dial-panel { pointer-eve
 .layers-drawer {
   position: fixed; inset: var(--canvas-panel-inset) auto auto var(--canvas-panel-inset);
   max-height: calc(100dvh - 3 * var(--canvas-panel-inset) - var(--canvas-control) - 2 * var(--canvas-padding) - 2 * var(--canvas-border));
-  width: min(var(--layers-width, var(--canvas-layers-width)), calc(100vw - 2 * var(--canvas-panel-inset)));
+  width: min(var(--layers-width, var(--canvas-layers-default-width)), calc(100vw - 2 * var(--canvas-panel-inset)));
   padding: 0; gap: 0;
   display: flex; flex-direction: column; align-items: stretch;
   overflow: hidden;
 }
 .layers-drawer[data-collapsed] { inset: var(--canvas-panel-inset) auto auto var(--canvas-panel-inset); margin: 0; }
 /* Empty or collapsed, the bar is as wide as its content. Expanded, it is the
-   width dragged on its right edge, between --canvas-layers-width and -max-width. */
+   width dragged on its right edge, between --canvas-layers-width and -max-width; it opens at
+   --canvas-layers-default-width. */
 .layers-drawer:is([data-empty],[data-collapsed]) { width: max-content; }
 /* The logo keeps its auto right margin, so the buttons ride the right edge while
    the width animates. The logo gap is padding; buttons keep --canvas-gap. */
