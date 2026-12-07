@@ -44,3 +44,20 @@ assert.deepEqual(resized[0].start, { x: 0, y: 0 });assert.deepEqual(resized[0].e
 assert.equal(resizeArrows([{ ...arrow, start: { ...arrow.start, binding: { objectId: 'x', side: 'top', t: .5 } } }], { x: 0, y: 0, width: 200, height: 50 }, 'se', { x: 400, y: 100 }, { x: 200, y: 50 }), null);
 assert.equal(readArrows([{ ...arrow, width: 3 }])[0].width, 4);assert.equal(readArrows([{ ...arrow, width: 16 }])[0].width, 10);
 console.log('PASS arrow selection: exact stroke/arc intersections, extrema, proportional resize, binding lock, legacy thickness migration');
+
+{
+  const { dashPieces, placeLabel, labelT, boundPoint } = await import('../../client/arrow-geometry.js');
+  // Dashes are pinned to the canvas: the same x is dashed whichever way a line runs.
+  const dashedAt = (piece, x, from, forward) => { const s = forward ? x - from : from - x;return ((s + piece.offset) % 20 + 20) % 20 < 8; };
+  const right = dashPieces({ samples: [], start: { x: 1050, y: 0 }, end: { x: 1500, y: 0 } }, undefined, 8, 12)[0];
+  const left = dashPieces({ samples: [], start: { x: 1700, y: 0 }, end: { x: 1213, y: 0 } }, undefined, 8, 12)[0];
+  for (const x of [1301, 1305, 1309, 1315, 1421, 1433]) assert.equal(dashedAt(right, x, 1050, true), dashedAt(left, x, 1700, false), `x ${x}`);
+  // Labels keep their distance from the nearer end; a middle label keeps its fraction.
+  const near = placeLabel(.2, 100);
+  assert.deepEqual(near, { t: .2, from: 'start', distance: 20 });
+  assert.equal(labelT(near, 200), .1);
+  assert.equal(labelT(placeLabel(.9, 100), 50), .8);
+  assert.equal(labelT(placeLabel(.55, 100), 300), .55);
+  // A side moved in by `inset` keeps the usual gap from the shape.
+  assert.deepEqual(boundPoint({ objectId: 'd', side: 'left', t: .5 }, [{ id: 'd', x: 100, y: 0, width: 50, height: 20, inset: { left: 10 } }]), { x: 102, y: 10 });
+}

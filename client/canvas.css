@@ -276,7 +276,9 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#c
 #arrow-layer { display: contents; }
 .arrow-object { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 #arrow-snaps,#arrow-nodes { position: absolute; inset: 0; pointer-events: none; z-index: var(--canvas-node-layer); }
-.arrow-line { fill: none; stroke: var(--canvas-text); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; opacity: var(--canvas-arrow-fade); }
+.arrow-line { fill: none; stroke: var(--canvas-arrow-ink); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+/* A dashed arrow's full path keeps only its arrowheads: an empty dash draws nothing. */
+.arrow-line[data-dashed] { stroke-dasharray: 0 1000000; stroke-linecap: butt; }
 .arrow-highlight { fill: none; stroke: var(--canvas-accent); stroke-linecap: round; pointer-events: none; }
 .arrow-hit { fill: none; stroke: transparent; pointer-events: stroke; cursor: move; }
 .arrow-hit:focus-visible { outline: none; }

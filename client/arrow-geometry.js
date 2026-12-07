@@ -9,11 +9,12 @@ export const ARROW_GAP = 8;
 export function boundPoint(binding, objects) {
   const object = objects.find(item => item.id === binding.objectId);
   if (!object) return null;
-  const { x, y, width, height } = object, t = binding.t;
-  if (binding.side === 'top') return { x: x + width * t, y: y - ARROW_GAP };
-  if (binding.side === 'bottom') return { x: x + width * t, y: y + height + ARROW_GAP };
-  if (binding.side === 'left') return { x: x - ARROW_GAP, y: y + height * t };
-  return { x: x + width + ARROW_GAP, y: y + height * t };
+  // `inset` moves a side in, for a shape that does not fill its box on that side.
+  const { x, y, width, height } = object, t = binding.t, gap = ARROW_GAP - (object.inset?.[binding.side] ?? 0);
+  if (binding.side === 'top') return { x: x + width * t, y: y - gap };
+  if (binding.side === 'bottom') return { x: x + width * t, y: y + height + gap };
+  if (binding.side === 'left') return { x: x - gap, y: y + height * t };
+  return { x: x + width + gap, y: y + height * t };
 }
 export function resolvePoint(point, objects) {
   return point.binding ? boundPoint(point.binding, objects) ?? point : point;
@@ -42,7 +43,7 @@ export function arrowGeometry(arrow, objects) {
   if (arrow.kind === 'elbow') {
     const route = normalizeRoute(arrow.route, start, end, arrow.start.binding?.side, arrow.end.binding?.side);
     const points = routePoints(route, start, end), length = lineLength(points), middle = pointAlong(points, .5);
-    const path = points.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ');
+    const path = roundedLine(points, CORNER);
     return { start, end, route, points, samples: points, length, path, middle, midpoint: middle, normal: { x: 0, y: 1 } };
   }
   const dx = end.x - start.x, dy = end.y - start.y, length = Math.hypot(dx, dy);
@@ -55,6 +56,62 @@ export function arrowGeometry(arrow, objects) {
     ? `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${h > length / 2 ? 1 : 0} ${arrow.bend > 0 ? 0 : 1} ${end.x} ${end.y}`
     : `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
   return { start, end, middle, midpoint, normal, length, path, samples: h > .01 && length > .01 ? arcSamples(start, end, midpoint, normal, arrow.bend, length) : [start, end] };
+}
+// Elbow corners are rounded: each is cut back along both its segments (never more than
+// half a segment) and joined with a curve through the corner.
+export const CORNER = 8;
+const cutBack = (corner, toward, radius) => {
+  const length = Math.hypot(toward.x - corner.x, toward.y - corner.y), f = length ? Math.min(radius, length / 2) / length : 0;
+  return { x: corner.x + (toward.x - corner.x) * f, y: corner.y + (toward.y - corner.y) * f };
+};
+function corners(points, radius) {
+  return points.slice(1, -1).map((corner, i) => ({ before: cutBack(corner, points[i], radius), corner, after: cutBack(corner, points[i + 2], radius) }));
+}
+export function roundedLine(points, radius) {
+  let path = `M ${points[0].x} ${points[0].y}`;
+  for (const c of corners(points, radius)) path += ` L ${c.before.x} ${c.before.y} Q ${c.corner.x} ${c.corner.y} ${c.after.x} ${c.after.y}`;
+  const last = points[points.length - 1];
+  return `${path} L ${last.x} ${last.y}`;
+}
+const curveLength = (a, c, b) => {
+  let length = 0, previous = a;
+  for (let i = 1; i <= 12; i++) {
+    const t = i / 12, u = 1 - t, p = { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y };
+    length += Math.hypot(p.x - previous.x, p.y - previous.y);previous = p;
+  }
+  return length;
+};
+// A dashed line is drawn in pieces, one per straight run, with the dashes pinned to the
+// canvas rather than to where the line starts: two dashed lines on the same track then put
+// their dashes in the same places instead of filling each other's gaps. A piece starts with
+// the corner before it; a bent (arc) arrow is a single piece.
+export function dashPieces(geometry, kind, dash, gap) {
+  const period = dash + gap, mod = v => ((v % period) + period) % period;
+  if (kind !== 'elbow' && geometry.samples.length > 2) return [{ d: geometry.path, offset: 0 }];
+  const points = kind === 'elbow' ? geometry.points : [geometry.start, geometry.end];
+  if (points.length < 2) return [];
+  const list = corners(points, kind === 'elbow' ? CORNER : 0), pieces = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const from = i ? list[i - 1].after : points[0], to = i < list.length ? list[i].before : points[points.length - 1];
+    const dx = to.x - from.x, dy = to.y - from.y, length = Math.hypot(dx, dy);
+    // Measure along a fixed direction for the line's track, whichever way this piece runs.
+    const u = length ? { x: dx / length, y: dy / length } : { x: 1, y: 0 }, forward = u.x > 1e-9 || (Math.abs(u.x) <= 1e-9 && u.y > 0);
+    const along = forward ? from.x * u.x + from.y * u.y : -(from.x * u.x + from.y * u.y);
+    let offset = forward ? mod(along) : mod(dash - along), d = `M ${from.x} ${from.y}`;
+    if (i) { const c = list[i - 1];d = `M ${c.before.x} ${c.before.y} Q ${c.corner.x} ${c.corner.y} ${c.after.x} ${c.after.y}`;offset = mod(offset - curveLength(c.before, c.corner, c.after)); }
+    pieces.push({ d: `${d} L ${to.x} ${to.y}`, offset });
+  }
+  return pieces;
+}
+// A label sits a fixed distance from the nearer end, so it stays by that end when the arrow
+// grows or shrinks; one near the middle keeps its fraction and stays in the middle.
+export function placeLabel(t, length) {
+  if (Math.abs(t - .5) < .1 || !length) return { t };
+  return t < .5 ? { t, from: 'start', distance: t * length } : { t, from: 'end', distance: (1 - t) * length };
+}
+export function labelT(label, length) {
+  if (!label.from || !length) return label.t;
+  return clamp(label.from === 'start' ? label.distance / length : 1 - label.distance / length, 0, 1);
 }
 function arcSamples(start, end, midpoint, normal, bend, length) {
   const radius = length ** 2 / (8 * Math.abs(bend)) + Math.abs(bend) / 2, signed = Math.sign(bend) * radius;
@@ -108,7 +165,10 @@ export function readArrows(value) {
     const arrow = { ...structuredClone(a), width: Math.max(2, Math.min(10, Math.round(a.width / 2) * 2)) };
     delete arrow.kind;delete arrow.route;delete arrow.label;
     if (a.kind === 'elbow') { arrow.kind = 'elbow';arrow.bend = 0;const route = readRoute(a.route);if (route) arrow.route = route; }
-    if (typeof a.label?.text === 'string' && a.label.text.trim() && Number.isFinite(a.label.t)) arrow.label = { text: a.label.text.slice(0, LABEL_MAX), t: clamp(a.label.t, 0, 1) };
+    if (typeof a.label?.text === 'string' && a.label.text.trim() && Number.isFinite(a.label.t)) {
+      arrow.label = { text: a.label.text.slice(0, LABEL_MAX), t: clamp(a.label.t, 0, 1) };
+      if (['start', 'end'].includes(a.label.from) && Number.isFinite(a.label.distance) && a.label.distance >= 0 && a.label.distance <= 80000) Object.assign(arrow.label, { from: a.label.from, distance: a.label.distance });
+    }
     return arrow;
   });
 }

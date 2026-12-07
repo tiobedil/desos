@@ -101,7 +101,18 @@ end, a decision in line with the far end of an arrow joined to it. Otherwise the
 nearest of: the edges and centres of screens, texts and other decisions, equal
 spacing between or beside them (the same rule screens use), and the ends and bends
 of other arrows (arrows joined to a moving decision are not references). Decision
-corners are rounded (4px).
+corners are rounded (4px). A decision with text has a point only on the sides an
+arrow leaves from (a start binding); other sides are flat, and bindings there are
+moved in by the point's depth (`inset` on the bound object) so arrows keep the usual
+gap. Dragging a decision moves every selected decision, selected arrows held only
+by moving decisions or nothing, and the bends of arrows between moving decisions.
+
+Arrows are drawn in an opaque mix of text and surface colour (`--canvas-arrow-ink`),
+so overlaps do not darken. Elbow corners are rounded (8px, at most half a segment).
+Dashed arrows are drawn in pieces whose dashes are pinned to canvas coordinates
+along each track (`dashPieces`), so overlapping dashed lines coincide; the full
+path then only carries the arrowheads. A label keeps its distance from the nearer
+end (`from`, `distance`), or its fraction when it sits within 10% of the middle.
 
 When screens move or change size (drag, nudge, resize, preset, gap fields,
 arrange, smart reorder), decisions, elbow bends and free arrow ends keep their

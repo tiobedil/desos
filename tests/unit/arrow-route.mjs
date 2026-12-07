@@ -61,7 +61,7 @@ assert.equal(readRoute({ axis: 'h', coords: [0, 'x'] }), null);
 // Geometry, saved data, and labels.
 const elbow = { id: 'e', kind: 'elbow', start: a, end: b, bend: 0, startStyle: 'line', endStyle: 'arrow', width: 4, pattern: 'solid' };
 const g = arrowGeometry(elbow, []);
-assert.equal(g.path, 'M 0 0 L 200 0 L 200 200 L 400 200');assert.equal(g.length, 600);
+assert.equal(g.path, 'M 0 0 L 192 0 Q 200 0 200 8 L 200 192 Q 200 200 208 200 L 400 200');assert.equal(g.length, 600);
 assert.deepEqual(pointAlong(g.samples, .5), { x: 200, y: 100 });
 assert.equal(Math.round(nearestAlong(g.samples, { x: 210, y: 150 }) * 600), 350);
 const [read] = readArrows([{ ...elbow, bend: 30, route: { axis: 'h', coords: [0, 250, 200] }, label: { text: 'Next', t: 2 } }]);
