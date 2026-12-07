@@ -294,6 +294,7 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
   onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();},
   onFold(id){const section=id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();}
 });
+const ARROW_LAYER=2000;
 function syncObjectOrder(){
   const ids=[...entries.map(e=>`screen:${e.model.id}`),...(arrowTool?.ids??[]).map(id=>`arrow:${id}`),...(textTool?.ids??[]).map(id=>`text:${id}`),...(sectionTool?.ids??[]).map(id=>`section:${id}`)],wanted=new Set(ids);
   objectOrder=[...new Set(objectOrder.filter(id=>wanted.has(id)))];
@@ -1500,7 +1501,9 @@ const preview=createFullscreen({
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
 textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.capture().sections??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
-arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??(sectionTool?.count()??0)+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
+arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every screen, text and section, even one being
+  // reordered (--canvas-smart-drag-layer is 1000).
+  rank:id=>objectRanks.has(`arrow:${id}`)?ARROW_LAYER+objectRanks.get(`arrow:${id}`):ARROW_LAYER+objectRanks.size+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
 measure=createMeasure({viewport,camera,
   objects:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,x:t.x,y:t.y,width:t.width,height:t.height})),...(sectionTool?.objects()??[]).map(s=>({key:`section:${s.id}`,x:s.x,y:s.y,width:s.width,height:s.height}))],
   selection:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)]});

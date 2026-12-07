@@ -133,7 +133,8 @@ sections around it so its row shows (`layerFolds`, kept per person like
 the panel width). Everything is drawn in the Layers order: a section right
 below what is inside it, so a section higher in the list covers a lower one and all
 inside it, header included (the header is a child of the section element, scaled back to
-screen size). Arrows are drawn over everything. Arrows and decisions are not
+screen size). Arrows, and decisions over them, are drawn over everything, even a screen being
+reordered (`ARROW_LAYER` 2000 in `client/canvas.js`). Arrows and decisions are not
 members but move with a section when they lie inside it. Moving a section moves its
 members, nested sections, and those arrows and decisions; selected sections also go
 along with a drag or nudge of screens and texts. Deleting a section deletes everything inside
