@@ -36,7 +36,7 @@ export function readTexts(value) {
   const ids = new Set();
   return value.slice(0, 500).filter(t => {
     if (!t || typeof t.id !== 'string' || t.id.length > 100 || ids.has(t.id) || typeof t.html !== 'string'
-      || !finite(t.x, -40000, 40000) || !finite(t.y, -40000, 40000) || !finite(t.width, 8, 8000)
+      || !finite(t.x, -80000, 80000) || !finite(t.y, -80000, 80000) || !finite(t.width, 8, 8000)
       || !Object.hasOwn(TEXT_SIZES, t.size) || !(t.fit === true || finite(t.height, 8, 20000))) return false;
     ids.add(t.id); return true;
   }).map(t => ({ id: t.id, x: t.x, y: t.y, width: t.width, height: t.fit === true ? 0 : t.height, fit: t.fit === true, fitWidth: t.fitWidth === true, size: t.size, html: sanitizeHtml(t.html) }));

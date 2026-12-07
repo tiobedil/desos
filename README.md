@@ -1,17 +1,81 @@
-# Tio Canvas
+# Tio Canvas: design your website in code, on an infinite canvas
 
-A private board for your website. It shows the pages of your site side by side,
-as real, working pages, so you can look at them together, compare them, move
-them around, and add notes. It runs only on your own computer while you work.
-Visitors of your site never see it.
+[![npm version](https://img.shields.io/npm/v/@tio-canvas/canvas)](https://www.npmjs.com/package/@tio-canvas/canvas)
+[![license: MIT](https://img.shields.io/npm/l/@tio-canvas/canvas)](LICENSE)
+[![node](https://img.shields.io/node/v/@tio-canvas/canvas)](https://nodejs.org)
 
-It can also show a single component (a button, a card) alone in a frame, with a
-control beside it for every option the component has, so you can try them all
-without touching code. See [Components](docs/integration.md#components).
+**See every page, screen size and component state of your website at once, as
+the real, working thing.** Tio Canvas is a development tool for designing and
+reviewing in code: it puts your actual pages on a Figma-style infinite canvas
+that you can zoom, arrange and annotate, right next to your code editor. It runs
+only on your own computer. Your visitors never see it.
 
-## Install it
+[Install in two minutes](#get-started) ·
+[What you get](#what-you-get) ·
+[Questions](#questions-people-ask) ·
+[Docs](docs/integration.md)
 
-Pick one way.
+## Designing in code has a blind spot
+
+When the design lives in your code, you lose the overview a design tool gives
+you. These are the problems this tool exists to solve:
+
+| The pain | What the canvas does about it |
+| --- | --- |
+| You can only look at one page, at one size, at a time. | Every page is on one board, side by side, each in a frame the size of a real device. |
+| Checking a layout on phone, tablet and laptop means resizing a window again and again. | Device presets (iPhone, iPad, laptop, desktop and more) sit next to each other, live. Rotate a phone or set any custom size. |
+| Screenshots pasted into a design tool go stale the moment the code changes. | The frames are the real pages, not pictures, so they always show your latest code (a frame refreshes on its own button, or with your dev server's reload). |
+| Nobody can see how the pages connect, so user flows live in someone's head. | Draw arrows, decisions and notes between the real screens, and group them into titled sections. |
+| Every state of a component (variants, disabled, loading, dark mode) needs its own story or test page. | A component frame comes with a control for every prop the canvas finds. Flip them and watch. |
+| Reviews turn into "which page did you mean?" and a pile of screenshots. | Save the whole layout into the project. Anyone on the branch loads it and sees the same board. |
+| Dark mode and responsive bugs are found late. | Switch one screen, or all of them, to dark mode with one click. |
+| A design tool is one more thing to keep in sync with the code. | There is nothing to sync. The canvas reads your project directly. |
+
+## What you get
+
+- **A real board for your real pages.** Pages and components open as live
+  frames you can pan, zoom, scroll and use. Open any frame full screen, or
+  refresh it on its own.
+- **Responsive design at a glance.** Phone, tablet, laptop and desktop presets,
+  custom sizes, rotation, and a touch simulation for touch devices.
+- **Design tool moves, without leaving your code.** Magnetic snapping with
+  guides, equal gaps, alignment and distribution (Option+A/D/W/S/H/V), Option
+  to measure distances, Option-drag to copy, undo and redo, and a Layers panel
+  with drag-to-reorder.
+- **Component explorer.** The canvas finds your React components, reads their
+  props and gives each frame dials for them. Try every variant without touching
+  code. See [Components](docs/integration.md#components).
+- **Sections, arrows and notes.** Group screens into titled sections. Connect
+  them with straight or elbow arrows that stay attached when things move. Add
+  text, and decision diamonds for branching flows. Perfect for user flows,
+  site maps and design reviews.
+- **Shareable layouts.** Save a layout into the project or as a file, and load
+  it again from a searchable list.
+- **Prototypes on the same board.** Try an idea as a screen next to the real
+  pages, and compare them directly.
+- **Dark mode, per screen or for everything.**
+- **Built-in tips.** More → Tips explains every shortcut and hidden gesture, and
+  More → Guide & hotkeys lists them all.
+- **Safe by design.** It is a development tool. It ships nothing to visitors and
+  is not linked from any public page unless you choose to publish it.
+- **Plain JavaScript.** No framework lock-in and no build step for the canvas
+  itself. It works with any site you can open in a browser on localhost.
+
+## Who it is for
+
+- **Developers who design in code** and want the overview of a design tool
+  without exporting to one.
+- **Designers who write code**, or who review what was built, and need to see
+  the whole product at once.
+- **Teams using AI coding agents** (Claude Code, Cursor, Codex and others):
+  the agent installs the canvas for you, and you review what it built on one
+  board instead of page by page.
+- **Anyone doing a design review, a responsive audit or a flow walkthrough** of
+  a site that already exists.
+
+## Get started
+
+It takes about two minutes. The easiest way is to let a coding agent do it.
 
 ### Option 1: Ask an AI agent (easiest)
 
@@ -94,6 +158,44 @@ npm install --save-dev @tio-canvas/canvas@latest
 Using your own dev server, publishing the canvas with your site, page
 thumbnails, and working on the package itself are covered in
 [`docs/integration.md`](docs/integration.md).
+
+## Questions people ask
+
+**What is Tio Canvas?**
+A private, development-only canvas that lays out the pages and components of
+your website on one infinite board, as real working frames, so you can design,
+compare and review in code.
+
+**Is it free?**
+Yes. It is open source under the MIT license.
+
+**Does it replace Figma?**
+No. It does not draw vector shapes. It is for when the design is already
+(or is being) built in code, and you want the overview, the annotations and the
+responsive views a design tool gives, using the real pages.
+
+**Does it work with Next.js, Vite, WordPress or plain HTML?**
+Yes, with anything you can open in a browser on localhost. For plain HTML files
+use the step-by-step option above. For a framework, use the AI agent option, or
+wire it into your own dev server with
+[`createCanvasHost`](docs/integration.md#2-serve-it-from-your-dev-server).
+
+**Will my visitors see it?**
+No. It runs only in development and is never linked from your public pages.
+Publishing it with your site is optional and explained in
+[the docs](docs/integration.md#3-publish-it-with-your-site-optional).
+
+**Does it work with React components?**
+Yes. It finds `.tsx` and `.jsx` components in the usual folders and builds a
+control for each prop, using TypeScript if your project has it.
+
+**Does it need an account or an internet connection?**
+No account. It runs on your computer. Checking for a newer version is the only
+thing that asks the network, and only on your machine.
+
+**How do I share a layout with my team?**
+Press Command+S (Ctrl+S on Windows) and save it into the project. Anyone on the
+branch can load it from More → Load layout.
 
 ## License
 

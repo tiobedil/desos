@@ -13,25 +13,25 @@ function arrowInspector() {
     { value: 'arrow', icon: start ? 'end-start' : 'end-finish', label: start ? 'Left arrow' : 'Right arrow' },
   ];
   return Toolbar({ as: 'form', id: 'arrow-inspector', label: 'Arrow settings', hidden: true, enter: true },
-    IconSelect({ id: 'arrow-kind', label: 'Arrow type', dataset: { arrowField: 'kind' }, options: [{ value: 'straight', icon: 'arrow', label: 'Arrow' }, { value: 'elbow', icon: 'elbow', label: 'Elbow arrow' }] }),
+    IconSelect({ id: 'arrow-kind', label: 'Type', dataset: { arrowField: 'kind' }, options: [{ value: 'straight', icon: 'arrow', label: 'Arrow' }, { value: 'elbow', icon: 'elbow', label: 'Elbow arrow' }] }),
     Divider(),
     IconSelect({ id: 'arrow-start', label: 'Start style', dataset: { arrowField: 'startStyle' }, options: endings(true) }),
     IconSelect({ id: 'arrow-end', label: 'End style', dataset: { arrowField: 'endStyle' }, options: endings(false) }),
     Divider(),
-    SelectField({ id: 'arrow-pattern', label: 'Arrow line pattern', mixed: true, dataset: { arrowField: 'pattern' }, options: [{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }] }),
-    SelectField({ id: 'arrow-width', label: 'Arrow line thickness', mixed: true, dataset: { arrowField: 'width' }, options: [2, 4, 6, 8, 10].map(n => ({ value: String(n), label: `${n}px` })) }),
+    SelectField({ id: 'arrow-pattern', label: 'Line pattern', mixed: true, dataset: { arrowField: 'pattern' }, options: [{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }] }),
+    SelectField({ id: 'arrow-width', label: 'Line thickness', mixed: true, dataset: { arrowField: 'width' }, options: [2, 4, 6, 8, 10].map(n => ({ value: String(n), label: `${n}px` })) }),
     Divider({ hidden: true, 'data-curved-only': '' }),
     Button({ id: 'arrow-straight', hidden: true, 'data-curved-only': '' }, 'Reset to straight'),
     Divider({ hidden: true, 'data-shaped-only': '' }),
     Button({ id: 'arrow-reset-route', hidden: true, 'data-shaped-only': '' }, 'Reset bends'),
     Divider({ hidden: true, 'data-label-free': '' }),
-    Button({ id: 'arrow-add-label', icon: 'text', hidden: true, 'data-label-free': '', tooltip: 'Add text on the arrow (or double-click the arrow)' }, 'Add text'));
+    Button({ id: 'arrow-add-label', icon: 'text', hidden: true, 'data-label-free': '', tooltip: 'Add text (or double-click)' }, 'Add text'));
 }
 
 function textInspector() {
   const format = (id, icon, label, shortcut) => Button({ id, icon, label, tooltip: true, shortcut, pressed: false, dataset: { textFormat: true } });
   return Toolbar({ as: 'form', id: 'text-inspector', label: 'Text settings', hidden: true, enter: true },
-    SelectField({ id: 'text-size', label: 'Text size', mixed: true, dataset: { textField: 'size' }, options: [{ value: 'sm', label: '16 px' }, { value: 'md', label: '24 px' }, { value: 'lg', label: '40 px' }, { value: 'xl', label: '64 px' }] }),
+    SelectField({ id: 'text-size', label: 'Size', mixed: true, dataset: { textField: 'size' }, options: [{ value: 'sm', label: '16 px' }, { value: 'md', label: '24 px' }, { value: 'lg', label: '40 px' }, { value: 'xl', label: '64 px' }] }),
     Divider(),
     format('text-bold', 'bold', 'Bold', 'mod+b'),
     format('text-italic', 'italic', 'Italic', 'mod+i'));
@@ -47,8 +47,8 @@ function selection() {
       size('width', 'W', 'Select Custom in Preset to edit the width'),
       size('height', 'H', 'Select Custom in Preset to edit the height')),
     Toolbar({ as: 'form', id: 'group-inspector', hidden: true, enter: true, centered: true },
-      Field({ label: h('span', { id: 'gap-label' }, 'Gap X') }, Input({ id: 'gap', type: 'number', min: 0, step: 1, required: true, 'aria-label': 'Gap between selected screens' })),
-      Field({ hidden: true, label: h('span', {}, 'Gap Y') }, Input({ id: 'gap-y', type: 'number', min: 0, step: 1, required: true, 'aria-label': 'Vertical gap between selected screens' }))));
+      Field({ label: h('span', { id: 'gap-label' }, 'Gap X') }, Input({ id: 'gap', type: 'number', min: 0, step: 1, required: true, 'aria-label': 'Gap between selected objects' })),
+      Field({ hidden: true, label: h('span', {}, 'Gap Y') }, Input({ id: 'gap-y', type: 'number', min: 0, step: 1, required: true, 'aria-label': 'Vertical gap between selected objects' }))));
 }
 
 function tools() {
@@ -79,7 +79,7 @@ function layersDrawer() {
   return Panel({ as: 'aside', id: 'layers', className: 'layers-drawer', 'aria-label': 'Screens' },
     Header({ title: [h('span', { class: 'layers-logo', role: 'img', 'aria-label': 'Tio' }), h('span', { id: 'screens-count', hidden: true }, '0')], titleId: 'layers-title' },
       Button({ id: 'layers-more', icon: 'menu', iconOnly: true, label: 'More', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'layers-menu', popovertarget: 'layers-menu' }, Badge({ hidden: true })),
-      Button({ id: 'layers-toggle', icon: 'chevron-up', label: 'Minimize Layers', 'aria-controls': 'layers-list', 'aria-expanded': 'true' })),
+      Button({ id: 'layers-toggle', icon: 'sidebar-close', label: 'Close sidebar', 'aria-controls': 'layers-list', 'aria-expanded': 'true' })),
     h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }),
     h('div', { class: 'layers-grip', 'aria-hidden': 'true' }));
 }
@@ -97,6 +97,8 @@ function dialogs() {
     Dialog({ id: 'shortcuts', title: 'Guide & hotkeys', returnFocus: back,
       headerEnd: [SegmentedControl({ id: 'shortcuts-platform', label: 'Keyboard layout', options: [{ value: 'mac', label: 'macOS' }, { value: 'win', label: 'Windows' }] })] },
       DialogBody({ padded: true, className: 'shortcuts-body' })),
+    Dialog({ id: 'tips', title: 'Tips', returnFocus: back }, DialogBody({ padded: true, className: 'tips-body' })),
+    Dialog({ id: 'settings', title: 'Settings', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'settings-body' })),
     Dialog({ id: 'changelog', title: 'Change log', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'changelog-body' }), ChangelogFooter()),
     Dialog({ id: 'install', title: 'Install in a project', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'install-body' })),
     Dialog({ id: 'component-issues', title: 'Fix your components', size: 'fit', returnFocus: () => document.getElementById('add') }, DialogBody({ padded: true, className: 'issues-body' })),
@@ -165,16 +167,18 @@ function menus() {
     Menu({ id: 'zoom-menu', label: 'Zoom options' },
       // Always listed; disabled, with a hint on what enables them, while they would do nothing.
       MenuItem({ id: 'zoom-reset', icon: 'zoom-actual', tooltip: 'Show the canvas at actual size', 'data-tooltip-disabled': 'Already at actual size. Zoom in or out to use this.' }, 'Zoom to 100%'),
-      MenuItem({ id: 'fit', icon: 'fit-all', tooltip: 'See every screen and text at once', shortcut: 'shift+1', 'aria-keyshortcuts': 'Shift+1', 'data-tooltip-disabled': 'Add a page or component to use this.' }, 'Fit all'),
-      MenuItem({ id: 'fit-screen', icon: 'fit-selection', tooltip: 'Fill the window with what you selected', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', 'data-tooltip-disabled': 'Select a screen or text to use this.' }, 'Fit to screen')),
+      MenuItem({ id: 'fit', icon: 'fit-all', tooltip: 'See everything on the canvas at once', shortcut: 'shift+1', 'aria-keyshortcuts': 'Shift+1', 'data-tooltip-disabled': 'Add something to the canvas to use this.' }, 'Fit all'),
+      MenuItem({ id: 'fit-screen', icon: 'fit-selection', tooltip: 'Fill the window with what you selected', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', 'data-tooltip-disabled': 'Select something to use this.' }, 'Fit to screen')),
     Menu({ id: 'layers-menu', label: 'More' },
       // Save is always listed; it is disabled, with a hint, while there is nothing to save.
-      MenuItem({ id: 'save-layout', icon: 'save', tooltip: 'Save the layout into the project or as a file', shortcut: 'mod+s', 'aria-keyshortcuts': 'Control+S Meta+S', 'data-tooltip-disabled': 'Add a screen, text or arrow to save a layout.' }, 'Save layout'),
+      MenuItem({ id: 'save-layout', icon: 'save', tooltip: 'Save the layout into the project or as a file', shortcut: 'mod+s', 'aria-keyshortcuts': 'Control+S Meta+S', 'data-tooltip-disabled': 'Add something to the canvas to save a layout.' }, 'Save layout'),
       MenuItem({ id: 'load-layout', icon: 'folder-open', tooltip: 'Load a layout from the project or a file' }, 'Load layout'),
       Divider({ orientation: 'horizontal' }),
       MenuItem({ id: 'theme', icon: 'theme' }, h('span', { id: 'theme-label' }, 'Dark mode')),
+      MenuItem({ id: 'settings-open', icon: 'sliders' }, 'Settings'),
+      Divider({ orientation: 'horizontal' }),
       MenuItem({ id: 'shortcuts-open', icon: 'book' }, 'Guide & hotkeys'),
-      MenuItem({ id: 'onboarding-open', icon: 'help' }, 'Onboarding'),
+      MenuItem({ id: 'tips-open', icon: 'bulb' }, 'Tips'),
       Divider({ orientation: 'horizontal' }),
       MenuItem({ id: 'changelog-open', icon: 'document' }, 'Change log'),
       MenuItem({ id: 'install-open', icon: 'download' }, 'Install in a project'),

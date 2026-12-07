@@ -64,7 +64,7 @@ window.addEventListener('wheel',event=>{
   // browser's default is cancelled. Canvas gestures must not reach them.
   event.stopImmediatePropagation();
   if(event.metaKey || event.ctrlKey)send({type:'tio-canvas:zoom',x:event.clientX,y:event.clientY,delta:event.deltaY,mode:event.deltaMode,ctrlKey:event.ctrlKey && !event.metaKey});
-  else send({type:'tio-canvas:wheel-pan',dx:event.deltaX,dy:event.deltaY,mode:event.deltaMode});
+  else send({type:'tio-canvas:wheel-pan',dx:event.deltaX,dy:event.deltaY,mode:event.deltaMode,x:event.clientX,y:event.clientY,shiftKey:event.shiftKey});
 },{passive:false,capture:true});
 
 // Report usable document readiness without waiting for images or weather.

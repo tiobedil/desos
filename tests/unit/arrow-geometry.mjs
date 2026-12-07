@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict';
-import { ARROW_GAP, boundPoint, snapArrow, arrowGeometry, readArrows } from '../../client/arrow-geometry.js';
+import { ARROW_GAP, boundPoint, sidePoint, snapArrow, arrowGeometry, readArrows } from '../../client/arrow-geometry.js';
 import { createHistory } from '../../client/history.js';
 const objects = [{ id: 'screen', x: 100, y: 100, width: 400, height: 300 }];
 for (const [side, expected] of [['top', { x: 300, y: 92 }], ['right', { x: 508, y: 250 }], ['bottom', { x: 300, y: 408 }], ['left', { x: 92, y: 250 }]]) {
   assert.deepEqual(boundPoint({ objectId: 'screen', side, t: .5 }, objects), expected);
+  // The dot is on the side itself, in the middle; taking it binds the arrow, which stops ARROW_GAP short of the side.
+  const dot = sidePoint(objects[0], side);
   for (const scale of [.1, .8, 2]) {
-    const snapped = snapArrow(expected, objects, scale);
-    assert.equal(snapped.binding.side, side);assert.equal(snapped.binding.t, .5);
+    const snapped = snapArrow(dot, objects, scale);
+    assert.equal(snapped.binding.side, side);assert.equal(snapped.binding.t, .5);assert.deepEqual({ x: snapped.x, y: snapped.y }, expected);
   }
 }
+assert.deepEqual(sidePoint(objects[0], 'top'), { x: 300, y: 100 });
+assert.equal(snapArrow({ x: 300, y: 100 + 5 }, objects, 2).binding.side, 'top', 'Pointer 10 screen pixels from a dot takes it');
+assert.equal(snapArrow({ x: 300, y: 100 + 30 }, objects, 1).binding, undefined, 'Far from every side and dot takes nothing, even inside the shape');
+assert.equal(snapArrow({ x: 300, y: 250 }, objects, 1).binding, undefined, 'The middle of a shape takes nothing');
+assert.equal(snapArrow({ x: 300, y: 100 }, [{ ...objects[0], pointOnly: true }], 1).binding.t, .5);
+assert.equal(snapArrow({ x: 410, y: 100 }, [{ ...objects[0], pointOnly: true }], 1).binding, undefined, 'A diamond is only taken at its dots');
 assert.equal(ARROW_GAP, 8);
-assert.equal(snapArrow({ x: 313, y: 100 }, objects, 1).binding.t, .5, 'Center has a stronger capture zone than the edge');
+assert.equal(snapArrow({ x: 308, y: 100 }, objects, 1).binding.t, .5, 'Center has a stronger capture zone than the edge');
 assert.equal(snapArrow({ x: 410, y: 96 }, objects, 1).binding.t, .775, 'Any position along an edge can bind');
 assert.equal(snapArrow({ x: 900, y: 900 }, objects, 1).binding, undefined);
 const arrow = { id: 'a', start: { x: 0, y: 0 }, end: { x: 200, y: 0 }, bend: 50, startStyle: 'line', endStyle: 'arrow', width: 2, pattern: 'solid' };

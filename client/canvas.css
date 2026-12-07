@@ -186,11 +186,10 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 .layers-drawer li { position: relative; }
 .layers-drawer li ~ li { margin-top: var(--canvas-layer-gap); }
 .layer-row span[contenteditable] { min-width: 0; flex: 1; cursor: text; text-overflow: clip; user-select: text; touch-action: auto; }
-.layers-drawer .layer-row, .layer-ghost .layer-row { justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); cursor: default; }
+.layers-drawer .layer-row, .layer-ghost .layer-row { justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); cursor: grab; }
 .layer-row span, .layer-ghost span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .layers-drawer li[data-dragging] { opacity: .4; }
-.layer-drop-line { position: absolute; top: 0; left: var(--canvas-padding); right: var(--canvas-padding); height: 2px; border-radius: 1px; background: oklch(0 0 0); pointer-events: none; transition: transform 140ms var(--canvas-snap-ease); }
-:root[data-dark] .layer-drop-line { background: oklch(1 0 0); }
+.layer-drop-line { position: absolute; top: 0; left: var(--canvas-padding); right: var(--canvas-padding); height: 2px; border-radius: 1px; background: var(--canvas-accent); pointer-events: none; transition: transform 140ms var(--canvas-snap-ease); }
 .layer-drop-line[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .layer-drop-line { transition: none; } }
 .layer-ghost { position: fixed; top: 0; left: 0; display: flex; flex-direction: column; gap: var(--canvas-layer-gap); color: var(--canvas-text); pointer-events: none; z-index: calc(var(--canvas-layer-z) + 1); }
@@ -199,11 +198,7 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 body[data-layer-drag] { cursor: grabbing; user-select: none; }
 body[data-layer-drag] iframe { pointer-events: none; }
 .layer-row { user-select: none; touch-action: none; }
-.layer-grab { display: inline-flex; align-items: center; gap: var(--canvas-layer-gap); align-self: stretch; flex: none; cursor: grab; }
-.layer-grabber { opacity: 0; color: var(--canvas-grabber-ink); }
-.layer-grabber path { stroke-width: var(--canvas-grabber-stroke); }
-.layer-row:hover .layer-grabber,.layer-row:focus-visible .layer-grabber,.layer-ghost .layer-grabber,li[data-dragging] .layer-grabber { opacity: 1; }
-body[data-layer-drag] .layer-grab { cursor: grabbing; }
+body[data-layer-drag] .layer-row { cursor: grabbing; }
 /* A pointer selecting a layer draws no focus ring; the keyboard still does. */
 .layers-drawer[data-pointer] :is(.layer-row,.layer-row span):focus-visible { outline: none; }
 
@@ -236,6 +231,18 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#c
 
 /* Guide and hotkeys: the shortcut table inside the dialog body. */
 .shortcuts-body { min-height: 0; }
+.settings-note { margin: 0 0 var(--canvas-layers-heading-inset); }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: calc(2 * var(--canvas-layers-heading-inset)); }
+.settings-copy { min-width: 0; }
+.settings-copy p { margin: 2px 0 0; color: var(--canvas-muted); }
+.settings-row .ui-switch { flex: none; }
+.tips-search { border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.tips-body mark { padding: 0; background: none; color: var(--canvas-accent); }
+.tips-body .ui-disclosure-toggle[data-active] { background: var(--canvas-button-hover); }
+.tips-empty { display: flex; flex-direction: column; align-items: center; gap: var(--canvas-padding); padding: 48px var(--canvas-layers-heading-inset); text-align: center; }
+.tips-empty p { margin: 0; color: var(--canvas-muted); }
+.tips-group .ui-disclosure-toggle { color: var(--canvas-text); }
+.tips-group .ui-disclosure-list p { margin: 0; padding: 2px var(--canvas-padding) var(--canvas-padding); color: var(--canvas-muted); text-wrap: pretty; }
 .shortcuts-body dl { margin: 0; }
 .shortcut-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; gap: var(--canvas-gap); min-height: var(--canvas-layer-height); padding-block: var(--canvas-badge-padding); }
 .shortcut-row dt { font-weight: 500; }
@@ -312,7 +319,7 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#c
 .decision:not([data-boxed]) .decision-text { visibility: hidden; }
 .decision-text[data-editing] { min-height: 1.35em; cursor: text; user-select: text; -webkit-user-select: text; }
 .arrow-group-box { position: absolute; border: var(--canvas-border) solid var(--canvas-accent); pointer-events: none; }
-.arrow-snap { position: absolute; translate: -50% -50%; width: var(--canvas-smart-dot); height: var(--canvas-smart-dot); border-radius: 50%; border: var(--canvas-border) solid var(--canvas-accent); background: var(--canvas-panel); }
+.arrow-snap { position: absolute; translate: -50% -50%; box-sizing: border-box; width: var(--canvas-snap-dot); height: var(--canvas-snap-dot); border-radius: 50%; border: var(--canvas-border) solid var(--canvas-accent); background: var(--canvas-panel); transition: background-color var(--tactile-press) var(--tactile-ease); }
 .arrow-snap[data-active] { background: var(--canvas-accent); }
 body[data-canvas-tool="arrow"] #viewport { cursor: crosshair; }
 body[data-canvas-tool="text"] #viewport { cursor: text; }
@@ -356,39 +363,6 @@ body[data-text-drag] { user-select: none; }
 body[data-text-select] :is(.text-frame .handle,#text-inspector) { pointer-events: none; }
 /* The text cursor stays for the whole selection drag, wherever the pointer goes. */
 body[data-text-select],body[data-text-select] * { cursor: text !important; }
-
-/* Onboarding. The dim is one full-screen layer with a rounded hole over what is
-   being explained; the hole lets presses through, everything else is blocked.
-   The card is the tactile overlay: panel surface, modal shadow, one black action. */
-.onboarding-dim {
-  position: fixed; inset: 0; z-index: 300; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: var(--canvas-scrim);
-  opacity: 0; visibility: hidden;
-  transition: opacity var(--tactile-in) var(--tactile-ease), visibility 0s linear var(--tactile-in);
-}
-.onboarding-dim[data-on="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
-.onboarding-dim[data-motion] { transition: opacity var(--tactile-in) var(--tactile-ease), clip-path 220ms var(--tactile-ease); }
-.onboarding-card {
-  position: fixed; inset: 0 auto auto 0; margin: 0; border: 0; overflow: visible; z-index: 301; width: 248px; padding: 12px;
-  display: flex; flex-direction: column; gap: 12px;
-  border-radius: 12px; background: var(--canvas-panel); color: var(--canvas-text); box-shadow: var(--canvas-shadow-modal);
-  opacity: 0; visibility: hidden;
-  transition: opacity var(--tactile-in) var(--tactile-ease), visibility 0s linear var(--tactile-in);
-}
-.onboarding-card[data-on="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
-.onboarding-card[data-motion] { transition: opacity var(--tactile-in) var(--tactile-ease), translate 220ms var(--tactile-ease); }
-.onboarding-copy h2 { margin: 0 0 4px; font-size: 13px; font-weight: 500; line-height: 18px; }
-.onboarding-copy p { margin: 0; color: var(--canvas-muted); line-height: 16px; }
-@keyframes tactile-swap { from { opacity: 0; } }
-.onboarding-card.is-swapping .onboarding-copy { animation: tactile-swap var(--tactile-in) var(--tactile-ease); }
-.onboarding-footer { min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.onboarding-dots { display: flex; gap: 6px; }
-.onboarding-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--canvas-line); transition: background-color var(--tactile-in) var(--tactile-ease), transform var(--tactile-in) var(--tactile-ease); }
-.onboarding-dots span[data-on="true"] { background: var(--canvas-text); transform: scale(1.25); }
-.onboarding-actions { display: flex; gap: 8px; }
-@media (prefers-reduced-motion: reduce) {
-  .onboarding-dim,.onboarding-card,.onboarding-dots span { transition: none !important; }
-  .onboarding-card.is-swapping .onboarding-copy { animation: none; }
-}
 
 /* Phone-sized viewport: a notice over everything (see device-gate.js). */
 #device-gate { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 24px; border: 0; background: var(--canvas-surface); color: var(--canvas-text); overflow: auto; }
@@ -514,5 +488,4 @@ body[data-scrubbing], body[data-scrubbing] * { cursor: ns-resize !important; }
 /* The drop line starts where a row at the drop's level starts, with a dot, so "inside the
    section, at its end" and "below the section" read apart. */
 .layers-drawer .layer-drop-line { left: calc(var(--canvas-padding) + var(--canvas-layer-indent) + var(--drop-depth, 0) * var(--canvas-layer-nest)); }
-.layers-drawer .layer-drop-line::before { content: ''; position: absolute; left: -6px; top: 50%; width: 6px; height: 6px; translate: 0 -50%; border: 2px solid currentColor; border-radius: 50%; background: var(--canvas-panel); box-sizing: border-box; color: oklch(0 0 0); }
-:root[data-dark] .layers-drawer .layer-drop-line::before { color: oklch(1 0 0); }
+.layers-drawer .layer-drop-line::before { content: ''; position: absolute; left: -6px; top: 50%; width: 6px; height: 6px; translate: 0 -50%; border: 2px solid currentColor; border-radius: 50%; background: var(--canvas-panel); box-sizing: border-box; color: var(--canvas-accent); }

@@ -6,31 +6,44 @@ export const SIDES = ['top', 'right', 'bottom', 'left'];
 export const ARROW_GAP = 8;
 
 // Bindings use object IDs and a fraction along an edge, not screen-specific data.
+// `gap` is how far outside the side the point is (the arrow keeps ARROW_GAP away; 0 is on the side itself).
+function pointOnSide(object, side, t, gap) {
+  const { x, y, width, height } = object;
+  if (side === 'top') return { x: x + width * t, y: y - gap };
+  if (side === 'bottom') return { x: x + width * t, y: y + height + gap };
+  if (side === 'left') return { x: x - gap, y: y + height * t };
+  return { x: x + width + gap, y: y + height * t };
+}
 export function boundPoint(binding, objects) {
   const object = objects.find(item => item.id === binding.objectId);
   if (!object) return null;
   // `inset` moves a side in, for a shape that does not fill its box on that side.
-  const { x, y, width, height } = object, t = binding.t, gap = ARROW_GAP - (object.inset?.[binding.side] ?? 0);
-  if (binding.side === 'top') return { x: x + width * t, y: y - gap };
-  if (binding.side === 'bottom') return { x: x + width * t, y: y + height + gap };
-  if (binding.side === 'left') return { x: x - gap, y: y + height * t };
-  return { x: x + width + gap, y: y + height * t };
+  return pointOnSide(object, binding.side, binding.t, ARROW_GAP - (object.inset?.[binding.side] ?? 0));
 }
+/** The point on the side itself (where its dot is drawn), not where an arrow stops short of it. */
+export function sidePoint(object, side, t = .5) {
+  return pointOnSide(object, side, t, -(object.inset?.[side] ?? 0));
+}
+// How close, in screen pixels, the pointer must be to a side's dot to take it, and to a side to take a point along it.
+export const SNAP_DOT = 14, SNAP_SIDE = 12;
 export function resolvePoint(point, objects) {
   return point.binding ? boundPoint(point.binding, objects) ?? point : point;
 }
+// Distances are measured to the side itself and to its dot, which sits in the middle of it. A shape
+// with `pointOnly` (a diamond) can only be taken at the dot.
 export function snapArrow(point, objects, scale) {
   let center = null, edge = null;
   for (const object of objects) for (const side of SIDES) {
     const binding = { objectId: object.id, side, t: .5 };
-    const middle = boundPoint(binding, objects);
-    const distance = Math.hypot(point.x - middle.x, point.y - middle.y) * scale;
-    if (distance <= 20 && (!center || distance < center.distance)) center = { ...middle, binding: { ...binding }, distance };
+    const dot = sidePoint(object, side), middle = boundPoint(binding, objects);
+    const distance = Math.hypot(point.x - dot.x, point.y - dot.y) * scale;
+    if (distance <= SNAP_DOT && (!center || distance < center.distance)) center = { ...middle, binding: { ...binding }, distance };
+    if (object.pointOnly) continue;
     const horizontal = side === 'top' || side === 'bottom';
     binding.t = clamp((point[horizontal ? 'x' : 'y'] - object[horizontal ? 'x' : 'y']) / object[horizontal ? 'width' : 'height'], 0, 1);
-    const projected = boundPoint(binding, objects);
+    const projected = sidePoint(object, side, binding.t);
     const edgeDistance = Math.hypot(point.x - projected.x, point.y - projected.y) * scale;
-    if (edgeDistance <= 12 && (!edge || edgeDistance < edge.distance)) edge = { ...projected, binding: { ...binding }, distance: edgeDistance };
+    if (edgeDistance <= SNAP_SIDE && (!edge || edgeDistance < edge.distance)) edge = { ...boundPoint(binding, objects), binding: { ...binding }, distance: edgeDistance };
   }
   const result = center ?? edge;
   return result ? { x: result.x, y: result.y, binding: result.binding } : { x: point.x, y: point.y };
@@ -154,7 +167,7 @@ export function nearestAlong(points, p) {
 }
 export function readArrows(value) {
   if (!Array.isArray(value)) return [];
-  const number = n => Number.isFinite(n) && Math.abs(n) <= 40000;
+  const number = n => Number.isFinite(n) && Math.abs(n) <= 80000;
   const point = p => p && number(p.x) && number(p.y) && (!p.binding || (typeof p.binding.objectId === 'string' && SIDES.includes(p.binding.side) && Number.isFinite(p.binding.t) && p.binding.t >= 0 && p.binding.t <= 1));
   const ids = new Set();
   return value.slice(0, 1000).filter(a => {
@@ -167,7 +180,7 @@ export function readArrows(value) {
     if (a.kind === 'elbow') { arrow.kind = 'elbow';arrow.bend = 0;const route = readRoute(a.route);if (route) arrow.route = route; }
     if (typeof a.label?.text === 'string' && a.label.text.trim() && Number.isFinite(a.label.t)) {
       arrow.label = { text: a.label.text.slice(0, LABEL_MAX), t: clamp(a.label.t, 0, 1) };
-      if (['start', 'end'].includes(a.label.from) && Number.isFinite(a.label.distance) && a.label.distance >= 0 && a.label.distance <= 80000) Object.assign(arrow.label, { from: a.label.from, distance: a.label.distance });
+      if (['start', 'end'].includes(a.label.from) && Number.isFinite(a.label.distance) && a.label.distance >= 0 && a.label.distance <= 160000) Object.assign(arrow.label, { from: a.label.from, distance: a.label.distance });
     }
     return arrow;
   });

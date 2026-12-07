@@ -1,0 +1,165 @@
+import { h, Section, Disclosure, Input, Icon } from './ui/index.js';
+import { matchRange } from './ui/spotlight-model.js';
+import { marked } from './ui/spotlight.js';
+
+// Tips (More menu): how to do the things the interface does not say out loud. One accordion row per
+// feature, grouped by what it is about. Keep this current: every feature people can use without a
+// visible button or label (a shortcut, a double click, a modifier key, a hidden handle) gets a row
+// here, in the same change that adds it. Keys are written for the Mac; on Windows, Option is Alt
+// and Command is Ctrl.
+const groups = [
+  ['Moving around', [
+    ['Pan and zoom', 'Hold Space and drag, or drag with the middle mouse button, to pan. Hold Command (Ctrl on Windows) and scroll, or pinch on a trackpad, to zoom at the pointer. The ... button next to the zoom field has Zoom to 100%, Fit all (Shift+1) and Fit to screen (Shift+2), which fills the window with what you selected.'],
+    ['Sideways scrolling', 'Scrolling sideways pans, like up and down. If you prefer it to zoom, turn on the switch in More → Settings. Then panning sideways needs Shift held.'],
+    ['Edge scrolling', 'Drag something near the edge of the window and the canvas follows, so you can carry it a long way in one move.'],
+    ['Find a selection that left the screen', 'When what you selected is out of view, a line on the nearest edge of the window shows which way it is. Shift+2 brings it back.'],
+  ]],
+  ['Selecting and moving', [
+    ['Select several things', 'Click one, then Shift+click to add or remove others. Drag on empty canvas to draw a box around what you want. Command+A selects everything.'],
+    ['Keep a drag straight', 'Hold Shift while dragging to move along one line only. The first direction you move in decides which.'],
+    ['Copy while dragging', 'Hold Option while you drag to leave a copy behind and carry the copy. You can press Option in the middle of a drag, and letting go of it takes the copy away again. Command+D copies in one step. This works for screens, texts and sections (with everything inside them).'],
+    ['Nudge with the keys', 'Arrow keys move the selection 10 px, and 20 px with Shift. It works while Option is held, and for sections too.'],
+    ['Snapping and guides', 'Edges, centres and equal gaps snap while you drag or resize, and a guide line shows what you snapped to. Things dropped into a section snap to its middle.'],
+    ['Right-click menu', 'Right-click a screen, text, section or layer to duplicate or delete it. Delete and Backspace delete the selection; deleting a section deletes everything inside it.'],
+    ['Undo and redo', 'Command+Z and Shift+Command+Z undo and redo almost everything: moves, resizes, new sections, arrows, layer order. One drag is one step.'],
+  ]],
+  ['Spacing and alignment', [
+    ['Set the gap between things', 'Select two or more and a Gap field appears under them. Type a number to space them evenly. A grid has one for rows and one for columns. For sections the gap is measured from the bottom of the header, like screens.'],
+    ['Align and distribute', 'With two or more selected, Option+A, H and D line them up left, centre and right; Option+W, V and S line up top, middle and bottom. Control+Option+H or V spreads three or more with equal gaps. With one thing selected, Option+H or V centres it in its section, or in the window if it is in none.'],
+    ['Measure distances', 'Hold Option with something selected to see the gaps to what is around it. Point at another object to measure to that one only.'],
+    ['Reorder a row, column or grid', 'Select screens that sit in a neat row, column or grid and a dot appears in the middle of each. Drag one onto another screen\u2019s place and the others shift to make room.'],
+  ]],
+  ['Screens', [
+    ['Resize a screen', 'Pick Custom in the preset menu to drag the handles or type a width and height. Shift keeps the shape, and Option resizes from the middle. Device presets keep their size; phones and tablets get a button to turn them sideways.'],
+    ['Rename a screen', 'Double-click its title, or its name in the Layers panel. Enter saves and Escape cancels.'],
+    ['Dark mode for one screen', 'The half-moon button on a screen\u2019s header switches only that screen. With several screens selected it sets them all the same.'],
+    ['Preview full screen', 'The expand button on the header shows a screen alone, at the size of the window. Press Escape, or use Back to canvas in the small menu button, to come back.'],
+    ['Touch screens', 'Screens with a phone or tablet preset act like a touch device: the pointer becomes a round touch dot inside them.'],
+    ['Narrow headers', 'When a header is too narrow for all its buttons they fold into one ... button that opens a menu with them. Zoomed far out, headers shrink and lose their labels.'],
+    ['Pages that went missing', 'A page you removed from the project stays as a faded frame with its place and size. It turns back into the page if the page returns.'],
+  ]],
+  ['Adding pages and components', [
+    ['Add pages and components', 'Press Command+K or the + button. Tab switches between Pages and Components, Shift+click or Shift+arrows pick a range, and Enter adds what you picked.'],
+    ['Place them where you want', 'After picking, a small card follows the pointer. Click the canvas to put them down there, or drag rows straight out of the panel. Escape puts them back. While you hold them you can still move the canvas, with the wheel, Space, the middle button or a plain drag.'],
+    ['Component dials', 'A component frame has dials on its right, one for each option the component has. Reset puts them back, and Minimize hides them. Each frame keeps its own values.'],
+  ]],
+  ['Layers', [
+    ['Select and reorder layers', 'Click a layer to select it, Shift+click for a range, Command+click to add or remove one. Press and drag a row to reorder it; a line in the accent colour shows where it will land. Command+[ and ] move the selection one step, and add Shift to send it to the back or front.'],
+    ['Layers and sections', 'Drop a layer onto the middle of a section row to put it inside that section, or beside a row to put it at that row\u2019s level. The arrow on a section row folds what is inside. Selecting something inside a folded section opens it.'],
+    ['Resize or close the panel', 'Drag the right edge of the Layers panel to make it wider. Hold still for two seconds to see its width. The button in its header closes and opens the sidebar.'],
+  ]],
+  ['Sections', [
+    ['Draw a section', 'Press S, then drag a box, or click once for a default one. A section holds screens, texts, arrows and other sections, and moves them with it. Grab it by its header; dragging inside it draws a box that selects what it holds.'],
+    ['Wrap things in a section', 'Select anything and press Shift+S to wrap it in a new section with comfortable padding.'],
+    ['Fit a section to its contents', 'Double-click a side or corner of a selected section to pull just that side (or both sides of the corner) in to what it holds, with padding. Hold Option while double-clicking to fit every side.'],
+    ['Title and description', 'Double-click a section\u2019s title or description to edit it. The ... button on its header shows or hides either one without losing the words.'],
+  ]],
+  ['Arrows, text and decisions', [
+    ['Draw arrows', 'Press A for a straight arrow or E for an elbow arrow, then drag. Point at the edge of a screen, text, section or decision and a dot appears in the middle of that side; when it fills with colour, letting go attaches the arrow there. Attached ends follow the thing when it moves or resizes.'],
+    ['Bend and straighten', 'Drag the dot in the middle of a straight arrow to curve it. Reset to straight in the toolbar undoes it. On an elbow arrow, drag a segment to move it, double-click a segment to add a bend and double-click a bend to remove it. Reset bends starts the route again.'],
+    ['Text on an arrow', 'Double-click the line, or use Add text in the toolbar. Drag the text to slide it along the arrow.'],
+    ['Decisions', 'Double-click a free end of an arrow to turn it into a diamond where the flow splits. Drag out of a free corner of a selected diamond to draw a branch. Double-click it to write text, and it becomes a box.'],
+    ['Write text', 'Press T, then click, or drag to set the width. Double-click a text or press Enter to edit it. Command+B and Command+I make the selected words, or the whole text, bold or italic.'],
+  ]],
+  ['Layouts', [
+    ['Save and load a layout', 'Command+S saves everything on the canvas. Save it into the project, so anyone on the branch can load it, or download it as a file. More → Load layout opens saved ones, where you can search, rename or delete them (a delete can be undone).'],
+  ]],
+];
+
+// ---- Search: it works like the search in the Add panel (Command+K) ------------------------------
+// A query matches a tip's title, or a group's name (then every tip of the group shows). Every letter of
+// the query must appear in the title in the same order, letters may be skipped, and the span from the
+// first to the last matched letter is marked. The text of a tip matches too, but only as typed (no
+// skipped letters), and a tip found only by its text opens so the mark is visible. Up and Down move
+// the highlight, Enter opens or closes the highlighted tip, Escape clears the query, then closes.
+const dialog = document.querySelector('#tips');
+const body = dialog.querySelector('.tips-body');
+const input = Input({ id: 'tips-search', role: 'combobox', 'aria-label': 'Search tips', 'aria-controls': 'tips-list', 'aria-expanded': 'true', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', placeholder: 'Search tips' });
+input.setAttribute('autofocus', '');
+body.before(h('div', { class: 'ui-spotlight-search tips-search' }, Icon('search'), input));
+body.id = 'tips-list';
+body.setAttribute('role', 'listbox');
+const empty = h('div', { class: 'tips-empty' }, h('strong', {}, 'No results'), h('p', {}, 'Try a tip or group name.'));
+empty.hidden = true;
+
+const rows = [], sections = [];
+let n = 0;
+for (const [title, items] of groups) {
+  const section = Section({ title, tone: 'muted', className: 'tips-group' });
+  const entry = { title, section, heading: section.querySelector('h3'), rows: [] };
+  for (const [label, text] of items) {
+    const id = `tip-${n++}`;
+    const copy = h('p', {}, text);
+    const disclosure = Disclosure({ id, label, count: '', open: false, onToggle: () => { row.auto = false; } }, copy);
+    const toggle = disclosure.querySelector('.ui-disclosure-toggle');
+    toggle.id = `${id}-toggle`; toggle.setAttribute('role', 'option');
+    const row = { label, text, disclosure, toggle, copy, labelEl: disclosure.querySelector('.ui-disclosure-label'), auto: false };
+    entry.rows.push(row); rows.push(row);
+  }
+  sections.push(entry);
+}
+
+let shown = [], active = null;
+const contiguous = (text, query) => { const at = text.toLowerCase().indexOf(query.trim().toLowerCase()); return at < 0 || !query.trim() ? null : [at, at + query.trim().length]; };
+
+function highlight(row, scroll = false) {
+  if (active) active.toggle.removeAttribute('data-active');
+  active = row;
+  if (row) { row.toggle.setAttribute('data-active', ''); if (scroll) row.toggle.scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', row.toggle.id); }
+  else input.removeAttribute('aria-activedescendant');
+}
+
+function render() {
+  const query = input.value, blank = !query.trim();
+  shown = [];
+  const visible = [];
+  for (const entry of sections) {
+    const groupRange = matchRange(entry.title, query), found = [];
+    entry.heading.replaceChildren(...marked(entry.title, groupRange));
+    for (const row of entry.rows) {
+      const titleRange = matchRange(row.label, query), textRange = contiguous(row.text, query);
+      if (!blank && !groupRange && !titleRange && !textRange) continue;
+      row.labelEl.replaceChildren(...marked(row.label, titleRange));
+      row.copy.replaceChildren(...marked(row.text, textRange));
+      const byText = !blank && !groupRange && !titleRange;
+      if (byText && !row.disclosure.open()) { row.disclosure.setOpen(true); row.auto = true; }
+      else if (!byText && row.auto) { row.disclosure.setOpen(false); row.auto = false; }
+      found.push(row.disclosure); shown.push(row);
+    }
+    for (const row of entry.rows) if (!shown.includes(row) && row.auto) { row.disclosure.setOpen(false); row.auto = false; }
+    entry.section.replaceChildren(entry.heading, ...found);
+    if (found.length) visible.push(entry.section);
+  }
+  body.replaceChildren(...visible, empty);
+  empty.hidden = visible.length > 0;
+  highlight(shown[0] ?? null);
+}
+render();
+
+input.addEventListener('input', () => { render(); body.scrollTop = 0; });
+input.addEventListener('keydown', event => {
+  const { key } = event;
+  if (key === 'ArrowDown' || key === 'ArrowUp') {
+    event.preventDefault();
+    if (!shown.length) return;
+    const at = shown.indexOf(active);
+    highlight(shown[(at + (key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length], true);
+  } else if (key === 'Home' || key === 'End') {
+    if (event.metaKey || event.ctrlKey) return;
+    event.preventDefault(); highlight(shown[key === 'Home' ? 0 : shown.length - 1] ?? null, true);
+  } else if (key === 'Enter') {
+    event.preventDefault(); active?.toggle.click();
+  } else if (key === 'Escape' && input.value) {
+    event.preventDefault(); event.stopPropagation(); input.value = ''; render(); body.scrollTop = 0;
+  }
+});
+// Focus stays in the search field; a click on a tip still opens it. Only a real mouse move moves the highlight.
+body.addEventListener('pointerdown', event => event.preventDefault());
+let pointerX = -1, pointerY = -1;
+body.addEventListener('pointermove', event => {
+  const moved = event.clientX !== pointerX || event.clientY !== pointerY;
+  pointerX = event.clientX; pointerY = event.clientY;
+  const toggle = event.target.closest?.('.ui-disclosure-toggle');
+  const row = toggle && rows.find(r => r.toggle === toggle);
+  if (moved && row && row !== active) highlight(row);
+});

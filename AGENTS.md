@@ -29,6 +29,24 @@ The in-app Change log (More menu → Change log) reads `client/changelog.js`.
   state the reason in your final message.
 - Say in your final message which Change log items you added, or why none.
 
+## Tips
+
+More → Tips (`client/tips.js`) is an accordion of how-tos for everything the interface does
+not say out loud: shortcuts, double clicks, modifier keys (Shift, Option/Alt, Command), hidden
+handles, gestures and settings.
+
+- Any feature added in the same change as its Change log item of type `new` that a person
+  would not find by looking at the screen needs a row in `client/tips.js`, in the group it
+  belongs to. When a feature changes how it works, update its row.
+- A feature that has a visible button or label of its own and nothing hidden (a plain
+  toolbar button, say) does not need one.
+- Also update `client/shortcuts.js` (Guide & hotkeys) when a shortcut is added or changed.
+- Tooltips follow the same rule as the rest of the interface: when you add or change a
+  control, re-read its tooltip. Keep them general (no screen, text or arrow in the words)
+  so they stay right as new tools arrive, and say what a hidden double click or drag does.
+- `pnpm check:changelog` fails when the unreleased entry has a `new` item and
+  `client/tips.js` did not change; use `--no-tip "reason"` only when nothing hidden was added.
+
 ## Commit messages
 
 Every commit that lands on `main` publishes a new npm version (see

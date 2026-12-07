@@ -10,8 +10,8 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   const FOLD_MS=180,FOLD_EASE='cubic-bezier(0.23, 1, 0.32, 1)';
   function setCollapsed(value){
     root.toggleAttribute('data-collapsed',value);list.hidden=value;
-    toggle.setAttribute('aria-expanded',String(!value));toggle.setAttribute('aria-label',`${value?'Expand':'Minimize'} Layers`);toggle.title=`${value?'Expand':'Minimize'} Layers`;
-    setIcon(toggle.querySelector('svg'),value?'chevron-down':'chevron-up');
+    toggle.setAttribute('aria-expanded',String(!value));toggle.setAttribute('aria-label',value?'Open sidebar':'Close sidebar');toggle.title=value?'Open sidebar':'Close sidebar';
+    setIcon(toggle.querySelector('svg'),value?'sidebar-open':'sidebar-close');
   }
   // The drawer is clipped (overflow: hidden), so animating its width and height
   // reveals or hides the list instead of snapping. One box, 160ms, ease-out-quint.
@@ -103,7 +103,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       const {id,title,preset,kind:itemKind}=item;let row=rows.get(id);
       if(!row){
         const button=h('button',{type:'button',class:'layer-row ui-row',dataset:{layerId:id,rangeId:id}},
-          h('span',{class:'layer-grab',dataset:{reorder:true},'aria-hidden':'true'},Icon('grabber',{className:'layer-grabber'}),Icon('custom',{className:'layer-device'})),
+          Icon('custom',{className:'layer-device'}),
           h('span',{class:'layer-label'}),
           h('span',{class:'layer-fold',dataset:{fold:''},role:'button','aria-label':'Fold','aria-expanded':'true',hidden:true},Icon('chevron-down')));
         row=h('li',{},button);rows.set(id,row);fresh.add(row);
@@ -114,7 +114,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       if(item.children){fold.setAttribute('aria-expanded',String(!item.folded));fold.setAttribute('aria-label',`${item.folded?'Show':'Hide'} what is in ${title}`);fold.dataset.tooltip=item.folded?'Show contents':'Hide contents';}
       button.toggleAttribute('data-folded',!!item.folded);
       if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
-      if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip='Drag to select, or drag the grip to reorder';
+      if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip='Drag to reorder';
       button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':item.component?'Component':presets[preset]?.label??'Custom'}`);button.setAttribute('aria-pressed',String(selected.has(id)));
       let next=previous?previous.nextElementSibling:list.firstElementChild;while(next?.hasAttribute('data-leaving'))next=next.nextElementSibling;
       if(next!==row)list.insertBefore(row,next);previous=row;
@@ -197,7 +197,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     event.preventDefault();cancel();onRename(label.closest('[data-layer-id]').dataset.layerId,label);
   });
   list.addEventListener('pointerdown',event=>{
-    if(event.target.isContentEditable || !event.target.closest('[data-reorder]'))return;
+    if(event.target.isContentEditable)return;
     const button=event.target.closest('[data-layer-id]');if(event.button!==0 || !button)return;
     const rect=button.getBoundingClientRect();drag={id:button.dataset.layerId,pointer:event.pointerId,x:event.clientX,pointerX:event.clientX,startY:event.clientY,y:event.clientY,left:rect.left,offsetX:event.clientX-rect.left,offset:event.clientY-rect.top,moved:false,shiftKey:event.shiftKey,metaKey:event.metaKey,ctrlKey:event.ctrlKey};
 

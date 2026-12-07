@@ -10,7 +10,7 @@ const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable=
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** The matched part of a text, marked. */
-function marked(text, range) {
+export function marked(text, range) {
   if (!range) return [text];
   return [text.slice(0, range[0]), h('mark', {}, text.slice(range[0], range[1])), text.slice(range[1])];
 }
