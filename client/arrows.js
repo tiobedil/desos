@@ -2,6 +2,7 @@ import { BOUNCE, springConstants } from './bounce.js';
 import { SIDES, boundPoint, resolvePoint, snapArrow, arrowGeometry, readArrows } from './arrow-geometry.js';
 import { arrowBounds, arrowIntersects, resizeArrows } from './arrow-selection.js';
 import { closeSelectMenus } from './ui/index.js';
+import { extent } from './extent.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svgElement = (tag, attributes = {}) => {
@@ -152,7 +153,7 @@ export function createArrows({ viewport, world, camera, objects, saved, checkpoi
     const contents = [];
     for (const arrow of arrows) {
       const geometry = arrowGeometry(shown(arrow), all), active = chosen.has(arrow.id);
-      const svg = svgElement('svg', { class: 'arrow-object', 'data-object-id': arrow.id, width: 20000, height: 11250 });svg.style.zIndex = rank(arrow.id);
+      const svg = svgElement('svg', { class: 'arrow-object', 'data-object-id': arrow.id, width: extent.width, height: extent.height });svg.style.zIndex = rank(arrow.id);
       const defs = svgElement('defs'), length = 6 + arrow.width * 2, headSize = length + arrow.width * 2;
       for (const end of ['start', 'end']) {
         const marker = svgElement('marker', { id: `arrow-${arrow.id}-${end}`, viewBox: `${-length - arrow.width} ${-headSize / 2} ${headSize} ${headSize}`, markerWidth: headSize, markerHeight: headSize, refX: 0, refY: 0, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse', overflow: 'visible' });

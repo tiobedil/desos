@@ -31,10 +31,11 @@ import { createHistory, historyShortcut } from './history.js';
 import { h } from './ui/index.js';
 import { createArrows } from './arrows.js';
 import { createTexts } from './text.js';
+import { extent } from './extent.js';
 
 const $ = selector => document.querySelector(selector);
 const viewport = $('#viewport'), world = $('#world'), selection = $('#selection');
-const key = storageKey, extent = { width: 20000, height: 11250 }, MIN_ZOOM_FLOOR = .01;
+const key = storageKey, MIN_ZOOM_FLOOR = .01;
 // Zoom out stops where the whole workspace fills the viewport.
 const minScale = () => Math.max(MIN_ZOOM_FLOOR, Math.min(innerWidth / extent.width, innerHeight / extent.height));
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
