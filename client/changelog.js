@@ -29,6 +29,7 @@ export const entries = [
       { type: 'improved', text: 'Arrows are a solid grey instead of see-through, so crossing or overlapping arrows no longer look darker.' },
       { type: 'fixed', text: 'Dashed arrows lying on top of each other line their dashes up instead of filling each other\'s gaps.' },
       { type: 'improved', text: 'Elbow arrows have softly rounded corners.' },
+      { type: 'new', text: 'Press and hold the right edge of the Layers panel for 2 seconds to see its width in pixels above the pointer while you resize it.' },
       { type: 'new', text: 'Drag anything toward an edge of the window and the canvas pans that way, faster the closer you get to the edge, so you can carry screens, texts, arrows and decisions past what is on screen.' },
       { type: 'fixed', text: 'With a screen and an arrow or text selected together, the screen\'s size bar moves clear of the arrow or text toolbar instead of sitting on top of it.' },
       { type: 'new', text: 'Select several decisions and drag one to move them all, with the arrows between them.' },

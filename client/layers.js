@@ -46,13 +46,27 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   new ResizeObserver(placeGrip).observe(root);addEventListener('resize',placeGrip);
   const setWidth=w=>{root.style.setProperty('--layers-width',`${w}px`);placeGrip();};
   if(width>0)setWidth(width);
+  // Holding the edge still for 2 seconds shows the width above the pointer, and it then
+  // follows the drag. Starting to drag straight away never shows it.
+  const sizeTip=h('div',{class:'ui-tooltip layers-size',popover:'manual',role:'status'});document.body.append(sizeTip);
+  const showSize=(x,y,w)=>{
+    sizeTip.textContent=`${Math.round(w)} px`;
+    if(!sizeTip.matches(':popover-open'))sizeTip.showPopover();
+    Object.assign(sizeTip.style,{left:`${x-sizeTip.offsetWidth/2}px`,top:`${y-sizeTip.offsetHeight-12}px`});
+  };
   grip.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;
     stopSpring?.();collapseMotion?.cancel();grip.setPointerCapture(event.pointerId);document.body.dataset.layersResize='';placeGrip();
     const min=px('--canvas-layers-width'),max=Math.max(min,Math.min(px('--canvas-layers-max-width'),innerWidth-2*px('--canvas-panel-inset'))),pull=px('--canvas-layers-pull');
-    const startX=event.clientX,startW=root.getBoundingClientRect().width;let w=startW;
-    const move=e=>{const raw=startW+e.clientX-startX;w=raw>max?max+rubberBand(raw-max,pull):raw<min?min-rubberBand(min-raw,pull):raw;setWidth(w);};
+    const startX=event.clientX,startY=event.clientY,startW=root.getBoundingClientRect().width;let w=startW,shown=false;
+    const hold=setTimeout(()=>{shown=true;showSize(startX,startY,w);},2000);
+    const move=e=>{
+      if(!shown&&Math.hypot(e.clientX-startX,e.clientY-startY)>=3)clearTimeout(hold);
+      const raw=startW+e.clientX-startX;w=raw>max?max+rubberBand(raw-max,pull):raw<min?min-rubberBand(min-raw,pull):raw;setWidth(w);
+      if(shown)showSize(e.clientX,e.clientY,w);
+    };
     const up=()=>{
+      clearTimeout(hold);if(sizeTip.matches(':popover-open'))sizeTip.hidePopover();
       grip.removeEventListener('pointermove',move);delete document.body.dataset.layersResize;
       const target=Math.min(max,Math.max(min,w));onResize?.(target);
       if(target===w)return;
