@@ -15,8 +15,8 @@ export const entries = [
     unreleased: true,
     summary: 'Layouts can now be saved into the project and loaded by anyone on the branch, from a new Load drawer with search, rename and delete, or moved around as a JSON file. Pages that were removed from the project stay as faded frames instead of vanishing. The zoom shortcuts moved into a three-dots menu. The icons above each screen keep pace with the zoom, an empty text box survives being resized, and dialogs have even spacing.',
     items: [
-      { type: 'new', text: 'Save your layout into the project, so a teammate on the same branch can load it, or download it as a JSON file. Both buttons sit beside Undo and Redo.' },
-      { type: 'new', text: 'Load opens a wide drawer on the right with a search box, every layout saved in the project, and Upload file. You can rename or delete a layout right in its row.' },
+      { type: 'new', text: 'Save your layout into the project, so a teammate on the same branch can load it, or download it as a JSON file. Save and Load are at the top of the hamburger menu, and Cmd+S saves.' },
+      { type: 'new', text: 'Load opens a drawer on the left with a search box, every layout saved in the project, and Upload file. You can rename or delete a layout right in its row.' },
       { type: 'new', text: 'A page that was removed from the project stays on the canvas as a faded frame that says so, and it comes back to life if the page returns.' },
       { type: 'improved', text: 'Loading a layout over a canvas that has content asks first, and lets you save what is there before it is replaced.' },
       { type: 'improved', text: 'Zoom to 100%, Fit all and Fit to screen now sit in a three-dots menu on the zoom bar. All three are always listed, and a greyed-out one tells you what to do to use it.' },

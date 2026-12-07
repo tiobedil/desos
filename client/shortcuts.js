@@ -10,6 +10,7 @@ const sections = [
     ['Duplicate selection', [['mod', 'D']]],
     ['Duplicate before or during drag', [['alt', drag]]],
     ['Delete selection', [['backspace'], ['Delete']]],
+    ['Save layout', [['mod', 'S']]],
     ['Undo', [['mod', 'Z']]],
     ['Redo', { mac: [['mod', 'shift', 'Z']], win: [['mod', 'shift', 'Z'], ['mod', 'Y']] }],
     ['Rename screen', [[{ g: 'Double-click title or layer name' }]]],

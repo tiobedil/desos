@@ -993,6 +993,7 @@ window.addEventListener('message',event=>{
   }
   if(data?.type==='tio-canvas:arrange')arrangeSelection(data.action);
   if(data?.type==='tio-canvas:fit-all')fitEntries(fitAll());
+  if(data?.type==='tio-canvas:save')requestSave();
   if(data?.type==='tio-canvas:fit-selection')fitEntries([...selectedEntries],{fullViewport:true});
   if(data?.type==='tio-canvas:layer' && ['above','below','top','bottom'].includes(data.action))moveLayers(data.action);
   if(data?.type==='tio-canvas:history' && ['undo','redo'].includes(data.direction))runHistory(data.direction);
@@ -1161,7 +1162,7 @@ $('#redo').onclick=()=>runHistory('redo');
 // canvas starts from and reloads the page, so it comes up exactly as a saved canvas does.
 // Anything not saved first is replaced.
 function hasContent(){return entries.length>0||(textTool?.count()??0)>0||(arrowTool?.count()??0)>0;}
-function syncSaveButton(){const button=$('#save-layout');if(button.hidden===hasContent())button.hidden=!button.hidden;}
+function syncSaveButton(){const button=$('#save-layout'),off=!hasContent();if(button.disabled!==off)button.disabled=off;}
 const fitAfterLoadKey=`${key}:fit-after-load`;
 function applyLayout(state){
   // A layout kept in the project has no camera and no panel width: those stay as this person has them.
@@ -1178,6 +1179,15 @@ function applyLayout(state){
 const layouts=createLayouts({getState:layoutState,hasContent,apply:applyLayout,status:text=>{$('#canvas-status').textContent=text;}});
 $('#save-layout').onclick=()=>layouts.openSave();
 $('#load-layout').onclick=()=>layouts.openLoad();
+// Cmd+S (Ctrl+S on Windows) saves the layout, also from a field or a screen's own page. The browser's own
+// "save page" never opens; with a dialog open, or nothing on the canvas, the key just does nothing.
+const saveShortcut=event=>(event.metaKey||event.ctrlKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='s';
+function requestSave(){
+  if(preview.entry||document.querySelector('dialog[open]')||!hasContent())return;
+  closeContext();if(moreMenu.matches(':popover-open'))moreMenu.hidePopover();if(zoomMenu.matches(':popover-open'))zoomMenu.hidePopover();
+  stop();clearContact();layouts.openSave();
+}
+window.addEventListener('keydown',event=>{if(!saveShortcut(event))return;event.preventDefault();if(!event.repeat)requestSave();});
 $('#fit').onclick=()=>fitEntries(fitAll());
 $('#fit-screen').onclick=()=>fitEntries([...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model}))],{fullViewport:true});
 $('#zoom-reset').onclick=()=>zoomAt(1,innerWidth/2,innerHeight/2,true);
@@ -1225,7 +1235,7 @@ moreMenu.addEventListener('beforetoggle',event=>{
   moreMenu.style.left=`${Math.max(inset,Math.min(anchor.left+(anchor.width-width)/2,innerWidth-width-inset))}px`;
 });
 moreMenu.addEventListener('toggle',event=>{if(event.newState==='open')moreMenu.focus({preventScroll:true});moreButton.setAttribute('aria-expanded',String(event.newState==='open'));});
-moreMenu.addEventListener('click',event=>{if(event.target.closest('#shortcuts-open,#onboarding-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
+moreMenu.addEventListener('click',event=>{if(event.target.closest('#save-layout,#load-layout,#shortcuts-open,#onboarding-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
 menuKeys(moreMenu);
 // The zoom menu opens upward from the bottom-left zoom toolbar and closes after a choice.
 const zoomMenu=$('#zoom-menu'),zoomMore=$('#zoom-more');

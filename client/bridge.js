@@ -24,6 +24,7 @@ window.addEventListener('keydown',event=>{
   if(fullscreen){if(event.key==='Escape')send({type:'tio-canvas:preview-escape'});return;}
   if(event.shiftKey && event.code==='Digit1' && !event.metaKey && !event.ctrlKey && !event.altKey && !typing(event.target)){event.preventDefault();if(!event.repeat)send({type:'tio-canvas:fit-all'});}
   if(event.shiftKey && event.code==='Digit2' && !event.metaKey && !event.ctrlKey && !event.altKey && !typing(event.target)){event.preventDefault();if(!event.repeat)send({type:'tio-canvas:fit-selection'});}
+  if((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase()==='s'){event.preventDefault();if(!event.repeat)send({type:'tio-canvas:save'});return;}
   const arrangeAction=arrangeShortcut(event);
   if(arrangeAction && canArrange && !typing(event.target)){event.preventDefault();if(!event.repeat)send({type:'tio-canvas:arrange',action:arrangeAction});return;}
   const layerAction=layerShortcut(event);

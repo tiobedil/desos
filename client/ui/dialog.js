@@ -28,7 +28,7 @@ export function Dialog({ id, title, size, headerEnd = [], returnFocus, className
 }
 
 /**
- * A dialog that slides in from the right edge: a wide container for its own layout.
+ * A dialog that slides in from the left edge: a wide container for its own layout.
  * It takes what Dialog takes, is modal, and closes the same ways (Escape, the backdrop, Close).
  * Its width is --canvas-drawer-width, kept inside the window.
  */
