@@ -25,6 +25,7 @@ createServer(async (request, response) => {
       response.writeHead(200, { "content-type": types[".js"] }).end(await canvas.interfaceKitBundle());
       return;
     }
+    if (await canvas.layoutsApi(request, response)) return;
     if (pathname === "/canvas" || pathname.startsWith("/canvas/")) {
       await canvas.ensureThumbnail(pathname, `http://${request.headers.host}`);
       const { directory, localPath, project, component } = canvas.locate(pathname);

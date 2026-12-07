@@ -6,11 +6,51 @@ import { createCapturer } from "./capture.js";
 import { componentThumbnailId } from "../client/registry.js";
 import { componentWatchDirs, resolveModule } from "./component-scan.js";
 import { componentErrorModule } from "./component-bundle.js";
+import { createLayoutStore, LayoutError } from "./layouts.js";
 
 const CLIENT = fileURLToPath(new URL("../client", import.meta.url));
 const DEFAULT_STORAGE_EXPORT = /export\s+(?:const|let|var)\s+storageKey\b|export\s*\{[^}]*\bstorageKey\b/;
 
 const THUMBNAIL_FRAME = 200;
+const LAYOUTS_PATH = "/canvas/api/layouts";
+const MAX_BODY = 2_000_000;
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+const reply = (response, status, body) => {
+  if (body === undefined) { response.writeHead(status).end(); return; }
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }).end(JSON.stringify(body));
+};
+
+async function readJson(request) {
+  if (!/^application\/json\b/i.test(request.headers["content-type"] ?? "")) throw new LayoutError(415, "Send JSON.");
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new LayoutError(413, "This layout is too large to save.");
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new LayoutError(400, "That is not valid JSON."); }
+}
+
+/**
+ * Layouts are files in the project, so only the person at this computer may touch
+ * them: the connection and the Host header must both be this machine (the Host
+ * check stops a page on another site from reaching the dev server by rebinding its
+ * name), and a change must come from the canvas page itself.
+ */
+function localProblem(request, write) {
+  const address = request.socket.remoteAddress ?? "";
+  if (!(address === "::1" || address === "127.0.0.1" || address === "::ffff:127.0.0.1")) return "Layouts can only be saved from this computer.";
+  const host = request.headers.host ?? "";
+  if (!LOCAL_HOSTS.has(host.replace(/:\d+$/, ""))) return "Layouts can only be saved when the canvas is opened as localhost.";
+  if (write) {
+    const origin = request.headers.origin;
+    if (origin && origin !== `http://${host}`) return "That request did not come from the canvas.";
+    if (request.headers["x-tio-canvas"] !== "1") return "That request did not come from the canvas.";
+  }
+  return null;
+}
 
 /** Components as the thumbnail maker sees them: a page to open and a size. */
 export function componentFrames(components) {
@@ -40,6 +80,9 @@ export function componentFrames(components) {
  *   ensureThumbnail(pathname, origin)
  *                            before serving /canvas/thumbnails/<id>.webp: makes it
  *                            when the screen has none yet (see below)
+ *   layoutsApi(request, response)
+ *                            answers /canvas/api/layouts, where people keep saved
+ *                            layouts in the project; resolves true when it answered
  *
  * Nothing here ships: a production build is `copyCanvas` in ./build.js.
  */
@@ -70,6 +113,8 @@ export function createCanvasHost(options = {}) {
     const find = ({ screens, components }) => screens.find(screen => screen.id === id) ?? componentFrames(components).find(frame => frame.id === id);
     return find(await recent()) ?? find(await load());
   }
+
+  const layouts = createLayoutStore({ dir: project.layoutsDir, root: project.root });
 
   return {
     project,
@@ -136,6 +181,36 @@ export function createCanvasHost(options = {}) {
         })().catch(() => { failed.set(id, Date.now()); return had; }).finally(() => making.delete(id)));
       }
       return making.get(id);
+    },
+
+    /**
+     * The saved layouts, over HTTP. Pass every request to it before the rest:
+     *   GET /canvas/api/layouts          { layouts, unreadable, folder }
+     *   GET /canvas/api/layouts/<id>     one layout with its state
+     *   POST /canvas/api/layouts         { name, state }  keeps a new layout
+     *   PATCH /canvas/api/layouts/<id>   { name }         renames it
+     *   DELETE /canvas/api/layouts/<id>
+     * Resolves false for any other path, so the host goes on to serve the file.
+     */
+    async layoutsApi(request, response) {
+      const pathname = new URL(request.url, "http://x").pathname;
+      if (pathname !== LAYOUTS_PATH && !pathname.startsWith(`${LAYOUTS_PATH}/`)) return false;
+      const write = request.method !== "GET";
+      try {
+        const id = pathname === LAYOUTS_PATH ? null : decodeURIComponent(pathname.slice(LAYOUTS_PATH.length + 1));
+        const problem = localProblem(request, write);
+        if (problem) throw new LayoutError(403, problem);
+        if (id === null && request.method === "GET") reply(response, 200, { ...(await layouts.list()), folder: path.relative(project.root, project.layoutsDir) });
+        else if (id === null && request.method === "POST") reply(response, 201, await layouts.create(await readJson(request)));
+        else if (id !== null && request.method === "GET") reply(response, 200, await layouts.read(id));
+        else if (id !== null && request.method === "PATCH") reply(response, 200, await layouts.rename(id, (await readJson(request))?.name));
+        else if (id !== null && request.method === "DELETE") { await layouts.remove(id); reply(response, 204); }
+        else throw new LayoutError(405, "That is not something layouts can do.");
+      } catch (error) {
+        if (!(error instanceof LayoutError)) { console.error(error); reply(response, 500, { error: "The layout could not be kept. Check the layouts folder." }); }
+        else reply(response, error.status, { error: error.message });
+      }
+      return true;
     },
 
     /**

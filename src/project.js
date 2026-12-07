@@ -9,15 +9,16 @@ export const DEFAULT_STORAGE_KEY = "tio-canvas:v1";
 /**
  * Where a project keeps what is its own: the list of screens and of components
  * (a standalone ES module the browser loads as it stands, so it must import
- * nothing) and the thumbnails beside it.
+ * nothing), the thumbnails beside it, and the layouts people saved (`layouts/`, beside it too).
  */
-export function resolveProject({ root = process.cwd(), config = DEFAULT_CONFIG, thumbnails } = {}) {
+export function resolveProject({ root = process.cwd(), config = DEFAULT_CONFIG, thumbnails, layouts } = {}) {
   const configFile = path.resolve(root, config);
   return {
     root: path.resolve(root),
     configFile,
     projectDir: path.dirname(configFile),
-    thumbnailsDir: path.resolve(root, thumbnails ?? path.join(path.dirname(config), "thumbnails"))
+    thumbnailsDir: path.resolve(root, thumbnails ?? path.join(path.dirname(config), "thumbnails")),
+    layoutsDir: path.resolve(root, layouts ?? path.join(path.dirname(config), "layouts"))
   };
 }
 
