@@ -61,17 +61,14 @@ function tools() {
       Button({ id: 'zoom-out', icon: 'zoom-out', label: 'Zoom out', tooltip: true }),
       Field({ className: 'zoom-field' }, Input({ id: 'zoom', inputmode: 'decimal', 'aria-label': 'Zoom percentage', value: '80%' })),
       Button({ id: 'zoom-in', icon: 'zoom-in', label: 'Zoom in', tooltip: true }),
-      Divider(),
-      Button({ id: 'zoom-reset', label: 'Zoom to 100%', tooltip: true }, '100%'),
-      Button({ id: 'fit', tooltip: 'Fit all screens', shortcut: 'shift+1', 'aria-keyshortcuts': 'Shift+1' }, 'Fit all'),
-      Button({ id: 'fit-screen', tooltip: 'Fit selected screens', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', hidden: true }, 'Fit to screen')),
+      Button({ id: 'zoom-more', icon: 'dots-row', iconOnly: true, label: 'More zoom options', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'zoom-menu', popovertarget: 'zoom-menu' })),
   ];
 }
 
 function layersDrawer() {
   return Panel({ as: 'aside', id: 'layers', className: 'layers-drawer', 'aria-label': 'Screens' },
     Header({ title: [h('span', { class: 'layers-logo', role: 'img', 'aria-label': 'Tio' }), h('span', { id: 'screens-count', hidden: true }, '0')], titleId: 'layers-title' },
-      Button({ id: 'layers-more', icon: 'dots', iconOnly: true, label: 'More', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'layers-menu', popovertarget: 'layers-menu' }, Badge({ hidden: true })),
+      Button({ id: 'layers-more', icon: 'menu', iconOnly: true, label: 'More', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'layers-menu', popovertarget: 'layers-menu' }, Badge({ hidden: true })),
       Button({ id: 'layers-toggle', icon: 'chevron-up', label: 'Minimize Layers', 'aria-controls': 'layers-list', 'aria-expanded': 'true' })),
     h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }),
     h('div', { class: 'layers-grip', 'aria-hidden': 'true' }));
@@ -99,6 +96,11 @@ function dialogs() {
 
 function menus() {
   return [
+    Menu({ id: 'zoom-menu', label: 'Zoom options' },
+      // Always listed; disabled, with a hint on what enables them, while they would do nothing.
+      MenuItem({ id: 'zoom-reset', icon: 'zoom-actual', tooltip: 'Show the canvas at actual size', 'data-tooltip-disabled': 'Already at actual size. Zoom in or out to use this.' }, 'Zoom to 100%'),
+      MenuItem({ id: 'fit', icon: 'fit-all', tooltip: 'See every screen and text at once', shortcut: 'shift+1', 'aria-keyshortcuts': 'Shift+1', 'data-tooltip-disabled': 'Add a page or component to use this.' }, 'Fit all'),
+      MenuItem({ id: 'fit-screen', icon: 'fit-selection', tooltip: 'Fill the window with what you selected', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', 'data-tooltip-disabled': 'Select a screen or text to use this.' }, 'Fit to screen')),
     Menu({ id: 'layers-menu', label: 'More' },
       MenuItem({ id: 'theme', icon: 'theme' }, h('span', { id: 'theme-label' }, 'Dark mode')),
       MenuItem({ id: 'shortcuts-open', icon: 'book' }, 'Guide & hotkeys'),

@@ -478,8 +478,15 @@ function render(now) {
     const button=$(`#zoom-${direction}`),label=`Zoom ${direction} by ${zoomStep(zoomTarget)*100}%`;
     button.title=label;button.setAttribute('aria-label',label);
   }
+  syncViewMenu();
   positionSelectMenus();
   if(cameraMotion)schedule();
+}
+// Zoom to 100%, Fit all and Fit to screen live in the zoom toolbar's three-dots menu and are always listed.
+// Each is disabled while it would do nothing; its tooltip says what turns it on.
+function syncViewMenu(){
+  const state={'zoom-reset':Math.abs(camera.scale-1)<1e-6,fit:!fitAll().length,'fit-screen':!selectedEntries.size&&!(textTool?.selectedModels().length)};
+  for(const [id,off] of Object.entries(state)){const button=$(`#${id}`);if(button.disabled!==off)button.disabled=off;}
 }
 // The size toolbars hang under the selection. When the selection is partly off
 // screen, they stop at the viewport edge, and beside the fixed panels (layers and
@@ -566,7 +573,6 @@ function updateSelection(preserveArrows=false) {
     item.element.toggleAttribute('data-selected', selectedEntries.has(item));
     item.element.toggleAttribute('data-input-active', item===selected);
   }
-  $('#fit-screen').hidden = !selectedEntries.size;
   syncGroupUi();
   updateGap();
   if (selected) {
@@ -1125,7 +1131,7 @@ $('#install-open').onclick=()=>openGuide($('#install'),()=>renderInstallGuide($(
 $('#undo').onclick=()=>runHistory('undo');
 $('#redo').onclick=()=>runHistory('redo');
 $('#fit').onclick=()=>fitEntries(fitAll());
-$('#fit-screen').onclick=()=>fitEntries([...selectedEntries],{fullViewport:true});
+$('#fit-screen').onclick=()=>fitEntries([...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model}))],{fullViewport:true});
 $('#zoom-reset').onclick=()=>zoomAt(1,innerWidth/2,innerHeight/2,true);
 function zoomStep(scale){return scale>.5?.2:scale>.2?.1:.02;}
 function stepZoom(direction){
@@ -1173,6 +1179,17 @@ moreMenu.addEventListener('beforetoggle',event=>{
 moreMenu.addEventListener('toggle',event=>{if(event.newState==='open')moreMenu.focus({preventScroll:true});moreButton.setAttribute('aria-expanded',String(event.newState==='open'));});
 moreMenu.addEventListener('click',event=>{if(event.target.closest('#shortcuts-open,#onboarding-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
 menuKeys(moreMenu);
+// The zoom menu opens upward from the bottom-left zoom toolbar and closes after a choice.
+const zoomMenu=$('#zoom-menu'),zoomMore=$('#zoom-more');
+zoomMenu.addEventListener('beforetoggle',event=>{
+  if(event.newState!=='open')return;
+  closeContext();stop();clearContact();
+  const bar=$('#zoom-tools').getBoundingClientRect(),gap=parseFloat(getComputedStyle(zoomMenu).getPropertyValue('--canvas-menu-offset'));
+  zoomMenu.style.top='auto';zoomMenu.style.bottom=`${innerHeight-bar.top+gap}px`;zoomMenu.style.left=`${bar.left}px`;
+});
+zoomMenu.addEventListener('toggle',event=>{if(event.newState==='open')zoomMenu.focus({preventScroll:true});zoomMore.setAttribute('aria-expanded',String(event.newState==='open'));});
+zoomMenu.addEventListener('click',event=>{if(event.target.closest('.ui-menu-item'))zoomMenu.hidePopover();});
+menuKeys(zoomMenu);
 // ---- Version and updates ----------------------------------------------------
 // The version row in the More menu. A canvas on the developer's machine asks npm
 // for the newest version now, again when the tab is shown, and every half hour,

@@ -195,6 +195,7 @@ body[data-layer-drag] .layer-grab { cursor: grabbing; }
 
 /* The More menu and the screen menu take their width and origin from where they open. */
 #layers-menu { width: var(--canvas-preview-menu); transform-origin: top center; }
+#zoom-menu { transform-origin: bottom left; }
 #version-label { color: var(--canvas-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Preview is host-viewport fullscreen, not a second document or browser window. */

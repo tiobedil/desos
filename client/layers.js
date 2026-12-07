@@ -65,7 +65,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   // Items run bottom to top: { id, kind: 'screen' | 'text', title, preset, component }. A component frame has its own icon. A text layer is named by
   // its content and cannot be renamed; `selection` is a set of layer ids.
   function update(items,selection){
-    count.textContent=String(items.length);root.toggleAttribute('data-empty',!items.length);document.getElementById('fit').hidden=!items.length;
+    count.textContent=String(items.length);root.toggleAttribute('data-empty',!items.length);
     const focused=document.activeElement?.dataset.layerId;
     current=items.map(item=>item.id);selected=new Set(selection);
     const wanted=new Set(current);
