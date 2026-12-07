@@ -28,6 +28,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 createServer(async (request, response) => {
   const pathname = decodeURIComponent(new URL(request.url, "http://x").pathname);
   try {
+    if (await canvas.layoutsApi(request, response)) return;
     if (pathname === "/canvas" || pathname.startsWith("/canvas/")) {
       await canvas.ensureThumbnail(pathname, `http://${request.headers.host}`);
       const { directory, localPath, project, component } = canvas.locate(pathname);

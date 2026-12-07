@@ -7,7 +7,7 @@ const DIRECTIONS = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], 
 // Text objects live in the world like screens. The element is the text; the
 // selection frame and its handles are separate, in screen space, so a pull past
 // a limit can stretch the frame while the words stay exactly as they are.
-export function createTexts({ viewport, world, camera, extent, saved, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas, setTool, snapTargets, drawGuides, companions, duplicateCompanions, discardCompanions }) {
+export function createTexts({ viewport, world, camera, edgePan, extent, saved, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas, setTool, snapTargets, drawGuides, carry, placed, centerSnap, companions, duplicateCompanions, discardCompanions }) {
   let texts = readTexts(saved), tool = 'cursor', drag = null, editing = null, editBefore = null, settleTimer = 0, lastPress = null, selDrag = null;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div'); layer.id = 'text-layer'; world.append(layer);
@@ -223,20 +223,25 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
   window.addEventListener('pointerup', endSelDrag); window.addEventListener('pointercancel', endSelDrag);
   document.addEventListener('selectionchange', () => { if (editing) schedule(); });
 
+  // A text stops at the width of its words, but a blank one has none yet, so it may grow as far as the canvas edge.
+  const resizeLimit = (text, part) => elementOf(text).textContent.trim() ? maxWidth(text) : part?.includes('w') ? text.x + text.width : extent.width - text.x;
+
   // ---- Pointer ------------------------------------------------------------
   function begin(event, text, kind, part) {
     if (drag || event.button !== 0) return;
-    stopCanvas(); event.preventDefault(); event.stopPropagation(); viewport.focus({ preventScroll: true });
+    stopCanvas(); event.preventDefault(); event.stopPropagation(); if (editing !== text) viewport.focus({ preventScroll: true });
     clearTimeout(settleTimer); delete frame.dataset.settling;
     const before = kind === 'create' ? editBefore : checkpoint(), origin = pointAt(event);
     drag = { id: event.pointerId, kind, part, text, before, origin, moved: false, over: { w: 0, h: 0 },
-      originals: selected().map(t => ({ text: t, x: t.x, y: t.y })), companions: kind === 'move' ? companions().map(model => ({ model, x: model.x, y: model.y })) : [], base: { x: text.x, y: text.y, width: text.width, height: text.height, fit: text.fit, fitWidth: text.fitWidth }, maxW: kind === 'resize' ? maxWidth(text) : 0 };
+      originals: selected().map(t => ({ text: t, x: t.x, y: t.y })), companions: kind === 'move' ? companions().map(model => ({ model, x: model.x, y: model.y })) : [], base: { x: text.x, y: text.y, width: text.width, height: text.height, fit: text.fit, fitWidth: text.fitWidth }, maxW: kind === 'resize' ? resizeLimit(text, part) : 0 };
     document.body.dataset.textDrag = ''; viewport.setPointerCapture(event.pointerId); schedule();
   }
   viewport.addEventListener('pointerdown', event => {
     if (document.body.hasAttribute('data-fullscreen') || document.body.hasAttribute('data-space') || event.button !== 0 || event.target.closest('#text-inspector')) return;
-    if (editing && !elementOf(editing).contains(event.target) && !event.target.closest('.icon-options')) finishEdit();
     const handle = event.target.closest('[data-text-handle]');
+    // A blank text would be thrown away when editing ends, so pulling its own handle keeps the edit open.
+    const resizingBlank = !!handle && !!editing && selected()[0] === editing && !elementOf(editing).textContent.trim();
+    if (editing && !resizingBlank && !elementOf(editing).contains(event.target) && !event.target.closest('.icon-options')) finishEdit();
     if (handle && selected().length === 1) { begin(event, selected()[0], 'resize', handle.dataset.textHandle); return; }
     const hit = event.target.closest('.text-object'), text = hit && find(hit.dataset.textId);
     if (tool === 'text') {
@@ -261,7 +266,7 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
   }, true);
   function move(event) {
     if (!drag || event.pointerId !== drag.id) return;
-    drag.last = event;
+    drag.last = event;edgePan?.track(event, move);
     const { kind, text, origin, base } = drag, point = pointAt(event), dx = point.x - origin.x, dy = point.y - origin.y;
     if (!drag.moved && kind !== 'create' && Math.hypot(dx, dy) * camera.scale < 3) return;
     drag.moved = true;
@@ -276,10 +281,13 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
       const proposal = { ...original, x: original.x + (axis === 'y' ? 0 : dx), y: original.y + (axis === 'x' ? 0 : dy) };
       const moving = new Set([...drag.originals.map(o => o.text.id), ...drag.companions.map(o => o.model.id)]);
       const snap = snapRect(proposal, snapTargets().filter(o => !moving.has(o.id)), 6 / camera.scale);
+      centerSnap?.(snap, proposal, 6 / camera.scale);
       if (axis === 'x') snap.y = original.y; if (axis === 'y') snap.x = original.x;
       const ox = Math.round(clamp(snap.x, 0, extent.width - original.width)) - original.x, oy = Math.round(clamp(snap.y, 0, extent.height - original.height)) - original.y;
       for (const { text: t, x, y } of drag.originals) { t.x = x + ox; t.y = y + oy; }
       for (const { model, x, y } of drag.companions) { model.x = x + ox; model.y = y + oy; }
+      // Selected decisions and arrows go along with the selected screens.
+      if (!drag.duplicated) { drag.carried ??= { x: 0, y: 0 }; carry?.(ox - drag.carried.x, oy - drag.carried.y); drag.carried = { x: ox, y: oy }; }
       const lines = axis ? snap.guides.filter(line => line.kind === 'gap' ? line.axis !== axis : line.axis === axis) : snap.guides;
       if (axis) {
         const horizontal = axis === 'x';
@@ -309,7 +317,7 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
     schedule();
   }
   function release() {
-    const previous = drag; drag = null;
+    const previous = drag; drag = null;edgePan?.stop();
     if (viewport.hasPointerCapture?.(previous.id)) viewport.releasePointerCapture(previous.id);
     delete document.body.dataset.textDrag; drawGuides([]);
     return previous;
@@ -327,6 +335,8 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
       if (previous.kind === 'resize' && (previous.over.w || previous.over.h) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         frame.dataset.settling = ''; clearTimeout(settleTimer); settleTimer = setTimeout(() => delete frame.dataset.settling, 450);
       }
+      // Moved texts (and the screens dragged with them) now belong to the section they are in.
+      if (previous.kind === 'move' && previous.moved) placed?.([...previous.originals.map(o => `text:${o.text.id}`), ...previous.companions.map(c => `screen:${c.model.id}`)]);
       commit(previous.before);
     }
     schedule();
@@ -436,6 +446,7 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
   return {
     render, cancel, removeSelected,
     capture: () => structuredClone(texts),
+    count: () => texts.length,
     restore(value, ids) {
       drag && release(); if (editing) { elementOf(editing)?.removeAttribute('contenteditable'); editing = null; editBefore = null; }
       texts = readTexts(value); chosen.clear();
@@ -448,7 +459,15 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
     get ids() { return texts.map(t => t.id); },
     get selectedIds() { return [...chosen]; },
     selectedModels: () => selected(),
+    model: id => find(id),
     selectOnly(id) { const text = find(id); if (text && !chosen.has(id)) choose(text); },
+    // Copies of these texts in the same place, unselected; returns old id → new id.
+    copyInPlace(ids) {
+      const map = new Map(), sources = ids.map(find).filter(Boolean);
+      if (texts.length + sources.length > 500) return map;
+      for (const t of sources) { const copy = { ...structuredClone(t), id: crypto.randomUUID() };texts.push(copy);map.set(t.id, copy.id); }
+      schedule();return map;
+    },
     duplicateSelected(dx = 24, dy = dx) {
       const sources = selected();
       if (!sources.length || texts.length + sources.length > 500) return null;

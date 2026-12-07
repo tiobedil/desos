@@ -27,6 +27,15 @@ export function Dialog({ id, title, size, headerEnd = [], returnFocus, className
   return dialog;
 }
 
+/**
+ * A dialog that slides in from the left edge: a wide container for its own layout.
+ * It takes what Dialog takes, is modal, and closes the same ways (Escape, the backdrop, Close).
+ * Its width is --canvas-drawer-width, kept inside the window.
+ */
+export function Drawer({ className, ...props } = {}, ...parts) {
+  return Dialog({ ...props, className: cx('ui-drawer', className) }, ...parts);
+}
+
 /** The scrolling middle of a dialog. `padded` gives text room; leave it off when rows bring their own. */
 export function DialogBody({ padded, as = 'div', className, dataset, ...attrs } = {}, ...children) {
   return h(as, { ...attrs, class: cx('ui-dialog-body', className), dataset: { padded: padded || undefined, ...dataset } }, ...children);

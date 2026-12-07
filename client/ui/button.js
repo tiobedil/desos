@@ -7,7 +7,7 @@ import { Icon } from './icons.js';
  *   Button({ variant: 'primary' }, 'Add 3 pages')                        text
  *   Button({ icon: 'theme' }, 'Dark mode')                               icon and text
  * variant  secondary (default) | primary | accent | ghost | bare
- * size     md (default) | sm            tone  muted | danger (ghost only)
+ * size     md (default) | sm            tone  muted | danger (ghost, or primary for a red destructive button)
  * label    the accessible name (and the tooltip when `tooltip` is true)
  * pressed / checked   a toggle's state, written as aria-pressed / aria-checked
  * as: 'a' makes a link that looks like a button (pass href, download).
@@ -29,3 +29,12 @@ export function Button({ variant = 'secondary', size, tone, icon, iconOnly, labe
 
 /** Set a toggle button's state. */
 export function setPressed(button, value) { button.setAttribute('aria-pressed', String(value)); }
+
+/**
+ * Two or more buttons drawn as one: a single surface, the parts split by a hairline.
+ * Each part keeps its own pressed, hover and disabled state.
+ *   ButtonGroup({ label: 'Arrow' }, Button({ icon: 'arrow', label: 'Arrow tool' }), Button({ icon: 'chevron-up', label: 'Arrow types' }))
+ */
+export function ButtonGroup({ label, className, ...attrs } = {}, ...buttons) {
+  return h('div', { ...attrs, class: cx('ui-button-group', className), role: 'group', 'aria-label': label }, ...buttons);
+}

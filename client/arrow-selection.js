@@ -1,4 +1,5 @@
 import { arrowGeometry } from './arrow-geometry.js';
+import { scaleRoute } from './arrow-route.js';
 
 function arc(arrow, objects) {
   const g = arrowGeometry(arrow, objects);
@@ -16,6 +17,7 @@ function arc(arrow, objects) {
 export function arrowBounds(arrows, objects) {
   const points = [];
   for (const arrow of arrows) {
+    if (arrow.kind === 'elbow') { points.push(...arrowGeometry(arrow, objects).points);continue; }
     const g = arc(arrow, objects);points.push(g.start, g.end);
     if (g.curved) for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
       const point = { x: g.center.x + dx * g.radius, y: g.center.y + dy * g.radius };
@@ -28,7 +30,13 @@ export function arrowBounds(arrows, objects) {
 }
 export function arrowIntersects(arrow, box, objects) {
   if (box.width <= 0 || box.height <= 0) return false;
-  const g = arc(arrow, objects), right = box.x + box.width, bottom = box.y + box.height;
+  const right = box.x + box.width, bottom = box.y + box.height;
+  if (arrow.kind === 'elbow') {
+    // Every segment is level or upright, so it meets the box when their extents overlap.
+    const points = arrowGeometry(arrow, objects).points;
+    return points.some((a, i) => i > 0 && Math.max(a.x, points[i - 1].x) >= box.x && Math.min(a.x, points[i - 1].x) <= right && Math.max(a.y, points[i - 1].y) >= box.y && Math.min(a.y, points[i - 1].y) <= bottom);
+  }
+  const g = arc(arrow, objects);
   const inside = p => p.x >= box.x && p.x <= right && p.y >= box.y && p.y <= bottom;
   if (inside(g.start) || inside(g.end)) return true;
   if (!g.curved) {
@@ -63,6 +71,6 @@ export function resizeArrows(originals, box, corner, point, origin) {
   return originals.map(arrow => {
     const next = structuredClone(arrow);
     for (const name of ['start', 'end']) next[name] = { x: anchor.x + (arrow[name].x - anchor.x) * scale, y: anchor.y + (arrow[name].y - anchor.y) * scale };
-    next.bend *= scale;return next;
+    next.bend *= scale;if (next.route) next.route = scaleRoute(next.route, anchor, scale);return next;
   });
 }

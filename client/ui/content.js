@@ -22,8 +22,8 @@ export function Section({ title, titleId, tone, className, dataset, ...attrs } =
   return h('section', { ...attrs, class: cx('ui-section', className), dataset: { tone, ...dataset } }, title ? h('h3', { id: titleId }, title) : null, ...children);
 }
 
-/** A sentence worth noticing. */
-export function Callout({ className, ...attrs } = {}, ...children) { return h('p', { ...attrs, class: cx('ui-callout', className) }, ...children); }
+/** A sentence worth noticing. variant: accent (default, tinted with the accent colour) | neutral (quiet grey, for a plain note). */
+export function Callout({ variant = 'accent', className, dataset, ...attrs } = {}, ...children) { return h('p', { ...attrs, class: cx('ui-callout', className), dataset: { variant, ...dataset } }, ...children); }
 
 /** Text to copy: a block of it, and a one-line command with a Copy button. */
 export function CodeBlock(code) { return h('pre', { class: 'ui-code' }, h('code', {}, code)); }

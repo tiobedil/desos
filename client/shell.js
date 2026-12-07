@@ -1,8 +1,8 @@
 // The canvas's own interface, assembled from the component library. Nothing here
 // styles anything: it names parts and puts them in order. Ids are the hooks the
 // rest of the canvas finds them by.
-import { h, Button, Toolbar, Divider, Field, Input, Panel, Header, Badge, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
-  Dialog, DialogBody, SegmentedControl } from './ui/index.js';
+import { h, Button, ButtonGroup, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
+  Dialog, Drawer, DialogBody, DialogFooter, SegmentedControl } from './ui/index.js';
 import { ChangelogFooter } from './changelog.js';
 
 const moreButton = () => document.querySelector('#layers-more');
@@ -13,13 +13,19 @@ function arrowInspector() {
     { value: 'arrow', icon: start ? 'end-start' : 'end-finish', label: start ? 'Left arrow' : 'Right arrow' },
   ];
   return Toolbar({ as: 'form', id: 'arrow-inspector', label: 'Arrow settings', hidden: true, enter: true },
+    IconSelect({ id: 'arrow-kind', label: 'Arrow type', dataset: { arrowField: 'kind' }, options: [{ value: 'straight', icon: 'arrow', label: 'Arrow' }, { value: 'elbow', icon: 'elbow', label: 'Elbow arrow' }] }),
+    Divider(),
     IconSelect({ id: 'arrow-start', label: 'Start style', dataset: { arrowField: 'startStyle' }, options: endings(true) }),
     IconSelect({ id: 'arrow-end', label: 'End style', dataset: { arrowField: 'endStyle' }, options: endings(false) }),
     Divider(),
     SelectField({ id: 'arrow-pattern', label: 'Arrow line pattern', mixed: true, dataset: { arrowField: 'pattern' }, options: [{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }] }),
     SelectField({ id: 'arrow-width', label: 'Arrow line thickness', mixed: true, dataset: { arrowField: 'width' }, options: [2, 4, 6, 8, 10].map(n => ({ value: String(n), label: `${n}px` })) }),
     Divider({ hidden: true, 'data-curved-only': '' }),
-    Button({ id: 'arrow-straight', hidden: true, 'data-curved-only': '' }, 'Reset to straight'));
+    Button({ id: 'arrow-straight', hidden: true, 'data-curved-only': '' }, 'Reset to straight'),
+    Divider({ hidden: true, 'data-shaped-only': '' }),
+    Button({ id: 'arrow-reset-route', hidden: true, 'data-shaped-only': '' }, 'Reset bends'),
+    Divider({ hidden: true, 'data-label-free': '' }),
+    Button({ id: 'arrow-add-label', icon: 'text', hidden: true, 'data-label-free': '', tooltip: 'Add text on the arrow (or double-click the arrow)' }, 'Add text'));
 }
 
 function textInspector() {
@@ -50,7 +56,11 @@ function tools() {
   return [
     Toolbar({ as: 'nav', id: 'edit-tools', label: 'Canvas controls' },
       tool('tool-cursor', 'cursor', 'Cursor tool', 'Cursor', 'v', true),
-      tool('tool-arrow', 'arrow', 'Arrow tool', 'Arrow', 'a', false),
+      tool('tool-section', 'section', 'Section tool', 'Section', 's', false),
+      ButtonGroup({ label: 'Arrow' },
+        tool('tool-arrow', 'arrow', 'Arrow tool', 'Arrow', 'a', false),
+        // The caret points up to the menu it opens, and turns down while the menu is open.
+        Button({ id: 'tool-arrow-kind', className: 'tool-kind', icon: 'chevron-up', iconOnly: true, label: 'Arrow types', tooltip: 'Arrow types', 'aria-haspopup': 'menu', 'aria-controls': 'arrow-kind-menu', 'aria-expanded': 'false', popovertarget: 'arrow-kind-menu' })),
       tool('tool-text', 'text', 'Text tool', 'Text', 't', false),
       Divider(),
       Button({ id: 'add', variant: 'primary', icon: 'plus', label: 'Add pages and components', tooltip: true, shortcut: 'mod+k', iconOnly: true }, Badge({ hidden: true }))),
@@ -61,17 +71,14 @@ function tools() {
       Button({ id: 'zoom-out', icon: 'zoom-out', label: 'Zoom out', tooltip: true }),
       Field({ className: 'zoom-field' }, Input({ id: 'zoom', inputmode: 'decimal', 'aria-label': 'Zoom percentage', value: '80%' })),
       Button({ id: 'zoom-in', icon: 'zoom-in', label: 'Zoom in', tooltip: true }),
-      Divider(),
-      Button({ id: 'zoom-reset', label: 'Zoom to 100%', tooltip: true }, '100%'),
-      Button({ id: 'fit', tooltip: 'Fit all screens', shortcut: 'shift+1', 'aria-keyshortcuts': 'Shift+1' }, 'Fit all'),
-      Button({ id: 'fit-screen', tooltip: 'Fit selected screens', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', hidden: true }, 'Fit to screen')),
+      Button({ id: 'zoom-more', icon: 'dots-row', iconOnly: true, label: 'More zoom options', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'zoom-menu', popovertarget: 'zoom-menu' })),
   ];
 }
 
 function layersDrawer() {
   return Panel({ as: 'aside', id: 'layers', className: 'layers-drawer', 'aria-label': 'Screens' },
     Header({ title: [h('span', { class: 'layers-logo', role: 'img', 'aria-label': 'Tio' }), h('span', { id: 'screens-count', hidden: true }, '0')], titleId: 'layers-title' },
-      Button({ id: 'layers-more', icon: 'dots', iconOnly: true, label: 'More', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'layers-menu', popovertarget: 'layers-menu' }, Badge({ hidden: true })),
+      Button({ id: 'layers-more', icon: 'menu', iconOnly: true, label: 'More', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'layers-menu', popovertarget: 'layers-menu' }, Badge({ hidden: true })),
       Button({ id: 'layers-toggle', icon: 'chevron-up', label: 'Minimize Layers', 'aria-controls': 'layers-list', 'aria-expanded': 'true' })),
     h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }),
     h('div', { class: 'layers-grip', 'aria-hidden': 'true' }));
@@ -93,13 +100,78 @@ function dialogs() {
     Dialog({ id: 'changelog', title: 'Change log', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'changelog-body' }), ChangelogFooter()),
     Dialog({ id: 'install', title: 'Install in a project', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'install-body' })),
     Dialog({ id: 'component-issues', title: 'Fix your components', size: 'fit', returnFocus: () => document.getElementById('add') }, DialogBody({ padded: true, className: 'issues-body' })),
+    Dialog({ id: 'save-layout-dialog', title: 'Save layout', size: 'fit', returnFocus: () => document.getElementById(document.getElementById('load-layout-dialog').open ? 'load-layout-save' : 'layers-more') },
+      DialogBody({ padded: true, className: 'save-body' },
+        h('form', { id: 'save-layout-form', novalidate: true },
+          Field({ label: 'Name', className: 'layout-name-field' }, Input({ id: 'save-layout-name', maxlength: 100, autocomplete: 'off', spellcheck: false })),
+          h('p', { id: 'save-layout-error', class: 'layouts-error', role: 'alert', hidden: true }),
+          Callout({ id: 'save-layout-hint', variant: 'neutral' }))),
+      DialogFooter({},
+        Button({ id: 'save-layout-cancel' }, 'Cancel'),
+        Button({ id: 'save-layout-download', icon: 'download', dataset: { align: 'end' } }, 'Download file'),
+        Button({ id: 'save-layout-project', variant: 'primary', type: 'submit', form: 'save-layout-form' }, 'Save to project'))),
+    Drawer({ id: 'layouts-drawer', title: 'Load layout', returnFocus: () => document.getElementById('layers-more'),
+      headerEnd: [
+        Button({ id: 'layouts-upload', icon: 'upload' }, 'Upload file'),
+        h('input', { id: 'load-layout-file', type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' })] },
+      h('div', { class: 'layouts-bar' },
+        Input({ id: 'layouts-search', icon: 'search', type: 'search', placeholder: 'Search layouts', 'aria-label': 'Search layouts', autocomplete: 'off', spellcheck: false })),
+      DialogBody({ className: 'layouts-body' },
+        h('p', { id: 'layouts-note', class: 'layouts-note', role: 'status' }),
+        h('ul', { id: 'layouts-list', class: 'layouts-list', 'aria-label': 'Saved layouts' })),
+      // The drawer is modal, so the toast above the toolbar would sit behind it: this one is inside.
+      h('div', { id: 'layouts-toast', class: 'ui-enter layouts-toast', hidden: true },
+        h('p', { id: 'layouts-toast-text', role: 'status' }),
+        Button({ id: 'layouts-toast-undo', size: 'sm', hidden: true }, 'Undo'),
+        Button({ id: 'layouts-toast-close', variant: 'ghost', icon: 'close', label: 'Dismiss message', tooltip: 'Dismiss' })),
+      // Inside the drawer, so it can be used while the drawer is modal.
+      // Both are popover="manual": layouts.js closes them in steps (the confirmation first, then the menu), never the drawer with them.
+      Menu({ id: 'layout-menu', label: 'Layout actions', popover: 'manual' },
+        MenuItem({ id: 'layout-rename', icon: 'edit' }, 'Rename'),
+        MenuItem({ id: 'layout-delete', icon: 'trash', danger: true, 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'layout-confirm' }, 'Delete')),
+      Panel({ id: 'layout-confirm', className: 'ui-menu', popover: 'manual', role: 'alertdialog', 'aria-label': 'Delete this layout?' },
+        h('p', { id: 'layout-confirm-text' }, 'Delete this layout?'),
+        h('div', { class: 'layout-confirm-actions' },
+          Button({ id: 'layout-confirm-keep', size: 'sm' }, 'Keep'),
+          Button({ id: 'layout-confirm-delete', size: 'sm', variant: 'primary', tone: 'danger' }, 'Delete')))),
+    Dialog({ id: 'load-layout-dialog', title: 'Load layout', size: 'fit', returnFocus: () => document.getElementById('layouts-drawer').open ? document.getElementById('layouts-search') : document.getElementById('layers-more') },
+      DialogBody({ padded: true, className: 'load-body', 'aria-live': 'polite' }, h('p', { id: 'load-layout-text' })),
+      DialogFooter({},
+        Button({ id: 'load-layout-cancel' }, 'Cancel'),
+        Button({ id: 'load-layout-save', dataset: { align: 'end' } }, 'Save current layout first'),
+        Button({ id: 'load-layout-replace', variant: 'primary' }, 'Replace canvas'))),
     Dialog({ id: 'update', title: 'Update', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'update-body', 'aria-live': 'polite' })),
   ];
 }
 
 function menus() {
   return [
+    // The two kinds of arrow the Arrow tool draws. The chosen one is checked and its icon goes on the tool.
+    Menu({ id: 'arrow-kind-menu', label: 'Arrow types' },
+      MenuItem({ id: 'arrow-kind-straight', role: 'menuitemradio', checked: true, icon: 'arrow', dataset: { arrowKind: 'straight' }, 'aria-keyshortcuts': 'A' }, 'Arrow', h('kbd', { class: 'menu-key' }, 'A')),
+      MenuItem({ id: 'arrow-kind-elbow', role: 'menuitemradio', checked: false, icon: 'elbow', dataset: { arrowKind: 'elbow' }, 'aria-keyshortcuts': 'E' }, 'Elbow arrow', h('kbd', { class: 'menu-key' }, 'E'))),
+    // A section's ... button, above its top right corner: show or hide its title and description.
+    Menu({ id: 'section-menu', label: 'Section options' },
+      // Each row is a switch, drawn at its right end. Hiding keeps the words for showing again.
+      ...[['section-show-title', 'showTitle', 'Show title'], ['section-show-description', 'showDescription', 'Show description']].map(([id, name, text]) =>
+        MenuItem({ id, role: 'menuitemcheckbox', checked: true, className: 'section-menu-row', dataset: { sectionToggle: name } }, h('span', {}, text),
+          h('span', { class: 'ui-switch', 'aria-hidden': 'true', 'aria-checked': 'true' }, h('span', { class: 'ui-switch-thumb' }))))),
+    // A screen's ... button, when its icons do not fit: the same actions, by name.
+    Menu({ id: 'screen-actions-menu', label: 'Screen actions' },
+      MenuItem({ icon: 'theme', dataset: { screenAction: 'theme' } }, h('span', {}, 'Dark mode')),
+      MenuItem({ icon: 'refresh', dataset: { screenAction: 'refresh' } }, h('span', {}, 'Refresh')),
+      MenuItem({ icon: 'fullscreen', dataset: { screenAction: 'fullscreen' } }, h('span', {}, 'Open fullscreen')),
+      MenuItem({ icon: 'portrait', dataset: { screenAction: 'orientation' } }, h('span', {}, 'Switch to landscape'))),
+    Menu({ id: 'zoom-menu', label: 'Zoom options' },
+      // Always listed; disabled, with a hint on what enables them, while they would do nothing.
+      MenuItem({ id: 'zoom-reset', icon: 'zoom-actual', tooltip: 'Show the canvas at actual size', 'data-tooltip-disabled': 'Already at actual size. Zoom in or out to use this.' }, 'Zoom to 100%'),
+      MenuItem({ id: 'fit', icon: 'fit-all', tooltip: 'See every screen and text at once', shortcut: 'shift+1', 'aria-keyshortcuts': 'Shift+1', 'data-tooltip-disabled': 'Add a page or component to use this.' }, 'Fit all'),
+      MenuItem({ id: 'fit-screen', icon: 'fit-selection', tooltip: 'Fill the window with what you selected', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', 'data-tooltip-disabled': 'Select a screen or text to use this.' }, 'Fit to screen')),
     Menu({ id: 'layers-menu', label: 'More' },
+      // Save is always listed; it is disabled, with a hint, while there is nothing to save.
+      MenuItem({ id: 'save-layout', icon: 'save', tooltip: 'Save the layout into the project or as a file', shortcut: 'mod+s', 'aria-keyshortcuts': 'Control+S Meta+S', 'data-tooltip-disabled': 'Add a screen, text or arrow to save a layout.' }, 'Save layout'),
+      MenuItem({ id: 'load-layout', icon: 'folder-open', tooltip: 'Load a layout from the project or a file' }, 'Load layout'),
+      Divider({ orientation: 'horizontal' }),
       MenuItem({ id: 'theme', icon: 'theme' }, h('span', { id: 'theme-label' }, 'Dark mode')),
       MenuItem({ id: 'shortcuts-open', icon: 'book' }, 'Guide & hotkeys'),
       MenuItem({ id: 'onboarding-open', icon: 'help' }, 'Onboarding'),
@@ -124,6 +196,8 @@ export function buildShell() {
   return [
     h('main', { id: 'viewport', 'aria-label': 'Exploration canvas', tabIndex: 0 }, h('div', { id: 'world' }), arrowInspector(), textInspector(), selection(), h('div', { id: 'offscreen-selection', hidden: true, 'aria-hidden': 'true' })),
     ...tools(), layersDrawer(), previewControls(), ...dialogs(), ...menus(), deviceGate(),
-    h('p', { id: 'canvas-status', role: 'status', class: 'ui-enter' }),
+    h('div', { id: 'canvas-toast', class: 'ui-enter', hidden: true },
+      h('p', { id: 'canvas-status', role: 'status' }),
+      Button({ id: 'canvas-toast-close', variant: 'ghost', icon: 'close', label: 'Dismiss message', tooltip: 'Dismiss' })),
   ];
 }

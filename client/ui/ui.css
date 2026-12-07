@@ -46,8 +46,16 @@ button, select, input { font: inherit; color: inherit; }
 .ui-menu-footer .ui-button { height: 28px; box-sizing: border-box; border: var(--canvas-border) solid var(--canvas-line); box-shadow: none; }
 .ui-menu-footer .ui-button[data-variant="accent"], .ui-menu-footer .ui-button[data-primary] { border-color: var(--canvas-accent); }
 .ui-button[data-size="sm"] { height: 28px; padding-inline: 10px; border-radius: 6px; font-weight: 500; }
+/* ButtonGroup: one button's surface, its parts split by a hairline. */
+.ui-button-group { display: inline-flex; align-items: stretch; flex: none; border-radius: var(--canvas-radius); background: var(--canvas-button); box-shadow: var(--canvas-shadow-button); }
+.ui-button-group > .ui-button { background: transparent; box-shadow: none; border-radius: 0; }
+.ui-button-group > .ui-button:first-child { border-start-start-radius: var(--canvas-radius); border-end-start-radius: var(--canvas-radius); }
+.ui-button-group > .ui-button:last-child { border-start-end-radius: var(--canvas-radius); border-end-end-radius: var(--canvas-radius); }
+.ui-button-group > .ui-button + .ui-button { box-shadow: inset var(--canvas-hairline) 0 0 var(--canvas-line); }
+.ui-button-group > .ui-button:active:not(:disabled) { transform: none; }
 /* Chosen: sunk into a well, and it stays there under the pointer. */
 .ui-button:is([aria-pressed="true"], [aria-checked="true"], [aria-haspopup="menu"][aria-expanded="true"]):not(:disabled, [data-variant="bare"]) { background: var(--canvas-selected); color: var(--canvas-text); box-shadow: var(--canvas-inset); }
+.ui-button-group > .ui-button + .ui-button:is([aria-pressed="true"], [aria-checked="true"], [aria-haspopup="menu"][aria-expanded="true"]):not(:disabled) { box-shadow: var(--canvas-inset), inset var(--canvas-hairline) 0 0 var(--canvas-line); }
 
 .ui-button[data-variant="primary"] { background: var(--canvas-primary); color: var(--canvas-on-primary); box-shadow: var(--canvas-shadow-primary); }
 .ui-button[data-variant="primary"]:hover:not(:disabled) { background: var(--canvas-primary-hover); }
@@ -61,6 +69,8 @@ button, select, input { font: inherit; color: inherit; }
 .ui-button[data-variant="ghost"] { background: transparent; box-shadow: none; }
 .ui-button[data-variant="ghost"][data-tone="muted"] { color: var(--canvas-muted); }
 .ui-button[data-variant="ghost"][data-tone="danger"] { color: var(--canvas-danger); }
+.ui-button[data-variant="primary"][data-tone="danger"] { background: var(--canvas-danger); color: #fff; }
+.ui-button[data-variant="primary"][data-tone="danger"]:hover:not(:disabled), .ui-button[data-variant="primary"][data-tone="danger"]:active:not(:disabled) { background: color-mix(in oklch, var(--canvas-danger) 88%, black); }
 
 .ui-button[data-variant="bare"] { display: grid; place-items: center; height: auto; padding: 0; background: transparent; box-shadow: none; transition: none; }
 .ui-button[data-variant="bare"]:hover:not(:disabled), .ui-button[data-variant="bare"]:active:not(:disabled) { background: transparent; transform: none; }
@@ -89,6 +99,9 @@ button, select, input { font: inherit; color: inherit; }
   text-align: center;
   transition: background-color var(--tactile-press) var(--tactile-ease), box-shadow var(--tactile-press) var(--tactile-ease), opacity var(--tactile-press) var(--tactile-ease);
 }
+.ui-input-wrap { position: relative; display: flex; flex: 1; min-width: 0; }
+.ui-input-wrap > .ui-icon { position: absolute; left: var(--canvas-padding); top: 50%; translate: 0 -50%; color: var(--canvas-muted); }
+.ui-input-wrap > .ui-input { width: 100%; box-sizing: border-box; padding-left: calc(var(--canvas-padding) + var(--canvas-icon-size) + var(--canvas-chevron-gap)); text-align: left; }
 .ui-input[type="number"] { appearance: textfield; }
 .ui-input::-webkit-inner-spin-button, .ui-input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .ui-input:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: var(--canvas-ring); }
@@ -135,6 +148,7 @@ button, select, input { font: inherit; color: inherit; }
 /* Text that would spill out of its control ends in an ellipsis; the tooltip shows it in full (tooltip.js). */
 .ui-truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-menu-item { justify-content: flex-start; gap: var(--canvas-padding); width: 100%; text-align: left; }
+.ui-menu-item[aria-expanded="true"]:not(:disabled) { background: var(--canvas-button-hover); }
 .ui-menu-item[data-icon-only] { width: var(--canvas-control); justify-content: center; }
 .ui-menu-item:active:not(:disabled):not([data-icon-only]) { transform: none; }
 .ui-menu-label { display: flex; align-items: center; gap: var(--canvas-chevron-gap); padding: var(--canvas-menu-gap) var(--canvas-padding); color: var(--canvas-muted); font-size: var(--canvas-guide-label); font-weight: 400; }
@@ -173,6 +187,17 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
 @starting-style { .ui-dialog[open] { opacity: 0; scale: .97; } .ui-dialog[open]::backdrop { opacity: 0; } }
 .ui-dialog .ui-button:focus-visible { outline-offset: calc(-1 * var(--canvas-ring)); }
 
+/* Drawer: a dialog that slides in from the left edge, inset like the panels. */
+.ui-dialog.ui-drawer {
+  inset: var(--canvas-panel-inset) auto var(--canvas-panel-inset) var(--canvas-panel-inset); margin: 0;
+  width: min(var(--canvas-drawer-width), calc(100vw - 2 * var(--canvas-panel-inset)));
+  height: calc(100dvh - 2 * var(--canvas-panel-inset)); scale: 1; translate: -32px 0;
+  transition: opacity var(--tactile-out) var(--tactile-ease), translate var(--tactile-out) var(--tactile-ease),
+    overlay var(--tactile-out) allow-discrete, display var(--tactile-out) allow-discrete;
+}
+.ui-dialog.ui-drawer[open] { translate: 0 0; }
+@starting-style { .ui-dialog.ui-drawer[open] { opacity: 0; translate: -32px 0; scale: 1; } }
+
 /* The title bar shared by dialogs and the layers drawer. */
 .ui-header { display: flex; align-items: center; gap: var(--canvas-gap); padding: var(--canvas-padding); padding-left: var(--canvas-layers-heading-inset); flex: none; }
 .ui-header > h2 { margin: 0 auto 0 0; font-size: inherit; font-weight: 500; }
@@ -182,8 +207,10 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
 .ui-dialog-body[data-padded] { padding: var(--canvas-layers-heading-inset); }
 :where(.ui-dialog-body[data-padded]) p { margin-top: 0; color: var(--canvas-muted); }
 :where(.ui-dialog-body[data-padded]) dl { margin: 0; }
+:where(.ui-dialog-body[data-padded]) > p:last-child { margin-bottom: 0; }
 /* The footer mirrors the header: same padding and height, so the two bars frame the body evenly. */
 .ui-dialog-footer { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: var(--canvas-gap); min-height: calc(var(--canvas-control) + 2 * var(--canvas-padding)); box-sizing: border-box; padding: var(--canvas-padding); padding-left: var(--canvas-layers-heading-inset); }
+.ui-dialog-footer:not(:has(> p)) { padding-left: var(--canvas-padding); }
 .ui-dialog-footer > p { margin: 0; color: var(--canvas-muted); }
 .ui-dialog-footer > [data-align="end"] { margin-left: auto; }
 
@@ -269,6 +296,7 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
 /* Callout({ children }): a sentence worth noticing. */
 .ui-callout { margin: 0 calc(-1 * var(--canvas-gap)) var(--canvas-layers-heading-inset); padding: var(--canvas-padding) var(--canvas-gap); border-radius: var(--canvas-radius); background: color-mix(in oklch, var(--canvas-accent) 14%, transparent); color: light-dark(oklch(0.42 0.2 330), oklch(0.82 0.12 330)); }
 .ui-callout strong { font-weight: 600; }
+.ui-callout[data-variant="neutral"] { margin: 0; background: var(--canvas-well); color: var(--canvas-muted); }
 
 /* ---- Tooltip -----------------------------------------------------------------
    One for the whole canvas, driven by attributes (see tooltip.js): data-tooltip,
@@ -458,7 +486,7 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
   .ui-switch[aria-checked="true"]:active .ui-switch-thumb { transform: translateX(12px); }
   .ui-button:active:not(:disabled), .ui-select:active, .ui-segment:active { transform: none; }
   .ui-button, .ui-select, .ui-segment { transition-duration: 150ms; }
-  .ui-tooltip, .ui-menu, .ui-spotlight, .ui-dialog, .ui-dialog::backdrop, .ui-select .ui-chevron, .ui-disclosure-panel, .ui-disclosure-toggle .ui-chevron, .ui-disclosure-toggle, .ui-input { transition: none; }
+  .ui-tooltip, .ui-menu, .ui-spotlight, .ui-dialog, .ui-dialog.ui-drawer, .ui-dialog::backdrop, .ui-select .ui-chevron, .ui-disclosure-panel, .ui-disclosure-toggle .ui-chevron, .ui-disclosure-toggle, .ui-input { transition: none; }
   .ui-enter:not([hidden]), .ui-checkbox[aria-checked="true"] .ui-checkbox-mark::after { animation: none; }
 }
 }

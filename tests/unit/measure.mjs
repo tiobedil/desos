@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { measurements } from '../../client/measure.js';
+const box = { x: 100, y: 100, width: 100, height: 100 };
+const section = { key: 's', x: 0, y: 0, width: 1000, height: 500 };
+const right = { key: 'r', x: 260, y: 150, width: 50, height: 50 };
+const lines = measurements(box, [section, right]);
+const find = (axis, from) => lines.find(l => l.axis === axis && l.from === from);
+assert.equal(find('x', 200).value, 60, 'Right side measures to the nearest thing facing it');
+assert.equal(find('x', 200).at, 175, 'The line runs through the middle of the overlap');
+assert.equal(find('x', 0).value, 100, 'Left side measures to the section holding it');
+assert.equal(find('y', 0).value, 100, 'Top side measures to the section edge');
+assert.equal(find('y', 200).value, 300, 'Bottom side measures to the section edge');
+const far = measurements(box, [section, { key: 'f', x: 950, y: 120, width: 20, height: 20 }]);
+assert.equal(far.find(l => l.axis === 'x' && l.from === 200).value, 750, 'A thing nearer than the section edge wins');
+const hovered = measurements(box, [section, right], right);
+assert.deepEqual(hovered.map(l => [l.axis, l.value]), [['x', 60]], 'Pointing at a thing measures to it only');
+assert.equal(measurements(box, [section, right], section).length, 4, 'Pointing at the holder measures all four inside gaps');
+console.log('PASS measuring to neighbours, the holding section, and a pointed-at thing');

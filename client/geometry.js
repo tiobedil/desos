@@ -85,16 +85,33 @@ export function duplicateOffset(box, others, extent, gap=80) {
   return null;
 }
 
-// Add pages has its own placement rule; duplication keeps its row wrapping.
-// Plan the whole batch first so a workspace boundary never leaves a partial add.
-export function addedPagePositions(pages, others, extent, gap=100) {
-  const space=workspace(extent),occupied=[...others],positions=[];
-  for(const page of pages){
-    const rightmost=occupied.reduce((right,item)=>!right || item.x+item.width>right.x+right.width?item:right,null);
-    const x=rightmost?rightmost.x+rightmost.width+gap:Math.round((space.width-page.width)/2);
-    const y=rightmost?rightmost.y:Math.round((space.height-page.height)/2);
-    if(x<0 || y<0 || x+page.width>space.width || y+page.height>space.height)return null;
-    positions.push({x,y});occupied.push({...page,x,y});
-  }
-  return positions;
+// Added pages land where the person clicks or drops: the first page's top left at `point`,
+// the rest in a row to its right with `gap` between. A row that would run past the workspace
+// is moved back inside as a whole; null when the row cannot fit at all.
+export function placedPagePositions(pages, point, extent, gap=100) {
+  const space=workspace(extent);
+  const width=pages.reduce((sum,page)=>sum+page.width,0)+gap*(pages.length-1),height=Math.max(...pages.map(page=>page.height));
+  if(!pages.length || width>space.width || height>space.height)return null;
+  const left=Math.round(Math.min(Math.max(point.x,0),space.width-width)),top=Math.round(Math.min(Math.max(point.y,0),space.height-height));
+  let x=left;
+  return pages.map(page=>{const at={x,y:top};x+=page.width+gap;return at;});
+}
+
+// Resizing from a handle ('n', 'ne', 'e', …) by (dx, dy) world pixels.
+// - ratio (Shift) keeps the base's aspect ratio; a side handle grows the other side around its middle.
+// - center (Option/Alt) holds the middle still, so the opposite sides move as a mirror image.
+// Each side stays within its min and max (keeping the ratio when there is one).
+export function resizeBox(base, part, dx, dy, { ratio = false, center = false, minWidth = 1, minHeight = 1, maxWidth = Infinity, maxHeight = Infinity } = {}) {
+  const k = center ? 2 : 1, sx = part.includes('e') ? 1 : part.includes('w') ? -1 : 0, sy = part.includes('s') ? 1 : part.includes('n') ? -1 : 0;
+  let width = base.width + sx * dx * k, height = base.height + sy * dy * k;
+  const limit = (v, min, max) => Math.min(max, Math.max(min, v));
+  if (ratio) {
+    const fx = width / base.width, fy = height / base.height;
+    let f = sx && sy ? (Math.abs(fx - 1) >= Math.abs(fy - 1) ? fx : fy) : sx ? fx : fy;
+    f = limit(f, Math.max(minWidth / base.width, minHeight / base.height), Math.min(maxWidth / base.width, maxHeight / base.height));
+    width = base.width * f;height = base.height * f;
+  } else { width = limit(width, minWidth, maxWidth);height = limit(height, minHeight, maxHeight); }
+  const x = center || (ratio && !sx) ? base.x + (base.width - width) / 2 : sx < 0 ? base.x + base.width - width : base.x;
+  const y = center || (ratio && !sy) ? base.y + (base.height - height) / 2 : sy < 0 ? base.y + base.height - height : base.y;
+  return { x, y, width, height };
 }

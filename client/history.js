@@ -6,7 +6,7 @@ export function createHistory(capture, restore, limit = 100) {
     checkpoint() { return capture(); },
     commit(before) {
       const after = capture();
-      if (JSON.stringify([before.models,before.arrows,before.texts,before.objectOrder]) === JSON.stringify([after.models,after.arrows,after.texts,after.objectOrder])) return false;
+      if (JSON.stringify([before.models,before.arrows,before.decisions,before.texts,before.sections,before.objectOrder]) === JSON.stringify([after.models,after.arrows,after.decisions,after.texts,after.sections,after.objectOrder])) return false;
       undo.push({before,after});
       if (undo.length > limit) undo.shift();
       redo.length = 0;

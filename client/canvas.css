@@ -12,7 +12,19 @@ body { margin: 0; font: var(--canvas-font)/1.5 system-ui,sans-serif; color: var(
 .screen-title { position: absolute; bottom: 100%; left: 0; background: transparent; border: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; transform-origin: left bottom; padding: var(--canvas-padding) 0; color: var(--canvas-muted); cursor: move; }
 .screen-title[contenteditable] { width: max-content; min-width: 1ch; cursor: text; background: var(--canvas-panel); border-radius: var(--canvas-radius); padding: var(--canvas-rename-padding); outline: var(--canvas-ring) solid var(--canvas-focus); text-overflow: clip; box-shadow: var(--canvas-shadow-button); }
 .screen iframe { box-shadow: var(--canvas-shadow); display: block; width: 100%; height: 100%; border: 0; background: var(--canvas-panel); }
-.screen[data-selected] { outline: var(--screen-outline) solid var(--canvas-accent); }
+.screen[data-fullscreen]::after { display: none; }
+.screen[data-selected]::after { content: ''; position: absolute; inset: calc(var(--header-unit, 1px) * -32) 0 0; border-radius: calc(var(--header-unit, 1px) * 8) calc(var(--header-unit, 1px) * 8) 0 0; outline: var(--screen-outline) solid var(--canvas-accent); outline-offset: calc(var(--screen-outline) * -1); pointer-events: none; }
+/* Drawn just inside the edge, like the selection box's border, so the two lines land on the same pixels. */
+/* One screen alone: its own outline (rounded with the header) is the selection outline; the box keeps only the handles. */
+#selection[data-single] { border-color: transparent; }
+/* A page the project no longer has: a faded frame with a note in the middle. The note keeps one screen size at any zoom. */
+.screen[data-missing] { background: color-mix(in oklch, var(--canvas-line) 45%, var(--canvas-surface)); box-shadow: inset 0 0 0 var(--screen-outline, 1px) var(--canvas-line); }
+.screen[data-missing] .screen-action { display: none; }
+.screen[data-missing] .screen-title { color: color-mix(in oklch, var(--canvas-muted) 70%, transparent); }
+.screen-missing { position: absolute; inset: 0; display: grid; place-content: center; gap: calc(var(--screen-outline, 1px) * 4); padding: calc(var(--screen-outline, 1px) * 16); text-align: center; color: var(--canvas-muted); pointer-events: none; }
+.screen-missing p { margin: 0; text-wrap: balance; }
+.screen-missing-title { font-size: calc(var(--screen-outline, 1px) * 14); line-height: 1.4; }
+.screen-missing-hint { font-size: calc(var(--screen-outline, 1px) * 12); line-height: 1.4; opacity: .7; }
 .screen[data-selected] .screen-title { color: var(--canvas-accent); }
 #selection { position: absolute; border: var(--canvas-border) solid var(--canvas-accent); pointer-events: none; z-index: var(--canvas-selection-layer); }
 /* Marks where an off-screen selection is: a line on the nearest viewport edge, an L in a corner. */
@@ -27,11 +39,17 @@ nav { position: fixed; bottom: var(--canvas-toolbar-bottom); left: 50%; transfor
 @media (max-width: 1100px) {
   #edit-tools { bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: var(--canvas-panel-inset); right: auto; transform: none; }
 }
+/* The small caret beside the Arrow tool that opens the arrow types. */
+.tool-kind.ui-button { width: 20px; padding: 0; }
+.tool-kind .ui-icon { width: 12px; height: 12px; }
+#arrow-kind-menu .menu-key { margin-left: auto; padding-left: var(--canvas-gap); font: inherit; color: var(--canvas-muted); }
 #arrow-inspector, #text-inspector { position: fixed; translate: -50% 0; white-space: nowrap; }
 body:not([data-ready]) :is(#layers,.layers-grip,#edit-tools,#history-tools,#zoom-tools,#arrow-inspector,#text-inspector,#selection) { visibility: hidden; }
-#canvas-status { position: fixed; bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: 50%; translate: -50% 0; padding: var(--canvas-padding); max-width: calc(100vw - 2 * var(--canvas-toolbar-bottom)); background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); z-index: var(--canvas-contact-layer); pointer-events: none; }
-#canvas-status:empty { display: none; animation: none; }
-@media (prefers-reduced-motion: reduce) { #canvas-status { animation: none; } }
+#canvas-toast { position: fixed; bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); padding-left: calc(2 * var(--canvas-padding)); max-width: calc(100vw - 2 * var(--canvas-toolbar-bottom)); box-sizing: border-box; background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); z-index: var(--canvas-contact-layer); }
+#canvas-toast[hidden] { display: none; }
+#canvas-status { margin: 0; min-width: 0; }
+#canvas-toast-close { flex: none; width: 24px; height: 24px; }
+@media (prefers-reduced-motion: reduce) { #canvas-toast { animation: none; } }
 
 /* Resize handles, the marquee and the guides. */
 .handle { position: absolute; width: var(--canvas-handle); height: var(--canvas-handle); background: var(--canvas-panel); border: var(--canvas-border) solid var(--canvas-accent); pointer-events: auto; transform: translate(-50%,-50%); padding: 0; border-radius: 0; }
@@ -58,21 +76,16 @@ body[data-space] #viewport { cursor: grab; } body[data-gesture="pan"] #viewport 
 .screen iframe[data-refresh-pending] { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 
 /* The small controls above a screen are bare buttons (ui/button.js) with this skin.
-   Icons that do not fit the screen width fold behind a ... button and slide in on hover. */
-.screen .screen-action { position: absolute; right: 0; bottom: 100%; width: 28px; height: 32px; transform-origin: right bottom; border-radius: var(--canvas-radius); color: var(--canvas-muted); cursor: pointer; transition: background-color var(--tactile-press) var(--tactile-ease), color var(--tactile-press) var(--tactile-ease), transform var(--tactile-press) var(--tactile-ease), box-shadow var(--tactile-press) var(--tactile-ease); }
-.screen .screen-action:hover { color: var(--canvas-text); background: var(--canvas-button-hover); }
+   When they do not all fit the screen width, they all give way to one ... button that opens a menu of them. */
+.screen .screen-action { position: absolute; right: 0; bottom: 100%; width: 24px; height: 24px; transform-origin: right bottom; border-radius: var(--canvas-radius); color: var(--canvas-muted); cursor: pointer; transition: background-color var(--tactile-press) var(--tactile-ease), color var(--tactile-press) var(--tactile-ease), box-shadow var(--tactile-press) var(--tactile-ease); }
+.screen .screen-action:hover, .screen .screen-more[aria-expanded="true"] { color: var(--canvas-text); background: var(--canvas-button-hover); }
 .screen .screen-action:active { transform: scale(.92); background: var(--canvas-button-pressed); color: var(--canvas-text); }
 .screen .screen-action:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); }
-.screen .screen-more { display: none; transition: opacity .12s ease-out; }
+.screen .screen-more { display: none; }
 .screen[data-folded] .screen-more { display: grid; }
-.screen[data-expanded] .screen-more { opacity: 0; pointer-events: none; }
-.screen [data-fold] { opacity: 0; visibility: hidden; pointer-events: none; translate: calc(var(--screen-outline) * 10) 0;
-  transition: opacity .12s ease-out, translate .12s ease-out, visibility 0s .12s; }
-.screen[data-expanded] [data-fold] { opacity: 1; visibility: visible; pointer-events: auto; translate: 0 0;
-  background: var(--canvas-surface); transition: opacity .18s cubic-bezier(.23,1,.32,1) calc(var(--i) * 35ms), translate .18s cubic-bezier(.23,1,.32,1) calc(var(--i) * 35ms), visibility 0s; }
+.screen [data-fold] { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .screen .screen-action:active { transform: none; }
-  .screen [data-fold],.screen[data-expanded] [data-fold],.screen .screen-more { transition: none; }
 }
 
 /* A component frame carries its dials inside, in its top right corner. They
@@ -96,14 +109,15 @@ body[data-gesture] .ui-dial-panel, body[data-space] .ui-dial-panel { pointer-eve
 .layers-drawer {
   position: fixed; inset: var(--canvas-panel-inset) auto auto var(--canvas-panel-inset);
   max-height: calc(100dvh - 3 * var(--canvas-panel-inset) - var(--canvas-control) - 2 * var(--canvas-padding) - 2 * var(--canvas-border));
-  width: min(var(--layers-width, var(--canvas-layers-width)), calc(100vw - 2 * var(--canvas-panel-inset)));
+  width: min(var(--layers-width, var(--canvas-layers-default-width)), calc(100vw - 2 * var(--canvas-panel-inset)));
   padding: 0; gap: 0;
   display: flex; flex-direction: column; align-items: stretch;
   overflow: hidden;
 }
 .layers-drawer[data-collapsed] { inset: var(--canvas-panel-inset) auto auto var(--canvas-panel-inset); margin: 0; }
 /* Empty or collapsed, the bar is as wide as its content. Expanded, it is the
-   width dragged on its right edge, between --canvas-layers-width and -max-width. */
+   width dragged on its right edge, between --canvas-layers-width and -max-width; it opens at
+   --canvas-layers-default-width. */
 .layers-drawer:is([data-empty],[data-collapsed]) { width: max-content; }
 /* The logo keeps its auto right margin, so the buttons ride the right edge while
    the width animates. The logo gap is padding; buttons keep --canvas-gap. */
@@ -195,12 +209,13 @@ body[data-layer-drag] .layer-grab { cursor: grabbing; }
 
 /* The More menu and the screen menu take their width and origin from where they open. */
 #layers-menu { width: var(--canvas-preview-menu); transform-origin: top center; }
+#zoom-menu { transform-origin: bottom left; }
 #version-label { color: var(--canvas-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Preview is host-viewport fullscreen, not a second document or browser window. */
 body[data-fullscreen] #viewport { background: var(--canvas-surface); }
 body[data-fullscreen] #world { position: fixed; inset: 0; transform: none !important; will-change: auto; }
-body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#canvas-status),body[data-fullscreen] .screen:not([data-fullscreen]),.screen[data-fullscreen] :is(.screen-title,.screen-action) { display: none; }
+body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#canvas-toast),body[data-fullscreen] .screen:not([data-fullscreen]),.screen[data-fullscreen] :is(.screen-header,.screen-title,.screen-action) { display: none; }
 .screen[data-fullscreen] { position: absolute; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; outline: none; }
 .screen[data-fullscreen] iframe { box-shadow: none; }
 /* The floating menu button matches Interface Kit's minimised button: a 44px circle,
@@ -261,20 +276,51 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#c
 #arrow-layer { display: contents; }
 .arrow-object { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 #arrow-snaps,#arrow-nodes { position: absolute; inset: 0; pointer-events: none; z-index: var(--canvas-node-layer); }
-.arrow-line { fill: none; stroke: var(--canvas-text); stroke-linecap: round; pointer-events: none; opacity: var(--canvas-arrow-fade); }
+.arrow-line { fill: none; stroke: var(--canvas-arrow-ink); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+/* A dashed arrow's full path keeps only its arrowheads: an empty dash draws nothing. */
+.arrow-line[data-dashed] { stroke-dasharray: 0 1000000; stroke-linecap: butt; }
 .arrow-highlight { fill: none; stroke: var(--canvas-accent); stroke-linecap: round; pointer-events: none; }
 .arrow-hit { fill: none; stroke: transparent; pointer-events: stroke; cursor: move; }
 .arrow-hit:focus-visible { outline: none; }
 .arrow-node { pointer-events: auto; cursor: move; }
 .arrow-node[data-arrow-node="middle"] { cursor: ns-resize; }
+/* Elbow arrows: a pill on each segment (it moves across the segment) and a square on each bend. */
+.arrow-segment { position: absolute; left: 0; top: 0; width: 20px; height: 20px; margin: -10px; padding: 0; border: 0; background: transparent; pointer-events: auto; }
+.arrow-segment::before { content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 16px; height: 6px; box-sizing: border-box; border-radius: 3px; border: var(--canvas-border) solid var(--canvas-smart-ink); background: var(--canvas-panel); box-shadow: var(--canvas-shadow-button); }
+.arrow-segment[data-axis="v"]::before { width: 6px; height: 16px; }
+.arrow-segment[data-axis="h"] { cursor: ns-resize; }
+.arrow-segment[data-axis="v"] { cursor: ew-resize; }
+.arrow-segment:hover::before, .arrow-segment:focus-visible::before { background: var(--canvas-smart-ink); }
+.arrow-segment:focus-visible { outline: none; }
+.arrow-bend::before { border-radius: 2px; }
+/* The colour an arrow is seen in (its ink at the arrow fade, over the board), and the text that reads on it.
+   That grey is too light for dark text in both themes, so the text is white. */
+:root { --canvas-arrow-ink: color-mix(in oklab, var(--canvas-text) calc(var(--canvas-arrow-fade) * 100%), var(--canvas-surface)); --canvas-arrow-on-ink: #fff; }
+/* Text on an arrow: a box filled with the arrow's colour, so the line runs into it.
+   300px wide at most (in canvas pixels); longer text wraps. */
+#arrow-labels { display: contents; }
+.arrow-label { position: absolute; translate: -50% -50%; box-sizing: border-box; width: max-content; max-width: 300px; min-width: 16px; min-height: calc(1.35em + 8px); padding: 4px 8px; border-radius: 6px; background: var(--canvas-arrow-ink); color: var(--canvas-arrow-on-ink); font-size: 16px; line-height: 1.35; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: auto; cursor: move; user-select: none; -webkit-user-select: none; outline: none; }
+.arrow-label[data-selected] { box-shadow: 0 0 0 2px var(--canvas-accent); }
+.arrow-label[data-editing] { cursor: text; user-select: text; -webkit-user-select: text; box-shadow: 0 0 0 2px var(--canvas-accent); }
+/* Decisions: a diamond in the arrow's colour; with text, a box with a point on each side. */
+#arrow-decisions { display: contents; }
+.decision { position: absolute; pointer-events: none; }
+.decision-shape { position: absolute; inset: 0; overflow: visible; }
+.decision-fill { fill: var(--canvas-arrow-ink); stroke: none; pointer-events: auto; cursor: move; }
+.decision[data-selected] .decision-fill { stroke: var(--canvas-accent); stroke-width: 2; }
+.decision-text { position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box; width: max-content; max-width: 280px; min-width: 16px; padding: 4px 8px; color: var(--canvas-arrow-on-ink); font-size: 16px; line-height: 1.35; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: auto; cursor: move; user-select: none; -webkit-user-select: none; outline: none; }
+.decision:not([data-boxed]) .decision-text { visibility: hidden; }
+.decision-text[data-editing] { min-height: 1.35em; cursor: text; user-select: text; -webkit-user-select: text; }
 .arrow-group-box { position: absolute; border: var(--canvas-border) solid var(--canvas-accent); pointer-events: none; }
 .arrow-snap { position: absolute; translate: -50% -50%; width: var(--canvas-smart-dot); height: var(--canvas-smart-dot); border-radius: 50%; border: var(--canvas-border) solid var(--canvas-accent); background: var(--canvas-panel); }
 .arrow-snap[data-active] { background: var(--canvas-accent); }
 body[data-canvas-tool="arrow"] #viewport { cursor: crosshair; }
 body[data-canvas-tool="text"] #viewport { cursor: text; }
+body[data-canvas-tool="section"] #viewport { cursor: crosshair; }
+body[data-canvas-tool="section"] .screen:not([data-fullscreen]) iframe,body[data-section-drag] iframe { pointer-events: none; }
 body[data-canvas-tool="arrow"] .screen:not([data-fullscreen]) iframe,body[data-canvas-tool="text"] .screen:not([data-fullscreen]) iframe,body[data-arrow-drag] iframe,body[data-text-drag] iframe { pointer-events: none; }
 body[data-arrow-drag] { user-select: none; }
-body[data-fullscreen] :is(#arrow-layer,#arrow-snaps,#arrow-nodes,#arrow-inspector,#text-layer,#text-nodes,#text-inspector) { display: none; }
+body[data-fullscreen] :is(#arrow-layer,#arrow-labels,#arrow-decisions,#arrow-snaps,#arrow-nodes,#arrow-inspector,#text-layer,#text-nodes,#text-inspector,#section-layer,#section-nodes) { display: none; }
 
 /* Spatial reorder controls are separate from the Layers stacking controls. */
 #smart-handles { position: absolute; inset: calc(-1 * var(--canvas-border)); pointer-events: none; }
@@ -350,3 +396,123 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 #device-gate p { max-width: 28ch; margin: 0; font-size: 14px; line-height: 20px; color: var(--canvas-muted); text-wrap: balance; }
 .device-gate-icons { display: flex; gap: 16px; color: var(--canvas-text); }
 .device-gate-icons .ui-icon { width: 32px; height: 32px; }
+
+/* Saving and loading layouts: the Save dialog and the Load drawer. */
+.save-body form { display: grid; gap: calc(2 * var(--canvas-padding)); }
+.save-body .layout-name-field { display: grid; gap: var(--canvas-menu-gap); }
+.save-body .layout-name-field .ui-input { width: 100%; box-sizing: border-box; text-align: left; }
+.save-body p { margin: 0; }
+.layouts-error { color: var(--canvas-danger) !important; }
+.layouts-bar { display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.layouts-bar .ui-input { flex: 1; min-width: 0; width: auto; text-align: left; }
+.layouts-body { padding: var(--canvas-padding); }
+.layouts-note { margin: 0; padding: var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); color: var(--canvas-muted); }
+.layouts-note[hidden] { display: none; }
+.layouts-body { display: flex; flex-direction: column; }
+/* With no layout to list, the note is the whole content: centred both ways in a narrow column. */
+.layouts-body:has(.layouts-list:empty) { align-items: center; justify-content: center; }
+.layouts-body:has(.layouts-list:empty) .layouts-note { max-width: 360px; padding: 0; text-align: center; text-wrap: balance; }
+/* The drawer's own toast: bottom centre of the drawer, above the list. */
+.layouts-toast { position: absolute; bottom: var(--canvas-layers-heading-inset); left: 50%; translate: -50% 0; z-index: 2; display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); padding-left: calc(2 * var(--canvas-padding)); max-width: calc(100% - 2 * var(--canvas-layers-heading-inset)); box-sizing: border-box; background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); }
+.layouts-toast[hidden] { display: none; }
+.layouts-toast p { margin: 0; min-width: 0; }
+.layouts-toast .ui-button[hidden] { display: none; }
+#layouts-toast-close { flex: none; width: 24px; height: 24px; }
+@media (prefers-reduced-motion: reduce) { .layouts-toast { animation: none; } }
+.layouts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--canvas-menu-gap); }
+.layout-row { display: flex; align-items: center; gap: var(--canvas-padding); border-radius: var(--canvas-radius); }
+.layout-row:hover, .layout-row:has(:focus-visible), .layout-row:has(.layout-actions [aria-expanded="true"]) { background: var(--canvas-button-hover); }
+.layout-actions .ui-button[aria-expanded="true"]:not(:disabled) { background: var(--canvas-button-pressed); }
+.layout-open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); border: 0; border-radius: var(--canvas-radius); background: transparent; color: var(--canvas-text); font: inherit; text-align: left; cursor: pointer; }
+.layout-open:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: calc(-1 * var(--canvas-ring)); }
+.layout-name, .layout-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layout-meta { color: var(--canvas-muted); font-size: var(--canvas-guide-label); }
+.layout-actions { display: flex; align-items: center; gap: var(--canvas-menu-gap); padding-right: var(--canvas-padding); }
+#layout-confirm { width: 160px; min-width: 0; flex-direction: column; align-items: stretch; gap: var(--canvas-padding); padding: calc(1.5 * var(--canvas-padding)); }
+#layout-confirm p { margin: 0; }
+.layout-confirm-actions { display: flex; gap: var(--canvas-padding); }
+.layout-confirm-actions .ui-button { flex: 1; min-width: 0; }
+.layout-rename:focus-visible { outline: 0; }
+.layout-rename { flex: 1; width: auto; min-width: 0; margin: var(--canvas-padding) var(--canvas-padding) var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); text-align: left; }
+#layout-menu { width: 160px; min-width: 0; transform-origin: top right; }
+
+/* Sections: a plain box a shade darker than the canvas, with an outline, drawn below what
+   is inside it. The title card keeps its size at every zoom (scaled by 1 / zoom). */
+:root { --canvas-section: color-mix(in oklab, var(--canvas-surface), #000 2.5%); --canvas-section-line: var(--canvas-line); }
+#section-layer { display: contents; }
+.section { position: absolute; box-sizing: border-box; background: var(--canvas-section); border: calc(1px / var(--canvas-zoom, 1)) solid var(--canvas-section-line); border-top: 0; border-radius: 0 0 calc(var(--canvas-section-radius) / var(--canvas-zoom, 1)) calc(var(--canvas-section-radius) / var(--canvas-zoom, 1)); }
+.section[data-selected] { border-color: var(--canvas-accent); }
+/* A section's header: the same strip as a screen's, holding the title, the description and a ... button.
+   It is the handle that moves the section. */
+.section-card { position: absolute; transform-origin: 0 0; display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-height: 32px; padding: 6px 4px 6px 8px; border-radius: 8px 8px 0 0; background: var(--canvas-frame-header); pointer-events: auto; cursor: move; overflow: hidden; }
+.section-card[data-selected] { background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-surface)); }
+.section-words { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* An empty description's prompt sits beside the title, so selecting a section never makes its header taller. */
+.section-words:has(> .section-description[data-inline]:not([hidden])) { flex-direction: row; align-items: baseline; gap: 8px; }
+.section-words > [hidden] { display: none; }
+.section-title { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--canvas-text); outline: none; }
+.section-card[data-selected] .section-title { color: var(--canvas-accent); }
+.section-description { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--canvas-font); line-height: 1.3; color: var(--canvas-muted); outline: none; }
+.section-description:empty::before { content: attr(data-placeholder); color: color-mix(in oklab, var(--canvas-muted) 60%, transparent); }
+:is(.section-title, .section-description)[contenteditable] { overflow: visible; text-overflow: clip; cursor: text; user-select: text; -webkit-user-select: text; }
+.section-more { flex: none; align-self: flex-start; margin-top: -2px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--canvas-radius); background: transparent; color: var(--canvas-muted); cursor: pointer; }
+.section-more[hidden] { display: none; }
+.section-more svg { width: 20px; height: 20px; fill: currentColor; }
+.section-more:hover, .section-more[aria-expanded="true"] { background: var(--canvas-button-hover); color: var(--canvas-text); }
+.section-card[data-selected] .section-more { color: var(--canvas-accent); }
+.section-more:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); }
+#section-nodes { position: absolute; inset: 0; pointer-events: none; z-index: var(--canvas-node-layer); }
+.section-frame, .section-outline { position: absolute; box-sizing: border-box; border: var(--canvas-border) solid var(--canvas-accent); border-radius: 8px 8px var(--canvas-section-radius) var(--canvas-section-radius); pointer-events: none; }
+.section-frame[hidden] { display: none; }
+/* Members of a section sit one step in, under it in the Layers drawer. */
+.layers-drawer .layer-row { padding-inline-start: calc(var(--canvas-layer-indent) + var(--layer-depth, 0) * var(--canvas-layer-nest)); }
+.layer-row[data-drop-into] { box-shadow: inset 0 0 0 var(--canvas-border) var(--canvas-accent); }
+
+/* The header strip above each screen: title and icons sit on it, and it moves the screen. */
+:root { --canvas-frame-header: color-mix(in oklab, var(--canvas-surface), #000 7%); }
+.screen-header { position: absolute; left: 0; right: 0; bottom: 100%; height: calc(var(--header-unit, 1px) * 32); background: var(--canvas-frame-header); border-radius: calc(var(--header-unit, 1px) * 8) calc(var(--header-unit, 1px) * 8) 0 0; cursor: move; }
+
+/* The section menu's rows read as a label and a switch, not as pressed buttons. */
+#section-menu .section-menu-row { gap: 24px; justify-content: space-between; }
+#section-menu .section-menu-row[aria-checked] { background: transparent; color: var(--canvas-text); box-shadow: none; }
+#section-menu .section-menu-row[aria-checked]:hover { background: var(--canvas-button-hover); }
+#section-menu .section-menu-row .ui-switch { pointer-events: none; }
+/* Selected: the header takes a faded accent and its title and icons the accent. */
+/* The header carries the screen's shadow along its top and sides; cut at its bottom edge so none falls on the page. */
+.screen-header { box-shadow: var(--canvas-shadow); clip-path: inset(-16px -16px 0 -16px); }
+.screen[data-selected] .screen-header { background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-surface)); }
+.screen[data-selected] .screen-action { color: var(--canvas-accent); }
+.screen[data-theme-switch] :is(*, *::before, *::after) { transition: none !important; }
+/* Placing new frames: the card at the pointer's bottom right, and the canvas taking the click. */
+.place-ghost { position: fixed; left: 0; top: 0; z-index: 2147483000; width: 80px; height: 52px; border-radius: 6px; overflow: hidden; pointer-events: none; background: var(--canvas-panel); box-shadow: var(--canvas-shadow); display: grid; place-items: center; font-size: 15px; font-weight: 600; line-height: 1; color: var(--canvas-text); font-variant-numeric: tabular-nums; }
+.place-ghost[hidden] { display: none; }
+.place-ghost img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+body[data-placing], body[data-placing] * { cursor: copy !important; }
+body[data-placing] iframe { pointer-events: none; }
+/* Zoomed far out the header shrinks with the canvas and holds nothing. */
+.screen[data-tiny] :is(.screen-title, .screen-action) { display: none !important; }
+/* Option/Alt held: distances from the selection, in canvas pixels. */
+:root { --canvas-measure: oklch(0.62 0.21 25); }
+/* Measurements sit over the floating toolbars and panels. */
+#measure { position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--canvas-layer-z) + 1); }
+.measure-line { position: absolute; box-sizing: border-box; }
+.measure-line[data-axis="x"] { height: 0; border-top: 1px solid var(--canvas-measure); }
+.measure-line[data-axis="y"] { width: 0; border-left: 1px solid var(--canvas-measure); }
+.measure-label { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 1px 4px; border-radius: 4px; background: var(--canvas-measure); color: oklch(1 0 0); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Option/Alt over a number field: it can be dragged up and down. */
+body[data-scrubbing], body[data-scrubbing] * { cursor: ns-resize !important; }
+/* Layers: a section with contents has a chevron at the row's end that folds them away. */
+.layer-fold { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-inline-start: auto; border-radius: var(--canvas-radius); color: var(--canvas-muted); cursor: pointer; }
+.layer-fold[hidden] { display: none; }
+.layer-fold svg { width: 16px; height: 16px; transition: rotate 160ms var(--canvas-snap-ease); }
+.layer-fold:hover { background: var(--canvas-button-hover); color: var(--canvas-text); }
+/* Open, the chevron points up; folded, down. */
+.layer-fold svg { rotate: 180deg; }
+.layer-row[data-folded] .layer-fold svg { rotate: 0deg; }
+.layers-drawer li { overflow: clip; overflow-clip-margin: 4px; }
+@media (prefers-reduced-motion: reduce) { .layer-fold svg { transition: none; } }
+/* The drop line starts where a row at the drop's level starts, with a dot, so "inside the
+   section, at its end" and "below the section" read apart. */
+.layers-drawer .layer-drop-line { left: calc(var(--canvas-padding) + var(--canvas-layer-indent) + var(--drop-depth, 0) * var(--canvas-layer-nest)); }
+.layers-drawer .layer-drop-line::before { content: ''; position: absolute; left: -6px; top: 50%; width: 6px; height: 6px; translate: 0 -50%; border: 2px solid currentColor; border-radius: 50%; background: var(--canvas-panel); box-sizing: border-box; color: oklch(0 0 0); }
+:root[data-dark] .layers-drawer .layer-drop-line::before { color: oklch(1 0 0); }

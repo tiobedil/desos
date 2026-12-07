@@ -79,7 +79,11 @@ function place(el, info) {
     keys.textContent = formatShortcut(info.shortcut);
     tip.append(keys);
   }
-  if (!isOpen()) tip.showPopover();
+  if (!isOpen()) {
+    // Focus can land here while another popover (a menu) is still opening; the browser
+    // refuses a second show then, so try again on the next frame.
+    try { tip.showPopover(); } catch { requestAnimationFrame(() => { if (target === el && !isOpen()) place(el, info); }); return; }
+  }
   describe(el, info.text);
   const anchor = el.getBoundingClientRect(), width = tip.offsetWidth, height = tip.offsetHeight;
   const above = anchor.top - GAP - height >= MARGIN;

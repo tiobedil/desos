@@ -10,7 +10,7 @@ The canvas and public gallery are independent. Canvas experiments do not automat
 
 ## Canvas behavior
 
-- Finite 20,000 × 20,000 CSS-pixel workspace. Screen placement, resizing, and pan share the same 0–20,000 bounds: a frame at a workspace corner can meet the usable canvas corner when pan reaches that edge (to the right of the expanded Layers drawer), without extra outside whitespace. If a zoomed workspace axis is smaller than the usable viewport, center it on that axis. The expanded Layers drawer reserves its width plus the 10px outside gaps for pan limits and fit calculations; collapsing it restores the full canvas width. At an edge, this hard boundary takes priority over pointer-anchored zoom or centering a fit operation. Device presets move a frame inward if needed to preserve the exact preset size; custom resizing cannot extend past the workspace edge. Ordinary vertical and horizontal wheel/trackpad scrolling pans the canvas on both axes over the background or inactive screens. A single selected screen is active: ordinary scrolling inside it stays native and scrolls its own contents instead of the canvas. Clicking screen content or its title activates it; background selection clearing deactivates it. Multi-selection remains a group drag surface, not an active document. Command/Ctrl+wheel zooms around the pointer on the host and inside screens; trackpad pinch uses the browser's Ctrl+wheel event with a stronger zoom response. Plain scrolling must never change scale. Zoom range: 10–200%. Middle-button drag or Space + primary-button drag pans. Ordinary clicks belong to the screen. Command/Ctrl-modified wheel always zooms, including in an active screen; trackpad pinch zooms through the browser's Ctrl+wheel event. Ordinary active-screen scrolling, scrollbars, and keyboard scrolling remain available. Space+wheel pans even over active content. This is a canvas-only revision, not a change to the future public gallery scroll requirements.
+- Finite 40,000 × 22,500 CSS-pixel workspace (`client/extent.js`, the one place the size is set; it is a coordinate bound, nothing is drawn at that size). Zoom out stops where the whole workspace fills the viewport, about 3.6% on a 1440 px wide window. Screen placement, resizing, and pan share the same 0–40,000 by 0–22,500 bounds: a frame at a workspace corner can meet the usable canvas corner when pan reaches that edge (to the right of the expanded Layers drawer), without extra outside whitespace. If a zoomed workspace axis is smaller than the usable viewport, center it on that axis. The expanded Layers drawer reserves its width plus the 10px outside gaps for pan limits and fit calculations; collapsing it restores the full canvas width. At an edge, this hard boundary takes priority over pointer-anchored zoom or centering a fit operation. Device presets move a frame inward if needed to preserve the exact preset size; custom resizing cannot extend past the workspace edge. Ordinary vertical and horizontal wheel/trackpad scrolling pans the canvas on both axes over the background or inactive screens. A single selected screen is active: ordinary scrolling inside it stays native and scrolls its own contents instead of the canvas. Clicking screen content or its title activates it; background selection clearing deactivates it. Multi-selection remains a group drag surface, not an active document. Command/Ctrl+wheel zooms around the pointer on the host and inside screens; trackpad pinch uses the browser's Ctrl+wheel event with a stronger zoom response. Plain scrolling must never change scale. Zoom range: 10–200%. Middle-button drag or Space + primary-button drag pans. Ordinary clicks belong to the screen. Command/Ctrl-modified wheel always zooms, including in an active screen; trackpad pinch zooms through the browser's Ctrl+wheel event. Ordinary active-screen scrolling, scrollbars, and keyboard scrolling remain available. Space+wheel pans even over active content. This is a canvas-only revision, not a change to the future public gallery scroll requirements.
 - Screen document geometry uses whole CSS pixels: x, y, width, and height are always integers. Round restored legacy layouts, drag destinations, numeric dimensions, and spacing edits to the nearest pixel. Group movement rounds one shared translation so its internal gaps do not change. Magnetic edge/center/gap snapping is applied before pixel rounding; when an exact center alignment needs half a pixel, whole-pixel geometry wins. Restored fractional positions and custom dimensions are migrated back to storage. Camera pan/zoom and pointer measurements retain fractional precision; this does not constrain the document to device pixels at arbitrary zoom. Gap calculations use the integer document geometry, never transformed browser rectangles, so entering 50 stays exactly 50 rather than a floating-point remainder.
 - Screen content is real HTML in a same-origin iframe, not a screenshot or an HTML canvas drawing. Each document owns its styles, fonts, responsive layout, and interaction state.
 - Clicking content selects its screen without consuming the click. Shift+click toggles membership in the selection, including clicks inside screen documents. Drag on empty canvas to draw a selection rectangle; any positive-area intersection with a screen's content frame selects it, not just full containment. Shift+drag adds to the current selection. A background press starts with a hidden, cleared selection rectangle; only an actual drag draws it. A click must never redisplay the previous rectangle. Zero-area rectangles do not select screens. Middle-button and Space+drag remain pan gestures.
@@ -27,8 +27,9 @@ The canvas and public gallery are independent. Canvas experiments do not automat
 - Resize changes the iframe's actual viewport dimensions. Device presets lock both numeric fields and resize handles. The user must explicitly choose Custom before resizing; dragging never switches presets automatically.
 - Four corner nodes and four midpoint grabbers resize Custom frames. Midpoint grabbers appear on hover. The selected frame has a toolbar centered 10 screen pixels beneath it, with preset, width, and height. Controls, outline, handles, and the gap retain their screen-space size at every zoom.
 - Custom select menus follow their fields on every canvas render, including pan and animated zoom. They open below or above according to available space, stay inside the viewport using `--canvas-panel-inset`, and keep that same clearance from visible fixed toolbars and the Layers drawer. An offscreen field does not hide its open menu: the menu follows as far as the visible free space allows. Long menus scroll within that space. Start/End arrow menus remain above their fields and content-sized; other selects have a 150px minimum width. Changing or clearing selection closes the menu immediately. Choosing an option releases focus rather than returning it to the field. `tests/canvas-menu-position.mjs` checks placement geometry; `tests/canvas-select-menus.mjs` checks live pan tracking, viewport boundaries, toolbar clearance, and menu lifecycle in the browser.
-- Canvas toolbars share the Screens panel's 10px outside inset. The bottom-center editing toolbar holds Cursor, Arrow, and Add pages. Undo and Redo live in a separate top-right history toolbar. The bottom-right zoom toolbar holds, in order: Fit to screen, Fit all, Zoom to 100%, a divider, magnifying-glass minus, editable zoom percentage, and magnifying-glass plus. Minus and plus change zoom by 10 percentage points at or below 50%, and 20 points above 50%, clamped to 10–200%. The step uses the pending zoom target during an animation so rapid clicks correctly cross the threshold. Tooltips and accessible labels report the current step. Both buttons and Zoom to 100% use the same 260ms eased camera transition as Fit. Rapid clicks accumulate full steps toward the latest target while movement continues from the current camera; reduced motion applies the target immediately. Below 1100px the editing toolbar moves above the zoom toolbar with a 10px gap to avoid overlap. The bottom-left toolbar holds Keyboard shortcuts and the square icon-only theme toggle independently of drawer minimization. Fit all (Shift+1) and Fit selected screens (Shift+2) ease camera position and scale together over 260ms, including shortcuts forwarded from screen documents. Repeated fits retarget from the current camera; wheel zoom, field edits, or pan interrupts the movement. Reduced motion applies the final camera immediately. Fields, dialogs, and fullscreen previews keep their native keyboard behavior. Add pages opens a Spotlight-style search panel (Cmd+K, Ctrl+K on Windows, or the plus button; both toggle it). It sits above the bottom-center toolbar with the same 12px gap as menus, has no scrim, and is 520 × 420px (capped to the viewport). Two small tabs sit above the search field, Pages and Components; Tab and Shift+Tab switch between them and focus never leaves the search field. Each tab has its own highlight and its own selection: switching tabs never carries a selection over, a tab left with a selection shows its count beside its name and still has it on return, and Enter adds from the tab in view only. The search text is shared; the canvas behind stays usable and a click outside closes it. The search field matches page titles and group names (Production, Prototypes), ignoring case, from one letter; a group name shows the group with all its pages. Groups are static headings. Up and Down move the highlight (hover moves it too) and Enter adds the highlighted page. Shift+Up/Down selects a range Finder-style, Enter then adds all selected pages. Cmd/Ctrl+A keeps its normal job of selecting the text in the search field. Each row has a fixed height with a checkbox, a small thumbnail, a title of at most two lines (longer ones end in an ellipsis) and a pill with the number of copies already on the canvas; a click adds that page, or toggles it while a selection exists, and Shift-click selects a range. Selected pages a search hides stay selected; a bar under the search field then counts those ("2 more selected pages"), unfolds to list them (each can be unselected there), and its checkbox unselects them all. A page the results already show is never listed twice. The hovered row and the arrow-key row are one highlight: moving the mouse moves it, and a key moves it back, so two rows are never highlighted at once. Escape clears the selection, then the search, then closes. The search text survives closing until it is cleared or a page from it is added. With no results the panel says so; with no pages at all it explains how to add them and offers an agent prompt that also diagnoses pages that do not show. At the 200-copy limit every row is disabled and a notice says so (search still works); a selection larger than the room left shows how many fit and Enter is refused. Thumbnails are about 1 KB each and the dev server makes any missing one on demand with a Chromium already on the computer (`src/capture.js`, `ensureThumbnail`). The component is `Spotlight` in `client/ui/spotlight.js`, with its logic in `spotlight-model.js`. Canvas shortcuts are inactive while a modal is open. Adding uses the same 200-copy safety limit as duplication, but its placement is separate: on an empty canvas the first added screen is centered at workspace coordinate (10,000, 10,000). Otherwise each new screen starts 100 workspace pixels beyond the furthest right edge of all existing screens, aligned to that screen’s top edge. Batch additions continue to the right with the same gap. A batch that cannot fit within the workspace is rejected in full; Add pages never wraps to another row. Reset view is intentionally removed. Buttons have gray surfaces and no border. Fields have 8px horizontal padding, centered numeric values, and the preset chevron has a 6px gap after its label.
+- Canvas toolbars share the Screens panel's 10px outside inset. The bottom-center editing toolbar holds Cursor, Arrow, and Add pages. The bottom-right toolbar holds Undo and Redo. Save layout and Load layout are the first two items of the hamburger menu at the top left, above a divider; Save is always listed and disabled, with a tooltip, while the canvas has no screen, text or arrow. Cmd+S (Ctrl+S on Windows) does the same as Save, from anywhere including a screen's own page, and never opens the browser's own save dialog. Save opens a dialog with a name (filled with the date and time, selected) and two choices: Save to project, which writes `<screens folder>/layouts/lay-<id>.json` through the dev server (`client/layouts.js`, `src/layouts.js`), and Download file, which gives `tio-canvas-layout-DD-MM-YYYY-HH-mm-ss.json` (24-hour local time) with the camera included. Save to project is disabled, with a tooltip, when there is no dev server to write to. A project layout is `{ format: "tio-canvas-layout", version, id, name, createdAt, createdBy, state }` with `createdBy` from `git config user.name`; it leaves out the camera and the Layers width, and is never rewritten except to rename it. Load opens a modal drawer from the left edge (550px, the window width minus the inset when narrower; the `Drawer` component) with a search box (name and author) and the project's layouts newest first; Upload file sits in the title bar, left of Close, and there is no footer. A row loads the layout; its three-dots button opens a menu with Rename, which edits the name in place (Enter saves, Escape cancels), and Delete, which opens a small confirmation (no scrim) under the menu: "Delete this layout?" with Keep and a red Delete. A press outside, Escape, Keep, or Delete in the menu closes only the confirmation; the next press outside or Escape closes the menu; neither closes the drawer. After a delete, a toast inside the drawer (the page behind a modal drawer is out of reach) says so with an Undo button; it goes after 5 seconds and Undo puts the same file back with its id, date and author (`PUT /canvas/api/layouts/<id>`). The note in the Save dialog sits in a neutral `Callout` (`variant: 'neutral'`), and Download file carries a download icon. A layout from Upload is loaded without joining the list; it needs Save to project. Loading over a canvas that has content asks first (Cancel, Save current layout first, Replace canvas); an empty canvas loads at once. Applying a layout writes its state to the canvas storage and reloads the page (undo history is cleared); a layout without a camera opens with everything fitted in view. A file that is not a layout, is damaged, or is too large shows a message instead; a project layout file a merge broke is named in the drawer. A page that a layout (or the browser's own saved state) names but the project no longer has stays as a faded frame saying "This screen was removed from the project"; it keeps its place and size, moves, resizes, renames, deletes and copies like a screen, is kept when the layout is saved, and becomes the real screen again when the page returns (a missing component keeps its own "Fix your components" path). The zoom toolbar holds, in order: magnifying-glass minus, editable zoom percentage, magnifying-glass plus, and a three-dots button. The three-dots menu opens upward and always lists Zoom to 100%, Fit all (Shift+1) and Fit to screen (Shift+2); an item that would do nothing is disabled, and its tooltip says what turns it on (zoom away from 100%, add a page or component, select a screen or text). Minus and plus change zoom by 10 percentage points at or below 50%, and 20 points above 50%, clamped to 10–200%. The step uses the pending zoom target during an animation so rapid clicks correctly cross the threshold. Tooltips and accessible labels report the current step. Both buttons and Zoom to 100% use the same 260ms eased camera transition as Fit. Rapid clicks accumulate full steps toward the latest target while movement continues from the current camera; reduced motion applies the target immediately. Below 1100px the editing toolbar moves above the zoom toolbar with a 10px gap to avoid overlap. The bottom-left toolbar holds Keyboard shortcuts and the square icon-only theme toggle independently of drawer minimization. Fit all (Shift+1, which takes in screens, texts and sections) and Fit selected screens (Shift+2) ease camera position and scale together over 260ms, including shortcuts forwarded from screen documents. Repeated fits retarget from the current camera; wheel zoom, field edits, or pan interrupts the movement. Reduced motion applies the final camera immediately. Fields, dialogs, and fullscreen previews keep their native keyboard behavior. Add pages opens a Spotlight-style search panel (Cmd+K, Ctrl+K on Windows, or the plus button; both toggle it). It sits above the bottom-center toolbar with the same 12px gap as menus, has no scrim, and is 520 × 420px (capped to the viewport). Two small tabs sit above the search field, Pages and Components; Tab and Shift+Tab switch between them and focus never leaves the search field. Each tab has its own highlight and its own selection: switching tabs never carries a selection over, a tab left with a selection shows its count beside its name and still has it on return, and Enter adds from the tab in view only. The search text is shared; the canvas behind stays usable and a click outside closes it. The search field matches page titles and group names (Production, Prototypes), ignoring case, from one letter; a group name shows the group with all its pages. Groups are static headings. Up and Down move the highlight (hover moves it too) and Enter adds the highlighted page. Shift+Up/Down selects a range Finder-style, Enter then adds all selected pages. Cmd/Ctrl+A keeps its normal job of selecting the text in the search field. Each row has a fixed height with a checkbox, a small thumbnail, a title of at most two lines (longer ones end in an ellipsis) and a pill with the number of copies already on the canvas; a click adds that page, or toggles it while a selection exists, and Shift-click selects a range. Selected pages a search hides stay selected; a bar under the search field then counts those ("2 more selected pages"), unfolds to list them (each can be unselected there), and its checkbox unselects them all. A page the results already show is never listed twice. The hovered row and the arrow-key row are one highlight: moving the mouse moves it, and a key moves it back, so two rows are never highlighted at once. Escape clears the selection, then the search, then closes. The search text survives closing until it is cleared or a page from it is added. With no results the panel says so; with no pages at all it explains how to add them and offers an agent prompt that also diagnoses pages that do not show. At the 200-copy limit every row is disabled and a notice says so (search still works); a selection larger than the room left shows how many fit and Enter is refused. Thumbnails are about 1 KB each and the dev server makes any missing one on demand with a Chromium already on the computer (`src/capture.js`, `ensureThumbnail`). The component is `Spotlight` in `client/ui/spotlight.js`, with its logic in `spotlight-model.js`. Canvas shortcuts are inactive while a modal is open. Adding uses the same 200-copy safety limit as duplication. Picking pages (a click, Enter, or Add to canvas) closes the panel and does not add them yet: a 80 × 52px card rides 12px right and below the pointer, showing the page's thumbnail for one page or the number of pages for several, and the next click on the canvas places them (`client/place-frames.js`). Rows can also be dragged out of the panel (past 5px); a selected row takes the whole selection along, and letting go over the canvas places them. The first frame's top left lands at the click or drop point and the rest follow to its right with 100px gaps (`placedPagePositions`); a row past the workspace edge is moved back inside as a whole, and one wider than the workspace is refused. Escape, a right click, or a click on anything that is not the canvas (a toolbar, a panel) puts the card away without adding. Added frames are selected; the camera does not move. Reset view is intentionally removed. Buttons have gray surfaces and no border. Fields have 8px horizontal padding, centered numeric values, and the preset chevron has a 6px gap after its label.
 - Cmd+D duplicates the selected screen(s) when not editing a text field, including when focus is inside that screen. Copies reuse one source URL but mount separate documents with fresh internal state. Names use the original source title plus `(1)`, `(2)`, and so on, even when duplicating a copy. Copies retain their own position, dimensions, and preset after refresh. A copy is placed to the right of the occupied row, selected, and fitted into view. Repeated shortcuts append beyond earlier copies even when keyboard focus stays in the original iframe. Group copies share one translation and preserve internal spacing. When the current row reaches the right workspace boundary, copies wrap to a free row below, then search earlier free rows if necessary. Placement stays inside the finite workspace and never overlaps existing frames. Duplication does nothing only if no candidate placement fits or the instance safety limit would be exceeded; a group is never partially duplicated. At most 200 duplicate instances are retained to bound storage and document count; this is a safety limit, not a performance promise.
+- Cmd+D (or Duplicate in the right-click menu) with sections selected works like Option/Alt-dragging their headers: a copy of each section, with all inside it and the arrows and decisions in its area, stays where it is, and the selection moves over by the duplicate offset. Each copy sits right below its original in Layers (`placeCopies`), for Option/Alt-drag too. Right-clicking a section's header, body, or Layers row selects it and opens the same Duplicate/Delete menu as a screen.
 - Position, dimensions, preset, name, layer order, minimized drawer state, and camera survive refresh using versioned localStorage. Malformed, oversized, and inaccessible storage falls back safely. Internal project state need not survive refresh.
 - A screen is visible if any of its content frame intersects the viewport. Zoom level alone never replaces it with a preview. A not-yet-seen screen loads on its first intersection. Once loaded, it is never unloaded merely for leaving the viewport: input, component state, and scroll remain intact.
 - Loaded screens receive visibility notifications, also accounting for a hidden browser tab. Their own animation/timer work must cooperate to pause. Arbitrary third-party code cannot be universally frozen while guaranteeing its state remains intact.
@@ -54,6 +55,160 @@ normal screen interaction, selection, and dragging. In Arrow mode, drag from
 empty space or a screen edge to create a connector. Completing an arrow returns
 to Cursor and selects it. Escape cancels an unfinished gesture and returns to
 Cursor. Space-drag and middle-button pan still work in either tool.
+
+The Arrow tool and its caret are one `ButtonGroup` (two buttons on one surface, split by a hairline). The caret points up to the menu it opens and turns down while it is open. It opens the arrow types: Arrow (A), the straight
+arrow above, and Elbow arrow (E), whose line is made only of horizontal and
+vertical segments. The chosen type's icon goes on the tool. The arrow toolbar's
+first field switches selected arrows between the two types.
+
+An elbow arrow starts with the fewest bends that leave and meet each side
+straight: one bend halfway (a Z) between facing sides, an L between a side and a
+top or bottom, none when the ends line up. The rules live in
+`client/arrow-route.js`. A route is a list of segment coordinates, and the first
+and last always come from the ends, so moving an end or its screen can never bend
+a segment off the grid. A selected elbow arrow has a pill on every segment long
+enough to hold one (drag it across the segment) and a square on every bend (drag
+it anywhere). Moving the first or last segment, or a bend next to an end, adds
+two segments at that end so the end stays put; an end attached to a screen
+always leaves its side straight out, with a short segment added when needed.
+Double-click a segment's pill to add a bend, or a bend to remove it. A dragged
+segment snaps to parallel segments within 6 screen pixels, and segments squeezed
+to nothing go, so lining segments up removes the bend. Reset bends returns to the
+automatic route.
+
+Either type of arrow can carry one text label: double-click the line (or use Add
+text in the arrow toolbar), type, then press Enter or click away; Shift+Enter
+starts a new line. The label sits in a box filled with the arrow's colour (`--canvas-arrow-ink`: the line colour at the arrow fade over the board) with white text, since that grey is too light for dark text, at most 300
+canvas pixels wide, and longer text wraps. Drag the box to slide it along the
+line; it is kept as a fraction of the way along, so it follows the arrow when the
+arrow or its screens move. Emptying the text removes the label.
+
+Double-click a free end of a selected arrow to put a decision there: a diamond in
+the arrow's colour, joined to the arrow at the corner facing it so the end does
+not move. (An end attached to something must be pulled off first.) Its four
+corners are attach points like a screen's side midpoints: a selected decision
+shows a handle on each free corner, and dragging one draws a branch of the same
+type, width and pattern as the arrow coming in. The Arrow tool also snaps to the
+corners. Double-click a decision to type in it; with text it becomes a box with
+a small point on each side, as wide as the text needs and at most 300 canvas
+pixels, like an arrow label. Decisions move by dragging, delete with Delete, and
+are saved in the layout as `decisions`. Removing one leaves its arrows where
+they were, unattached.
+
+Moving a bend, an elbow segment, a free arrow end, or a decision snaps within 6
+screen pixels and shows the canvas guides while it holds. Straight comes first: a
+segment in line with a parallel one, a free end level or upright with the other
+end, a decision in line with the far end of an arrow joined to it. Otherwise the
+nearest of: the edges and centres of screens, texts and other decisions, equal
+spacing between or beside them (the same rule screens use), and the ends and bends
+of other arrows (arrows joined to a moving decision are not references). Decision
+corners are rounded (4px). A decision with text has a point only on the sides an
+arrow leaves from (a start binding); other sides are flat, and bindings there are
+moved in by the point's depth (`inset` on the bound object) so arrows keep the usual
+gap. Dragging a decision moves every selected decision, selected arrows held only
+by moving decisions or nothing, and the bends of arrows between moving decisions.
+
+Arrows are drawn in an opaque mix of text and surface colour (`--canvas-arrow-ink`),
+so overlaps do not darken. Elbow corners are rounded (8px, at most half a segment).
+Dashed arrows are drawn in pieces whose dashes are pinned to canvas coordinates
+along each track (`dashPieces`), so overlapping dashed lines coincide; the full
+path then only carries the arrowheads. A label keeps its distance from the nearer
+end (`from`, `distance`), or its fraction when it sits within 10% of the middle.
+
+Sections (`client/sections.js`, `client/section-tree.js`): the Section tool (S, next to
+Cursor) draws a container; a click puts down an 800×500 one. What the new section fully
+covers joins it, unless it already sits deeper in another section. Membership is a
+map from layer key (`screen:`, `text:`, `section:`) to section id, saved as
+`sectionParents` next to `sections`. A dragged screen, text or section joins the
+innermost section holding its middle (or none). In the Layers drawer the middle half of
+a section row drops into it, on top. A drop between rows lands at a nesting level picked
+by how far right the pointer is, between the levels of the rows around the gap: under the
+last row of a section it can go inside the section, at its end, or below the section
+itself. The drop line starts (with a dot) where a row at that level starts its icon. A
+section that gains layers this way grows to hold them (40px margin). A section with
+contents has a chevron at the end of its row (up while open, down while folded) that folds
+them away, the rows closing up and fading over 180ms (their top margin, the gap between rows, closes
+with them). Selecting a layer inside a folded section, on the canvas or anywhere, opens the
+sections around it so its row shows (`layerFolds`, kept per person like
+the panel width). Everything is drawn in the Layers order: a section right
+below what is inside it, so a section higher in the list covers a lower one and all
+inside it, header included (the header is a child of the section element, scaled back to
+screen size). Arrows, and decisions over them, are drawn over everything, even a screen being
+reordered (`ARROW_LAYER` 2000 in `client/canvas.js`). Arrows and decisions are not
+members but move with a section when they lie inside it. Moving a section moves its
+members, nested sections, and those arrows and decisions; selected sections also go
+along with a drag or nudge of screens and texts. Deleting a section deletes everything inside
+it: screens, texts, nested sections, and the arrows and decisions in its area. Option/Alt+H
+or V with a single screen, text or section selected centres it across the section holding
+it, or across the visible canvas when none does (`centerSingle`); a section takes what is
+inside it along. A section has a 32px header strip on its top edge (`.section-card`, scaled back
+so it keeps its size at any zoom), styled like a screen's header: the title
+(13px), the description under it in muted text (the strip grows to fit it; an empty
+description's prompt, shown while selected, sits beside the title so the height holds; a new section starts with its description hidden), and a ... button at its right end
+that opens `#section-menu` to show or hide either (left out below 80px on screen).
+The header is the only place that moves a section. A click on its body selects it
+(Shift adds or removes it); a drag on its body draws a marquee, as on the empty
+canvas, so what is inside can be box-selected at any zoom. A marquee takes every section it
+touches, header included, like screens, except the sections it started in.
+Option/Alt-dragging the header leaves a copy of the section in place with everything
+inside it (screens keep their names; texts, nested sections, and the arrows and
+decisions in its area are copied and wired to the copies); Escape during the drag
+takes the copy back. A marquee or Select all that takes a section drops what lies in
+it from the selection (`absorbIntoSections`), so each thing moves once. The
+section's layer name is its title (`Section` when empty).
+
+Resizing a screen or a section (`resizeBox` in `client/geometry.js`): Shift keeps the
+aspect ratio (a side handle grows the other side around its middle), Option/Alt holds
+the middle still so opposite sides mirror, and both combine. Edge snapping is off
+while either is held. Each screen has a 32px header strip (`.screen-header`, a shade
+darker than a section) behind its title and icons; pressing it selects and moves the
+screen, double-clicking renames it. The icons sit 4px in from the header's top,
+bottom and right (24px buttons, 28px apart). While the header has room for every icon
+and 40px of title, all of them show; otherwise all of them give way to one ... button that opens `#screen-actions-menu` (Dark mode, Refresh,
+Open fullscreen, and Switch orientation for phones and tablets). An arrow to a screen's
+top side meets the header's top (a negative `inset` on that side only, `withHeader`);
+every other point of a screen stays in world units, so zooming never changes an arrow. Below 10% zoom
+(`HEADER_FLOOR`) the header stops keeping its 32px on screen and shrinks with the canvas,
+empty (`data-tiny`, `--header-unit`).
+
+Double-clicking a selected section's side handle moves that side to the bounds of what it
+holds plus 200px (`FIT_PADDING`), counting the header strips of the screens and sections
+inside it; a corner handle does both of its sides, and Option/Alt with the double-click does
+all four. The sides glide there over 240ms (ease-out) and the change is saved once, at the
+end; starting another drag finishes it at once. Drawing or resizing a section settles it (`settle` in `client/sections.js`): its
+parent is the smallest larger section covering all of it, it takes in what it fully
+covers from its own level or above, and members whose middle it no longer holds move to
+its parent. A section is never nested in a smaller one; a saved layout that says so is
+settled again, largest section first, when it loads. Holding
+Option/Alt with something selected draws red measurements (`client/measure.js`, a fixed
+layer over the toolbars and panels; the pointer looks through toolbars and panels to the
+canvas under them): from the
+selection's bounds to the nearest thing facing each side, or to the inside edge of the
+section holding it when that is nearer; with the pointer on a thing, only to that thing
+(all four inside gaps when it holds the selection). Option/Alt-dragging a number field
+(`client/scrub.js`) changes it by one step per pixel, ten with Shift, up to raise. A selected screen's outline takes in
+the header, which turns a faded accent with accent icons. Anything dragged inside a
+section snaps its middle to the section's middle on either axis first
+(`centerSnap` in `client/sections.js`).
+
+Edge panning (`client/edge-pan.js`): during any drag (screens, texts, arrows and
+their ends, bends, segments, labels, decisions, resize, reorder, marquee) a pointer
+within 72px of a window edge pans the canvas toward it, at up to 1600px per second
+growing with the square of how close it is, full speed past the edge. It starts only
+after the pointer has been clear of the edges during that drag. Each step replays
+the drag with the same pointer, so the held object stays under it.
+
+When screens move or change size (drag, nudge, resize, preset, gap fields,
+arrange, smart reorder), decisions, elbow bends and free arrow ends keep their
+place between them (`client/arrow-follow.js`). Each coordinate is pinned per axis
+to the nearest screen edge on each side, by distance along the axis plus distance
+across it: between two screens it keeps its fraction of the gap, beside one near
+screen (within 600px) its distance to that edge, inside a screen its fraction of
+it. Pins are taken when the first screen changes and kept until the edit is
+committed, so a cancelled drag puts everything back exactly. Selected decisions,
+and selected arrows whose bound ends are all on moving things, are carried with
+the selection instead. Dragging a selected decision or arrow while screens are
+also selected moves the whole selection.
 
 Arrows can remain free or bind either endpoint to any position along an object's
 four edges. Bindings store an object ID, side, and normalized edge position, so

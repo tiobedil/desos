@@ -1,5 +1,6 @@
 import { bounds, pixelRect } from './geometry.js';
 import { groupSpacing } from './spacing.js';
+import { extent } from './extent.js';
 
 const alignments = {
   left: ['x', 'width', 0], 'horizontal-center': ['x', 'width', .5], right: ['x', 'width', 1],
@@ -27,7 +28,7 @@ export function arrangeScreens(rectangles, action) {
   }
   const axis = action === 'distribute-x' ? 'x' : action === 'distribute-y' ? 'y' : null;
   if (!axis) return null;
-  const spacing = groupSpacing(result, { width: 20000, height: 11250 }, axis);
+  const spacing = groupSpacing(result, extent, axis);
   if (!spacing || spacing.bands.length < 3) return null;
   const total = spacing.bands.reduce((sum, band) => sum + band.size, 0);
   const gap = (box[spacing.size] - total) / (spacing.bands.length - 1);
