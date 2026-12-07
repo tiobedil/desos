@@ -19,7 +19,7 @@ const MORE_ROOM = 80, FIT_PADDING = 200;
  * - gather(box): arrows and decisions inside a box; returns move(dx, dy) for them.
  * - selectedKeys(): screens and texts selected now; carry() leaves those to their own drag.
  */
-export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange, copyObjects, restoreDocument }) {
+export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange, copyObjects, restoreDocument, headerHeight = () => 0 }) {
   let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null, lastHandle = null;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div');layer.id = 'section-layer';world.append(layer);
@@ -44,6 +44,16 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   function prune() {
     const valid = new Set([...keys(), ...sections.map(keyOf)]);
     parents = readParents(parents, valid, new Set(sections.map(s => s.id)));
+    // A section is only ever inside a larger section that covers it. Layouts saved before that
+    // rule can say otherwise; then every section, largest first, settles again from the canvas.
+    const wrong = sections.some(s => {
+      const parent = find(parents[keyOf(s)]);
+      return parent && !(parent.x <= s.x && parent.y <= s.y && parent.x + parent.width >= s.x + s.width && parent.y + parent.height >= s.y + s.height && parent.width * parent.height > s.width * s.height);
+    });
+    if (wrong) {
+      for (const s of sections) delete parents[keyOf(s)];
+      for (const s of [...sections].sort((a, b) => b.width * b.height - a.width * a.height)) settle(s);
+    }
   }
   parents = savedParents ?? {};prune();
 
@@ -59,7 +69,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     for (const key of moved) {
       const rect = rectOf(key);if (!rect) continue;
       const skip = new Set(key.startsWith('section:') ? [key.slice(8), ...descendants(key.slice(8), parents).filter(k => k.startsWith('section:')).map(k => k.slice(8))] : []);
-      const section = sectionAt(rect, sections, skip);
+      const section = sectionAt(rect, sections, skip, key.startsWith('section:'));
       if (section) parents[key] = section.id;else delete parents[key];
     }
     onChange();
@@ -159,8 +169,9 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     if (handle && selected().length === 1) {
       const s = selected()[0], part = handle.dataset.sectionHandle, now = performance.now();
       // A double press on a side or corner pulls just that side (or both sides of the corner) to what the section holds, FIT_PADDING away.
+      // With Cmd/Ctrl it hugs the contents on every side.
       if (lastHandle && lastHandle.part === part && lastHandle.id === s.id && now - lastHandle.time < 400) {
-        lastHandle = null;event.preventDefault();event.stopPropagation();fitSide(s, part);return;
+        lastHandle = null;event.preventDefault();event.stopPropagation();fitSide(s, event.metaKey || event.ctrlKey ? 'nesw' : part);return;
       }
       lastHandle = { part, id: s.id, time: now };
       begin(event, 'resize', { part, section: s, base: { ...s } });return;
@@ -205,8 +216,30 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     const items = [...set].map(key => ({ key, rect: rectOf(key) })).filter(i => i.rect).map(i => ({ ...i, x: i.rect.x, y: i.rect.y }));
     return { roots, items, carry: roots.map(s => gather(s)) };
   }
+  // After a section is drawn or resized: it finds its parent (the smallest section covering
+  // it), takes in what it now fully covers from its own level or above, and lets go of
+  // members whose middle is no longer inside it (they go to its parent).
+  function settle(section) {
+    const key = keyOf(section), own = new Set([section.id, ...descendants(section.id, parents).filter(k => k.startsWith('section:')).map(k => k.slice(8))]);
+    const parent = sectionAt(section, sections, own, true);
+    if (parent) parents[key] = parent.id;else delete parents[key];
+    const inside = r => { const x = r.x + r.width / 2, y = r.y + r.height / 2;return x >= section.x && x <= section.x + section.width && y >= section.y && y <= section.y + section.height; };
+    for (const [k, p] of Object.entries(parents)) if (p === section.id && rectOf(k) && !inside(rectOf(k))) { if (parent) parents[k] = parent.id;else delete parents[k]; }
+    const covered = r => r.x >= section.x && r.y >= section.y && r.x + r.width <= section.x + section.width && r.y + r.height <= section.y + section.height;
+    const levels = new Set([null, ...(parent ? [parent.id, ...ancestors(`section:${parent.id}`, parents)] : [])]);
+    for (const t of [...targets(), ...sections.filter(s => s !== section).map(s => ({ key: keyOf(s), ...s }))]) {
+      if (t.key.startsWith('section:') && t.width * t.height >= section.width * section.height) continue;
+      if (levels.has(parents[t.key] ?? null) && covered(t)) parents[t.key] = section.id;
+    }
+  }
+  // What a section holds, with the header strips above screens and sections, in world units.
+  const withHeaders = key => {
+    const r = rectOf(key);if (!r) return null;
+    const lift = key.startsWith('section:') ? (elements.get(key.slice(8))?.lift ?? HEADER) / camera.scale : key.startsWith('screen:') ? headerHeight() : 0;
+    return { x: r.x, y: r.y - lift, width: r.width, height: r.height + lift };
+  };
   function fitSide(section, part) {
-    const inside = descendants(section.id, parents).map(rectOf).filter(Boolean);
+    const inside = descendants(section.id, parents).map(withHeaders).filter(Boolean);
     if (!inside.length) return;
     const box = bounds(inside), before = checkpoint();
     let left = section.x, top = section.y, right = section.x + section.width, bottom = section.y + section.height;
@@ -272,17 +305,13 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       }
       rect.width = Math.max(SECTION_MIN, rect.width);rect.height = Math.max(SECTION_MIN, rect.height);
       const section = { id: crypto.randomUUID(), ...rect, title: 'Section', description: '', showTitle: true, showDescription: true };
-      const parent = sectionAt(section, sections);
-      sections.push(section);if (parent) parents[keyOf(section)] = parent.id;
-      // What the new section fully covers goes inside it, unless it sits deeper in another section.
-      const covered = r => r.x >= section.x && r.y >= section.y && r.x + r.width <= section.x + section.width && r.y + r.height <= section.y + section.height;
-      const levels = new Set([null, ...(parent ? [parent.id, ...ancestors(`section:${parent.id}`, parents)] : [])]);
-      for (const t of [...targets(), ...sections.filter(s => s !== section).map(s => ({ key: keyOf(s), ...s }))]) if (levels.has(parents[t.key] ?? null) && covered(t)) parents[t.key] = section.id;
+      sections.push(section);settle(section);
       clearOthers();chosen.clear();chosen.add(section.id);setTool('cursor');
       commit(previous.before);onChange();schedule();return;
     }
     if (!previous.moved) { schedule();return; }
     if (previous.kind === 'move') adopt(previous.group.roots.map(keyOf));
+    if (previous.kind === 'resize') { settle(previous.section);onChange(); }
     commit(previous.before);schedule();
   }
   function cancel() {

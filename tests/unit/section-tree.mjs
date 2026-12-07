@@ -22,3 +22,12 @@ assert.equal(sectionAt({ x: 2000, y: 0, width: 10, height: 10 }, sections), null
 assert.equal(readSections([{ id: 's', x: 0, y: 0, width: 50, height: 400 }]).length, 0);
 assert.deepEqual(readSections([{ id: 's', x: 0, y: 0, width: 400, height: 400 }])[0], { id: 's', x: 0, y: 0, width: 400, height: 400, title: 'Section', description: '', showTitle: true, showDescription: true });
 console.log('PASS section tree: drawn order, layer rows, membership, innermost section');
+{
+  const at = sectionAt;
+  const big = { id: 'big', x: 0, y: 0, width: 1000, height: 1000 }, small = { id: 'small', x: 400, y: 400, width: 200, height: 200 };
+  const middle = { x: 300, y: 300, width: 400, height: 400 };
+  assert.equal(at(middle, [big, small]).id, 'small', 'A screen goes into the innermost section holding its middle');
+  assert.equal(at(middle, [big, small], new Set(), true).id, 'big', 'A section only goes into a section that covers all of it');
+  assert.equal(at(big, [big, small], new Set(), true), null, 'A section never goes into a smaller one');
+  console.log('PASS a section is only nested in a larger section that covers it');
+}

@@ -156,7 +156,13 @@ every other point of a screen stays in world units, so zooming never changes an 
 empty (`data-tiny`, `--header-unit`).
 
 Double-clicking a selected section's side handle moves that side to the bounds of what it
-holds plus 200px (`FIT_PADDING`); a corner handle does both of its sides. Holding
+holds plus 200px (`FIT_PADDING`), counting the header strips of the screens and sections
+inside it; a corner handle does both of its sides, and Cmd/Ctrl with the double-click does
+all four. Drawing or resizing a section settles it (`settle` in `client/sections.js`): its
+parent is the smallest larger section covering all of it, it takes in what it fully
+covers from its own level or above, and members whose middle it no longer holds move to
+its parent. A section is never nested in a smaller one; a saved layout that says so is
+settled again, largest section first, when it loads. Holding
 Option/Alt with something selected draws red measurements (`client/measure.js`): from the
 selection's bounds to the nearest thing facing each side, or to the inside edge of the
 section holding it when that is nearer; with the pointer on a thing, only to that thing

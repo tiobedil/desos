@@ -1448,7 +1448,7 @@ sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sec
   clearOthers:()=>{selectedEntries.clear();arrowTool?.clearSelection();textTool?.clearSelection();updateSelection(true);},
   rank:key=>objectRanks.get(key)??1,drawGuides,setTool:value=>arrowTool.setTool(value),moveWithOthers:event=>start('move',event),
   selectedKeys:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...textTool.selectedIds.map(id=>`text:${id}`)],
-  restoreDocument:snapshot=>{restoreDocument(snapshot);},
+  restoreDocument:snapshot=>{restoreDocument(snapshot);},headerHeight:()=>HEADER_HEIGHT*headerUnit(),
   // Option/Alt+drag of a section: copies of its screens, texts, arrows and decisions, in place.
   copyObjects(keys,boxes){
     const map=new Map(),ids=new Map();

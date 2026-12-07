@@ -73,11 +73,16 @@ export function layerRows(order, parents) {
 }
 /**
  * The innermost section holding the middle of `rect`, or null. Sections in `skip` (the
- * thing itself and what is inside it) do not count.
+ * thing itself and what is inside it) do not count. With `whole` (for a section looking
+ * for its parent) only a section that covers all of `rect`, and is larger, counts: a
+ * section never sits inside a smaller one.
  */
-export function sectionAt(rect, sections, skip = new Set()) {
+export function sectionAt(rect, sections, skip = new Set(), whole = false) {
   const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+  const holds = s => whole
+    ? s.x <= rect.x && s.y <= rect.y && s.x + s.width >= rect.x + rect.width && s.y + s.height >= rect.y + rect.height && s.width * s.height > rect.width * rect.height
+    : x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height;
   let best = null;
-  for (const s of sections) if (!skip.has(s.id) && x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height && (!best || s.width * s.height < best.width * best.height)) best = s;
+  for (const s of sections) if (!skip.has(s.id) && s !== rect && holds(s) && (!best || s.width * s.height < best.width * best.height)) best = s;
   return best;
 }
