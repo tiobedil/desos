@@ -21,6 +21,7 @@ export const entries = [
       { type: 'improved', text: 'Loading a layout over a canvas that has content asks first, and lets you save what is there before it is replaced.' },
       { type: 'improved', text: 'Zoom to 100%, Fit all and Fit to screen now sit in a three-dots menu on the zoom bar. All three are always listed, and a greyed-out one tells you what to do to use it.' },
       { type: 'improved', text: 'The menu button at the top left is now a hamburger icon.' },
+      { type: 'improved', text: 'Save layout now has a floppy disk icon and Load layout an open folder icon, so they are easy to tell apart.' },
       { type: 'improved', text: 'Dialogs now have even spacing around their text and buttons, and an error message has its Close button on the right.' },
       { type: 'fixed', text: 'The icons above a screen now resize right away when you zoom, with no lag.' },
       { type: 'fixed', text: 'Resizing an empty text box no longer makes it disappear, and you can pull it wider.' },

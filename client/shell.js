@@ -128,8 +128,8 @@ function menus() {
       MenuItem({ id: 'fit-screen', icon: 'fit-selection', tooltip: 'Fill the window with what you selected', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', 'data-tooltip-disabled': 'Select a screen or text to use this.' }, 'Fit to screen')),
     Menu({ id: 'layers-menu', label: 'More' },
       // Save is always listed; it is disabled, with a hint, while there is nothing to save.
-      MenuItem({ id: 'save-layout', icon: 'download', tooltip: 'Save the layout into the project or as a file', shortcut: 'mod+s', 'aria-keyshortcuts': 'Control+S Meta+S', 'data-tooltip-disabled': 'Add a screen, text or arrow to save a layout.' }, 'Save layout'),
-      MenuItem({ id: 'load-layout', icon: 'upload', tooltip: 'Load a layout from the project or a file' }, 'Load layout'),
+      MenuItem({ id: 'save-layout', icon: 'save', tooltip: 'Save the layout into the project or as a file', shortcut: 'mod+s', 'aria-keyshortcuts': 'Control+S Meta+S', 'data-tooltip-disabled': 'Add a screen, text or arrow to save a layout.' }, 'Save layout'),
+      MenuItem({ id: 'load-layout', icon: 'folder-open', tooltip: 'Load a layout from the project or a file' }, 'Load layout'),
       Divider({ orientation: 'horizontal' }),
       MenuItem({ id: 'theme', icon: 'theme' }, h('span', { id: 'theme-label' }, 'Dark mode')),
       MenuItem({ id: 'shortcuts-open', icon: 'book' }, 'Guide & hotkeys'),
