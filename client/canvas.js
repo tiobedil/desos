@@ -536,7 +536,8 @@ function render(now) {
     const chosen=[...selectedEntries],box = bounds([...chosen.map(entry=>entry.model),...mixedTexts]);
     // The outline takes in the header strip of a screen along the top.
     const lift=chosen.some(entry=>entry.model.y===box.y)?HEADER_HEIGHT:0;
-    Object.assign(selection.style,{left:`${camera.x+box.x*camera.scale}px`,top:`${camera.y+box.y*camera.scale-lift}px`,width:`${box.width*camera.scale}px`,height:`${box.height*camera.scale+lift}px`});
+    Object.assign(selection.style,{left:`${camera.x+box.x*camera.scale}px`,top:`${camera.y+box.y*camera.scale-lift}px`,width:`${box.width*camera.scale}px`,height:`${box.height*camera.scale+lift}px`,borderRadius:lift?'8px 8px 0 0':''});
+    selection.toggleAttribute('data-single',chosen.length===1&&!mixedTexts.length);
     markOffscreenSelection(box);
     const reordering=gesture?.kind==='reorder';
     smartHandles.update(chosen,camera,box,{enabled:reordering || (!gesture && !mixedTexts.length && !!smartLayout(chosen.map(entry=>entry.model))),active:reordering?gesture.entry:null,destination:reordering?gesture.plan?.[gesture.sourceIndex]:null});

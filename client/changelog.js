@@ -20,7 +20,7 @@ export const entries = [
       { type: 'new', text: 'A section has a title and a short description in a card just above its top left corner that keeps its size at any zoom. Double-click to edit them, hide either from the ... button above its top right corner, and rename the section from its layer: the title and the layer name are the same.' },
       { type: 'new', text: 'Screens and texts dragged inside a section snap to its middle, across and up and down.' },
       { type: 'improved', text: 'The section ... menu shows a switch at the end of each row, and a hidden title or description keeps its words for when you show it again.' },
-      { type: 'improved', text: 'A selected screen is outlined around its header too, and the header turns a faded accent colour with accent icons.' },
+      { type: 'improved', text: 'A selected screen is outlined once, around its header too with the header\'s rounded top corners, and the header turns a faded accent colour with accent icons.' },
       { type: 'improved', text: 'On a narrow screen the header widens to the right to hold its icons when they open out.' },
       { type: 'new', text: 'Hold Shift while resizing a screen or section to keep its proportions, Option/Alt to resize it from the middle, or both together.' },
       { type: 'new', text: 'Each screen has a header strip with its name and icons. Drag anywhere on it to move the screen; it stays visible inside a section.' },

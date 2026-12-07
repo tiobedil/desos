@@ -12,7 +12,10 @@ body { margin: 0; font: var(--canvas-font)/1.5 system-ui,sans-serif; color: var(
 .screen-title { position: absolute; bottom: 100%; left: 0; background: transparent; border: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; transform-origin: left bottom; padding: var(--canvas-padding) 0; color: var(--canvas-muted); cursor: move; }
 .screen-title[contenteditable] { width: max-content; min-width: 1ch; cursor: text; background: var(--canvas-panel); border-radius: var(--canvas-radius); padding: var(--canvas-rename-padding); outline: var(--canvas-ring) solid var(--canvas-focus); text-overflow: clip; box-shadow: var(--canvas-shadow-button); }
 .screen iframe { box-shadow: var(--canvas-shadow); display: block; width: 100%; height: 100%; border: 0; background: var(--canvas-panel); }
-.screen[data-selected] { outline: var(--screen-outline) solid var(--canvas-accent); }
+.screen[data-selected]::after { content: ''; position: absolute; inset: calc(var(--screen-outline, 1px) * -32) 0 0; border-radius: calc(var(--screen-outline, 1px) * 8) calc(var(--screen-outline, 1px) * 8) 0 0; outline: var(--screen-outline) solid var(--canvas-accent); outline-offset: calc(var(--screen-outline) * -1); pointer-events: none; }
+/* Drawn just inside the edge, like the selection box's border, so the two lines land on the same pixels. */
+/* One screen alone: its own outline (rounded with the header) is the selection outline; the box keeps only the handles. */
+#selection[data-single] { border-color: transparent; }
 /* A page the project no longer has: a faded frame with a note in the middle. The note keeps one screen size at any zoom. */
 .screen[data-missing] { background: color-mix(in oklch, var(--canvas-line) 45%, var(--canvas-surface)); box-shadow: inset 0 0 0 var(--screen-outline, 1px) var(--canvas-line); }
 .screen[data-missing] .screen-action { display: none; }
