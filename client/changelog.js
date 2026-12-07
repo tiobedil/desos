@@ -35,7 +35,7 @@ export const entries = [
       { type: 'improved', text: 'Header buttons on screens and sections sit with the same small space above, below and to the right.' },
       { type: 'improved', text: 'A section\'s header keeps its height when selected: an empty description\'s prompt sits beside the title.' },
       { type: 'improved', text: 'Zoomed far out, screen headers shrink with the canvas and leave out the title and icons.' },
-      { type: 'new', text: 'Double-click a section\'s side or corner handle to pull that side up to what it holds, 200px away from its headers. Hold Cmd/Ctrl while double-clicking to hug every side.' },
+      { type: 'new', text: 'Double-click a section\'s side or corner handle to pull that side up to what it holds, 200px away from its headers. Hold Option/Alt while double-clicking to hug every side.' },
       { type: 'new', text: 'Resizing a section over screens, texts or other sections takes them in, and what it no longer covers moves out.' },
       { type: 'fixed', text: 'Nested sections show in the right order in Layers: a section only ever sits inside a larger one that covers it, and layouts with a mixed-up order are put right on load.' },
       { type: 'new', text: 'Hold Option/Alt with something selected to see its distance to what is around it, including the edges of its section; point at something to measure to it.' },

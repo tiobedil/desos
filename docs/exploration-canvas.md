@@ -157,7 +157,7 @@ empty (`data-tiny`, `--header-unit`).
 
 Double-clicking a selected section's side handle moves that side to the bounds of what it
 holds plus 200px (`FIT_PADDING`), counting the header strips of the screens and sections
-inside it; a corner handle does both of its sides, and Cmd/Ctrl with the double-click does
+inside it; a corner handle does both of its sides, and Option/Alt with the double-click does
 all four. Drawing or resizing a section settles it (`settle` in `client/sections.js`): its
 parent is the smallest larger section covering all of it, it takes in what it fully
 covers from its own level or above, and members whose middle it no longer holds move to

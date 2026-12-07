@@ -169,9 +169,9 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     if (handle && selected().length === 1) {
       const s = selected()[0], part = handle.dataset.sectionHandle, now = performance.now();
       // A double press on a side or corner pulls just that side (or both sides of the corner) to what the section holds, FIT_PADDING away.
-      // With Cmd/Ctrl it hugs the contents on every side.
+      // With Option/Alt it hugs the contents on every side.
       if (lastHandle && lastHandle.part === part && lastHandle.id === s.id && now - lastHandle.time < 400) {
-        lastHandle = null;event.preventDefault();event.stopPropagation();fitSide(s, event.metaKey || event.ctrlKey ? 'nesw' : part);return;
+        lastHandle = null;event.preventDefault();event.stopPropagation();fitSide(s, event.altKey ? 'nesw' : part);return;
       }
       lastHandle = { part, id: s.id, time: now };
       begin(event, 'resize', { part, section: s, base: { ...s } });return;
