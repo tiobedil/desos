@@ -21,6 +21,8 @@ export const entries = [
       { type: 'new', text: 'Screens and texts dragged inside a section snap to its middle, across and up and down.' },
       { type: 'improved', text: 'The section ... menu shows a switch at the end of each row, and a hidden title or description keeps its words for when you show it again.' },
       { type: 'improved', text: 'A selected screen is outlined once, around its header too with the header\'s rounded top corners, and the header turns a faded accent colour with accent icons.' },
+      { type: 'improved', text: 'A screen\'s header carries the same soft shadow as the screen, so the two read as one frame.' },
+      { type: 'improved', text: 'Switching a component frame between light and dark changes every colour at once instead of fading through.' },
       { type: 'improved', text: 'On a narrow screen the header widens to the right to hold its icons when they open out.' },
       { type: 'new', text: 'Hold Shift while resizing a screen or section to keep its proportions, Option/Alt to resize it from the middle, or both together.' },
       { type: 'new', text: 'Each screen has a header strip with its name and icons. Drag anywhere on it to move the screen; it stays visible inside a section.' },

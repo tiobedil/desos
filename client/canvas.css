@@ -475,7 +475,10 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 #section-menu .section-menu-row[aria-checked]:hover { background: var(--canvas-button-hover); }
 #section-menu .section-menu-row .ui-switch { pointer-events: none; }
 /* Selected: the header takes a faded accent and its title and icons the accent. */
+/* The header carries the screen's shadow along its top and sides; cut at its bottom edge so none falls on the page. */
+.screen-header { box-shadow: var(--canvas-shadow); clip-path: inset(-16px -16px 0 -16px); }
 .screen[data-selected] .screen-header { background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-surface)); }
 .screen[data-selected] .screen-action { color: var(--canvas-accent); }
 .screen[data-expanded] .screen-header { right: calc(-1 * var(--header-extra, 0px)); }
 .screen[data-expanded] .screen-action { translate: var(--header-extra, 0px) 0; }
+.screen[data-theme-switch] :is(*, *::before, *::after) { transition: none !important; }

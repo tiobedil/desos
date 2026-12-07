@@ -54,9 +54,15 @@ export function startComponent({ id, config, definition: found, exports, react, 
     } catch (error) { fail(error); }
   }
 
+  let theme = null;
   function setTheme(dark) {
+    // A theme switch lands all at once: the component's colour transitions are held off until the new colours are drawn.
+    const still = theme !== null && theme !== dark && document.createElement("style");
+    theme = dark;
+    if (still) { still.textContent = "*, *::before, *::after { transition: none !important; }"; document.head.append(still); }
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
     (preview.theme ?? defaultTheme)(dark, document);
+    if (still) { getComputedStyle(document.documentElement).color; requestAnimationFrame(() => requestAnimationFrame(() => still.remove())); }
   }
 
   window.addEventListener("message", event => {
