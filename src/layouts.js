@@ -77,6 +77,21 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
       await write(id, layout);
       return summary(layout);
     },
+    /**
+     * Put a layout back exactly as it was (its id, date and author kept), for an undone delete.
+     * Refuses when that id is in use.
+     */
+    async restore(id, layout) {
+      fileOf(id);
+      const name = named(layout?.name);
+      const problem = stateProblem(layout?.state);
+      if (problem) throw new LayoutError(422, problem);
+      if (typeof layout.createdAt !== "string" || Number.isNaN(Date.parse(layout.createdAt))) throw new LayoutError(422, "That layout has no valid date.");
+      if ((await readdir(dir).catch(() => [])).includes(`${id}.json`)) throw new LayoutError(409, "A layout with that id exists already.");
+      const restored = { id, name, createdAt: layout.createdAt, createdBy: cleanName(layout.createdBy), state: layout.state };
+      await write(id, restored);
+      return summary(restored);
+    },
     async rename(id, name) {
       const layout = await readFileOf(id);
       layout.name = named(name);

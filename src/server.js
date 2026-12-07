@@ -189,6 +189,7 @@ export function createCanvasHost(options = {}) {
      *   GET /canvas/api/layouts/<id>     one layout with its state
      *   POST /canvas/api/layouts         { name, state }  keeps a new layout
      *   PATCH /canvas/api/layouts/<id>   { name }         renames it
+     *   PUT /canvas/api/layouts/<id>     a layout as GET gave it; puts a deleted one back as it was
      *   DELETE /canvas/api/layouts/<id>
      * Resolves false for any other path, so the host goes on to serve the file.
      */
@@ -203,6 +204,7 @@ export function createCanvasHost(options = {}) {
         if (id === null && request.method === "GET") reply(response, 200, { ...(await layouts.list()), folder: path.relative(project.root, project.layoutsDir) });
         else if (id === null && request.method === "POST") reply(response, 201, await layouts.create(await readJson(request)));
         else if (id !== null && request.method === "GET") reply(response, 200, await layouts.read(id));
+        else if (id !== null && request.method === "PUT") reply(response, 201, await layouts.restore(id, await readJson(request)));
         else if (id !== null && request.method === "PATCH") reply(response, 200, await layouts.rename(id, (await readJson(request))?.name));
         else if (id !== null && request.method === "DELETE") { await layouts.remove(id); reply(response, 204); }
         else throw new LayoutError(405, "That is not something layouts can do.");

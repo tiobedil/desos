@@ -109,6 +109,11 @@ function dialogs() {
       DialogBody({ className: 'layouts-body' },
         h('p', { id: 'layouts-note', class: 'layouts-note', role: 'status' }),
         h('ul', { id: 'layouts-list', class: 'layouts-list', 'aria-label': 'Saved layouts' })),
+      // The drawer is modal, so the toast above the toolbar would sit behind it: this one is inside.
+      h('div', { id: 'layouts-toast', class: 'ui-enter layouts-toast', hidden: true },
+        h('p', { id: 'layouts-toast-text', role: 'status' }),
+        Button({ id: 'layouts-toast-undo', size: 'sm', hidden: true }, 'Undo'),
+        Button({ id: 'layouts-toast-close', variant: 'ghost', icon: 'close', label: 'Dismiss message', tooltip: 'Dismiss' })),
       // Inside the drawer, so it can be used while the drawer is modal.
       Menu({ id: 'layout-menu', label: 'Layout actions' },
         MenuItem({ id: 'layout-rename', icon: 'edit' }, 'Rename'),

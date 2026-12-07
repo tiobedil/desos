@@ -39,6 +39,15 @@ try {
   await store.remove(second.id);
   assert.deepEqual((await store.list()).layouts.map(item => item.id), [made.id]);
   await assert.rejects(store.remove(second.id), error => error.status === 404);
+  // Undoing a delete puts the same layout back: same id, date and author.
+  const before = await store.read(made.id);
+  await store.remove(made.id);
+  const back = await store.restore(made.id, before);
+  assert.deepEqual({ ...back }, { id: made.id, name: before.name, createdAt: before.createdAt, createdBy: before.createdBy, screens: 2, texts: 1, arrows: 0 });
+  assert.equal(await readFile(path.join(dir, `${made.id}.json`), "utf8"), text.replace('"First layout"', '"Renamed"'), "the file is byte for byte what it was");
+  await assert.rejects(store.restore(made.id, before), error => error.status === 409, "an id in use is not overwritten");
+  await assert.rejects(store.restore("lay-0a0a0a0a", { ...before, createdAt: "never" }), error => error.status === 422);
+  await assert.rejects(store.restore("../x", before), error => error.status === 400);
 
   // ---- Over HTTP, through the host ----
   await mkdir(path.join(root, "dev/canvas"), { recursive: true });
@@ -72,8 +81,12 @@ try {
   assert.equal((await call("POST", API, { body: { name: "", state }, headers: own })).status, 400);
   assert.equal((await call("GET", `${API}/..%2Fsecret`)).status, 400);
   assert.equal((await call("PUT", API, { headers: own })).status, 405);
+  const whole = (await call("GET", `${API}/${created.body.id}`)).body;
   assert.equal((await call("DELETE", `${API}/${created.body.id}`, { headers: own })).status, 204);
   assert.equal((await call("GET", `${API}/${created.body.id}`)).status, 404);
+  assert.equal((await call("PUT", `${API}/${created.body.id}`, { body: whole })).status, 403, "putting back needs the canvas header too");
+  assert.equal((await call("PUT", `${API}/${created.body.id}`, { body: whole, headers: own })).status, 201);
+  assert.equal((await call("GET", `${API}/${created.body.id}`)).body.name, "Better", "undo of a delete brings it back");
 } finally {
   server?.close();
   await rm(root, { recursive: true, force: true });

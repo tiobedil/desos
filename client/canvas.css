@@ -363,7 +363,7 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .device-gate-icons .ui-icon { width: 32px; height: 32px; }
 
 /* Saving and loading layouts: the Save dialog and the Load drawer. */
-.save-body form { display: grid; gap: var(--canvas-padding); }
+.save-body form { display: grid; gap: calc(2 * var(--canvas-padding)); }
 .save-body .layout-name-field { display: grid; gap: var(--canvas-menu-gap); }
 .save-body .layout-name-field .ui-input { width: 100%; box-sizing: border-box; text-align: left; }
 .save-body p { margin: 0; }
@@ -377,6 +377,13 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 /* With no layout to list, the note is the whole content: centred both ways in a narrow column. */
 .layouts-body:has(.layouts-list:empty) { align-items: center; justify-content: center; }
 .layouts-body:has(.layouts-list:empty) .layouts-note { max-width: 360px; padding: 0; text-align: center; text-wrap: balance; }
+/* The drawer's own toast: bottom centre of the drawer, above the list. */
+.layouts-toast { position: absolute; bottom: var(--canvas-layers-heading-inset); left: 50%; translate: -50% 0; z-index: 2; display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); padding-left: calc(2 * var(--canvas-padding)); max-width: calc(100% - 2 * var(--canvas-layers-heading-inset)); box-sizing: border-box; background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); }
+.layouts-toast[hidden] { display: none; }
+.layouts-toast p { margin: 0; min-width: 0; }
+.layouts-toast .ui-button[hidden] { display: none; }
+#layouts-toast-close { flex: none; width: 24px; height: 24px; }
+@media (prefers-reduced-motion: reduce) { .layouts-toast { animation: none; } }
 .layouts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--canvas-menu-gap); }
 .layout-row { display: flex; align-items: center; gap: var(--canvas-padding); border-radius: var(--canvas-radius); }
 .layout-row:hover, .layout-row:focus-within { background: var(--canvas-button-hover); }

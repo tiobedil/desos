@@ -18,7 +18,7 @@ function connect(trigger, menu, focusItem) {
     // A select inside the dials opens as wide as its field, but never narrower than
     // --canvas-dial-select-min-width, so options stay readable when a zoomed-out frame shrinks the field.
     if (trigger.closest('.ui-dial-row')) { const width = `max(${trigger.getBoundingClientRect().width}px, var(--canvas-dial-select-min-width))`; menu.style.boxSizing = 'border-box'; menu.style.width = width; menu.style.minWidth = width; }
-    const anchor = trigger.getBoundingClientRect(), box = menu.getBoundingClientRect();
+    const anchor = trigger.getBoundingClientRect();
     const style = getComputedStyle(menu);
     const margin = parseFloat(style.getPropertyValue('--canvas-panel-inset'));
     const gap = parseFloat(style.getPropertyValue('--canvas-menu-offset'));
@@ -27,7 +27,8 @@ function connect(trigger, menu, focusItem) {
       .filter(element => element !== owner && !element.hasAttribute('popover') && getComputedStyle(element).position === 'fixed' && element.checkVisibility())
       .map(element => element.getBoundingClientRect());
     // offsetWidth ignores the open animation's scale, which would shift the menu off its field.
-    const placement = menuPosition({ anchor, width: menu.offsetWidth, height: box.height,
+    // offsetHeight, like offsetWidth, is the menu's own size: the open animation's scale would make a measured box about 5% short and cut off its bottom padding.
+    const placement = menuPosition({ anchor, width: menu.offsetWidth, height: menu.offsetHeight,
       viewport: { width: innerWidth, height: innerHeight }, margin, gap, obstacles,
       aboveOnly: menu.dataset.variant === 'icons' });
     if (!placement) return;

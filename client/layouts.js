@@ -2,6 +2,7 @@
 // request that replaces the canvas. Layouts are kept in the project (the dev server
 // writes them, see src/layouts.js) or travel as a downloaded file.
 import { h, Button, openDialog, menuKeys } from './ui/index.js';
+import { watchToast } from './toast.js';
 import { layoutFile, layoutFileName, parseLayoutFile, cleanName, defaultLayoutName } from './layout-file.js';
 
 const BASE = '/canvas/api/layouts';
@@ -158,6 +159,12 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     li.append(open, h('div', { class: 'layout-actions' }, more));
     return li;
   }
+  // The drawer's own toast: a message, and an Undo button when there is something to undo.
+  const toastText = $('#layouts-toast-text'), undoButton = $('#layouts-toast-undo');
+  let undo = null;
+  watchToast({ toast: $('#layouts-toast'), text: toastText, close: $('#layouts-toast-close'), onHide() { undo = null; undoButton.hidden = true; } });
+  function say(message, onUndo) { undo = onUndo ?? null; undoButton.hidden = !undo; toastText.textContent = message; }
+  undoButton.addEventListener('click', () => { const run = undo; toastText.textContent = ''; run?.(); });
   // One menu serves every row: Rename and Delete for the row it was opened from.
   const menu = $('#layout-menu');
   let target = null, chose = false;
@@ -216,13 +223,22 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     const keep = Button({ size: 'sm', onClick: render }, 'Keep');
     const remove = Button({ size: 'sm', variant: 'primary', onClick: async () => {
       remove.disabled = keep.disabled = true;
-      try { await call('DELETE', `${BASE}/${item.id}`); await fetchList(); status(`Deleted “${item.name}”.`); } catch (error) { failed(error); }
+      try {
+        // Kept whole, so Undo can put the very same file back.
+        const whole = await call('GET', `${BASE}/${item.id}`);
+        await call('DELETE', `${BASE}/${item.id}`); await fetchList();
+        say(`Deleted “${item.name}”.`, async () => {
+          try { await call('PUT', `${BASE}/${item.id}`, whole); await fetchList(); say(`Restored “${item.name}”.`); } catch (error) { failed(error); say(lastFailure); }
+          render();
+        });
+      } catch (error) { failed(error); }
       render();
     } }, 'Delete');
     actions.replaceChildren(h('span', { class: 'layout-ask' }, 'Delete this layout?'), keep, remove);
     keep.focus();
   }
   function openLoad() {
+    toastText.textContent = '';
     search.value = '';
     openDialog(drawer);
     refresh();
