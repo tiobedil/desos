@@ -1,7 +1,9 @@
 import { BOUNCE, springConstants } from './bounce.js';
 import { SIDES, LABEL_MAX, ARROW_GAP, boundPoint, resolvePoint, snapArrow, arrowGeometry, readArrows, pointAlong, nearestAlong } from './arrow-geometry.js';
 import { arrowBounds, arrowIntersects, resizeArrows } from './arrow-selection.js';
-import { axisOf, routeCorners, freeSegment, detachStart, detachEnd, pruneRoute, removeCorner, splitSegment, moveRoute } from './arrow-route.js';
+import { snapRect } from './geometry.js';
+import { pin, place } from './arrow-follow.js';
+import { axisOf, segmentSpan, routeCorners, freeSegment, detachStart, detachEnd, pruneRoute, removeCorner, splitSegment, moveRoute } from './arrow-route.js';
 import { closeSelectMenus, setIcon, menuKeys } from './ui/index.js';
 import { extent } from './extent.js';
 
@@ -41,7 +43,7 @@ function decisionPath(width, height, boxed) {
   const p = DECISION_POINT, b = DECISION_POINT, r = width - p, d = height - p;
   return roundedPath([[p, p], [cx - b, p], [cx, 0], [cx + b, p], [r, p], [r, cy - b], [width, cy], [r, cy + b], [r, d], [cx + b, d], [cx, height], [cx - b, d], [p, d], [p, cy + b], [0, cy], [p, cy - b]].map(([x, y]) => ({ x, y })), DECISION_RADIUS);
 }
-export function createArrows({ viewport, world, camera, objects, saved, savedDecisions, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas }) {
+export function createArrows({ viewport, world, camera, objects, screens, movingIds, drawGuides, moveWithScreens, saved, savedDecisions, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas }) {
   let arrows = readArrows(saved), tool = 'cursor', drag = null, hover = null, arrowKind = 'straight';
   const chosen = new Set(), chosenDecisions = new Set();
   let decisions = readDecisions(savedDecisions);
@@ -115,6 +117,7 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
   }
   function begin(event, arrow, part, before = checkpoint()) {
     if (drag || event.button !== 0) return;
+    settle();
     stopCanvas();fields.close();event.preventDefault();event.stopPropagation();viewport.focus({ preventScroll: true });
     if (arrow && !chosen.has(arrow.id)) choose(arrow);
     drag = { id: event.pointerId, arrow, part, before, origin: pointAt(event), originals: structuredClone(selected()), created: part === 'create', box: arrowBounds(selected(), allObjects()) };
@@ -142,6 +145,8 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
       if (pressedTwice(`decision:${decision.id}`, event)) { event.preventDefault();event.stopPropagation();editDecision(decision);return; }
       if (event.shiftKey) { event.preventDefault();event.stopPropagation();chooseDecision(decision, true);return; }
       if (!chosenDecisions.has(decision.id)) chooseDecision(decision);
+      // Picked along with screens: the whole selection moves together.
+      if (screenSelectionCount()) { event.preventDefault();event.stopPropagation();moveWithScreens(event);return; }
       beginDecision(event, decision);return;
     }
     const bendHandle = event.target.closest('[data-arrow-bend]'), segmentHandle = event.target.closest('[data-arrow-segment]');
@@ -169,6 +174,7 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
       const arrow = arrows.find(a => a.id === hit.dataset.arrowId);
       if (arrow && !event.shiftKey && pressedTwice(`line:${arrow.id}`, event)) { event.preventDefault();event.stopPropagation();editLabel(arrow, pointAt(event));return; }
       if (event.shiftKey) { event.preventDefault();event.stopPropagation();choose(arrow, true);return; }
+      if (arrow && chosen.has(arrow.id) && screenSelectionCount()) { event.preventDefault();event.stopPropagation();moveWithScreens(event);return; }
       if (arrow) begin(event, arrow, 'move');return;
     }
     if (tool !== 'arrow') return;
@@ -187,10 +193,11 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
       // Straight first: in line with the far end of each arrow joined to it, so that arrow runs level or upright.
       const joined = arrows.filter(a => [a.start, a.end].some(p => p.binding?.objectId === drag.decision.id));
       const far = joined.map(a => resolvePoint(a.start.binding?.objectId === drag.decision.id ? a.end : a.start, allObjects()));
-      const targets = alignmentTargets(null, drag.decision.id);
-      drag.decision.x = snapAxis('x', drag.base.x + dx, far.map(p => p.x), targets.x);
-      drag.decision.y = snapAxis('y', drag.base.y + dy, far.map(p => p.y), targets.y);
-      schedule();return;
+      const d = drag.decision, box = { x: drag.base.x + dx - d.width / 2, y: drag.base.y + dy - d.height / 2, width: d.width, height: d.height };
+      const straight = axis => far.map(p => ({ value: p[axis] - box[axis === 'x' ? 'width' : 'height'] / 2, line: p[axis], from: Math.min(p[axis === 'x' ? 'y' : 'x'], box[axis === 'x' ? 'y' : 'x']), to: Math.max(p[axis === 'x' ? 'y' : 'x'], box[axis === 'x' ? 'y' : 'x'] + box[axis === 'x' ? 'height' : 'width']) }));
+      const snapped = snapMoving(box, ['x', 'y'], { x: straight('x'), y: straight('y') }, { decisionId: d.id });
+      d.x = snapped.x + d.width / 2;d.y = snapped.y + d.height / 2;
+      drawGuides(drag.guides);schedule();return;
     }
     const { arrow, part, originals, origin } = drag, point = pointAt(event);
     if (!drag.moved && part !== 'create' && Math.hypot(point.x - origin.x, point.y - origin.y) * camera.scale < 3) return;
@@ -223,17 +230,17 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
         // A free end lines up first with the other end, so the arrow runs level or upright
         // (an elbow arrow then needs no bend); then with other things.
         const other = resolvePoint(arrow[name === 'end' ? 'start' : 'end'], allObjects());
-        const straight = arrow.kind === 'elbow' || Math.abs(arrow.bend) < .01 ? [other] : [];
-        const targets = alignmentTargets(arrow.id);
-        snapped.x = snapAxis('x', snapped.x, straight.map(p => p.x), targets.x);snapped.y = snapAxis('y', snapped.y, straight.map(p => p.y), targets.y);
+        const level = arrow.kind === 'elbow' || Math.abs(arrow.bend) < .01;
+        const straight = axis => level ? [{ value: other[axis], line: other[axis], from: Math.min(other[axis === 'x' ? 'y' : 'x'], snapped[axis === 'x' ? 'y' : 'x']), to: Math.max(other[axis === 'x' ? 'y' : 'x'], snapped[axis === 'x' ? 'y' : 'x']) }] : [];
+        Object.assign(snapped, snapMoving({ x: snapped.x, y: snapped.y, width: 0, height: 0 }, ['x', 'y'], { x: straight('x'), y: straight('y') }, { arrowId: arrow.id }));
       }
       arrow[name] = snapped;
     }
-    hover = point;schedule();
+    drawGuides(drag.guides ?? []);hover = point;schedule();
   }
   function finish(event) {
     if (!drag || event.pointerId !== drag.id) return;
-    move(event);const previous = drag;drag = null;
+    move(event);const previous = drag;drag = null;drawGuides([]);
     if (viewport.hasPointerCapture(previous.id)) viewport.releasePointerCapture(previous.id);
     delete document.body.dataset.arrowDrag;
     // Segments an edit squeezed to nothing go, so lining one up with its neighbours takes the bend away.
@@ -247,7 +254,7 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
   }
   function cancel() {
     if (!drag) return false;
-    const previous = drag;drag = null;
+    const previous = drag;drag = null;drawGuides([]);
     if (viewport.hasPointerCapture(previous.id)) viewport.releasePointerCapture(previous.id);
     if (previous.part === 'decision') Object.assign(previous.decision, previous.base);
     else if (previous.created) { arrows.splice(arrows.indexOf(previous.arrow), 1);chosen.clear(); }
@@ -313,34 +320,50 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
   // parallel segment within 6 screen pixels so segments can be lined up again.
   // Snapping while moving a bend, a segment, a free end or a decision, within 6 screen pixels.
   // A value that puts the line straight wins (a segment in line with a parallel one, an end
-  // level with the point before it); otherwise it lines up with the edges and centres of
-  // screens and texts, other decisions, and the ends and bends of other arrows.
-  // Each snap draws a guide across the canvas.
+  // level with the other end, a decision in line with the far end of an arrow joined to it).
+  // Otherwise the nearest of: the edges and centres of screens, texts and other decisions,
+  // equal spacing between or beside them (as screens snap), and the ends and bends of other
+  // arrows. Each snap shows the canvas's guides.
   const SNAP = 6;
-  function alignmentTargets(arrowId, decisionId) {
-    const x = [], y = [];
-    for (const o of objects()) { x.push(o.x, o.x + o.width / 2, o.x + o.width);y.push(o.y, o.y + o.height / 2, o.y + o.height); }
-    for (const d of decisions) if (d.id !== decisionId) { x.push(d.x);y.push(d.y); }
-    const all = allObjects();
+  function pointTargets(arrowId, decisionId) {
+    const all = allObjects(), points = [];
     for (const a of arrows) {
       // Arrows joined to the decision being moved move with it: they are no fixed reference.
       if (a.id === arrowId || (decisionId && [a.start, a.end].some(p => p.binding?.objectId === decisionId))) continue;
       const g = arrowGeometry(a, all);
-      for (const p of a.kind === 'elbow' ? g.points : [g.start, g.end]) { x.push(p.x);y.push(p.y); }
+      points.push(...(a.kind === 'elbow' ? g.points : [g.start, g.end]));
     }
-    return { x, y };
+    return points;
   }
-  function snapAxis(axis, value, straight, aligned) {
-    const tolerance = SNAP / camera.scale;
-    const nearest = list => list.reduce((best, c) => Math.abs(c - value) <= tolerance && (best === null || Math.abs(c - value) < Math.abs(best - value)) ? c : best, null);
-    const hit = nearest(straight) ?? nearest(aligned);
-    if (hit === null) return value;
-    drag?.guides?.push({ axis, value: hit });
-    return hit;
+  // `moving` is a box ({ x, y, width, height }; a point or a segment has no width or height).
+  // `straight` lists, per axis, { value, line, from, to }: where the box's x or y would go,
+  // and the guide to draw. Returns the box's snapped x and y.
+  function snapMoving(moving, axes, straight = {}, skip = {}) {
+    const tolerance = SNAP / camera.scale, result = { x: moving.x, y: moving.y };
+    const spaced = snapRect(moving, [...objects(), ...decisions.filter(d => d.id !== skip.decisionId).map(decisionBox)], tolerance);
+    const points = pointTargets(skip.arrowId, skip.decisionId);
+    for (const axis of axes) {
+      const cross = axis === 'x' ? 'y' : 'x', size = axis === 'x' ? 'width' : 'height', crossSize = axis === 'x' ? 'height' : 'width';
+      const closest = list => list.reduce((best, c) => Math.abs(c.value - moving[axis]) <= tolerance && (!best || Math.abs(c.value - moving[axis]) < Math.abs(best.value - moving[axis])) ? c : best, null);
+      const line = closest(straight[axis] ?? []);
+      if (line) { result[axis] = line.value;drag.guides.push({ axis, value: line.line, from: line.from, to: line.to, kind: 'align' });continue; }
+      const guides = spaced.guides.filter(g => g.kind === 'gap' ? g.axis === cross : g.axis === axis);
+      const centre = moving[cross] + moving[crossSize] / 2;
+      const point = closest(points.map(p => ({ value: p[axis] - moving[size] / 2, line: p[axis], from: Math.min(p[cross], moving[cross]), to: Math.max(p[cross], moving[cross] + moving[crossSize], centre) })));
+      if (guides.length && (!point || Math.abs(spaced[axis] - moving[axis]) <= Math.abs(point.value - moving[axis]))) { result[axis] = spaced[axis];drag.guides.push(...guides); }
+      else if (point) { result[axis] = point.value;drag.guides.push({ axis, value: point.line, from: point.from, to: point.to, kind: 'align' }); }
+    }
+    return result;
   }
-  function snapCoordinate(route, i, value, arrowId) {
-    const axis = axisOf(route, i) === 'h' ? 'y' : 'x', targets = alignmentTargets(arrowId);
-    return snapAxis(axis, value, route.coords.filter((c, j) => j !== i && axisOf(route, j) === axisOf(route, i)), targets[axis]);
+  // Segment i of a route, moved to `value`: in line with a parallel segment of the same route
+  // first, then with everything else.
+  function snapCoordinate(route, i, value, arrow, start, end) {
+    const axis = axisOf(route, i) === 'h' ? 'y' : 'x', cross = axis === 'x' ? 'y' : 'x';
+    const extentOf = j => { const [a, b] = segmentSpan(route, j, start, end);return [Math.min(a, b), Math.max(a, b)]; };
+    const [from, to] = extentOf(i);
+    const straight = route.coords.flatMap((c, j) => j !== i && axisOf(route, j) === axisOf(route, i) ? [{ value: c, line: c, from: Math.min(from, extentOf(j)[0]), to: Math.max(to, extentOf(j)[1]) }] : []);
+    const moving = axis === 'x' ? { x: value, y: from, width: 0, height: to - from } : { x: from, y: value, width: to - from, height: 0 };
+    return snapMoving(moving, [axis], { [axis]: straight }, { arrowId: arrow.id })[axis];
   }
   function shapeRoute(arrow, original, point) {
     const g = arrowGeometry(original, allObjects()), startSide = original.start.binding?.side, endSide = original.end.binding?.side;
@@ -351,7 +374,7 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
       const freed = freeSegment(route, drag.index, g.start, g.end, startSide, endSide);
       route = freed.route;
       drag.guides = [];
-      const coords = [...route.coords];coords[freed.index] = snapCoordinate(route, freed.index, shift(route, freed.index), arrow.id);
+      const coords = [...route.coords];coords[freed.index] = snapCoordinate(route, freed.index, shift(route, freed.index), arrow, g.start, g.end);
       drag.shaped = freed.index;arrow.route = { axis: route.axis, coords };return;
     }
     // Bend k joins segments k and k+1; moving it moves both.
@@ -360,7 +383,7 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
     if (k + 1 === route.coords.length - 1) route = detachEnd(route, g.start, g.end, endSide);
     const coords = [...route.coords];
     drag.guides = [];
-    for (const i of [k, k + 1]) coords[i] = snapCoordinate(route, i, shift(route, i), arrow.id);
+    for (const i of [k, k + 1]) coords[i] = snapCoordinate(route, i, shift(route, i), arrow, g.start, g.end);
     drag.shaped = k;arrow.route = { axis: route.axis, coords };
   }
   function addBend(arrow, index) {
@@ -419,6 +442,7 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
     schedule();
   }
   function beginDecision(event, decision) {
+    settle();
     stopCanvas();fields.close();event.preventDefault();event.stopPropagation();viewport.focus({ preventScroll: true });
     drag = { id: event.pointerId, part: 'decision', decision, before: checkpoint(), origin: pointAt(event), base: { x: decision.x, y: decision.y }, originals: [] };
     document.body.dataset.arrowDrag = '';viewport.setPointerCapture(event.pointerId);schedule();
@@ -503,7 +527,64 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
     for (const [id, element] of decisionElements) if (!decisions.some(d => d.id === id)) { if (editingDecision === id) editingDecision = null;element.remove();decisionElements.delete(id); }
   }
 
+  // Keeping decisions, elbow bends and free ends in place between screens that move or change
+  // size (see arrow-follow.js). The pins are taken from where everything was before the first
+  // change, and kept for the whole edit, until settle() (each finished edit, or the start of a
+  // new gesture). Whatever moves with the screens as part of the selection is carried instead.
+  let seen = null, following = null, rebase = true;
+  const carried = new Set();
+  const rectsOf = list => new Map(list.map(r => [r.id, { id: r.id, x: r.x, y: r.y, width: r.width, height: r.height }]));
+  function pins(rects) {
+    const list = [...rects.values()], all = allObjects(), found = [];
+    const add = (set, value, cross, axis) => { const p = pin(value, cross, axis, list);if (p) found.push({ p, set }); };
+    for (const d of decisions) if (!carried.has(d.id)) {
+      add(v => { d.x = v; }, d.x, d.y, 'x');add(v => { d.y = v; }, d.y, d.x, 'y');
+    }
+    for (const a of arrows) {
+      if (carried.has(a.id)) continue;
+      for (const name of ['start', 'end']) if (!a[name].binding) {
+        const point = a[name];add(v => { point.x = v; }, point.x, point.y, 'x');add(v => { point.y = v; }, point.y, point.x, 'y');
+      }
+      if (!a.route) continue;
+      const g = arrowGeometry(a, all), route = a.route;
+      for (let i = 1; i < route.coords.length - 1; i++) {
+        const axis = axisOf(route, i) === 'h' ? 'y' : 'x', [from, to] = segmentSpan(route, i, g.start, g.end);
+        add(v => { route.coords[i] = v; }, route.coords[i], (from + to) / 2, axis);
+      }
+    }
+    return found;
+  }
+  function follow() {
+    const now = rectsOf(screens());
+    if (rebase || !seen) { seen = now;rebase = false;return; }
+    const moved = [...now].some(([id, r]) => { const o = seen.get(id);return o && (o.x !== r.x || o.y !== r.y || o.width !== r.width || o.height !== r.height); });
+    if (moved && !following) following = { before: seen, pins: pins(seen) };
+    seen = now;
+    if (!moved || !following) return;
+    for (const { p, set } of following.pins) {
+      const value = place(p, now, following.before);
+      if (value !== null) set(Math.round(Math.min(Math.max(value, 0), p.axis === 'x' ? extent.width : extent.height) * 100) / 100);
+    }
+  }
+  function settle() { follow();following = null;carried.clear(); }
+  // Selected decisions and arrows move along with the selected screens.
+  function carry(dx, dy) {
+    if (!dx && !dy) return;
+    for (const d of decisions) if (chosenDecisions.has(d.id)) { d.x += dx;d.y += dy;carried.add(d.id); }
+    // A selected arrow goes along unless an end is held by something that stays: then the
+    // arrow keeps its shape between the screens like any other.
+    const moving = new Set([...movingIds(), ...chosenDecisions]);
+    for (const a of selected()) {
+      if ([a.start, a.end].some(p => p.binding && !moving.has(p.binding.objectId))) continue;
+      for (const name of ['start', 'end']) if (!a[name].binding) { a[name].x += dx;a[name].y += dy; }
+      if (a.route) a.route = moveRoute(a.route, dx, dy);
+      carried.add(a.id);
+    }
+    schedule();
+  }
+
   function render() {
+    follow();
     renderDecisions();
     const all = allObjects(), targets = selected();
     for (const arrow of arrows) for (const name of ['start', 'end']) {
@@ -555,10 +636,6 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
       }
     }
     nodes.replaceChildren();toolbar.hidden = !targets.length || !!drag;
-    for (const guide of drag?.moved ? drag.guides ?? [] : []) {
-      const line = document.createElement('div');line.className = 'arrow-guide';line.dataset.axis = guide.axis;
-      const p = screenPoint({ x: guide.value, y: guide.value });line.style[guide.axis === 'x' ? 'left' : 'top'] = `${p[guide.axis]}px`;nodes.append(line);
-    }
     if (chosenDecisions.size === 1 && !targets.length && !drag && !screenSelectionCount()) {
       // A handle on each free corner of the selected decision: drag one to draw a branch.
       const decision = decisions.find(d => chosenDecisions.has(d.id));
@@ -624,7 +701,12 @@ export function createArrows({ viewport, world, camera, objects, saved, savedDec
     capture: () => structuredClone(arrows),
     captureDecisions: () => structuredClone(decisions),
     count: () => arrows.length + decisions.length,
-    restore(value, ids, savedDecisions) { cancel();arrows = readArrows(value);decisions = readDecisions(savedDecisions);chosen.clear();chosenDecisions.clear();for (const id of Array.isArray(ids) ? ids : [ids]) if (arrows.some(a => a.id === id)) chosen.add(id);schedule(); },
+    follow,
+    settle,
+    carry,
+    selectAll() { for (const a of arrows) chosen.add(a.id);for (const d of decisions) chosenDecisions.add(d.id);schedule(); },
+    get selectedDecisionIds() { return [...chosenDecisions]; },
+    restore(value, ids, savedDecisions) { rebase = true;following = null;carried.clear();cancel();arrows = readArrows(value);decisions = readDecisions(savedDecisions);chosen.clear();chosenDecisions.clear();for (const id of Array.isArray(ids) ? ids : [ids]) if (arrows.some(a => a.id === id)) chosen.add(id);schedule(); },
     get ids() { return arrows.map(a => a.id); },
     get selectedIds() { return [...chosen]; },
     clearSelection() { choose(null); },

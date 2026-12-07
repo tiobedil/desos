@@ -7,7 +7,7 @@ const DIRECTIONS = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], 
 // Text objects live in the world like screens. The element is the text; the
 // selection frame and its handles are separate, in screen space, so a pull past
 // a limit can stretch the frame while the words stay exactly as they are.
-export function createTexts({ viewport, world, camera, extent, saved, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas, setTool, snapTargets, drawGuides, companions, duplicateCompanions, discardCompanions }) {
+export function createTexts({ viewport, world, camera, extent, saved, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas, setTool, snapTargets, drawGuides, carry, companions, duplicateCompanions, discardCompanions }) {
   let texts = readTexts(saved), tool = 'cursor', drag = null, editing = null, editBefore = null, settleTimer = 0, lastPress = null, selDrag = null;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div'); layer.id = 'text-layer'; world.append(layer);
@@ -285,6 +285,8 @@ export function createTexts({ viewport, world, camera, extent, saved, checkpoint
       const ox = Math.round(clamp(snap.x, 0, extent.width - original.width)) - original.x, oy = Math.round(clamp(snap.y, 0, extent.height - original.height)) - original.y;
       for (const { text: t, x, y } of drag.originals) { t.x = x + ox; t.y = y + oy; }
       for (const { model, x, y } of drag.companions) { model.x = x + ox; model.y = y + oy; }
+      // Selected decisions and arrows go along with the selected screens.
+      if (drag.companions.length && !drag.duplicated) { drag.carried ??= { x: 0, y: 0 }; carry?.(ox - drag.carried.x, oy - drag.carried.y); drag.carried = { x: ox, y: oy }; }
       const lines = axis ? snap.guides.filter(line => line.kind === 'gap' ? line.axis !== axis : line.axis === axis) : snap.guides;
       if (axis) {
         const horizontal = axis === 'x';

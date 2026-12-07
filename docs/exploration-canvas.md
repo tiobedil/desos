@@ -95,12 +95,25 @@ are saved in the layout as `decisions`. Removing one leaves its arrows where
 they were, unattached.
 
 Moving a bend, an elbow segment, a free arrow end, or a decision snaps within 6
-screen pixels, with an accent guide across the canvas while it holds. Straight
-comes first: a segment in line with a parallel one, a free end level or upright
-with the other end, a decision in line with the far end of an arrow joined to
-it. Otherwise it lines up with the edges and centres of screens and texts, the
-centres of other decisions, and the ends and bends of other arrows (arrows joined
-to a moving decision are not references). Decision corners are rounded (4px).
+screen pixels and shows the canvas guides while it holds. Straight comes first: a
+segment in line with a parallel one, a free end level or upright with the other
+end, a decision in line with the far end of an arrow joined to it. Otherwise the
+nearest of: the edges and centres of screens, texts and other decisions, equal
+spacing between or beside them (the same rule screens use), and the ends and bends
+of other arrows (arrows joined to a moving decision are not references). Decision
+corners are rounded (4px).
+
+When screens move or change size (drag, nudge, resize, preset, gap fields,
+arrange, smart reorder), decisions, elbow bends and free arrow ends keep their
+place between them (`client/arrow-follow.js`). Each coordinate is pinned per axis
+to the nearest screen edge on each side, by distance along the axis plus distance
+across it: between two screens it keeps its fraction of the gap, beside one near
+screen (within 600px) its distance to that edge, inside a screen its fraction of
+it. Pins are taken when the first screen changes and kept until the edit is
+committed, so a cancelled drag puts everything back exactly. Selected decisions,
+and selected arrows whose bound ends are all on moving things, are carried with
+the selection instead. Dragging a selected decision or arrow while screens are
+also selected moves the whole selection.
 
 Arrows can remain free or bind either endpoint to any position along an object's
 four edges. Bindings store an object ID, side, and normalized edge position, so

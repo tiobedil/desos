@@ -342,7 +342,7 @@ const history=createHistory(captureDocument,restoreDocument);
 function updateHistory() {
   $('#undo').disabled=!history.canUndo;$('#redo').disabled=!history.canRedo;
 }
-function commitEdit(before) {history.commit(before);updateHistory();persist();}
+function commitEdit(before) {arrowTool?.follow();history.commit(before);arrowTool?.settle();updateHistory();persist();}
 function runHistory(direction) {arrowTool?.cancel();textTool?.cancel();stop();history[direction]();updateHistory();}
 function syncTitle(entry) {
   entry.title.textContent=entry.model.title;entry.title.title=entry.model.title;
@@ -699,7 +699,7 @@ for (const [direction,x,y] of [['nw',0,0],['n',50,0],['ne',100,0],['e',100,50],[
   $('#handles').append(handle);
 }
 function start(kind,event,entry=null) {
-  cameraMotion=null;
+  cameraMotion=null;arrowTool?.settle();
   closeContext();
   event.preventDefault?.();
   // A canvas gesture ends field editing even though pointer defaults are blocked.
@@ -790,6 +790,8 @@ function applyMove(event) {
     const x=Math.round(clamp(snap.x,0,extent.width-original.width))-original.x,y=Math.round(clamp(snap.y,0,extent.height-original.height))-original.y;
     for(const item of g.models){item.entry.model.x=item.model.x+x;item.entry.model.y=item.model.y+y;}
     for(const t of g.texts){t.model.x=t.x+x;t.model.y=t.y+y;}
+    // Selected decisions and arrows go along; copies made with Option leave them where they are.
+    if(!g.duplicated){g.carried??={x:0,y:0};arrowTool?.carry(x-g.carried.x,y-g.carried.y);g.carried={x,y};}
     const lines=g.axis?snap.guides.filter(line=>line.kind==='gap'?line.axis!==g.axis:line.axis===g.axis):snap.guides;
     if(g.axis){const horizontal=g.axis==='x';lines.push({axis:horizontal?'y':'x',value:original[horizontal?'y':'x']+original[horizontal?'height':'width']/2,from:Math.min(original[g.axis],original[g.axis]+(horizontal?x:y)),to:Math.max(original[g.axis]+original[horizontal?'width':'height'],original[g.axis]+(horizontal?x:y)+original[horizontal?'width':'height']),kind:'axis'});}
     drawGuides(lines);
@@ -887,7 +889,7 @@ function nudgeSelection(event){
   const ox=clamp(dx*step,-mx,extent.width-Mx),oy=clamp(dy*step,-my,extent.height-My);
   if(!ox&&!oy)return;
   stop();nudgeBefore??=history.checkpoint();
-  models.forEach(m=>{m.x+=ox;m.y+=oy;});
+  models.forEach(m=>{m.x+=ox;m.y+=oy;});arrowTool?.carry(ox,oy);
   updateSelection(true);schedule();
 }
 function keyboard(event) {
@@ -906,7 +908,7 @@ function keyboard(event) {
   if(event.type==='keydown' && !typing && layerAction){event.preventDefault();moveLayers(layerAction);}
   if(event.type==='keydown' && !typing && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase()==='a'){
     event.preventDefault();stop();
-    entries.forEach(entry=>selectedEntries.add(entry));arrowTool?.selectRect(null,arrowTool.ids);textTool?.selectRect(null,textTool.ids);updateSelection(true);
+    entries.forEach(entry=>selectedEntries.add(entry));arrowTool?.selectAll();textTool?.selectRect(null,textTool.ids);updateSelection(true);
     return;
   }
   const historyAction=historyShortcut(event);
@@ -1297,8 +1299,8 @@ const preview=createFullscreen({
   onEnter(entry){cameraMotion=null;stop();clearContact();delete document.body.dataset.space;select(entry);if(!entry.iframe)mount(entry);entry.dialFloat?.setActive(true);schedule();},
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
-textTool=createTexts({viewport,world,camera,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects()],drawGuides});
-arrowTool=createArrows({viewport,world,camera,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??1,objects:()=>[...entries.map(entry=>entry.model),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
+textTool=createTexts({viewport,world,camera,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects()],drawGuides,carry:(dx,dy)=>arrowTool?.carry(dx,dy)});
+arrowTool=createArrows({viewport,world,camera,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`arrow:${id}`)??1,objects:()=>[...entries.map(entry=>entry.model),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
 updateSelection();
 updateHistory();
 // Migrate any fractional geometry from older saved layouts on first load.
