@@ -27,6 +27,7 @@ import { componentSourceId, componentThumbnailId, normalizeControls, componentPr
 import { createDialFloat } from './dial-float.js';
 import { bounds, intersects, snapRect, snapEdges, duplicateOffset, addedPagePositions, pixelRect } from './geometry.js';
 import { createHistory, historyShortcut } from './history.js';
+import { h } from './ui/index.js';
 import { createArrows } from './arrows.js';
 import { createTexts } from './text.js';
 
@@ -107,6 +108,13 @@ function createEntry(definition, loadSaved = true) {
   const fullscreen=action('fullscreen','fullscreen',`Open ${model.title} fullscreen`,'Open fullscreen');
   const orientation=action('orientation','portrait');
   element.append(title,orientation,theme,refresh,fullscreen,more); world.append(element);
+  // A page the project no longer has: no page to show, only a note in its place.
+  if (model.missing) {
+    element.dataset.missing = '';
+    element.append(h('div', { class: 'screen-missing', role: 'img', 'aria-label': `${model.title}: this screen was removed from the project` },
+      h('p', { class: 'screen-missing-title' }, 'This screen was removed from the project'),
+      h('p', { class: 'screen-missing-hint' }, 'Its place is kept in case the page comes back.')));
+  }
   const entry = { model, element, title, orientation, theme, more, refresh, fullscreen, iframe: null, visible: false };
   // With several screens selected, a screen's theme or orientation button sets every selected screen to the same result.
   const targets=()=>selectedEntries.size>1&&selectedEntries.has(entry)?[...selectedEntries]:[entry];
@@ -190,6 +198,17 @@ if (Array.isArray(saved.instances)) for (const instance of saved.instances.slice
   if (!source || typeof instance.id !== 'string' || instance.id.length > 100 || entries.some(entry => entry.model.id === instance.id) || !Number.isInteger(instance.number) || instance.number < 0 || instance.number > 100000) continue;
   const number = firstCopy.get(source.id) === instance ? 0 : instance.number;
   entries.push(createEntry({ ...source, id: instance.id, sourceId: source.id, number, title: titleFor(source, number) }));
+}
+// A page the project no longer has (deleted, renamed, moved) stays on the canvas as a faded frame
+// with its place and size, never dropped: it is kept in the layout when saved, and becomes the
+// real screen again once the page is back. Component frames have their own way (orphans, above).
+if (Array.isArray(saved.order)) for (const id of saved.order.slice(0, 500)) {
+  const state = saved.screens?.[id];
+  if (typeof id !== 'string' || id.length > 100 || !state || typeof state !== 'object' || entries.some(entry => entry.model.id === id) || orphans.some(orphan => orphan.instance.id === id)) continue;
+  const instance = saved.instances?.find?.(item => item?.id === id);
+  const title = [instance?.title, state.name, state.title].find(value => typeof value === 'string' && value.trim());
+  entries.push(createEntry({ id, kind: 'missing', missing: true, title: (title ?? 'Removed screen').trim().slice(0, 200), sourceId: typeof instance?.sourceId === 'string' ? instance.sourceId : id,
+    number: Number.isInteger(instance?.number) ? instance.number : 0, x: 0, y: 0, width: 800, height: 600, preset: 'custom' }));
 }
 function missingIssues() {
   const bySource = new Map();
@@ -303,7 +322,7 @@ function captureDocument() {
 function restoreDocument(snapshot) {
   const wanted = new Set(snapshot.models.map(model=>model.id));
   // A newly registered source is outside the history of older edits.
-  for (const entry of [...entries]) if(snapshot.sources.includes(sourceOf(entry)) && !wanted.has(entry.model.id)) {
+  for (const entry of [...entries]) if((snapshot.sources.includes(sourceOf(entry))||entry.model.missing) && !wanted.has(entry.model.id)) {
     loader.dispose(entry);entry.element.remove();entries.splice(entries.indexOf(entry),1);
   }
   for (const model of snapshot.models) {
@@ -349,7 +368,7 @@ function beginRename(entry, title=entry.title) {
     title.removeAttribute('contenteditable');title.removeAttribute('role');title.removeAttribute('aria-label');title.removeEventListener('keydown',onKey);
     if(!cancelled){
       const source=sources.find(source=>source.id===sourceOf(entry));
-      const next=value||source.title;
+      const next=value||source?.title||entry.model.title;
       if(next!==entry.model.title){entry.model.name=next;entry.model.title=next;}
     }
     syncTitle(entry);syncLayers(true);if(!cancelled)commitEdit(before);
@@ -357,7 +376,7 @@ function beginRename(entry, title=entry.title) {
 }
 function layoutState() {
     syncObjectOrder();
-    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], texts:textTool?.capture()??[], order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined, removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:undefined})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
+    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], texts:textTool?.capture()??[], order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined, removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
 }
 function save() {
     if (discardSaves) return;
@@ -440,7 +459,7 @@ function render(now) {
     entry.orientation.setAttribute('aria-pressed',String(landscape));
     entry.orientation.querySelector('svg').style.rotate=landscape?'0deg':'90deg';
     // Icons that fit stay in the row; the rest fold behind a ... button and slide in on hover.
-    const row=[entry.fullscreen,entry.refresh,entry.theme,...(canRotate?[entry.orientation]:[])];
+    const row=m.missing?[]:[entry.fullscreen,entry.refresh,entry.theme,...(canRotate?[entry.orientation]:[])];
     const fit=Math.floor(m.width*camera.scale/28),folded=fit>=row.length?0:row.length-Math.max(0,fit-1),shown=row.length-folded;
     if(entry.paintScale!==camera.scale || entry.paintWidth!==m.width || entry.paintCanRotate!==canRotate || entry.paintShown!==shown){
       entry.paintCanRotate=canRotate;entry.paintShown=shown;
@@ -560,7 +579,7 @@ const loader=createScreenLoader({
   onReady(entry){if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);entry.refresh.title=`Refresh ${entry.model.title}`;$('#canvas-status').textContent='';},
   onError(entry,message){entry.refresh.title=message;$('#canvas-status').textContent=message;}
 });
-function mount(entry,replacing=false){loader.mount(entry,replacing);}
+function mount(entry,replacing=false){if(entry.model.missing)return;loader.mount(entry,replacing);}
 // Screens and texts share one selection box, one set of gap fields and one group drag.
 const groupModels=()=>[...[...selectedEntries].map(entry=>entry.model),...(textTool?.selectedModels()??[])];
 function syncGroupUi(){
@@ -1015,8 +1034,9 @@ function duplicate(entry,offsetX,offsetY=0) {
   if (entries.filter(item => item.model.sourceId).length >= 200) return;
   const sourceId = entry.model.sourceId ?? entry.model.id;
   const source = sources.find(screen => screen.id === sourceId);
-  const number = nextNumber(sourceId);
-  const model = { ...entry.model, id:crypto.randomUUID(),sourceId,number,name:undefined,title:titleFor(source,number),x:entry.model.x+offsetX,y:entry.model.y+offsetY };
+  // A frame for a removed page has no source to number from: its copy is another such frame.
+  const number = entry.model.missing ? entry.model.number : nextNumber(sourceId);
+  const model = { ...entry.model, id:crypto.randomUUID(),sourceId,number,name:undefined,title:entry.model.missing?entry.model.title:titleFor(source,number),x:entry.model.x+offsetX,y:entry.model.y+offsetY };
   const copy = createEntry(model,false);entries.push(copy);return copy;
 }
 // A text-led Option drag carries the selected screens along; these copy and undo-copy them.
