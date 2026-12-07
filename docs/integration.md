@@ -68,8 +68,15 @@ for (const dir of canvas.watchTargets()) watch(dir, { recursive: true }, notify)
 People can save the canvas layout into the project, so a teammate on the same branch can load it.
 A layout is one file in `layouts/` beside your screens file (`dev/canvas/layouts/lay-<id>.json`
 here; pass `layouts: 'some/folder'` to `createCanvasHost` to put it elsewhere).
-`canvas.layoutsApi(request, response)` answers `/canvas/api/layouts` (list, read, save, rename, delete)
-and resolves `true` when it did, so call it first in your request handler.
+`canvas.layoutsApi(request, response)` answers `/canvas/api/layouts` (list, read, save, rename, move, delete)
+and `/canvas/api/layouts/folders` (make, rename, move, delete a folder), and resolves `true` when it did, so call it
+first in your request handler.
+
+- **Folders are real folders.** People can make folders in the Layouts drawer and move layouts between them. They are plain
+  folders inside `layouts/` (`layouts/Marketing/Launch/lay-<id>.json`), up to 6 deep, so they and their layouts are in the
+  repository the way they are on screen. A new empty folder holds a `.gitkeep`, because git does not keep an empty folder.
+  Moving a layout moves its file and its id stays. A folder starting with a dot, or named with characters a file system
+  refuses, is left alone.
 
 - **Commit the folder.** The canvas never runs git. Do not put `layouts/` in `.gitignore`.
 - **One file per layout.** Two people saving different layouts never touch the same file, so git has nothing to merge.
@@ -77,7 +84,7 @@ and resolves `true` when it did, so call it first in your request handler.
 - **Only on this computer.** The API accepts only a connection from this machine, opened as `localhost`, and refuses a change
   that does not come from the canvas page. A production copy (`copyCanvas`) has no API: Save there offers Download only.
 - **Not personal view.** The camera and the Layers panel width are left out of a project layout, so loading one never moves anyone's view.
-- **A file a merge broke** is named in the Load drawer instead of being hidden.
+- **A file a merge broke** is named in the Layouts drawer instead of being hidden.
 - **Reloading.** The folder is inside your watched directory, so a layout being saved looks like a change to `watchTargets()`;
   skip paths under `canvas.project.layoutsDir` (and the thumbnails folder) in your watcher.
 

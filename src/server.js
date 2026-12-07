@@ -185,12 +185,16 @@ export function createCanvasHost(options = {}) {
 
     /**
      * The saved layouts, over HTTP. Pass every request to it before the rest:
-     *   GET /canvas/api/layouts          { layouts, unreadable, folder }
+     *   GET /canvas/api/layouts          { layouts, folders, unreadable, folder }
      *   GET /canvas/api/layouts/<id>     one layout with its state
-     *   POST /canvas/api/layouts         { name, state }  keeps a new layout
-     *   PATCH /canvas/api/layouts/<id>   { name }         renames it
+     *   POST /canvas/api/layouts         { name, state, folder? }  keeps a new layout (in a folder)
+     *   PATCH /canvas/api/layouts/<id>   { name?, folder? }        renames it, moves it, or both
      *   PUT /canvas/api/layouts/<id>     a layout as GET gave it; puts a deleted one back as it was
      *   DELETE /canvas/api/layouts/<id>
+     *   POST /canvas/api/layouts/folders              { parent?, name, exact? }  makes a folder
+     *   PATCH /canvas/api/layouts/folders/<path>      { name?, parent? }         renames or moves it, with all it holds
+     *   DELETE /canvas/api/layouts/folders/<path>     deletes it and all it holds
+     * A folder's path is its names joined by "/", percent-encoded as one piece.
      * Resolves false for any other path, so the host goes on to serve the file.
      */
     async layoutsApi(request, response) {
@@ -198,14 +202,34 @@ export function createCanvasHost(options = {}) {
       if (pathname !== LAYOUTS_PATH && !pathname.startsWith(`${LAYOUTS_PATH}/`)) return false;
       const write = request.method !== "GET";
       try {
-        const id = pathname === LAYOUTS_PATH ? null : decodeURIComponent(pathname.slice(LAYOUTS_PATH.length + 1));
+        const rest = pathname === LAYOUTS_PATH ? null : pathname.slice(LAYOUTS_PATH.length + 1);
         const problem = localProblem(request, write);
         if (problem) throw new LayoutError(403, problem);
+        if (rest === "folders" || rest?.startsWith("folders/")) {
+          const folder = rest === "folders" ? null : decodeURIComponent(rest.slice("folders/".length));
+          if (folder === null && request.method === "POST") reply(response, 201, await layouts.createFolder(await readJson(request) ?? {}));
+          else if (folder !== null && request.method === "PATCH") {
+            const body = await readJson(request) ?? {};
+            let result = { path: folder };
+            if (body.name !== undefined) result = await layouts.renameFolder(result.path, body.name);
+            if (body.parent !== undefined) result = await layouts.moveFolder(result.path, body.parent);
+            reply(response, 200, result);
+          } else if (folder !== null && request.method === "DELETE") { await layouts.removeFolder(folder); reply(response, 204); }
+          else throw new LayoutError(405, "That is not something layouts can do.");
+          return true;
+        }
+        const id = rest === null ? null : decodeURIComponent(rest);
         if (id === null && request.method === "GET") reply(response, 200, { ...(await layouts.list()), folder: path.relative(project.root, project.layoutsDir) });
         else if (id === null && request.method === "POST") reply(response, 201, await layouts.create(await readJson(request)));
         else if (id !== null && request.method === "GET") reply(response, 200, await layouts.read(id));
         else if (id !== null && request.method === "PUT") reply(response, 201, await layouts.restore(id, await readJson(request)));
-        else if (id !== null && request.method === "PATCH") reply(response, 200, await layouts.rename(id, (await readJson(request))?.name));
+        else if (id !== null && request.method === "PATCH") {
+          const body = await readJson(request) ?? {};
+          let result = null;
+          if (body.name !== undefined) result = await layouts.rename(id, body.name);
+          if (body.folder !== undefined) result = await layouts.move(id, body.folder);
+          reply(response, 200, result ?? await layouts.read(id).then(({ state, ...rest }) => rest));
+        }
         else if (id !== null && request.method === "DELETE") { await layouts.remove(id); reply(response, 204); }
         else throw new LayoutError(405, "That is not something layouts can do.");
       } catch (error) {

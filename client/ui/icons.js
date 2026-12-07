@@ -34,6 +34,8 @@ const shapes = {
   'fit-all': '<path d="M3 7V4a1 1 0 0 1 1-1h3m6 0h3a1 1 0 0 1 1 1v3m0 6v3a1 1 0 0 1-1 1h-3m-6 0H4a1 1 0 0 1-1-1v-3"/><rect x="6.5" y="6.5" width="3" height="3" rx=".5"/><rect x="10.5" y="10.5" width="3" height="3" rx=".5"/>',
   'fit-selection': '<path d="M3 7V4a1 1 0 0 1 1-1h3m6 0h3a1 1 0 0 1 1 1v3m0 6v3a1 1 0 0 1-1 1h-3m-6 0H4a1 1 0 0 1-1-1v-3"/><rect x="6.5" y="6.5" width="7" height="7" rx="1"/>',
   refresh: '<path d="M16 7a6.5 6.5 0 1 0 .3 5M16 3v4h-4"/>',
+  folder: '<path d="M3.5 5.5a1 1 0 0 1 1-1h3.6l1.6 2h5.8a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1Z"/>',
+  'fullscreen-exit': '<path d="M3 7h4V3m6 0v4h4M7 17v-4H3m14 0h-4v4"/>',
   fullscreen: '<path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"/>',
   duplicate: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 7V3H3v9h4"/>',
   trash: '<path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12M8 8v6M12 8v6"/>',

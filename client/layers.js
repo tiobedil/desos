@@ -4,12 +4,12 @@ import { rubberBand } from './text-format.js';
 import { BOUNCE, spring } from './bounce.js';
 export function deviceKind(preset,presets){return presets[preset]?.device??'custom';}
 export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany,onFold}){
-  const list=root.querySelector('ol'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#screens-count');
+  const list=root.querySelector('ol'),layouts=root.querySelector('.layers-layouts'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#screens-count');
   const rows=new Map(),ghost=document.createElement('div');ghost.className='layer-ghost';ghost.hidden=true;ghost.setAttribute('aria-hidden','true');ghost.inert=true;document.body.append(ghost);
   let current=[],selected=new Set(),drag=null,scrollFrame=0,info=new Map(),folding=false;
   const FOLD_MS=180,FOLD_EASE='cubic-bezier(0.23, 1, 0.32, 1)';
   function setCollapsed(value){
-    root.toggleAttribute('data-collapsed',value);list.hidden=value;
+    root.toggleAttribute('data-collapsed',value);list.hidden=layouts.hidden=value;
     toggle.setAttribute('aria-expanded',String(!value));toggle.setAttribute('aria-label',value?'Open sidebar':'Close sidebar');toggle.title=value?'Open sidebar':'Close sidebar';
     setIcon(toggle.querySelector('svg'),value?'sidebar-open':'sidebar-close');
   }
@@ -23,10 +23,10 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     const to=root.getBoundingClientRect();
     if(from.width===to.width&&from.height===to.height)return;
-    if(value)list.hidden=false;
+    if(value)list.hidden=layouts.hidden=false;
     const motion=collapseMotion=root.animate([{width:`${from.width}px`,height:`${from.height}px`},{width:`${to.width}px`,height:`${to.height}px`}],{duration:160,easing:'cubic-bezier(0.23, 1, 0.32, 1)'});
-    motion.onfinish=()=>{if(collapseMotion===motion){collapseMotion=null;list.hidden=root.hasAttribute('data-collapsed');}};
-    motion.oncancel=()=>{if(collapseMotion===motion){collapseMotion=null;list.hidden=root.hasAttribute('data-collapsed');}};
+    motion.onfinish=()=>{if(collapseMotion===motion){collapseMotion=null;list.hidden=layouts.hidden=root.hasAttribute('data-collapsed');}};
+    motion.oncancel=()=>{if(collapseMotion===motion){collapseMotion=null;list.hidden=layouts.hidden=root.hasAttribute('data-collapsed');}};
   }
   toggle.addEventListener('click',()=>{cancel();const value=!root.hasAttribute('data-collapsed');animateCollapse(value);onCollapse(value);});
   setCollapsed(collapsed);

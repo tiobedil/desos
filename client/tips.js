@@ -62,7 +62,13 @@ const groups = [
     ['Write text', 'Press T, then click, or drag to set the width. Double-click a text or press Enter to edit it. Command+B and Command+I make the selected words, or the whole text, bold or italic.'],
   ]],
   ['Layouts', [
-    ['Save and load a layout', 'Command+S saves everything on the canvas. Save it into the project, so anyone on the branch can load it, or download it as a file. More → Load layout opens saved ones, where you can search, rename or delete them (a delete can be undone).'],
+    ['Save and load a layout', 'Command+S saves everything on the canvas. Save it into the project, so anyone on the branch can load it, or download it as a file. The Layouts button in the top left panel, between the title bar and the layers, opens the saved ones.'],
+    ['Folders for layouts', 'The New folder button beside the search field makes a folder, and right-clicking a folder makes one inside it. Spaces in a folder name become dashes. They are real folders in your project, so they are in git, and they go up to 6 levels deep. Click a folder to fold or unfold it.'],
+    ['Move a layout or folder', 'Press and drag any row onto a folder to put it inside, or onto empty space or a row at the top level to take it out. The place it will land is outlined in the accent colour. Escape cancels. A folder moves with everything in it.'],
+    ['Rename or delete a layout or folder', 'Right-click it (or press the Menu key on a focused row). Rename edits the name in place. A delete asks first and can be undone from the message at the bottom of the drawer, folders included.'],
+    ['Search layouts and folders', 'It works like the Add panel: letters in order, skipped letters still match, and the matched letters are coloured. A folder that matches shows everything in it. Up and Down move the highlight, Enter loads a layout or opens a folder, and Left and Right fold the highlighted folder.'],
+    ['Choose several rows', 'Hold Shift and click to choose a range of layouts and folders in the same folder. Drag one of them to move them all, or right-click to delete them. A plain click, or Escape, lets them go.'],
+    ['Resize the drawer or fill the screen', 'Drag the right edge of the Layouts drawer to make it wider (500 px up to the whole window); the columns follow. The button beside Close makes the drawer a full screen. Pointing at a name cut short with ... shows it in full. The size is remembered in this browser.'],
   ]],
 ];
 

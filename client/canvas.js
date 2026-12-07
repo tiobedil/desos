@@ -22,10 +22,10 @@ import { enableScrub } from './scrub.js';
 import { emptyPages, emptyComponents } from './pages-empty.js';
 import { renderComponentIssues, issuesBanner } from './component-issues.js';
 import { createSeen, watchComponents, changesText } from './component-refresh.js';
-import { groupSpacing, spaceGroup } from './spacing.js';
+import { groupSpacing, spaceGroup, spacingApplies } from './spacing.js';
 import { createFullscreen } from './fullscreen.js';
 import { createLayerDrawer } from './layers.js';
-import { layerShortcut, reorderLayers, dropLayers } from './layer-order.js';
+import { layerShortcut, reorderLevels, dropLayers } from './layer-order.js';
 import { createScreenLoader } from './screen-loader.js';
 import { screens, components, componentIssues as scanIssues, componentScan, presets, screenKinds, storageKey } from './screens.js';
 import { componentSourceId, componentThumbnailId, normalizeControls, componentProps } from './registry.js';
@@ -369,7 +369,8 @@ function applyLayerOrder(next){
 function moveLayers(action){
   stop();const before=history.checkpoint();
   const chosen=[...[...selectedEntries].map(e=>`screen:${e.model.id}`),...(arrowTool?.selectedIds??[]).map(id=>`arrow:${id}`),...(textTool?.selectedIds??[]).map(id=>`text:${id}`)];
-  objectOrder=reorderLayers(objectOrder,chosen,action);syncObjectOrder();
+  // Arrows are always drawn over everything, so they are a level of their own.
+  objectOrder=reorderLevels(objectOrder,chosen,action,key=>key.startsWith('arrow:')?'#arrows':sectionTool?.parentOf(key)??null);syncObjectOrder();
   entries.sort((a,b)=>objectRanks.get(`screen:${a.model.id}`)-objectRanks.get(`screen:${b.model.id}`));
   syncLayers(true);schedule();commitEdit(before);
 }
@@ -776,8 +777,11 @@ for (const axis of ['width','height']) $(`#${axis}`).addEventListener('change', 
 function updateGap() {
   const models=groupModels();
   const horizontal=groupSpacing(models,extent,'x'),vertical=groupSpacing(models,extent,'y');
-  const primary=horizontal??vertical;
-  for(const [input,spacing] of [[$('#gap'),primary],[$('#gap-y'),horizontal&&vertical]]){
+  // A gap only means something along an axis where the objects really sit one after another: two sections side by
+  // side have a Gap X and no Gap Y, however differently their tops line up.
+  const across=horizontal&&spacingApplies(models,horizontal),down=vertical&&spacingApplies(models,vertical);
+  const primary=across?horizontal:down?vertical:horizontal??vertical;
+  for(const [input,spacing] of [[$('#gap'),primary],[$('#gap-y'),across&&down?vertical:null]]){
     input.parentElement.hidden=!spacing;
     if(!spacing)continue;
     input.dataset.axis=spacing.axis;
@@ -1423,7 +1427,7 @@ function applyLayout(state){
 watchToast();
 const layouts=createLayouts({getState:layoutState,hasContent,apply:applyLayout,status:text=>{$('#canvas-status').textContent=text;}});
 $('#save-layout').onclick=()=>layouts.openSave();
-$('#load-layout').onclick=()=>layouts.openLoad();
+$('#layouts-open').onclick=()=>layouts.openLoad();
 // Cmd+S (Ctrl+S on Windows) saves the layout, also from a field or a screen's own page. The browser's own
 // "save page" never opens; with a dialog open, or nothing on the canvas, the key just does nothing.
 const saveShortcut=event=>(event.metaKey||event.ctrlKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='s';
@@ -1480,7 +1484,7 @@ moreMenu.addEventListener('beforetoggle',event=>{
   moreMenu.style.left=`${Math.max(inset,Math.min(anchor.left+(anchor.width-width)/2,innerWidth-width-inset))}px`;
 });
 moreMenu.addEventListener('toggle',event=>{if(event.newState==='open')moreMenu.focus({preventScroll:true});moreButton.setAttribute('aria-expanded',String(event.newState==='open'));});
-moreMenu.addEventListener('click',event=>{if(event.target.closest('#save-layout,#load-layout,#shortcuts-open,#settings-open,#tips-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
+moreMenu.addEventListener('click',event=>{if(event.target.closest('#save-layout,#shortcuts-open,#settings-open,#tips-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
 menuKeys(moreMenu);
 // The zoom menu opens upward from the bottom-left zoom toolbar and closes after a choice.
 const zoomMenu=$('#zoom-menu'),zoomMore=$('#zoom-more');

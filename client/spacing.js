@@ -43,3 +43,14 @@ export function spaceGroup(rectangles, value, extent = 20000, requestedAxis = nu
   }
   return result;
 }
+
+/**
+ * Whether the objects really follow each other along the axis of `spacing`: every band overlaps the next one on the
+ * other axis. Side by side, objects overlap in height, so a row has horizontal spacing; two objects that merely
+ * differ in height do not follow each other vertically, so they have no vertical gap to set.
+ */
+export function spacingApplies(rectangles, spacing) {
+  const start = spacing.axis === 'x' ? 'y' : 'x', size = spacing.axis === 'x' ? 'height' : 'width';
+  const overlap = (a, b) => a[start] < b[start] + b[size] && b[start] < a[start] + a[size];
+  return spacing.bands.slice(1).every((band, i) => band.items.some(({ rect }) => spacing.bands[i].items.some(other => overlap(rect, other.rect))));
+}

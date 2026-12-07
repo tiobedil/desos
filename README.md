@@ -50,7 +50,8 @@ you. These are the problems this tool exists to solve:
   text, and decision diamonds for branching flows. Perfect for user flows,
   site maps and design reviews.
 - **Shareable layouts.** Save a layout into the project or as a file, and load
-  it again from a searchable list.
+  it again from a searchable file-explorer list. Group layouts in folders that
+  are real folders in your repository.
 - **Prototypes on the same board.** Try an idea as a screen next to the real
   pages, and compare them directly.
 - **Dark mode, per screen or for everything.**
@@ -195,7 +196,8 @@ thing that asks the network, and only on your machine.
 
 **How do I share a layout with my team?**
 Press Command+S (Ctrl+S on Windows) and save it into the project. Anyone on the
-branch can load it from More → Load layout.
+branch can load it from the **Layouts** button in the top left panel, where layouts
+sit in real folders you can make and rearrange.
 
 ## License
 

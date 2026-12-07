@@ -134,7 +134,7 @@ body:has(#layers-more[aria-expanded="true"]) .layers-grip { display: none; }
 /* The resize glow on the right outline: accent in the middle, fading to transparent
    at both ends with eased stops (smoothstep, 16 steps, centre 50%, spread 40%).
    Tuned in dev/prototypes/edge-glow.jsx. */
-.layers-glow { position: fixed; width: var(--canvas-edge-w); pointer-events: none; z-index: calc(var(--canvas-toolbar-layer) + 1); opacity: 0; transition: opacity 240ms ease-out;
+.layers-glow, .layouts-glow { position: fixed; width: var(--canvas-edge-w); pointer-events: none; z-index: calc(var(--canvas-toolbar-layer) + 1); opacity: 0; transition: opacity 240ms ease-out;
   background: linear-gradient(to bottom,
     color-mix(in oklch, var(--canvas-accent) 0.0%, transparent) 0%,
     color-mix(in oklch, var(--canvas-accent) 0.0%, transparent) 10%,
@@ -181,6 +181,9 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 #layers-more { position: relative; }
 #add { position: relative; }
 #add .ui-badge, #layers-more .ui-badge { position: absolute; top: 0; right: 0; translate: 50% -50%; box-shadow: 0 0 0 2px var(--canvas-panel); }
+.layers-layouts { flex: none; padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.layers-layouts[hidden] { display: none; }
+.layers-layouts-button { width: 100%; justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); }
 .layers-drawer ol { position: relative; margin: 0; padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); list-style: none; overflow: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
 .layers-drawer ol[hidden],.layers-drawer[data-empty] :is(ol,#layers-toggle) { display: none; }
 .layers-drawer li { position: relative; }
@@ -231,7 +234,7 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#c
 
 /* Guide and hotkeys: the shortcut table inside the dialog body. */
 .shortcuts-body { min-height: 0; }
-.settings-note { margin: 0 0 var(--canvas-layers-heading-inset); }
+.settings-note { margin: 0 0 var(--canvas-layers-heading-inset); color: var(--canvas-muted); text-wrap: pretty; }
 .settings-row { display: flex; align-items: center; justify-content: space-between; gap: calc(2 * var(--canvas-layers-heading-inset)); }
 .settings-copy { min-width: 0; }
 .settings-copy p { margin: 2px 0 0; color: var(--canvas-muted); }
@@ -379,12 +382,28 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .layouts-error { color: var(--canvas-danger) !important; }
 .layouts-bar { display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
 .layouts-bar .ui-input { flex: 1; min-width: 0; width: auto; text-align: left; }
-.layouts-body { padding: var(--canvas-padding); }
+/* The Layouts drawer: wider than other drawers (700px, 500px to the whole window), and its right edge resizes it like the Layers
+   panel. It lets the edge strip and glow reach outside, so its own scrolling body rounds the bottom corners. */
+.ui-dialog.ui-drawer.layouts-drawer { overflow: visible; }
+.ui-dialog.ui-drawer.layouts-drawer[data-expanded] { inset: 0; width: 100vw; height: 100dvh; max-width: none; border-radius: 0; box-shadow: none; }
+.layouts-drawer[data-expanded] .layouts-body { border-radius: 0; }
+.layouts-grip { position: absolute; top: 0; bottom: 0; right: calc(-0.5 * var(--canvas-layers-grip)); width: var(--canvas-layers-grip); cursor: ew-resize; touch-action: none; z-index: 3; }
+.layouts-drawer[data-expanded] :is(.layouts-grip, .layouts-glow) { display: none; }
+.layouts-glow { position: absolute; z-index: auto; left: calc(100% + var(--canvas-border)); top: calc(var(--canvas-panel-radius) - var(--canvas-border)); bottom: calc(var(--canvas-panel-radius) - var(--canvas-border)); }
+.layouts-drawer[data-resizing] .layouts-glow { opacity: 1; transition-duration: 120ms; }
+body[data-drawer-resize], body[data-drawer-resize] * { cursor: ew-resize !important; user-select: none; -webkit-user-select: none; }
+.layouts-bar .ui-button { flex: none; }
+/* The list scrolls both ways; the header row sticks to the top and scrolls sideways with the rows, so the columns stay lined up. */
+.layouts-body { display: flex; flex-direction: column; padding: 0; border-radius: 0 0 calc(var(--canvas-panel-radius) - var(--canvas-border)) calc(var(--canvas-panel-radius) - var(--canvas-border)); }
+.layouts-table { --layout-columns: minmax(100px, 2fr) minmax(70px, 1fr) minmax(110px, 1.5fr) minmax(76px, .75fr) minmax(76px, .75fr); position: relative; flex: none; box-sizing: border-box; width: 100%; padding: 0 var(--canvas-padding) var(--canvas-padding); }
+.layouts-head { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: var(--layout-columns); align-items: center; height: 32px; margin-inline: calc(-1 * var(--canvas-padding)); padding-inline: var(--canvas-padding); background: var(--canvas-panel); border-bottom: var(--canvas-hairline) solid var(--canvas-line); }
+.layouts-th { position: relative; min-width: 0; padding-inline: var(--canvas-padding); color: var(--canvas-muted); font-size: var(--canvas-guide-label); font-weight: 500; white-space: nowrap; }
+.layouts-th > span:first-child { display: block; overflow: hidden; text-overflow: ellipsis; }
 .layouts-note { margin: 0; padding: var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); color: var(--canvas-muted); }
 .layouts-note[hidden] { display: none; }
-.layouts-body { display: flex; flex-direction: column; }
 /* With no layout to list, the note is the whole content: centred both ways in a narrow column. */
 .layouts-body:has(.layouts-list:empty) { align-items: center; justify-content: center; }
+.layouts-body:has(.layouts-list:empty) .layouts-table { display: none; }
 .layouts-body:has(.layouts-list:empty) .layouts-note { max-width: 360px; padding: 0; text-align: center; text-wrap: balance; }
 /* The drawer's own toast: bottom centre of the drawer, above the list. */
 .layouts-toast { position: absolute; bottom: var(--canvas-layers-heading-inset); left: 50%; translate: -50% 0; z-index: 2; display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); padding-left: calc(2 * var(--canvas-padding)); max-width: calc(100% - 2 * var(--canvas-layers-heading-inset)); box-sizing: border-box; background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); }
@@ -393,22 +412,47 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .layouts-toast .ui-button[hidden] { display: none; }
 #layouts-toast-close { flex: none; width: 24px; height: 24px; }
 @media (prefers-reduced-motion: reduce) { .layouts-toast { animation: none; } }
-.layouts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--canvas-menu-gap); }
-.layout-row { display: flex; align-items: center; gap: var(--canvas-padding); border-radius: var(--canvas-radius); }
-.layout-row:hover, .layout-row:has(:focus-visible), .layout-row:has(.layout-actions [aria-expanded="true"]) { background: var(--canvas-button-hover); }
-.layout-actions .ui-button[aria-expanded="true"]:not(:disabled) { background: var(--canvas-button-pressed); }
-.layout-open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); border: 0; border-radius: var(--canvas-radius); background: transparent; color: var(--canvas-text); font: inherit; text-align: left; cursor: pointer; }
+.layouts-list { list-style: none; margin: 0; padding: var(--canvas-menu-gap) 0 0; }
+.layout-row { position: relative; border-radius: var(--canvas-radius); }
+.layout-row + .layout-row { margin-top: 2px; }
+.layout-row[data-active], .layout-row[data-menu] { background: var(--canvas-button-hover); }
+/* A pointer's highlight is :hover, so it goes with the pointer. With the keyboard in charge (data-keys) it is the highlighted row alone. */
+.layouts-drawer:not([data-keys]) .layout-row:hover { background: var(--canvas-button-hover); }
+.layouts-drawer .layout-row[data-selected] { background: var(--canvas-selected); }
+.layouts-body:focus { outline: 0; }
+.layout-row[data-dragging] { opacity: .4; }
+.layout-open { display: grid; grid-template-columns: var(--layout-columns); align-items: center; width: 100%; height: var(--canvas-layer-height); margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; color: var(--canvas-text); font: inherit; text-align: left; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
 .layout-open:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: calc(-1 * var(--canvas-ring)); }
-.layout-name, .layout-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.layout-meta { color: var(--canvas-muted); font-size: var(--canvas-guide-label); }
-.layout-actions { display: flex; align-items: center; gap: var(--canvas-menu-gap); padding-right: var(--canvas-padding); }
-#layout-confirm { width: 160px; min-width: 0; flex-direction: column; align-items: stretch; gap: var(--canvas-padding); padding: calc(1.5 * var(--canvas-padding)); }
+.layout-cell { min-width: 0; padding-inline: var(--canvas-padding); }
+.layout-text { display: block; overflow: hidden; white-space: nowrap; }
+/* Numbers and dates are secondary: the name leads. */
+.layout-open > .layout-text { color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
+.layout-name { display: flex; align-items: center; gap: 6px; padding-inline: 0 var(--canvas-padding); padding-left: calc(var(--canvas-menu-gap) + var(--depth, 0) * var(--canvas-layer-nest)); }
+.layout-name .layout-title { flex: 1; min-width: 0; padding: 0; color: var(--canvas-text); }
+.layout-chevron { flex: none; width: 16px; height: 16px; display: grid; place-items: center; color: var(--canvas-muted); }
+.layout-chevron svg { width: 14px; height: 14px; rotate: -90deg; transition: rotate 120ms ease-out; }
+.layout-chevron[data-open="true"] svg { rotate: 0deg; }
+.layout-icon { flex: none; width: 18px; height: 18px; color: var(--canvas-muted); }
+.layout-row[data-kind="folder"] .layout-icon { color: var(--canvas-text); }
+.layouts-list mark { padding: 0; background: none; color: var(--canvas-accent); }
+/* Where a dragged row will land: the folder, and what is shown inside it, outlined in the accent colour. */
+.layouts-drop { position: absolute; left: calc(var(--canvas-padding) - 2px); right: calc(var(--canvas-padding) - 2px); box-sizing: border-box; border: var(--canvas-border) solid var(--canvas-accent); border-radius: var(--canvas-radius); pointer-events: none; }
+.layouts-drop[hidden] { display: none; }
+.layout-ghost { position: absolute; top: 0; left: 0; z-index: 5; display: flex; align-items: center; height: var(--canvas-layer-height); overflow: hidden; border-radius: var(--canvas-radius); background: var(--canvas-panel); box-shadow: var(--canvas-shadow); color: var(--canvas-text); pointer-events: none; }
+.layout-ghost { flex-direction: column; align-items: stretch; height: auto; gap: var(--canvas-layer-gap); overflow: visible; background: none; box-shadow: none; }
+.layout-ghost-card { display: flex; align-items: center; height: var(--canvas-layer-height); overflow: hidden; border-radius: var(--canvas-radius); background: var(--canvas-panel); box-shadow: var(--canvas-shadow); }
+.layout-ghost-more { padding-inline: var(--canvas-padding); color: var(--canvas-muted); }
+.layout-ghost .layout-name { flex: 1; min-width: 0; padding-left: var(--canvas-menu-gap); }
+.layout-ghost[hidden] { display: none; }
+body[data-layout-drag], body[data-layout-drag] * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+#layout-confirm { width: var(--layout-menu-width); min-width: 0; flex-direction: column; align-items: stretch; gap: var(--canvas-padding); padding: calc(1.5 * var(--canvas-padding)); }
 #layout-confirm p { margin: 0; }
 .layout-confirm-actions { display: flex; gap: var(--canvas-padding); }
 .layout-confirm-actions .ui-button { flex: 1; min-width: 0; }
 .layout-rename:focus-visible { outline: 0; }
-.layout-rename { flex: 1; width: auto; min-width: 0; margin: var(--canvas-padding) var(--canvas-padding) var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); text-align: left; }
-#layout-menu { width: 160px; min-width: 0; transform-origin: top right; }
+.layout-rename { flex: 1; width: auto; min-width: 0; height: 28px; margin: 0; text-align: left; }
+#layout-menu, #layout-confirm { --layout-menu-width: 170px; }
+#layout-menu { width: var(--layout-menu-width); min-width: 0; }
 
 /* Sections: a plain box a shade darker than the canvas, with an outline, drawn below what
    is inside it. The title card keeps its size at every zoom (scaled by 1 / zoom). */

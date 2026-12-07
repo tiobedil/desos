@@ -80,6 +80,9 @@ function layersDrawer() {
     Header({ title: [h('span', { class: 'layers-logo', role: 'img', 'aria-label': 'Tio' }), h('span', { id: 'screens-count', hidden: true }, '0')], titleId: 'layers-title' },
       Button({ id: 'layers-more', icon: 'menu', iconOnly: true, label: 'More', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'layers-menu', popovertarget: 'layers-menu' }, Badge({ hidden: true })),
       Button({ id: 'layers-toggle', icon: 'sidebar-close', label: 'Close sidebar', 'aria-controls': 'layers-list', 'aria-expanded': 'true' })),
+    // Saved layouts: a row of its own between the title bar and the layers.
+    h('div', { class: 'layers-layouts' },
+      Button({ id: 'layouts-open', variant: 'ghost', icon: 'folder-open', className: 'layers-layouts-button', tooltip: 'Open saved layouts', 'aria-haspopup': 'dialog', 'aria-controls': 'layouts-drawer' }, 'Layouts')),
     h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }),
     h('div', { class: 'layers-grip', 'aria-hidden': 'true' }));
 }
@@ -112,15 +115,24 @@ function dialogs() {
         Button({ id: 'save-layout-cancel' }, 'Cancel'),
         Button({ id: 'save-layout-download', icon: 'download', dataset: { align: 'end' } }, 'Download file'),
         Button({ id: 'save-layout-project', variant: 'primary', type: 'submit', form: 'save-layout-form' }, 'Save to project'))),
-    Drawer({ id: 'layouts-drawer', title: 'Load layout', returnFocus: () => document.getElementById('layers-more'),
-      headerEnd: [
-        Button({ id: 'layouts-upload', icon: 'upload' }, 'Upload file'),
-        h('input', { id: 'load-layout-file', type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' })] },
+    Drawer({ id: 'layouts-drawer', className: 'layouts-drawer', title: 'Layouts', returnFocus: () => document.getElementById('layouts-open'),
+      headerEnd: [Button({ id: 'layouts-expand', icon: 'fullscreen', label: 'Full screen', tooltip: true, pressed: false })] },
       h('div', { class: 'layouts-bar' },
-        Input({ id: 'layouts-search', icon: 'search', type: 'search', placeholder: 'Search layouts', 'aria-label': 'Search layouts', autocomplete: 'off', spellcheck: false })),
-      DialogBody({ className: 'layouts-body' },
-        h('p', { id: 'layouts-note', class: 'layouts-note', role: 'status' }),
-        h('ul', { id: 'layouts-list', class: 'layouts-list', 'aria-label': 'Saved layouts' })),
+        Input({ id: 'layouts-search', icon: 'search', type: 'search', placeholder: 'Search layouts and folders', 'aria-label': 'Search layouts and folders', autocomplete: 'off', spellcheck: false }),
+        Button({ id: 'layouts-new-folder', icon: 'folder', tooltip: 'Make a folder in the layouts folder' }, 'New folder'),
+        Button({ id: 'layouts-upload', icon: 'upload' }, 'Upload file'),
+        h('input', { id: 'load-layout-file', type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' })),
+      DialogBody({ className: 'layouts-body', tabIndex: -1 },
+        // The header row and the rows share one grid, so the columns line up and scroll sideways together.
+        h('div', { id: 'layouts-table', class: 'layouts-table' },
+          h('div', { id: 'layouts-head', class: 'layouts-head' }),
+          h('ul', { id: 'layouts-list', class: 'layouts-list', 'aria-label': 'Saved layouts and folders' }),
+          h('div', { id: 'layouts-drop', class: 'layouts-drop', hidden: true, 'aria-hidden': 'true' })),
+        h('p', { id: 'layouts-note', class: 'layouts-note', role: 'status' })),
+      // The right edge takes a drag to resize the drawer; the glow shows while it does.
+      h('div', { id: 'layouts-grip', class: 'layouts-grip', 'aria-hidden': 'true' }),
+      h('div', { class: 'layouts-glow', 'aria-hidden': 'true' }),
+      h('div', { id: 'layouts-ghost', class: 'layout-ghost', hidden: true, 'aria-hidden': 'true' }),
       // The drawer is modal, so the toast above the toolbar would sit behind it: this one is inside.
       h('div', { id: 'layouts-toast', class: 'ui-enter layouts-toast', hidden: true },
         h('p', { id: 'layouts-toast-text', role: 'status' }),
@@ -129,6 +141,7 @@ function dialogs() {
       // Inside the drawer, so it can be used while the drawer is modal.
       // Both are popover="manual": layouts.js closes them in steps (the confirmation first, then the menu), never the drawer with them.
       Menu({ id: 'layout-menu', label: 'Layout actions', popover: 'manual' },
+        MenuItem({ id: 'layout-new-folder', icon: 'folder' }, 'New folder'),
         MenuItem({ id: 'layout-rename', icon: 'edit' }, 'Rename'),
         MenuItem({ id: 'layout-delete', icon: 'trash', danger: true, 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'layout-confirm' }, 'Delete')),
       Panel({ id: 'layout-confirm', className: 'ui-menu', popover: 'manual', role: 'alertdialog', 'aria-label': 'Delete this layout?' },
@@ -136,7 +149,7 @@ function dialogs() {
         h('div', { class: 'layout-confirm-actions' },
           Button({ id: 'layout-confirm-keep', size: 'sm' }, 'Keep'),
           Button({ id: 'layout-confirm-delete', size: 'sm', variant: 'primary', tone: 'danger' }, 'Delete')))),
-    Dialog({ id: 'load-layout-dialog', title: 'Load layout', size: 'fit', returnFocus: () => document.getElementById('layouts-drawer').open ? document.getElementById('layouts-search') : document.getElementById('layers-more') },
+    Dialog({ id: 'load-layout-dialog', title: 'Load layout', size: 'fit', returnFocus: () => document.getElementById('layouts-drawer').open ? document.getElementById('layouts-search') : document.getElementById('layouts-open') },
       DialogBody({ padded: true, className: 'load-body', 'aria-live': 'polite' }, h('p', { id: 'load-layout-text' })),
       DialogFooter({},
         Button({ id: 'load-layout-cancel' }, 'Cancel'),
@@ -172,7 +185,6 @@ function menus() {
     Menu({ id: 'layers-menu', label: 'More' },
       // Save is always listed; it is disabled, with a hint, while there is nothing to save.
       MenuItem({ id: 'save-layout', icon: 'save', tooltip: 'Save the layout into the project or as a file', shortcut: 'mod+s', 'aria-keyshortcuts': 'Control+S Meta+S', 'data-tooltip-disabled': 'Add something to the canvas to save a layout.' }, 'Save layout'),
-      MenuItem({ id: 'load-layout', icon: 'folder-open', tooltip: 'Load a layout from the project or a file' }, 'Load layout'),
       Divider({ orientation: 'horizontal' }),
       MenuItem({ id: 'theme', icon: 'theme' }, h('span', { id: 'theme-label' }, 'Dark mode')),
       MenuItem({ id: 'settings-open', icon: 'sliders' }, 'Settings'),

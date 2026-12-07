@@ -1,4 +1,4 @@
-import { h, Section, Callout, Switch } from './ui/index.js';
+import { h, Section, Switch } from './ui/index.js';
 
 // Settings kept on this device, not in a layout: they follow the person's hardware, so they are
 // shared by every project opened in this browser.
@@ -25,7 +25,7 @@ zoom.addEventListener('change', event => set('horizontalScrollZoom', event.detai
 body.append(
   Section({ title: 'Tio\u2019s preference', titleId: 'settings-preference', 'aria-labelledby': 'settings-preference' },
     // The note belongs to the whole section, so it sits right under the heading.
-    Callout({ variant: 'neutral', className: 'settings-note' }, 'You most likely do not need this. It is a personal preference of the person who made this tool, shaped by what certain devices can and cannot do. Leave it off unless you know you want it.'),
+    h('p', { class: 'settings-note' }, 'You most likely do not need this. It is a personal preference of the person who made this tool, shaped by what certain devices can and cannot do. Leave it off unless you know you want it.'),
     h('div', { class: 'settings-row' },
       h('div', { class: 'settings-copy' },
         h('strong', {}, 'Sideways scroll zooms'),
