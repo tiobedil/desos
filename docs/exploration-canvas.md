@@ -55,6 +55,33 @@ empty space or a screen edge to create a connector. Completing an arrow returns
 to Cursor and selects it. Escape cancels an unfinished gesture and returns to
 Cursor. Space-drag and middle-button pan still work in either tool.
 
+The caret beside the Arrow tool opens the arrow types: Arrow (A), the straight
+arrow above, and Elbow arrow (E), whose line is made only of horizontal and
+vertical segments. The chosen type's icon goes on the tool. The arrow toolbar's
+first field switches selected arrows between the two types.
+
+An elbow arrow starts with the fewest bends that leave and meet each side
+straight: one bend halfway (a Z) between facing sides, an L between a side and a
+top or bottom, none when the ends line up. The rules live in
+`client/arrow-route.js`. A route is a list of segment coordinates, and the first
+and last always come from the ends, so moving an end or its screen can never bend
+a segment off the grid. A selected elbow arrow has a pill on every segment long
+enough to hold one (drag it across the segment) and a square on every bend (drag
+it anywhere). Moving the first or last segment, or a bend next to an end, adds
+two segments at that end so the end stays put; an end attached to a screen
+always leaves its side straight out, with a short segment added when needed.
+Double-click a segment's pill to add a bend, or a bend to remove it. A dragged
+segment snaps to parallel segments within 6 screen pixels, and segments squeezed
+to nothing go, so lining segments up removes the bend. Reset bends returns to the
+automatic route.
+
+Either type of arrow can carry one text label: double-click the line (or use Add
+text in the arrow toolbar), type, then press Enter or click away; Shift+Enter
+starts a new line. The label sits in a box on the board's colour, at most 300
+canvas pixels wide, and longer text wraps. Drag the box to slide it along the
+line; it is kept as a fraction of the way along, so it follows the arrow when the
+arrow or its screens move. Emptying the text removes the label.
+
 Arrows can remain free or bind either endpoint to any position along an object's
 four edges. Bindings store an object ID, side, and normalized edge position, so
 the geometry is not coupled to screens. The four side-center dots use the same

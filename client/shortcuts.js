@@ -32,12 +32,15 @@ const sections = [
   ['Tools', [
     ['Cursor tool', [['V']]],
     ['Arrow tool', [['A']]],
+    ['Elbow arrow tool', [['E']]],
     ['Text tool', [['T']]],
     ['Edit selected text', [['Enter']]],
     ['Bold or italic: selected words, or the whole text', [['mod', 'B'], ['mod', 'I']]],
     ['Back to cursor tool and clear arrow selection', [['Esc']]],
     ['Select arrow', [['Enter'], ['Space']]],
     ['Add arrow to selection', [['shift', click]]],
+    ['Add or edit text on an arrow', [[{ g: 'Double-click the arrow' }]]],
+    ['Add or remove a bend on an elbow arrow', [[{ g: 'Double-click its handle' }]]],
   ]],
   ['Arrange · select two or more screens', [
     ['Align left', [['alt', 'A']]],

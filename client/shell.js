@@ -13,13 +13,19 @@ function arrowInspector() {
     { value: 'arrow', icon: start ? 'end-start' : 'end-finish', label: start ? 'Left arrow' : 'Right arrow' },
   ];
   return Toolbar({ as: 'form', id: 'arrow-inspector', label: 'Arrow settings', hidden: true, enter: true },
+    IconSelect({ id: 'arrow-kind', label: 'Arrow type', dataset: { arrowField: 'kind' }, options: [{ value: 'straight', icon: 'arrow', label: 'Arrow' }, { value: 'elbow', icon: 'elbow', label: 'Elbow arrow' }] }),
+    Divider(),
     IconSelect({ id: 'arrow-start', label: 'Start style', dataset: { arrowField: 'startStyle' }, options: endings(true) }),
     IconSelect({ id: 'arrow-end', label: 'End style', dataset: { arrowField: 'endStyle' }, options: endings(false) }),
     Divider(),
     SelectField({ id: 'arrow-pattern', label: 'Arrow line pattern', mixed: true, dataset: { arrowField: 'pattern' }, options: [{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }] }),
     SelectField({ id: 'arrow-width', label: 'Arrow line thickness', mixed: true, dataset: { arrowField: 'width' }, options: [2, 4, 6, 8, 10].map(n => ({ value: String(n), label: `${n}px` })) }),
     Divider({ hidden: true, 'data-curved-only': '' }),
-    Button({ id: 'arrow-straight', hidden: true, 'data-curved-only': '' }, 'Reset to straight'));
+    Button({ id: 'arrow-straight', hidden: true, 'data-curved-only': '' }, 'Reset to straight'),
+    Divider({ hidden: true, 'data-shaped-only': '' }),
+    Button({ id: 'arrow-reset-route', icon: 'route-reset', hidden: true, 'data-shaped-only': '' }, 'Reset bends'),
+    Divider({ hidden: true, 'data-label-free': '' }),
+    Button({ id: 'arrow-add-label', icon: 'text', hidden: true, 'data-label-free': '', tooltip: 'Add text on the arrow (or double-click the arrow)' }, 'Add text'));
 }
 
 function textInspector() {
@@ -51,6 +57,7 @@ function tools() {
     Toolbar({ as: 'nav', id: 'edit-tools', label: 'Canvas controls' },
       tool('tool-cursor', 'cursor', 'Cursor tool', 'Cursor', 'v', true),
       tool('tool-arrow', 'arrow', 'Arrow tool', 'Arrow', 'a', false),
+      Button({ id: 'tool-arrow-kind', className: 'tool-kind', icon: 'chevron-down', iconOnly: true, label: 'Arrow types', tooltip: 'Arrow types', 'aria-haspopup': 'menu', 'aria-controls': 'arrow-kind-menu', 'aria-expanded': 'false' }),
       tool('tool-text', 'text', 'Text tool', 'Text', 't', false),
       Divider(),
       Button({ id: 'add', variant: 'primary', icon: 'plus', label: 'Add pages and components', tooltip: true, shortcut: 'mod+k', iconOnly: true }, Badge({ hidden: true }))),
@@ -136,6 +143,10 @@ function dialogs() {
 
 function menus() {
   return [
+    // The two kinds of arrow the Arrow tool draws. The chosen one is checked and its icon goes on the tool.
+    Menu({ id: 'arrow-kind-menu', label: 'Arrow types' },
+      MenuItem({ id: 'arrow-kind-straight', role: 'menuitemradio', checked: true, icon: 'arrow', dataset: { arrowKind: 'straight' }, 'aria-keyshortcuts': 'A' }, 'Arrow', h('kbd', { class: 'menu-key' }, 'A')),
+      MenuItem({ id: 'arrow-kind-elbow', role: 'menuitemradio', checked: false, icon: 'elbow', dataset: { arrowKind: 'elbow' }, 'aria-keyshortcuts': 'E' }, 'Elbow arrow', h('kbd', { class: 'menu-key' }, 'E'))),
     Menu({ id: 'zoom-menu', label: 'Zoom options' },
       // Always listed; disabled, with a hint on what enables them, while they would do nothing.
       MenuItem({ id: 'zoom-reset', icon: 'zoom-actual', tooltip: 'Show the canvas at actual size', 'data-tooltip-disabled': 'Already at actual size. Zoom in or out to use this.' }, 'Zoom to 100%'),

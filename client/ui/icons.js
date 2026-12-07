@@ -5,6 +5,8 @@ const shapes = {
   // Tools
   cursor: '<path d="m4 3 12 8-6 1-3 5Z"/>',
   arrow: '<path d="M4 16 16 4M6 4h10v10"/>',
+  elbow: '<path d="M4 17V8h12m-4-4 4 4-4 4"/>',
+  'route-reset': '<path d="M4 15V9h7V5h5"/><path d="m13 2 3 3-3 3" stroke-width="1.25"/>',
   text: '<path d="M4 5.5V4h12v1.5M10 4v12M7.5 16h5"/>',
   plus: '<path d="M10 4v12M4 10h12"/>',
   search: '<circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/>',
