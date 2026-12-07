@@ -4,9 +4,10 @@ import { readSections, readParents, ancestors, descendants, sectionAt, SECTION_M
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const DIRECTIONS = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], ['se', 100, 100], ['s', 50, 100], ['sw', 0, 100], ['w', 0, 50]];
 const DEFAULT_SIZE = { width: 800, height: 500 };
-// A section's header strip sits on its top edge, as wide as the section and HEADER pixels
-// tall in screen space (the same at every zoom), like a screen's header. It holds the title,
-// the description and a ... button; it is the only place to grab a section and move it.
+// A section's header strip sits on its top edge, as wide as the section and at least HEADER
+// pixels tall in screen space (the same at every zoom), like a screen's header. It holds the
+// title with the description under it, and a ... button; it is the only place to grab a
+// section and move it. It grows to fit the description.
 // The ... button is left out when the section is too narrow on screen to hold it.
 export const HEADER = 32;
 const MORE_ROOM = 80;
@@ -321,17 +322,19 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       // An empty description only shows, as a prompt, on a selected section.
       description.hidden = !editingDescription && (!section.showDescription || (!section.description && !chosen.has(section.id)));
       const left = camera.x + section.x * camera.scale, top = camera.y + section.y * camera.scale, width = section.width * camera.scale;
-      Object.assign(card.style, { left: `${left}px`, top: `${top - HEADER}px`, width: `${width}px`, zIndex: String(rank(keyOf(section))) });
+      Object.assign(card.style, { left: `${left}px`, width: `${width}px`, zIndex: String(rank(keyOf(section))) });
       card.toggleAttribute('data-selected', chosen.has(section.id));
       el.more.hidden = width < MORE_ROOM;
+      el.lift = card.offsetHeight || HEADER;card.style.top = `${top - el.lift}px`;
     }
     const list = selected(), single = list.length === 1 && !selectedKeys().length;
     frame.hidden = !single;
     // The selection outline takes in the header.
-    if (single) { const r = screenRect(list[0]);Object.assign(frame.style, { left: `${r.left}px`, top: `${r.top - HEADER}px`, width: `${r.width}px`, height: `${r.height + HEADER}px` }); }
+    const liftOf = s => elements.get(s.id)?.lift ?? HEADER;
+    if (single) { const r = screenRect(list[0]), lift = liftOf(list[0]);Object.assign(frame.style, { left: `${r.left}px`, top: `${r.top - lift}px`, width: `${r.width}px`, height: `${r.height + lift}px` }); }
     const ghost = drag?.kind === 'create' && drag.rect ? [drag.rect] : [];
     outlines.replaceChildren(...[...(single ? [] : list), ...ghost].map(s => {
-      const r = screenRect(s), box = document.createElement('div'), lift = s === drag?.rect ? 0 : HEADER;box.className = 'section-outline';
+      const r = screenRect(s), box = document.createElement('div'), lift = s === drag?.rect ? 0 : liftOf(s);box.className = 'section-outline';
       Object.assign(box.style, { left: `${r.left}px`, top: `${r.top - lift}px`, width: `${r.width}px`, height: `${r.height + lift}px` });return box;
     }));
     if (menuFor && !find(menuFor)) menu.hidePopover?.();

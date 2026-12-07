@@ -445,15 +445,15 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 #section-cards { position: absolute; inset: 0; pointer-events: none; z-index: calc(var(--canvas-node-layer) - 1); }
 /* A section's header: the same strip as a screen's, holding the title, the description and a ... button.
    It is the handle that moves the section. */
-.section-card { position: absolute; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 32px; padding: 0 4px 0 8px; border-radius: 8px 8px 0 0; background: var(--canvas-frame-header); pointer-events: auto; cursor: move; overflow: hidden; }
+.section-card { position: absolute; display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-height: 32px; padding: 6px 4px 6px 8px; border-radius: 8px 8px 0 0; background: var(--canvas-frame-header); pointer-events: auto; cursor: move; overflow: hidden; }
 .section-card[data-selected] { background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-surface)); }
-.section-words { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+.section-words { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
 .section-words > [hidden] { display: none; }
-.section-title { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--canvas-text); outline: none; }
+.section-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--canvas-text); outline: none; }
 .section-card[data-selected] .section-title { color: var(--canvas-accent); }
 .section-description { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--canvas-font); line-height: 1.3; color: var(--canvas-muted); outline: none; }
 .section-description:empty::before { content: attr(data-placeholder); color: color-mix(in oklab, var(--canvas-muted) 60%, transparent); }
-:is(.section-title, .section-description)[contenteditable] { flex: none; overflow: visible; text-overflow: clip; cursor: text; user-select: text; -webkit-user-select: text; }
+:is(.section-title, .section-description)[contenteditable] { overflow: visible; text-overflow: clip; cursor: text; user-select: text; -webkit-user-select: text; }
 .section-more { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--canvas-radius); background: transparent; color: var(--canvas-muted); cursor: pointer; }
 .section-more[hidden] { display: none; }
 .section-more svg { width: 20px; height: 20px; fill: currentColor; }

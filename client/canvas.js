@@ -920,6 +920,10 @@ function stop() {
   if(previous?.kind==='move' && previous.moved)sectionTool?.adopt([...previous.models.map(item=>`screen:${item.entry.model.id}`),...previous.texts.map(t=>`text:${t.model.id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)]);
   if(previous?.shiftToggle && !previous.moved)select(previous.shiftToggle,true);
   if(previous?.emptyClick && !previous.moved)select(null);
+  if(previous?.kind==='marquee' && previous.section && marquee.hidden){
+    const ids=sectionTool.selectedIds;
+    sectionTool.select(previous.shift?(ids.includes(previous.section)?ids.filter(id=>id!==previous.section):[...ids,previous.section]):[previous.section]);
+  }
   if(previous?.before)commitEdit(previous.before);else if(previous)persist();
   marquee.hidden=true;guides.replaceChildren();delete document.body.dataset.gesture;if(previous)schedule();
 }
@@ -941,7 +945,10 @@ viewport.addEventListener('pointerdown',event=>{
     event.preventDefault();select(entry,event.shiftKey);
     if(event.altKey && selectedEntries.has(entry))start('move',event,entry);
   }
-  else if (event.button===0 && (event.target===viewport || event.target===world || event.target.matches('.section'))) start('marquee',event);
+  else if (event.button===0 && (event.target===viewport || event.target===world || event.target.matches('.section'))) {
+    // On a section's body a drag draws a marquee over what it holds; a click selects the section.
+    start('marquee',event);if(event.target.matches('.section')){gesture.section=event.target.dataset.sectionId;gesture.shift=event.shiftKey;}
+  }
 });
 groupGrab.addEventListener('pointerdown',event=>{
   if(event.button!==0 || document.body.hasAttribute('data-space'))return;

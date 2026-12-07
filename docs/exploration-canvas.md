@@ -128,10 +128,11 @@ members, nested sections, and those arrows and decisions; selected sections also
 along with a drag or nudge of screens and texts. Deleting a section keeps its
 members, one level up. A section has a 32px header strip on its top edge (`.section-card`, in screen
 space so it keeps its size at any zoom), styled like a screen's header: the title
-(13px), the description after it in muted text, and a ... button at its right end
+(13px), the description under it in muted text (the strip grows to fit it), and a ... button at its right end
 that opens `#section-menu` to show or hide either (left out below 80px on screen).
-The header is the only place that grabs a section: pressing its body starts a
-marquee, as on the empty canvas, so what is inside can be box-selected at any zoom.
+The header is the only place that moves a section. A click on its body selects it
+(Shift adds or removes it); a drag on its body draws a marquee, as on the empty
+canvas, so what is inside can be box-selected at any zoom.
 Option/Alt-dragging the header leaves a copy of the section in place with everything
 inside it (screens keep their names; texts, nested sections, and the arrows and
 decisions in its area are copied and wired to the copies); Escape during the drag
