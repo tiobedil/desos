@@ -19,7 +19,7 @@ const MORE_ROOM = 80, FIT_PADDING = 200, FIT_MS = 240;
  * - gather(box): arrows and decisions inside a box; returns move(dx, dy) for them.
  * - selectedKeys(): screens and texts selected now; carry() leaves those to their own drag.
  */
-export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange, copyObjects, restoreDocument, headerHeight = () => 0 }) {
+export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange, copyObjects, placeCopies, restoreDocument, headerHeight = () => 0 }) {
   let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null, lastHandle = null, fitMotion = null;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div');layer.id = 'section-layer';world.append(layer);
@@ -198,7 +198,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   function copyInPlace(roots) {
     const keys = [...new Set(roots.flatMap(s => [keyOf(s), ...descendants(s.id, parents)]))];
     const inner = keys.filter(key => key.startsWith('section:'));
-    if (sections.length + inner.length > SECTION_MAX) return;
+    if (sections.length + inner.length > SECTION_MAX) return false;
     const map = new Map();
     for (const key of inner) { const copy = { ...structuredClone(find(key.slice(8))), id: crypto.randomUUID() };sections.push(copy);map.set(key, keyOf(copy)); }
     for (const [from, to] of copyObjects(keys.filter(key => !key.startsWith('section:')), roots)) map.set(from, to);
@@ -206,6 +206,8 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       const parent = parents[from];if (!parent) continue;
       parents[to] = map.get(`section:${parent}`)?.slice(8) ?? parent;
     }
+    placeCopies?.(map);
+    return true;
   }
   // What moves with the chosen sections: them, everything inside them, and the arrows and
   // decisions lying inside them. `exclude` is what another drag already moves.
@@ -431,6 +433,18 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       if (drag) release();if (editing) { editing.field.removeAttribute('contenteditable');editing = null; }
       sections = readSections(value?.sections);parents = { ...(value?.parents ?? {}) };prune();
       chosen.clear();for (const id of ids) if (find(id)) chosen.add(id);schedule();
+    },
+    // The chosen sections (outermost only) with their header strips, in world units.
+    selectionBox() {
+      const roots = moving(new Set(selectedKeys())).roots;
+      return roots.length ? bounds(roots.map(s => withHeaders(keyOf(s)))) : null;
+    },
+    // Cmd/Ctrl+D: as Option/Alt-dragging the header, a copy stays where the sections are and
+    // the chosen ones, with all inside them, move by `offset` and stay chosen.
+    duplicateSelected(offset) {
+      const group = moving(new Set(selectedKeys()));
+      if (!group.roots.length || !copyObjects || !copyInPlace(group.roots)) return false;
+      shift(group, offset.x, offset.y);adopt(group.roots.map(keyOf));onChange();schedule();return true;
     },
     // Selected sections, and what is inside them, go along with a drag of screens and texts.
     carry(dx, dy) {

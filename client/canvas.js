@@ -1021,7 +1021,7 @@ function keyboard(event) {
   }
   const historyAction=historyShortcut(event);
   if(event.type==='keydown' && !typing && historyAction){event.preventDefault();runHistory(historyAction);}
-  if (event.type === 'keydown' && (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'd' && !typing && (selectedEntries.size || textTool?.selectedIds.length)) {
+  if (event.type === 'keydown' && (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'd' && !typing && (selectedEntries.size || textTool?.selectedIds.length || sectionTool?.selectedIds.length)) {
     event.preventDefault(); if (!event.repeat) duplicateSelection();
   }
   if (event.type==='keydown' && !typing && ['Backspace','Delete'].includes(event.key) && (selectedEntries.size || arrowTool?.selectedIds.length || textTool?.selectedIds.length || sectionTool?.selectedIds.length)) {event.preventDefault();deleteSelection();}
@@ -1182,6 +1182,20 @@ function discardScreens(copies,sources) {
 function duplicateSelection() {
   stop();
   const originals=[...selectedEntries];
+  // With sections chosen, everything chosen moves over by one offset, the copies staying behind.
+  const sectionBox=sectionTool?.selectionBox();
+  if(sectionBox){
+    const pieces=[sectionBox,...originals.map(entry=>({...entry.model,y:entry.model.y-HEADER_HEIGHT*headerUnit(),height:entry.model.height+HEADER_HEIGHT*headerUnit()})),...textTool.objects().filter(t=>textTool.selectedIds.includes(t.id))];
+    const others=[...entries.map(entry=>entry.model),...textTool.objects(),...sectionTool.objects()];
+    const offset=duplicateOffset(bounds(pieces),others,extent);
+    if(!offset || sourceCount()+originals.length>200)return;
+    const before=history.checkpoint();
+    const copies=originals.map(entry=>duplicate(entry,offset.x,offset.y)).filter(Boolean);
+    if(textTool.selectedIds.length)textTool.duplicateSelected(offset.x,offset.y);
+    if(!sectionTool.duplicateSelected(offset)){restoreDocument(before);return;}
+    selectedEntries.clear();copies.forEach(copy=>selectedEntries.add(copy));updateSelection(true);syncObjectOrder();syncLayers(true);commitEdit(before);
+    return;
+  }
   if(!originals.length){
     if(!textTool?.selectedIds.length)return;
     const before=history.checkpoint();if(textTool.duplicateSelected())commitEdit(before);return;
@@ -1275,7 +1289,7 @@ function closeContext(){if(context.matches(':popover-open'))context.hidePopover(
 function openContext(entry,x,y){
   if(preview.entry || document.querySelector('dialog[open]'))return;
   stop();if(entry && !selectedEntries.has(entry))select(entry);
-  if(!selectedEntries.size && !textTool?.selectedIds.length)return;
+  if(!selectedEntries.size && !textTool?.selectedIds.length && !sectionTool?.selectedIds.length)return;
   contextTrigger=entry?.title??document.activeElement;
   context.showPopover();
   const rect=context.getBoundingClientRect();
@@ -1294,6 +1308,14 @@ document.addEventListener('contextmenu',event=>{
   if(event.target.closest('input,textarea,[contenteditable="plaintext-only"],[contenteditable="true"],dialog'))return;
   const textObject=event.target.closest('.text-object');
   if(textObject){event.preventDefault();textTool.selectOnly(textObject.dataset.textId);openContext(null,event.clientX,event.clientY);return;}
+  // A section (its header or its body) gets the same menu as a screen.
+  const sectionEl=event.target.closest('.section'),sectionRow=event.target.closest('[data-layer-id^="section:"]');
+  const sectionId=sectionEl?.dataset.sectionId??sectionRow?.dataset.layerId.slice(8);
+  if(sectionId && sectionTool?.find(sectionId)){
+    event.preventDefault();stop();
+    if(!sectionTool.selectedIds.includes(sectionId)){selectedEntries.clear();arrowTool?.clearSelection();textTool?.clearSelection();sectionTool.select([sectionId]);updateSelection(true);}
+    openContext(null,event.clientX,event.clientY);return;
+  }
   const screen=event.target.closest('.screen'),row=event.target.closest('[data-layer-id]');
   const entry=entries.find(item=>item.element===screen || item.model.id===row?.dataset.layerId);
   if(!entry && event.target!==groupGrab && event.target!==viewport && event.target!==world)return;
@@ -1475,6 +1497,12 @@ sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sec
     for(const [from,to] of textTool.copyInPlace(keys.filter(key=>key.startsWith('text:')).map(key=>key.slice(5)))){map.set(`text:${from}`,`text:${to}`);ids.set(from,to);}
     arrowTool.copyInside(boxes,ids);
     return map;
+  },
+  // Each copy goes right below its original in Layers, so the copies keep their order and
+  // what moved on (the originals) stays on top.
+  placeCopies(map){
+    syncObjectOrder();const copies=new Set(map.values());
+    objectOrder=objectOrder.filter(key=>!copies.has(key)).flatMap(key=>map.has(key)?[map.get(key),key]:[key]);
   },
   onChange:()=>{syncObjectOrder();syncLayers(true);}});
 syncObjectOrder();

@@ -62,7 +62,9 @@ export function createMeasure({ viewport, camera, objects, selection }) {
 
   function hoveredObject(list, chosen) {
     if (!pointer) return null;
-    const hit = document.elementFromPoint(pointer.x, pointer.y);
+    // Toolbars and panels floating over the canvas are not things: look through them.
+    const world = document.querySelector('#world');
+    const hit = document.elementsFromPoint(pointer.x, pointer.y).find(el => world?.contains(el));
     const key = hit?.closest('.screen') ? `screen:${hit.closest('.screen').dataset.id}`
       : hit?.closest('[data-text-id]') ? `text:${hit.closest('[data-text-id]').dataset.textId}`
       : hit?.closest('[data-section-id]') ? `section:${hit.closest('[data-section-id]').dataset.sectionId}` : null;
