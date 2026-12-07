@@ -115,9 +115,15 @@ function dialogs() {
         Button({ id: 'layouts-toast-undo', size: 'sm', hidden: true }, 'Undo'),
         Button({ id: 'layouts-toast-close', variant: 'ghost', icon: 'close', label: 'Dismiss message', tooltip: 'Dismiss' })),
       // Inside the drawer, so it can be used while the drawer is modal.
-      Menu({ id: 'layout-menu', label: 'Layout actions' },
+      // Both are popover="manual": layouts.js closes them in steps (the confirmation first, then the menu), never the drawer with them.
+      Menu({ id: 'layout-menu', label: 'Layout actions', popover: 'manual' },
         MenuItem({ id: 'layout-rename', icon: 'edit' }, 'Rename'),
-        MenuItem({ id: 'layout-delete', icon: 'trash', danger: true }, 'Delete'))),
+        MenuItem({ id: 'layout-delete', icon: 'trash', danger: true, 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'layout-confirm' }, 'Delete')),
+      Panel({ id: 'layout-confirm', className: 'ui-menu', popover: 'manual', role: 'alertdialog', 'aria-label': 'Delete this layout?' },
+        h('p', { id: 'layout-confirm-text' }, 'Delete this layout?'),
+        h('div', { class: 'layout-confirm-actions' },
+          Button({ id: 'layout-confirm-keep', size: 'sm' }, 'Keep'),
+          Button({ id: 'layout-confirm-delete', size: 'sm', variant: 'primary', tone: 'danger' }, 'Delete')))),
     Dialog({ id: 'load-layout-dialog', title: 'Load layout', size: 'fit', returnFocus: () => document.getElementById('layouts-drawer').open ? document.getElementById('layouts-search') : document.getElementById('layers-more') },
       DialogBody({ padded: true, className: 'load-body', 'aria-live': 'polite' }, h('p', { id: 'load-layout-text' })),
       DialogFooter({},

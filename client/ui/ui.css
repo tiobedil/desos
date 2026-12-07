@@ -61,6 +61,8 @@ button, select, input { font: inherit; color: inherit; }
 .ui-button[data-variant="ghost"] { background: transparent; box-shadow: none; }
 .ui-button[data-variant="ghost"][data-tone="muted"] { color: var(--canvas-muted); }
 .ui-button[data-variant="ghost"][data-tone="danger"] { color: var(--canvas-danger); }
+.ui-button[data-variant="primary"][data-tone="danger"] { background: var(--canvas-danger); color: #fff; }
+.ui-button[data-variant="primary"][data-tone="danger"]:hover:not(:disabled), .ui-button[data-variant="primary"][data-tone="danger"]:active:not(:disabled) { background: color-mix(in oklch, var(--canvas-danger) 88%, black); }
 
 .ui-button[data-variant="bare"] { display: grid; place-items: center; height: auto; padding: 0; background: transparent; box-shadow: none; transition: none; }
 .ui-button[data-variant="bare"]:hover:not(:disabled), .ui-button[data-variant="bare"]:active:not(:disabled) { background: transparent; transform: none; }

@@ -165,28 +165,76 @@ export function createLayouts({ getState, hasContent, apply, status }) {
   watchToast({ toast: $('#layouts-toast'), text: toastText, close: $('#layouts-toast-close'), onHide() { undo = null; undoButton.hidden = true; } });
   function say(message, onUndo) { undo = onUndo ?? null; undoButton.hidden = !undo; toastText.textContent = message; }
   undoButton.addEventListener('click', () => { const run = undo; toastText.textContent = ''; run?.(); });
-  // One menu serves every row: Rename and Delete for the row it was opened from.
-  const menu = $('#layout-menu');
-  let target = null, chose = false;
+  // One menu serves every row: Rename and Delete for the row it was opened from. Delete opens a small
+  // confirmation under the menu. Both are popover="manual", so nothing closes them but the rules here:
+  // a press outside the confirmation closes only the confirmation; a press outside the menu closes the
+  // menu; Escape closes the topmost one. Neither ever closes the drawer.
+  const menu = $('#layout-menu'), sure = $('#layout-confirm'), deleteItem = $('#layout-delete');
+  let target = null;
+  const isShown = element => element.matches(':popover-open');
+  function place(element, anchor, align) {
+    const box = anchor.getBoundingClientRect(), width = element.offsetWidth, height = element.offsetHeight, gap = 4, inset = 8;
+    const left = align === 'end' ? box.right - width : box.left;
+    element.style.left = `${Math.max(inset, Math.min(left, innerWidth - width - inset))}px`;
+    element.style.top = `${box.bottom + gap + height > innerHeight - inset ? Math.max(inset, box.top - gap - height) : box.bottom + gap}px`;
+    element.style.transformOrigin = `${align === 'end' ? 'top right' : 'top left'}`;
+  }
   function openMenu(button, li, item) {
-    target = { button, li, item }; chose = false;
+    if (isShown(menu) && target?.button === button) { closeMenu(); return; }
+    closeMenu();
+    target = { button, li, item };
     menu.showPopover();
-    const box = button.getBoundingClientRect(), width = menu.offsetWidth, height = menu.offsetHeight, gap = 4, inset = 8;
-    menu.style.left = `${Math.max(inset, Math.min(box.right - width, innerWidth - width - inset))}px`;
-    menu.style.top = `${box.bottom + gap + height > innerHeight - inset ? Math.max(inset, box.top - gap - height) : box.bottom + gap}px`;
+    place(menu, button, 'end');
     menu.focus({ preventScroll: true });
   }
-  function closeMenu() { if (menu.matches(':popover-open')) menu.hidePopover(); }
-  menu.addEventListener('toggle', event => {
-    if (event.newState === 'closed' && !chose && target?.button.isConnected) target.button.focus({ preventScroll: true });
-  });
+  function openSure() {
+    $('#layout-confirm-text').textContent = 'Delete this layout?';
+    sure.showPopover();
+    place(sure, menu, 'end');
+    deleteItem.setAttribute('aria-expanded', 'true');
+    $('#layout-confirm-keep').focus({ preventScroll: true });
+  }
+  // `refocus`: where focus goes. The menu's Delete item after the confirmation closes alone.
+  function closeSure(refocus = true) {
+    if (!isShown(sure)) return;
+    sure.hidePopover(); deleteItem.setAttribute('aria-expanded', 'false');
+    if (refocus && isShown(menu)) deleteItem.focus({ preventScroll: true });
+  }
+  function closeMenu(refocus = false) {
+    closeSure(false);
+    if (!isShown(menu)) return;
+    menu.hidePopover();
+    if (refocus && target?.button.isConnected) target.button.focus({ preventScroll: true });
+  }
   menuKeys(menu);
+  sure.addEventListener('keydown', event => event.stopPropagation());
+  let swallow = false;
+  document.addEventListener('pointerdown', event => {
+    if (!isShown(menu) || sure.contains(event.target) || menu.contains(event.target)) return;
+    if (isShown(sure)) { closeSure(); swallow = true; return; }
+    // The row's own three-dots button toggles in its click handler; another row's opens its own menu.
+    const dots = event.target.closest('.layout-actions .ui-button');
+    if (dots && target?.button.contains(event.target)) return;
+    closeMenu();
+    // Any other press only closes the menu: it must not also reach the drawer's backdrop and close that.
+    if (!dots) swallow = true;
+  }, true);
+  document.addEventListener('click', event => { if (swallow) { swallow = false; event.stopPropagation(); event.preventDefault(); } }, true);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !isShown(menu)) return;
+    event.preventDefault(); event.stopPropagation();
+    if (isShown(sure)) closeSure(); else closeMenu(true);
+  }, true);
+  drawer.addEventListener('cancel', event => { if (isShown(menu)) event.preventDefault(); });
+  drawer.addEventListener('close', () => closeMenu());
   menu.addEventListener('click', event => {
     const choice = event.target.closest('#layout-rename,#layout-delete');
     if (!choice || !target) return;
-    const { li, item } = target; chose = true; menu.hidePopover();
-    if (choice.id === 'layout-rename') beginRename(li, item); else askDelete(li, item);
+    if (choice.id === 'layout-delete') { if (isShown(sure)) closeSure(); else openSure(); return; }
+    const { li, item } = target; closeMenu(); beginRename(li, item);
   });
+  $('#layout-confirm-keep').addEventListener('click', () => closeSure());
+  $('#layout-confirm-delete').addEventListener('click', () => { const { item } = target; closeMenu(); deleteLayout(item); });
   const failed = error => { if (!(error instanceof ApiError)) throw error; if (error.unavailable) available = false; lastFailure = error.message; };
   async function refresh() { loading = !items.length; render(); await fetchList(); loading = false; render(); }
   async function loadFromProject(item) {
@@ -218,24 +266,17 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     li.querySelector('.layout-actions').hidden = true;
     input.focus(); input.select();
   }
-  function askDelete(li, item) {
-    const actions = li.querySelector('.layout-actions');
-    const keep = Button({ size: 'sm', onClick: render }, 'Keep');
-    const remove = Button({ size: 'sm', variant: 'primary', onClick: async () => {
-      remove.disabled = keep.disabled = true;
-      try {
-        // Kept whole, so Undo can put the very same file back.
-        const whole = await call('GET', `${BASE}/${item.id}`);
-        await call('DELETE', `${BASE}/${item.id}`); await fetchList();
-        say(`Deleted “${item.name}”.`, async () => {
-          try { await call('PUT', `${BASE}/${item.id}`, whole); await fetchList(); say(`Restored “${item.name}”.`); } catch (error) { failed(error); say(lastFailure); }
-          render();
-        });
-      } catch (error) { failed(error); }
-      render();
-    } }, 'Delete');
-    actions.replaceChildren(h('span', { class: 'layout-ask' }, 'Delete this layout?'), keep, remove);
-    keep.focus();
+  async function deleteLayout(item) {
+    try {
+      // Kept whole, so Undo can put the very same file back.
+      const whole = await call('GET', `${BASE}/${item.id}`);
+      await call('DELETE', `${BASE}/${item.id}`); await fetchList();
+      say(`Deleted “${item.name}”.`, async () => {
+        try { await call('PUT', `${BASE}/${item.id}`, whole); await fetchList(); say(`Restored “${item.name}”.`); } catch (error) { failed(error); say(lastFailure); }
+        render();
+      });
+    } catch (error) { failed(error); }
+    render();
   }
   function openLoad() {
     toastText.textContent = '';

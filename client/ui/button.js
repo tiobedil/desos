@@ -7,7 +7,7 @@ import { Icon } from './icons.js';
  *   Button({ variant: 'primary' }, 'Add 3 pages')                        text
  *   Button({ icon: 'theme' }, 'Dark mode')                               icon and text
  * variant  secondary (default) | primary | accent | ghost | bare
- * size     md (default) | sm            tone  muted | danger (ghost only)
+ * size     md (default) | sm            tone  muted | danger (ghost, or primary for a red destructive button)
  * label    the accessible name (and the tooltip when `tooltip` is true)
  * pressed / checked   a toggle's state, written as aria-pressed / aria-checked
  * as: 'a' makes a link that looks like a button (pass href, download).
