@@ -13,9 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: 'You can now save a layout to a JSON file and load it back, and the zoom shortcuts moved into a three-dots menu. The icons above each screen keep pace with the zoom, an empty text box survives being resized, and dialogs have even spacing.',
+    summary: 'Layouts can now be saved into the project and loaded by anyone on the branch, from a new Load drawer with search, rename and delete, or moved around as a JSON file. Pages that were removed from the project stay as faded frames instead of vanishing. The zoom shortcuts moved into a three-dots menu. The icons above each screen keep pace with the zoom, an empty text box survives being resized, and dialogs have even spacing.',
     items: [
-      { type: 'new', text: 'Save your layout as a JSON file and load it back later, from two new buttons beside Undo and Redo. Loading over a canvas that has content asks first, and lets you save it before it is replaced.' },
+      { type: 'new', text: 'Save your layout into the project, so a teammate on the same branch can load it, or download it as a JSON file. Both buttons sit beside Undo and Redo.' },
+      { type: 'new', text: 'Load opens a wide drawer on the right with a search box, every layout saved in the project, and Upload file. You can rename or delete a layout right in its row.' },
+      { type: 'new', text: 'A page that was removed from the project stays on the canvas as a faded frame that says so, and it comes back to life if the page returns.' },
+      { type: 'improved', text: 'Loading a layout over a canvas that has content asks first, and lets you save what is there before it is replaced.' },
       { type: 'improved', text: 'Zoom to 100%, Fit all and Fit to screen now sit in a three-dots menu on the zoom bar. All three are always listed, and a greyed-out one tells you what to do to use it.' },
       { type: 'improved', text: 'The menu button at the top left is now a hamburger icon.' },
       { type: 'improved', text: 'Dialogs now have even spacing around their text and buttons, and an error message has its Close button on the right.' },
