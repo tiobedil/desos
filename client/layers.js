@@ -233,7 +233,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   const pageButton=event=>{const button=event.target.closest?.('[data-layer-id]');return button&&isPageRow(button.dataset.layerId)?button:null;};
   sections.addEventListener('click',event=>{
     const button=event.detail===0?pageButton(event):null;if(!button)return;
-    const id=button.dataset.layerId;if(info.get(id).kind==='page')pages.open?.(id);else pageSelection.select(id,event);
+    const id=button.dataset.layerId;if(info.get(id).kind==='page')pages.open?.(id);else{folding=true;onFold?.(id);folding=false;}
   });
   sections.addEventListener('auxclick',event=>{const button=event.button===1?pageButton(event):null;if(!button||info.get(button.dataset.layerId).kind!=='page')return;event.preventDefault();pages.open?.(button.dataset.layerId,{newTab:true});});
   sections.addEventListener('contextmenu',event=>{
@@ -306,9 +306,11 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       }
     }
     else if(isPageRow(old.id)){
-      // Pressing a page opens it, as in a design tool; Shift or Command (Ctrl) chooses it with the others instead, and a folder is chosen.
-      if(info.get(old.id).kind==='page'&&!(old.shiftKey||old.metaKey||old.ctrlKey))pages.open?.(old.id);
-      else pageSelection.select(old.id,old);
+      // Pressing a page opens it, as in a design tool, and pressing a folder folds or unfolds it. Shift or Command (Ctrl) chooses the row with the others instead.
+      const modified=old.shiftKey||old.metaKey||old.ctrlKey;
+      if(modified)pageSelection.select(old.id,old);
+      else if(info.get(old.id).kind==='page')pages.open?.(old.id);
+      else{folding=true;onFold?.(old.id);folding=false;}
     }
     else rangeSelection.select(old.id,old);
     rows.get(old.id)?.firstElementChild.focus({preventScroll:true});
