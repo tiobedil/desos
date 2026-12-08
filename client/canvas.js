@@ -300,7 +300,7 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
   },
   onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();},
-  onFold(id){const section=isGroupLayer(id)?id:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();}
+  onFold(id){const section=isGroupLayer(id)?CONNECTORS_OPEN:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();}
 });
 const ARROW_LAYER=2000;
 function syncObjectOrder(){
@@ -320,7 +320,8 @@ function syncObjectOrder(){
 const isTextLayer=id=>id.startsWith('text:'),textLayerId=id=>id.slice(5),isSectionLayer=id=>id.startsWith('section:');
 const isArrowLayer=id=>id.startsWith('arrow:'),isDecisionLayer=id=>id.startsWith('decision:');
 // The fold at the top of the list that holds every arrow and decision. Its id is also what layerFolds keeps when it is closed.
-const CONNECTORS='group:connectors',isGroupLayer=id=>id===CONNECTORS;
+// It starts closed: layerFolds keeps CONNECTORS_OPEN once a person has opened it.
+const CONNECTORS='group:connectors',CONNECTORS_OPEN='group:connectors-open',isGroupLayer=id=>id===CONNECTORS;
 const layerKey=id=>isTextLayer(id)||isSectionLayer(id)||isArrowLayer(id)||isDecisionLayer(id)?id:`screen:${id}`;
 const currentLayerSelection=()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`),...(arrowTool?.selectedIds??[]).map(id=>`arrow:${id}`),...(arrowTool?.selectedDecisionIds??[]).map(id=>`decision:${id}`)];
 function selectLayers(ids){
@@ -356,7 +357,7 @@ function syncLayers(force=false){
   const selection=currentLayerSelection();let opened=false;
   for(const id of selection)if(!layerSelectionSeen.has(id)){
     for(let p=parents[layerKey(id)];p;p=parents[`section:${p}`])if(layerFolds.delete(p))opened=true;
-    if((isArrowLayer(id)||isDecisionLayer(id))&&layerFolds.delete(CONNECTORS))opened=true;
+    if((isArrowLayer(id)||isDecisionLayer(id))&&!layerFolds.has(CONNECTORS_OPEN)){layerFolds.add(CONNECTORS_OPEN);opened=true;}
   }
   layerSelectionSeen=new Set(selection);if(opened)queueMicrotask(persist);
   for(const {key,depth} of rowsTop.reverse()){
@@ -383,7 +384,7 @@ function syncLayers(force=false){
     const from=nameOf(arrow.from),to=nameOf(arrow.to);
     return from&&to?`${from} → ${to}`:from?`${from} →`:to?`→ ${to}`:'Arrow';
   };
-  const folded=layerFolds.has(CONNECTORS),inside=[];
+  const folded=!layerFolds.has(CONNECTORS_OPEN),inside=[];
   for(const id of objectOrder)if(id.startsWith('arrow:')&&arrowInfo.has(id.slice(6))){const arrow=arrowInfo.get(id.slice(6));inside.push({id,kind:'arrow',arrowKind:arrow.kind,title:arrowTitle(arrow),depth:1,parent:CONNECTORS});}
   for(const decision of drawn.decisions)inside.push({id:`decision:${decision.id}`,kind:'decision',title:decisionTitle(decision),depth:1,parent:CONNECTORS});
   if(inside.length){
@@ -514,7 +515,7 @@ function beginSectionRename(id,label){
 }
 function pageState() {
     syncObjectOrder();
-    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined,layerFolds:[...layerFolds].filter(id=>id===CONNECTORS||sectionTool?.find(id)), removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
+    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined,layerFolds:[...layerFolds].filter(id=>id===CONNECTORS_OPEN||sectionTool?.find(id)), removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
 }
 function save() {
     if (discardSaves) return;
