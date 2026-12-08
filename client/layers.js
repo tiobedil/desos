@@ -3,8 +3,9 @@ import { h, Icon, setIcon } from './ui/index.js';
 import { rubberBand } from './text-format.js';
 import { BOUNCE, spring } from './bounce.js';
 export function deviceKind(preset,presets){return presets[preset]?.device??'custom';}
-// Arrows and decisions are always drawn over everything else, so their rows can be chosen but not dragged or dropped between.
-const FIXED=new Set(['arrow','decision']);
+// Arrows and decisions are always drawn over everything else, so they sit in one fold at the top of the list: their rows can be
+// chosen but not dragged or dropped between, and the fold's own row only opens and closes it.
+const FIXED=new Set(['arrow','decision','group']);
 export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany,onFold}){
   const list=root.querySelector('ol'),layouts=root.querySelector('.layers-pages'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#frames-count');
   const rows=new Map(),ghost=document.createElement('div');ghost.className='layer-ghost';ghost.hidden=true;ghost.setAttribute('aria-hidden','true');ghost.inert=true;document.body.append(ghost);
@@ -81,7 +82,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     grip.addEventListener('pointermove',move);
     grip.addEventListener('lostpointercapture',up,{once:true});
   });
-  // Items run bottom to top: { id, kind: 'screen' | 'text' | 'section' | 'arrow' | 'decision', title, preset, component, depth, parent, children, folded }.
+  // Items run bottom to top: { id, kind: 'screen' | 'text' | 'section' | 'arrow' | 'decision' | 'group', title, preset, component, depth, parent, children, folded }.
   // `depth` is how many sections the item is inside; its row is indented by that much, and `parent` is the
   // layer id of the section it is in. A section with `children` has a chevron that folds its rows away
   // (`folded`: they are left out of `items`). A component frame has its own icon. A text layer is named by
@@ -110,14 +111,14 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
           h('span',{class:'layer-fold',dataset:{fold:''},role:'button','aria-label':'Fold','aria-expanded':'true',hidden:true},Icon('chevron-down')));
         row=h('li',{},button);rows.set(id,row);fresh.add(row);
       }
-      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':itemKind==='arrow'?(item.arrowKind==='elbow'?'elbow':'arrow'):itemKind==='decision'?'decision':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
+      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':itemKind==='arrow'?(item.arrowKind==='elbow'?'elbow':'arrow'):itemKind==='decision'?'decision':itemKind==='group'?'flow':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
       button.style.setProperty('--layer-depth',String(item.depth??0));
       const fold=button.querySelector('.layer-fold');fold.hidden=!item.children;
       if(item.children){fold.setAttribute('aria-expanded',String(!item.folded));fold.setAttribute('aria-label',`${item.folded?'Show':'Hide'} what is in ${title}`);fold.dataset.tooltip=item.folded?'Show contents':'Hide contents';}
       button.toggleAttribute('data-folded',!!item.folded);
       if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
-      if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip=FIXED.has(itemKind)?'Drawn over everything else':'Drag to reorder';
-      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':item.component?'Component':presets[preset]?.label??'Custom'}`);button.setAttribute('aria-pressed',String(selected.has(id)));
+      if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip=itemKind==='group'?(item.folded?'Show arrows and decisions':'Hide arrows and decisions'):FIXED.has(itemKind)?'Drawn over everything else':'Drag to reorder';
+      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='group'?'Group':item.component?'Component':presets[preset]?.label??'Custom'}`);button.setAttribute('aria-pressed',String(selected.has(id)));
       let next=previous?previous.nextElementSibling:list.firstElementChild;while(next?.hasAttribute('data-leaving'))next=next.nextElementSibling;
       if(next!==row)list.insertBefore(row,next);previous=row;
     }
@@ -185,7 +186,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     for(const row of rows.values())delete row.dataset.dragging;
     if(old && root.hasPointerCapture(old.pointer))root.releasePointerCapture(old.pointer);
   }
-  const rangeSelection=createRangeSelection({root:list,items:()=>[...current].reverse(),selected:()=>[...selected],onChange:onSelectMany,toggleModifiers:true});
+  const rangeSelection=createRangeSelection({root:list,items:()=>[...current].filter(id=>info.get(id)?.kind!=='group').reverse(),selected:()=>[...selected],onChange:ids=>{const group=ids.find(id=>info.get(id)?.kind==='group');if(group){folding=true;onFold?.(group);folding=false;}else onSelectMany(ids);},toggleModifiers:true});
   // The chevron on a section row folds its contents away; it never selects or drags the row.
   list.addEventListener('pointerdown',event=>{
     const fold=event.target.closest?.('[data-fold]');if(!fold)return;
@@ -195,7 +196,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   list.addEventListener('click',event=>{if(event.target.closest?.('[data-fold]')){event.preventDefault();event.stopPropagation();}},true);
   list.addEventListener('dblclick',event=>{
     const label=event.target.closest('.layer-label');
-    if(!label || label.isContentEditable || label.closest('[data-kind="text"],[data-kind="arrow"],[data-kind="decision"]'))return;
+    if(!label || label.isContentEditable || label.closest('[data-kind="text"],[data-kind="arrow"],[data-kind="decision"],[data-kind="group"]'))return;
     event.preventDefault();cancel();onRename(label.closest('[data-layer-id]').dataset.layerId,label);
   });
   list.addEventListener('pointerdown',event=>{
