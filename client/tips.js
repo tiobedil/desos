@@ -52,7 +52,7 @@ const groups = [
   ['Sections', [
     ['Draw a section', 'Press S, then drag a box, or click once for a default one. A section holds screens, texts, arrows and other sections, and moves them with it. Grab it by its header; dragging inside it draws a box that selects what it holds.'],
     ['Wrap things in a section', 'Select anything and press Shift+S to wrap it in a new section with comfortable padding.'],
-    ['Fit a section to its contents', 'Double-click a side or corner of a selected section to pull just that side (or both sides of the corner) in to what it holds, with padding. Hold Option while double-clicking to fit every side.'],
+    ['Fit a section to its contents', 'Double-click a side or corner of a selected section to pull just that side (or both sides of the corner) in to what it holds, with padding counted from the bottom of any header (400 px above, 200 px on the other sides). Hold Option while double-clicking to fit every side.'],
     ['Title and description', 'Double-click a section\u2019s title or description to edit it. The ... button on its header shows or hides either one without losing the words.'],
   ]],
   ['Arrows, text and decisions', [

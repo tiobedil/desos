@@ -501,7 +501,7 @@ body[data-layout-drag], body[data-layout-drag] * { cursor: default !important; u
 .section[data-selected]::after { border-color: var(--canvas-accent); }
 /* A section's header: the same strip as a screen's, holding the title, the description and a ... button.
    It is the handle that moves the section. */
-.section-card { position: absolute; transform-origin: 0 0; display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-height: 32px; padding: 6px 4px 6px 8px; border-radius: 8px 8px 0 0; background: var(--canvas-frame-header); pointer-events: auto; cursor: move; overflow: hidden; }
+.section-card { position: absolute; bottom: 100%; transform-origin: 0 100%; display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-height: 32px; padding: 6px 4px 6px 8px; border-radius: 8px 8px 0 0; background: var(--canvas-frame-header); pointer-events: auto; cursor: move; overflow: hidden; }
 .section-card[data-selected] { background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-surface)); }
 .section-words { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
 /* An empty description's prompt sits beside the title, so selecting a section never makes its header taller. */

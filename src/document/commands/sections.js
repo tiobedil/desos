@@ -3,12 +3,14 @@ import { extent } from "../../../client/extent.js";
 import { bounds } from "../../../client/geometry.js";
 import { descendants, SECTION_MAX, SECTION_MIN } from "../../../client/section-tree.js";
 import { DocumentError } from "../format.js";
-import { adopt, headedRect, keyOf, moveKeys, outermost, settleSection, find, withContents } from "../objects.js";
+import { adopt, keyOf, moveKeys, outermost, settleSection, find, withContents, rectOf } from "../objects.js";
 import { warningsFor, HEADER_ROOM } from "../placement.js";
 import { command } from "./define.js";
 
 /** The room left around what a section is fitted to hold, in canvas pixels (the hug double click and Shift+S). */
 export const FIT_PADDING = 200;
+/** The hug double click leaves more room above than on the other sides. Shift+S keeps FIT_PADDING all round. */
+export const FIT_PADDING_TOP = 400;
 const DEFAULT_SIZE = { width: 800, height: 500 };
 const TEXT_MAX = 500;
 const inside = (model, box) => {
@@ -41,14 +43,14 @@ export default [
   }),
   command({
     name: "section.wrap",
-    summary: "Wraps screens, texts and sections in a new section, `padding` away on every side, counted from their outer edges (header strips included).",
+    summary: "Wraps screens, texts and sections in a new section, `padding` away on every side, counted from their outer edges, not counting header strips (the padding starts at the bottom of a header).",
     ui: "Shift+S with something selected",
     args: { refs: { type: "refs", required: true }, padding: { type: "integer", min: 0, max: 2000, default: FIT_PADDING }, title: { type: "string", default: "Section" } },
     returns: "{ ref, x, y, width, height, warnings? }",
     run(ctx, args) {
       const { model } = ctx;
       if (model.sections.length >= SECTION_MAX) throw new DocumentError(`The canvas supports up to ${SECTION_MAX} sections.`);
-      const keys = outermost(model, ctx.refs(args.refs, ["screen", "text", "section"])), box = bounds(keys.map(key => headedRect(model, key, ctx.zoom)));
+      const keys = outermost(model, ctx.refs(args.refs, ["screen", "text", "section"])), box = bounds(keys.map(key => rectOf(model, key)));
       const left = Math.max(0, box.x - args.padding), top = Math.max(0, box.y - args.padding);
       const right = Math.min(extent.width, box.x + box.width + args.padding), bottom = Math.min(extent.height, box.y + box.height + args.padding);
       const section = { id: crypto.randomUUID(), x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top), title: args.title.slice(0, 200), description: "", showTitle: true, showDescription: false };
@@ -90,21 +92,21 @@ export default [
   }),
   command({
     name: "section.fit",
-    summary: "Pulls a section's sides in to what it holds, with padding (200 px). `sides` is any of n, e, s, w joined, or all.",
+    summary: "Pulls a section's sides in to what it holds, with padding (200 px; 400 px at the top). `sides` is any of n, e, s, w joined, or all.",
     ui: "Double-click a side or corner of a selected section; with Option on every side",
-    args: { ref: { type: "ref", required: true }, sides: { type: "string", default: "all", description: "for example \"s\", \"ne\" or \"all\"" }, padding: { type: "integer", min: 0, max: 2000, default: FIT_PADDING } },
+    args: { ref: { type: "ref", required: true }, sides: { type: "string", default: "all", description: "for example \"s\", \"ne\" or \"all\"" }, padding: { type: "integer", min: 0, max: 2000, default: FIT_PADDING }, paddingTop: { type: "integer", min: 0, max: 2000, default: FIT_PADDING_TOP, description: "the room above, for the n side" } },
     returns: "{ ref, x, y, width, height }",
     run(ctx, args) {
       const { model } = ctx, key = ctx.ref(args.ref, ["section"]), section = find(model, key);
       const parts = args.sides === "all" ? "nesw" : args.sides;
       if (!/^[nesw]+$/.test(parts)) throw new DocumentError('"sides" is made of n, e, s, w, or is "all".');
-      const inner = descendants(section.id, model.parents).map(k => headedRect(model, k, ctx.zoom)).filter(Boolean);
+      const inner = descendants(section.id, model.parents).map(k => rectOf(model, k)).filter(Boolean);
       if (!inner.length) throw new DocumentError(`${key} holds nothing to fit to.`);
       const box = bounds(inner);
       let left = section.x, top = section.y, right = section.x + section.width, bottom = section.y + section.height;
       if (parts.includes("w")) left = Math.max(0, box.x - args.padding);
       if (parts.includes("e")) right = Math.min(extent.width, box.x + box.width + args.padding);
-      if (parts.includes("n")) top = Math.max(0, box.y - args.padding);
+      if (parts.includes("n")) top = Math.max(0, box.y - args.paddingTop);
       if (parts.includes("s")) bottom = Math.min(extent.height, box.y + box.height + args.padding);
       Object.assign(section, { x: Math.round(left), y: Math.round(top), width: Math.round(Math.max(SECTION_MIN, right - left)), height: Math.round(Math.max(SECTION_MIN, bottom - top)) });
       return { ref: key, x: section.x, y: section.y, width: section.width, height: section.height };

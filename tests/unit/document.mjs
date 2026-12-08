@@ -257,9 +257,13 @@ let flow;
   const d = r.describe();
   assert.equal(d.screens[0].section, r.by("big").ref, "what a new section covers joins it");
   assert.equal(d.sections[0].description, "All of it");
+  const asked = await ok(r.state, [{ command: "object.measure", refs: [r.by("a").ref] }]);
+  assert.ok(asked.one.lines.some(line => line.axis === "y" && line.to === 1000), "measuring from a screen stops at its body, not its header");
   const fit = await ok(r.state, [{ command: "section.fit", ref: r.by("big").ref, padding: 100 }]);
-  const f = fit.describe().sections[0], z = headerAt(1);
-  assert.equal(f.x, 1000 - 100); assert.equal(f.width, 1440 + 200); assert.equal(f.y, Math.round(1000 - z - 100), "fitted from the top of the header");
+  const f = fit.describe().sections[0];
+  assert.equal(f.x, 1000 - 100); assert.equal(f.width, 1440 + 200); assert.equal(f.y, 1000 - 400, "the top side leaves 400 px by default, counted from the bottom of the screen's header, whatever the zoom");
+  const fitTop = await ok(r.state, [{ command: "section.fit", ref: r.by("big").ref, padding: 100, paddingTop: 100 }]);
+  assert.equal(fitTop.describe().sections[0].y, 1000 - 100, "paddingTop sets the room above");
   const set = await ok(r.state, [{ command: "section.set", ref: r.by("big").ref, title: "Renamed", showTitle: false, width: 500, height: 500 }]);
   const ds = set.describe();
   assert.equal(ds.sections[0].title, "Renamed");
@@ -269,11 +273,12 @@ let flow;
   await fails(r.state, [{ command: "section.set", ref: r.by("big").ref, width: 10 }], /between 80/);
   await fails(r.state, [{ command: "section.fit", ref: "Big", sides: "x" }], /made of n, e, s, w/);
   await fails(r.state, [{ command: "section.create", x: 79000, y: 10, width: 2000 }], /leave the canvas/);
-  const header = await ok(r.state, [{ command: "section.wrap", refs: [r.by("a").ref] }], { zoom: 0.5 });
-  const dh = header.describe().sections.find(item => item.ref !== r.by("big").ref);
-  assert.equal(dh.y, Math.round(1000 - 32 / 0.5 - 200), "the header strip is counted at the zoom given");
+  for (const zoom of [1, 0.5]) {
+    const header = await ok(r.state, [{ command: "section.wrap", refs: [r.by("a").ref] }], { zoom });
+    const dh = header.describe().sections.find(item => item.ref !== r.by("big").ref);
+    assert.equal(dh.y, 1000 - 200, `wrapping counts the padding from the bottom of the header, at zoom ${zoom}`);
+  }
 }
-function headerAt(zoom) { return 32 / Math.max(zoom, 0.1); }
 
 // ---- Texts ----
 {

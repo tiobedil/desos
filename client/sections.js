@@ -7,10 +7,10 @@ const DEFAULT_SIZE = { width: 800, height: 500 };
 // A section's header strip sits on its top edge, as wide as the section and at least HEADER
 // pixels tall in screen space (the same at every zoom), like a screen's header. It holds the
 // title with the description under it, and a ... button; it is the only place to grab a
-// section and move it. It grows to fit the description.
+// section and move it. It grows to fit the description, always upward: its bottom edge stays on the section's top.
 // The ... button is left out when the section is too narrow on screen to hold it.
 export const HEADER = 32;
-const MORE_ROOM = 80, FIT_PADDING = 200, FIT_MS = 240;
+const MORE_ROOM = 80, FIT_PADDING = 200, FIT_PADDING_TOP = 400, FIT_MS = 240;
 
 /**
  * Sections: containers drawn below what is inside them (see section-tree.js).
@@ -136,6 +136,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
         if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault();field.blur(); }
         if (event.key === 'Escape') { event.preventDefault();editing.cancelled = true;field.blur(); }
       });
+      field.addEventListener('input', schedule);
       field.addEventListener('blur', () => finishEdit(field));
     }
     return el;
@@ -175,7 +176,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     const handle = event.target.closest('[data-section-handle]');
     if (handle && selected().length === 1) {
       const s = selected()[0], part = handle.dataset.sectionHandle, now = performance.now();
-      // A double press on a side or corner pulls just that side (or both sides of the corner) to what the section holds, FIT_PADDING away.
+      // A double press on a side or corner pulls just that side (or both sides of the corner) to what the section holds, FIT_PADDING away (FIT_PADDING_TOP at the top, for the section's header and room to breathe).
       // With Option/Alt it hugs the contents on every side.
       if (lastHandle && lastHandle.part === part && lastHandle.id === s.id && now - lastHandle.time < 400) {
         lastHandle = null;event.preventDefault();event.stopPropagation();fitSide(s, event.altKey ? 'nesw' : part);return;
@@ -239,20 +240,22 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       if (levels.has(parents[t.key] ?? null) && covered(t)) parents[t.key] = section.id;
     }
   }
-  // What a section holds, with the header strips above screens and sections, in world units.
+  // The chosen sections with the header strips above them, in world units.
   const withHeaders = key => {
     const r = rectOf(key);if (!r) return null;
     const lift = key.startsWith('section:') ? (elements.get(key.slice(8))?.lift ?? HEADER) / camera.scale : key.startsWith('screen:') ? headerHeight() : 0;
     return { x: r.x, y: r.y - lift, width: r.width, height: r.height + lift };
   };
+  // What a section holds, without the header strips: the hug and wrap padding starts at the top of a screen or section's body, the bottom of its header.
+  const bodyOf = key => { const r = rectOf(key);return r && { x: r.x, y: r.y, width: r.width, height: r.height }; };
   function fitSide(section, part) {
-    const inside = descendants(section.id, parents).map(withHeaders).filter(Boolean);
+    const inside = descendants(section.id, parents).map(bodyOf).filter(Boolean);
     if (!inside.length) return;
     const box = bounds(inside), before = checkpoint();
     let left = section.x, top = section.y, right = section.x + section.width, bottom = section.y + section.height;
     if (part.includes('w')) left = Math.max(0, box.x - FIT_PADDING);
     if (part.includes('e')) right = Math.min(extent.width, box.x + box.width + FIT_PADDING);
-    if (part.includes('n')) top = Math.max(0, box.y - FIT_PADDING);
+    if (part.includes('n')) top = Math.max(0, box.y - FIT_PADDING_TOP);
     if (part.includes('s')) bottom = Math.min(extent.height, box.y + box.height + FIT_PADDING);
     const from = { x: section.x, y: section.y, width: section.width, height: section.height };
     const to = { x: Math.round(left), y: Math.round(top), width: Math.round(Math.max(SECTION_MIN, right - left)), height: Math.round(Math.max(SECTION_MIN, bottom - top)) };
@@ -271,10 +274,10 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     frame = requestAnimationFrame(step);
   }
   // Shift+S: the chosen screens, texts and sections (and what is chosen with them) go inside a new section, FIT_PADDING
-  // away on every side, measured from their outer edges (header strips included), as the hug double click does.
+  // away on every side, measured from their bodies (a header strip does not count), as the hug double click does.
   function wrapSelection() {
     const keys = [...selectedKeys(), ...roots().map(keyOf)];
-    const rects = keys.map(withHeaders).filter(Boolean);
+    const rects = keys.map(bodyOf).filter(Boolean);
     if (!rects.length) return false;
     if (sections.length >= SECTION_MAX) { status(`The canvas supports up to ${SECTION_MAX} sections.`);return false; }
     const box = bounds(rects), before = checkpoint();
@@ -446,7 +449,9 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       Object.assign(card.style, { left: '0px', width: `${width}px`, transform: `scale(${1 / camera.scale})` });
       card.toggleAttribute('data-selected', chosen.has(section.id));
       el.more.hidden = width < MORE_ROOM;
-      el.lift = card.offsetHeight || HEADER;card.style.top = `${-el.lift / camera.scale}px`;
+      // The header's bottom edge stays on the section's top edge (CSS, `bottom: 100%`), so a taller header grows upward;
+      // `lift` is its exact height on screen, for the outline and everything that measures from the header's top.
+      el.lift = card.getBoundingClientRect().height || HEADER;
       el.style.setProperty('--outline-w', `${width}px`);el.style.setProperty('--outline-h', `${section.height * camera.scale + el.lift}px`);el.style.setProperty('--outline-lift', `${el.lift}px`);
     }
     const list = selected(), single = list.length === 1 && !selectedKeys().length;

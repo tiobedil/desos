@@ -157,18 +157,18 @@ export default [
   }),
   command({
     name: "object.measure",
-    summary: "Reports the distances from screens, texts or sections to what is around them (each side to the nearest thing facing it, or to the inside edge of the section holding them), or to one object. Measured from the top of a header, like the red lines.",
+    summary: "Reports the distances from screens, texts or sections to what is around them (each side to the nearest thing facing it, or to the inside edge of the section holding them), or to one object. Measured from the bottom of a header (the edge of the body), like the red lines.",
     ui: "Hold Option with something selected; point at another object to measure to that one",
     args: { refs: { type: "refs", required: true }, to: { type: "ref", description: "measure only to this object" } },
     returns: "{ lines: [{ axis, at, from, to, value }] }",
     run(ctx, args) {
       const { model } = ctx, keys = ctx.refs(args.refs, SHAPES), taken = new Set(keys);
-      const headed = key => ({ key, ...headedRect(model, key, ctx.zoom) });
-      const box = bounds(keys.map(key => headedRect(model, key, ctx.zoom)));
+      const body = key => ({ key, ...rectOf(model, key) });
+      const box = bounds(keys.map(key => rectOf(model, key)));
       const all = SHAPES.flatMap(kind => (kind === "screen" ? model.screens : kind === "text" ? model.texts : model.sections).map(item => keyOf(kind, item.id))).filter(key => !taken.has(key));
       const to = args.to ? ctx.ref(args.to, SHAPES) : null;
       if (to && taken.has(to)) throw new DocumentError("`to` must be something that is not in refs.");
-      return { lines: measurements(box, all.map(headed), to ? headed(to) : null) };
+      return { lines: measurements(box, all.map(body), to ? body(to) : null) };
     },
   }),
   command({

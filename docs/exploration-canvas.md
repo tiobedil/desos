@@ -142,12 +142,12 @@ members, nested sections, and those arrows and decisions; selected sections also
 along with a drag or nudge of screens and texts. Deleting a section deletes everything inside
 it: screens, texts, nested sections, and the arrows and decisions in its area. Shift+S wraps the
 selected screens, texts and sections in a new section, 200px (the hug padding) outside their outer
-edges, header strips included (`wrapSelection`). Option/Alt+H
+edges, not counting header strips: the padding starts at the bottom of a header (`wrapSelection`). Option/Alt+H
 or V with a single screen, text or section selected centres it across the section holding
 it, or across the visible canvas when none does (`centerSingle`); a section takes what is
-inside it along. Snapping, Option/Alt measuring, arrows and the gap field count a section from the
-top of its header (`headed()` in `client/sections.js`), while the hug-contents double click on a
-side or corner keeps its padding from the bottom of the header. The gap that snapping offers (and draws) between sections and frames in a column is counted from the bottom of the header too (`lift` on a rectangle in `snapRect`); edges and centres still use the whole rectangle. Fit to screen takes a section
+inside it along. Snapping, arrows and the gap field count a section from the
+top of its header (`headed()` in `client/sections.js`), while Option/Alt measuring and the
+hug-contents double click on a side or corner count from the bottom of the header (the body, as for a screen). The gap that snapping offers (and draws) between sections and frames in a column is counted from the bottom of the header too (`lift` on a rectangle in `snapRect`); edges and centres still use the whole rectangle. Fit to screen takes a section
 with its header too. A section has a 32px header strip on its top edge (`.section-card`, scaled back
 so it keeps its size at any zoom), styled like a screen's header: the title
 (13px), the description under it in muted text (the strip grows to fit it; an empty
@@ -179,8 +179,8 @@ every other point of a screen stays in world units, so zooming never changes an 
 empty (`data-tiny`, `--header-unit`).
 
 Double-clicking a selected section's side handle moves that side to the bounds of what it
-holds plus 200px (`FIT_PADDING`), counting the header strips of the screens and sections
-inside it; a corner handle does both of its sides, and Option/Alt with the double-click does
+holds plus 200px (`FIT_PADDING`; 400px on the top side, `FIT_PADDING_TOP`), counted from the bottom of the headers of the screens and sections
+inside it (their bodies; a screen's header changes size with the zoom, the padding does not); a corner handle does both of its sides, and Option/Alt with the double-click does
 all four. The sides glide there over 240ms (ease-out) and the change is saved once, at the
 end; starting another drag finishes it at once. Drawing or resizing a section settles it (`settle` in `client/sections.js`): its
 parent is the smallest larger section covering all of it, it takes in what it fully
