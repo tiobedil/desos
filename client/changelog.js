@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '1.0.0',
+    date: '2026-12-08T17:33:10.235Z',
     summary: 'A project can now hold several canvases, and each canvas holds pages, like a design file. Every page saves itself in its own file, so you can open one canvas in two browser tabs, put each tab on a different page, and both stay in step. What you put on the canvas, formerly called a screen, is now a frame, and the Layers panel now lists arrows and decisions too. This release changes where canvases are stored and how agents name them, so it is a major version: your old canvas and saved layouts move into a canvas called Main on first start.',
     items: [
       { type: 'new', text: 'Undo and Redo now also take back and redo what you do to pages and folders: a new page or folder, a rename, a move or reorder, and a delete. They come in the same order as your edits on the page, and they follow you to another page (undoing a new page goes back to the one you were on).' },
