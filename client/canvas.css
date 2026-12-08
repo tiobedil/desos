@@ -179,25 +179,28 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 #layers-more { position: relative; }
 #add { position: relative; }
 #add .ui-badge, #layers-more .ui-badge { position: absolute; top: 0; right: 0; translate: 50% -50%; box-shadow: 0 0 0 2px var(--canvas-panel); }
-.layers-pages { flex: none; padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.layers-pages { flex: none; padding: 0 0 var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.layers-pages-body { padding-inline: var(--canvas-padding); }
 .layers-pages[hidden] { display: none; }
-/* A heading row (Page, Arrows, Layers) opens and closes its section. Its arrow sits where a layer's icon does, so the heading's
-   name lines up with the names under it; closed, the arrow points right. */
-.layer-heading-row { color: var(--canvas-muted); }
+/* A heading row (Page, Arrows, Layers) opens and closes its section. It runs edge to edge with square corners and is shorter than
+   a layer row. Its arrow sits where a layer's icon does, so the heading's name lines up with the names under it; closed, the
+   arrow points right. */
+.layers-drawer .layer-row.layer-heading-row { width: 100%; height: var(--canvas-layer-heading-height); border-radius: 0; padding-inline: calc(var(--canvas-padding) + var(--canvas-layer-indent)); color: var(--canvas-muted); }
 .layer-heading-row:hover, .layer-heading-row:focus-visible { color: var(--canvas-text); }
 .layer-heading-row .layer-chevron { transition: rotate 160ms var(--canvas-snap-ease); }
 .layer-heading-row[aria-expanded="false"] .layer-chevron { rotate: -90deg; }
 @media (prefers-reduced-motion: reduce) { .layer-heading-row .layer-chevron { transition: none; } }
 /* The button on the Layers heading that folds every section at once. */
-.layer-action { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-inline-start: auto; border-radius: var(--canvas-radius); cursor: pointer; }
+.layer-action { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-inline-start: auto; cursor: pointer; }
 .layer-action[hidden] { display: none; }
 .layer-action .ui-icon { width: 16px; height: 16px; }
 .layer-heading-row .layer-fold { display: none; }
-/* Each heading after the first starts a section: a hairline across the whole panel above it. */
-.layers-drawer li:has(> .layer-heading-row):not(:first-child) { margin: var(--canvas-padding) calc(-1 * var(--canvas-padding)) 0; padding: var(--canvas-padding) var(--canvas-padding) 0; border-top: var(--canvas-hairline) solid var(--canvas-line); }
+/* Each heading after the first starts a section: a hairline across the whole panel, the heading right under it. */
+.layers-drawer li:has(> .layer-heading-row) { margin-inline: calc(-1 * var(--canvas-padding)); }
+.layers-drawer li:has(> .layer-heading-row):not(:first-child) { margin-top: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
 .layers-pages-body[hidden] { display: none; }
 .layers-pages-button { width: 100%; justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); }
-.layers-drawer ol { position: relative; margin: 0; padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); list-style: none; overflow: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
+.layers-drawer ol { position: relative; margin: 0; padding: 0 var(--canvas-padding) var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); list-style: none; overflow: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
 .layers-drawer ol[hidden], .layers-drawer[data-empty] ol { display: none; }
 .layers-drawer li { position: relative; }
 .layers-drawer li ~ li { margin-top: var(--canvas-layer-gap); }
