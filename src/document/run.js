@@ -6,14 +6,14 @@ import { find, keysOfKind, nameOf, rectOf, resolveRef, refreshArrows, headedRect
 import { commandByName } from "./commands/index.js";
 import { checkArgs } from "./commands/define.js";
 
-const KINDS = ["screen", "text", "section", "arrow", "decision"];
+const KINDS = ["frame", "text", "section", "arrow", "decision"];
 
 function contextFor(model, named, options) {
   const ctx = {
-    model, zoom: options.zoom ?? 1, named, layouts: options.layouts, history: options.history, skipHistory: false,
+    model, zoom: options.zoom ?? 1, named, history: options.history, skipHistory: false, ...options.scope,
     // The canvas as it was when the batch started: what undo and redo compare the file against.
     currentState: () => options.current,
-    // The model is swapped in place (layout.load, document.clear), so what already holds it keeps seeing the new canvas.
+    // The model is swapped in place (page.undo, page.clear), so what already holds it keeps seeing the new canvas.
     replaceModel(next) { for (const name of Object.keys(model)) delete model[name]; Object.assign(model, next); },
     ref: (ref, kinds = KINDS) => resolveRef(model, ref, { kinds, named }),
     refs(list, kinds = KINDS) { const keys = [...new Set(list.map(ref => this.ref(ref, kinds)))]; if (!keys.length) throw new DocumentError("No objects were named."); return keys; },
@@ -23,7 +23,7 @@ function contextFor(model, named, options) {
 }
 
 /**
- * Runs commands on a state. `commands` is a list of `{ command: "screen.add", ...args, as?: "name" }`; a later command may
+ * Runs commands on a state. `commands` is a list of `{ command: "frame.add", ...args, as?: "name" }`; a later command may
  * name an earlier result with `$name`. Returns `{ state, results, changed }`; throws a DocumentError saying which command failed.
  */
 export async function runCommands(state, project, commands, options = {}) {

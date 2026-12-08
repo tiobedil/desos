@@ -1,4 +1,4 @@
-// Sections: boxes that hold screens, texts, arrows and other sections, and move them together.
+// Sections: boxes that hold frames, texts, arrows and other sections, and move them together.
 import { extent } from "../../../client/extent.js";
 import { bounds } from "../../../client/geometry.js";
 import { descendants, SECTION_MAX, SECTION_MIN } from "../../../client/section-tree.js";
@@ -20,7 +20,7 @@ const inside = (model, box) => {
 export default [
   command({
     name: "section.create",
-    summary: "Draws a section. Whatever it fully covers (screens, texts, smaller sections) joins it.",
+    summary: "Draws a section. Whatever it fully covers (frames, texts, smaller sections) joins it.",
     ui: "The section tool (S): drag a box, or click once for a default one",
     args: {
       x: { type: "integer", required: true }, y: { type: "integer", required: true },
@@ -43,14 +43,14 @@ export default [
   }),
   command({
     name: "section.wrap",
-    summary: "Wraps screens, texts and sections in a new section, `padding` away on every side, counted from their outer edges, not counting header strips (the padding starts at the bottom of a header).",
+    summary: "Wraps frames, texts and sections in a new section, `padding` away on every side, counted from their outer edges, not counting header strips (the padding starts at the bottom of a header).",
     ui: "Shift+S with something selected",
     args: { refs: { type: "refs", required: true }, padding: { type: "integer", min: 0, max: 2000, default: FIT_PADDING }, title: { type: "string", default: "Section" } },
     returns: "{ ref, x, y, width, height, warnings? }",
     run(ctx, args) {
       const { model } = ctx;
       if (model.sections.length >= SECTION_MAX) throw new DocumentError(`The canvas supports up to ${SECTION_MAX} sections.`);
-      const keys = outermost(model, ctx.refs(args.refs, ["screen", "text", "section"])), box = bounds(keys.map(key => rectOf(model, key)));
+      const keys = outermost(model, ctx.refs(args.refs, ["frame", "text", "section"])), box = bounds(keys.map(key => rectOf(model, key)));
       const left = Math.max(0, box.x - args.padding), top = Math.max(0, box.y - args.padding);
       const right = Math.min(extent.width, box.x + box.width + args.padding), bottom = Math.min(extent.height, box.y + box.height + args.padding);
       const section = { id: crypto.randomUUID(), x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top), title: args.title.slice(0, 200), description: "", showTitle: true, showDescription: false };

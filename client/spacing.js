@@ -10,8 +10,8 @@ export function groupSpacing(rectangles, extent = 20000, requestedAxis = null) {
   const axis = requestedAxis ?? (spread('x') >= spread('y') ? 'x' : 'y');
   const size = axis === 'x' ? 'width' : 'height';
   const ordered = rectangles.map((rect, index) => ({ rect, index })).sort((a, b) => a.rect[axis] - b.rect[axis]);
-  // Screens sharing an axis position form one band. Moving a grid's columns
-  // must not turn every screen into a separate column (likewise for rows).
+  // Frames sharing an axis position form one band. Moving a grid's columns
+  // must not turn every frame into a separate column (likewise for rows).
   const bands = [];
   for (const item of ordered) {
     let band = bands.at(-1);

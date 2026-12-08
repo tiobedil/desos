@@ -12,7 +12,7 @@ export function smartLayout(rectangles) {
     row.items.push(item);
   }
   const columns = rows[0].items.length;
-  // Every row is full, except that the last may stop short (three screens in a two-by-two).
+  // Every row is full, except that the last may stop short (three frames in a two-by-two).
   if (rows.some((row, i) => i < rows.length-1 ? row.items.length !== columns : row.items.length > columns)) return null;
   const xs = rows[0].items.map(item => item.rect.x);
   if (rows.some(row => row.items.some((item, i) => item.rect.x !== xs[i]))) return null;
@@ -24,8 +24,8 @@ export function smartLayout(rectangles) {
   return { models, columns, rows:rows.length, x:xs[0], y:rows[0].y, gapsX, gapsY, order:ordered.map(item => item.index) };
 }
 
-// Insert shifts intervening screens.
-// Repack with the captured gaps and each screen's own dimensions.
+// Insert shifts intervening frames.
+// Repack with the captured gaps and each frame's own dimensions.
 export function reorderSmartLayout(layout, source, target, extent = 20000) {
   if (!layout || !Number.isInteger(source) || !Number.isInteger(target) || source < 0 || target < 0 || source >= layout.order.length || target >= layout.order.length) return null;
   const order = [...layout.order];

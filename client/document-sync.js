@@ -1,132 +1,203 @@
-// The canvas is kept in a file in the project (`canvas.json`, beside the config), so the canvas in this browser, an AI agent
-// and the command line all work on the same thing. This module keeps the two in step, before the canvas builds itself:
+// The canvas is kept in files in the project: a canvas is a folder, a page one file in it (src/pages.js), so a person, an AI agent
+// and the command line all work on the same thing. This module opens the page this tab shows (`?canvas=<id>&page=<id>`) and keeps
+// it in step with its file, before the canvas builds itself:
 //
-//   - On load it asks the dev server for the file. When there is one, it is what the canvas shows (this browser's view
-//     of it, the camera and panel sizes, stays this browser's). When there is none, what this browser kept is
-//     written to it, so nothing a person drew is lost.
-//   - Every save of the canvas is sent to the file (`push`), and every second the page checks whether the file changed
-//     on disk (an agent, `tio-canvas do`, a git checkout) and, once nothing is being dragged or typed, loads the new one.
+//   - On load it asks the dev server for the canvas and the page. What the file holds is what the canvas shows (this browser's
+//     view of it, the camera and panel sizes, stays this browser's).
+//   - Every save of the canvas is sent to the page's file, and every second the page checks whether anything changed on disk:
+//     this page (an agent, `tio-canvas do`, another tab, a git checkout) is loaded again once nothing is being dragged or typed;
+//     the list of pages (a name, a folder, a new page) is only told to whoever listens (`onPages`), and a page that is
+//     deleted moves this tab to another one. A change to another page never disturbs this one.
 //   - Without a dev server (a published copy), the browser's own storage is all there is, as before; the build puts the
-//     committed canvas beside the page (`document.json`) for a first visit to start from.
-// This is the only place that talks to the document API; canvas.js only calls `push` and `pushNow`.
-import { storageKey, screens as pages } from './screens.js';
-import { portableState } from './layout-file.js';
+//     committed canvases beside the page (`canvases/`) for a first visit to start from.
+// This is the only place that talks to the page API for the open page; canvas.js only calls `push` and `pushNow`.
+import { storageKey } from './screens.js';
+import { portableState } from './page-file.js';
+import { call, ApiError, canvasUrl, pageUrl, editorUrl } from './canvas-api.js';
+import { listRows } from './pages-tree.js';
 
-const API = '/canvas/api/document', LAYOUTS = '/canvas/api/layouts';
-const DIRTY = `${storageKey}:dirty`, SYNCED = `${storageKey}:synced`;
+const query = new URLSearchParams(location.search);
+export const canvasId = query.get('canvas') ?? '';
+export let pageId = query.get('page') ?? '';
+/** What this browser keeps for this page: its view of it (and a copy of the state, for a copy without a server). */
+export let pageKey = `${storageKey}:${canvasId}:${pageId}`;
+/** { id, name } of the canvas, and the pages list as the server gave it: { pages, folders, order, unreadable }. */
+export const canvas = { id: canvasId, name: '' };
+export let pages = { pages: [], folders: [], order: {}, unreadable: [] };
+/** True when there is a dev server to keep the page in. */
+export let connected = false;
+
 const POLL_MS = 1000, PUSH_MS = 250;
 // A picture taken by `tio-canvas screenshot` only looks: it never writes the file (its page measures things and would correct them).
-const LOOK_ONLY = new URLSearchParams(location.search).has('tio-canvas-picture');
-const WRITE = { 'content-type': 'application/json', 'x-tio-canvas': '1' };
+const LOOK_ONLY = query.has('tio-canvas-picture');
 
-/** True when this page started from a canvas file that differs from what the browser had (or reloaded because the file changed). */
+/** True when this page started from a file that differs from what the browser had (or reloaded because the file changed). */
 export let updatedFromFile = false;
-let active = false, hash = null, lastText = null, pushing = 0, timer = 0, pending = null, checking = false;
+let leaving = false, hash = null, structure = null, lastText = null, pushing = 0, timer = 0, pending = null, checking = false;
+const listeners = new Set();
+const keys = () => ({ dirty: `${pageKey}:dirty`, synced: `${pageKey}:synced`, notice: `${storageKey}:notice` });
 
-const readLocal = () => { try { const value = JSON.parse(localStorage.getItem(storageKey)); return value?.version === 1 ? value : null; } catch { return null; } };
-const personal = local => Object.fromEntries(['camera', 'layersWidth', 'layersCollapsed', 'layerFolds'].filter(name => local?.[name] !== undefined).map(name => [name, local[name]]));
-const store = (state, local) => { try { localStorage.setItem(storageKey, JSON.stringify({ ...state, ...personal(local) })); } catch { /* no room: the file still has it */ } };
-const getJson = async url => { const response = await fetch(url, { cache: 'no-store' }); if (!response.ok || !/json/.test(response.headers.get('content-type') ?? '')) return null; return response.json(); };
+/** Asks to be told when the list of pages changes (not their contents). Returns the way to stop. */
+export function onPages(listener) { listeners.add(listener); return () => listeners.delete(listener); }
+const tell = () => { for (const listener of listeners) listener(pages); };
 
-/** What this browser kept before the file existed or took over is not thrown away: it is saved as a layout in the project. */
-async function keepAside(local) {
-  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  try { await fetch(LAYOUTS, { method: 'POST', headers: WRITE, body: JSON.stringify({ name: `Canvas from this browser ${stamp}`, state: portableState(local) }) }); } catch { /* the layouts folder is not reachable */ }
+/** The page for a tab to open when it names none (or one that is gone): the first the Pages list shows. */
+export const firstPageId = list => listRows({ items: list.pages, folders: list.folders, order: list.order, open: new Set(list.folders) }).find(row => row.kind === 'page')?.item.id ?? '';
+export const pageName = id => pages.pages.find(page => page.id === id)?.name ?? '';
+
+/** Goes to a page of this canvas: in this tab, or in a new one (two tabs on two pages of one canvas stay in step with the file). */
+export function openPage(id, { newTab = false, note = '' } = {}) {
+  const url = editorUrl(canvasId, id);
+  if (newTab) { window.open(url, '_blank', 'noopener'); return; }
+  // The tab is on its way: the every-second check must not send it somewhere else meanwhile. `note` is shown once, on the other page.
+  leaving = true;
+  try { if (note) sessionStorage.setItem(keys().notice, note); } catch { /* the note is only a courtesy */ }
+  location.assign(url);
 }
+// A page brought back from the browser's back-forward cache is live again: the tab is not leaving any more.
+addEventListener('pageshow', event => { if (event.persisted) leaving = false; });
+/** Goes to the home page, with a note it shows once. */
+export function goHome(note) {
+  leaving = true;
+  try { if (note) sessionStorage.setItem(keys().notice, note); } catch { /* the note is only a courtesy */ }
+  location.replace('/canvas/');
+}
+
+const readLocal = () => { try { const value = JSON.parse(localStorage.getItem(pageKey)); return value?.version === 1 ? value : null; } catch { return null; } };
+const personal = local => Object.fromEntries(['camera', 'layersWidth', 'layersCollapsed', 'layerFolds', 'layersSplit'].filter(name => local?.[name] !== undefined).map(name => [name, local[name]]));
+const store = (state, local) => { try { localStorage.setItem(pageKey, JSON.stringify({ ...state, ...personal(local) })); } catch { /* no room: the file still has it */ } };
+const getStatic = async url => { try { const response = await fetch(url, { cache: 'no-store' }); return response.ok && /json/.test(response.headers.get('content-type') ?? '') ? await response.json() : null; } catch { return null; } };
 
 async function send(state) {
   const text = JSON.stringify(state);
   pushing++;
   try {
-    const response = await fetch(API, { method: 'PUT', headers: WRITE, body: JSON.stringify({ state, base: hash }) });
-    if (response.status === 409) { await adopt(); return false; }
-    if (!response.ok) return false;
-    hash = (await response.json()).hash; lastText = text;
+    const answer = await call('PUT', pageUrl(canvasId, pageId), { state, base: hash });
+    hash = answer.hash; lastText = text;
     return true;
-  } catch { return false; } finally { pushing--; }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) { await adopt(); return false; }
+    return false;
+  } finally { pushing--; }
 }
 
-/** Sends this browser's canvas to the file at once (for a layout loaded, or a reload that is about to happen). */
+/** Sends this browser's page to its file at once (for a reload that is about to happen). */
 export async function pushNow(state) {
-  if (!active || LOOK_ONLY) return true;
+  if (!connected || LOOK_ONLY) return true;
   clearTimeout(timer); timer = 0; pending = null;
   const portable = portableState(state);
   if (JSON.stringify(portable) === lastText) return true;
   const kept = await send(portable);
-  if (kept) try { localStorage.removeItem(DIRTY); } catch { /* nothing to clear */ }
+  if (kept) try { localStorage.removeItem(keys().dirty); } catch { /* nothing to clear */ }
   return kept;
 }
 
-/** Nothing drawn, no page on it: a canvas nobody has touched. It does not create a file by itself. */
-const untouched = state => !['texts', 'arrows', 'decisions', 'sections', 'instances'].some(name => state[name]?.length) && pages.every(page => state.removedSources?.includes(page.id));
-
 /** Called on every save of the canvas: sends it to the file a moment later, when it differs from what the file has. */
 export function push(state) {
-  if (!active || LOOK_ONLY) return;
+  if (!connected || LOOK_ONLY) return;
   const portable = portableState(state);
   if (JSON.stringify(portable) === lastText) return;
-  if (hash === null && untouched(portable)) return;
   // A change not yet kept is marked, so a reload right now does not take the older file over it.
-  try { localStorage.setItem(DIRTY, '1'); } catch { /* the mark is only a guard */ }
+  try { localStorage.setItem(keys().dirty, '1'); } catch { /* the mark is only a guard */ }
   pending = portable;
   if (timer) return;
-  timer = setTimeout(async () => { timer = 0; const next = pending; pending = null; if (next && await send(next) && !pending) try { localStorage.removeItem(DIRTY); } catch { /* nothing to clear */ } }, PUSH_MS);
+  timer = setTimeout(async () => { timer = 0; const next = pending; pending = null; if (next && await send(next) && !pending) try { localStorage.removeItem(keys().dirty); } catch { /* nothing to clear */ } }, PUSH_MS);
 }
 
-/** The file changed on disk (or refused a write): take it, and show it. */
-async function adopt() {
-  const document_ = await getJson(API).catch(() => null);
-  if (!document_?.exists) return;
+/** The page changed on disk (or refused a write): take it, and show it. */
+async function adopt(onlyIfChanged = false) {
+  const page = await call('GET', pageUrl(canvasId, pageId)).catch(() => null);
+  if (!page) return;
+  // Only the page's name changed (its file did, its contents did not): nothing to show again, and the edits in the page (undo) stay.
+  if (onlyIfChanged && JSON.stringify(portableState(page.state)) === lastText) { hash = page.hash; return; }
   clearTimeout(timer); timer = 0; pending = null;
-  store(document_.state, readLocal());
-  try { localStorage.removeItem(DIRTY); sessionStorage.setItem(`${storageKey}:file-updated`, '1'); } catch { /* the page still reloads */ }
+  store(page.state, readLocal());
+  try { localStorage.removeItem(keys().dirty); sessionStorage.setItem(`${pageKey}:file-updated`, '1'); } catch { /* the page still reloads */ }
   location.reload();
 }
 
 const busy = () => {
   const body = document.body, editing = document.activeElement?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
-  return ['gesture', 'arrowDrag', 'sectionDrag', 'textDrag', 'layerDrag', 'layoutDrag', 'layersResize', 'drawerResize'].some(name => body?.dataset[name] !== undefined) || Boolean(editing) || document.querySelector('dialog[open]') !== null;
+  return ['gesture', 'arrowDrag', 'sectionDrag', 'textDrag', 'layerDrag', 'pageDrag', 'layersResize', 'drawerResize'].some(name => body?.dataset[name] !== undefined) || Boolean(editing) || document.querySelector('dialog[open]') !== null;
 };
 
+/** Takes the list of pages again (a rename, a new folder, a page somebody made) and tells whoever shows it. */
+export async function refreshPages() {
+  const info = await call('GET', canvasUrl(canvasId));
+  canvas.name = info.name; pages = { pages: info.pages, folders: info.folders ?? [], order: info.order ?? {}, unreadable: info.unreadable ?? [], folder: info.folder };
+  tell();
+}
+
 async function check() {
-  if (!active || checking || pushing || timer || document.hidden) return;
+  if (!connected || checking || pushing || timer || document.hidden || leaving) return;
   checking = true;
   try {
-    const answer = await getJson(`${API}/version`);
-    if (!answer || answer.hash === hash) return;
-    if (answer.hash === null) { hash = null; return; }
+    const answer = await call('GET', `${canvasUrl(canvasId)}/version`);
+    if (answer.structure !== structure) { structure = answer.structure; await refreshPages(); }
+    if (!(pageId in answer.pages)) {
+      if (busy()) return;
+      const next = firstPageId(pages);
+      try { sessionStorage.setItem(keys().notice, 'The page you had open was deleted.'); } catch { /* a courtesy */ }
+      if (next) openPage(next); else goHome('That canvas has no pages left.');
+      return;
+    }
+    if (answer.pages[pageId] === hash) return;
     if (busy()) return;
-    await adopt();
-  } catch { /* the server is restarting: try again next second */ } finally { checking = false; }
+    await adopt(true);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404 && !error.unavailable) { if (!busy()) goHome('That canvas was deleted.'); }
+    /* otherwise the server is restarting: try again next second */
+  } finally { checking = false; }
 }
 
 async function start() {
-  let document_ = null;
-  try { document_ = await getJson(API); } catch { /* no dev server */ }
-  if (!document_) {
-    // A published copy: the committed canvas is where a first visit starts; after that the browser's own is kept.
-    if (!readLocal()) try { const file = await getJson('document.json'); if (file?.state?.version === 1) store(file.state, null); } catch { /* an empty canvas, as before */ }
+  if (!canvasId) { location.replace('/canvas/'); await new Promise(() => {}); }
+  let info = null;
+  try { info = await call('GET', canvasUrl(canvasId)); } catch (error) {
+    if (error instanceof ApiError && error.status === 404 && !error.unavailable) { goHome('That canvas does not exist.'); await new Promise(() => {}); }
+    /* no dev server */
+  }
+  if (!info) {
+    // A published copy: the committed canvases are where a first visit starts; after that the browser's own is kept.
+    const listed = await getStatic(`canvases/${encodeURIComponent(canvasId)}/index.json`);
+    if (listed) { canvas.name = listed.name; pages = { pages: listed.pages, folders: listed.folders ?? [], order: listed.order ?? {}, unreadable: [] }; }
+    if (!pageId || (listed && !pages.pages.some(page => page.id === pageId))) pageId = listed ? firstPageId(pages) : pageId || 'page';
+    pageKey = `${storageKey}:${canvasId}:${pageId}`;
+    if (pageId) history.replaceState(null, '', editorUrl(canvasId, pageId) + location.hash);
+    if (!readLocal() && listed) { const file = await getStatic(`canvases/${encodeURIComponent(canvasId)}/${encodeURIComponent(pageId)}.json`); if (file?.state?.version === 1) store(file.state, null); }
     return;
   }
-  active = true;
+  connected = true;
+  canvas.name = info.name; pages = { pages: info.pages, folders: info.folders ?? [], order: info.order ?? {}, unreadable: info.unreadable ?? [], folder: info.folder };
+  if (!pageId || !pages.pages.some(page => page.id === pageId)) {
+    const wanted = pageId;
+    pageId = firstPageId(pages);
+    if (!pageId) { goHome('That canvas has no pages.'); await new Promise(() => {}); }
+    if (wanted) try { sessionStorage.setItem(keys().notice, 'That page does not exist, so the first page opened.'); } catch { /* a courtesy */ }
+  }
+  pageKey = `${storageKey}:${canvasId}:${pageId}`;
+  history.replaceState(null, '', editorUrl(canvasId, pageId) + location.hash);
+  const page = await call('GET', pageUrl(canvasId, pageId));
   const local = readLocal();
-  if (document_.exists) {
-    hash = document_.hash; lastText = JSON.stringify(portableState(document_.state));
-    let dirty = false;
-    try { dirty = localStorage.getItem(DIRTY) !== null; } catch { /* unreadable: take the file */ }
-    if (dirty && local) await pushNow(local);
-    else {
-      let synced = false;
-      try { synced = localStorage.getItem(SYNCED) !== null; } catch { /* treated as new */ }
-      if (local && !synced && JSON.stringify(portableState(local)) !== lastText) await keepAside(local);
-      if (local && JSON.stringify(portableState(local)) !== lastText) updatedFromFile = true;
-      store(document_.state, local);
-    }
-  } else if (local) await pushNow(local);
-  try { localStorage.setItem(SYNCED, '1'); } catch { /* only a hint */ }
+  hash = page.hash; lastText = JSON.stringify(portableState(page.state));
+  let dirty = false;
+  try { dirty = localStorage.getItem(keys().dirty) !== null; } catch { /* unreadable: take the file */ }
+  if (dirty && local) await pushNow(local);
+  else {
+    if (local && JSON.stringify(portableState(local)) !== lastText) updatedFromFile = true;
+    store(page.state, local);
+  }
+  try { localStorage.setItem(keys().synced, '1'); } catch { /* only a hint */ }
+  structure = (await call('GET', `${canvasUrl(canvasId)}/version`).catch(() => ({}))).structure ?? null;
   setInterval(check, POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-  try { if (sessionStorage.getItem(`${storageKey}:file-updated`)) { updatedFromFile = true; sessionStorage.removeItem(`${storageKey}:file-updated`); const status = document.querySelector('#canvas-status'); if (status) status.textContent = 'The canvas was updated from its file.'; } } catch { /* no message */ }
+  try {
+    const note = sessionStorage.getItem(keys().notice); sessionStorage.removeItem(keys().notice);
+    const updated = sessionStorage.getItem(`${pageKey}:file-updated`); sessionStorage.removeItem(`${pageKey}:file-updated`);
+    if (updated) updatedFromFile = true;
+    const message = note ?? (updated ? 'The page changed on disk, so this tab shows it again.' : null), status = document.querySelector('#canvas-status');
+    if (message && status) status.textContent = message;
+  } catch { /* nothing to say */ }
 }
 
 await start();

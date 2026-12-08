@@ -56,7 +56,7 @@ export function between(ids, a, b) {
 
 /**
  * The highlight (the row Enter would add) and the selection (the rows ticked).
- * Every method takes `ids`: the rows that can be reached now, in screen order.
+ * Every method takes `ids`: the rows that can be reached now, in frame order.
  * A selected row that a query hides stays selected; `hidden(ids)` lists those.
  */
 export function createSpotlightState() {

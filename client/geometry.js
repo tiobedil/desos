@@ -1,5 +1,5 @@
 // Pure canvas geometry, in world coordinates. Tolerance is supplied in world
-// units so the magnetic distance remains constant on the visitor's screen.
+// units so the magnetic distance remains constant on the visitor's frame.
 // Quantize document geometry, never the screen-space camera or pointer input.
 export function pixelRect(rect) {
   return { ...rect, ...Object.fromEntries(['x','y','width','height'].map(axis => [axis, Math.round(rect[axis])])) };

@@ -9,14 +9,14 @@ import { allKeys, headedRect, headerHeight } from "./objects.js";
 export const GAP = 100;            // the space left between neighbours
 export const EDGE = 1500;          // a thing alone on the canvas should be farther than this from the edge
 const MARGIN = 100;                // the least room left at an edge
-const ROW_WIDTH = 9000;            // a row of screens is wrapped under itself past this width
+const ROW_WIDTH = 9000;            // a row of frames is wrapped under itself past this width
 const FAR = 4000;                  // farther than this from every other object counts as lost
 const STEP = 100;
-// A header keeps its size on screen, so it covers more of the canvas the further a person zooms out. Room is left for one at 25%.
+// A header keeps its size on frame, so it covers more of the canvas the further a person zooms out. Room is left for one at 25%.
 const ROOMY_ZOOM = 0.25;
 export const HEADER_ROOM = headerHeight(ROOMY_ZOOM);
 
-const KINDS = ["screen", "text", "section", "decision"];
+const KINDS = ["frame", "text", "section", "decision"];
 const boxesOf = (model, zoom, skip) => KINDS.flatMap(kind => allKeys(model, kind)).filter(key => !skip?.has(key)).map(key => ({ key, ...headedRect(model, key, zoom) }));
 const union = boxes => {
   const x = Math.min(...boxes.map(b => b.x)), y = Math.min(...boxes.map(b => b.y));

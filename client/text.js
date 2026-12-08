@@ -4,8 +4,8 @@ import { intersects, bounds, snapRect } from './geometry.js';
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const DIRECTIONS = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], ['se', 100, 100], ['s', 50, 100], ['sw', 0, 100], ['w', 0, 50]];
 
-// Text objects live in the world like screens. The element is the text; the
-// selection frame and its handles are separate, in screen space, so a pull past
+// Text objects live in the world like frames. The element is the text; the
+// selection frame and its handles are separate, in frame space, so a pull past
 // a limit can stretch the frame while the words stay exactly as they are.
 export function createTexts({ viewport, world, camera, edgePan, extent, saved, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas, setTool, snapTargets, drawGuides, carry, placed, centerSnap, companions, duplicateCompanions, discardCompanions }) {
   let texts = readTexts(saved), tool = 'cursor', drag = null, editing = null, editBefore = null, settleTimer = 0, lastPress = null, selDrag = null;
@@ -273,7 +273,7 @@ export function createTexts({ viewport, world, camera, edgePan, extent, saved, c
     if (kind === 'move') {
       // Same snapping and axis lock as a screen: edges and centres align with the
       // other objects, equal gaps are offered, and Shift keeps to one axis.
-      // Option/Alt copies the selection and carries on with the copies, as with screens.
+      // Option/Alt copies the selection and carries on with the copies, as with frames.
       drag.duplicate ||= event.altKey === true;
       if (drag.duplicate && !drag.duplicated && !drag.denied) duplicateDrag();
       const rects = [...drag.originals.map(({ text: t, x, y }) => ({ x, y, width: t.width, height: t.height })), ...drag.companions.map(({ model, x, y }) => ({ x, y, width: model.width, height: model.height }))], original = bounds(rects);
@@ -286,7 +286,7 @@ export function createTexts({ viewport, world, camera, edgePan, extent, saved, c
       const ox = Math.round(clamp(snap.x, 0, extent.width - original.width)) - original.x, oy = Math.round(clamp(snap.y, 0, extent.height - original.height)) - original.y;
       for (const { text: t, x, y } of drag.originals) { t.x = x + ox; t.y = y + oy; }
       for (const { model, x, y } of drag.companions) { model.x = x + ox; model.y = y + oy; }
-      // Selected decisions and arrows go along with the selected screens.
+      // Selected decisions and arrows go along with the selected frames.
       if (!drag.duplicated) { drag.carried ??= { x: 0, y: 0 }; carry?.(ox - drag.carried.x, oy - drag.carried.y); drag.carried = { x: ox, y: oy }; }
       const lines = axis ? snap.guides.filter(line => line.kind === 'gap' ? line.axis !== axis : line.axis === axis) : snap.guides;
       if (axis) {
@@ -335,7 +335,7 @@ export function createTexts({ viewport, world, camera, edgePan, extent, saved, c
       if (previous.kind === 'resize' && (previous.over.w || previous.over.h) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         frame.dataset.settling = ''; clearTimeout(settleTimer); settleTimer = setTimeout(() => delete frame.dataset.settling, 450);
       }
-      // Moved texts (and the screens dragged with them) now belong to the section they are in.
+      // Moved texts (and the frames dragged with them) now belong to the section they are in.
       if (previous.kind === 'move' && previous.moved) placed?.([...previous.originals.map(o => `text:${o.text.id}`), ...previous.companions.map(c => `screen:${c.model.id}`)]);
       commit(previous.before);
     }

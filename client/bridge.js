@@ -55,7 +55,7 @@ window.addEventListener('message',event=>{
   window.dispatchEvent(new CustomEvent('canvasvisibilitychange',{detail:{visible}}));
 });
 
-// A single active screen keeps native wheel scrolling. Inactive screens pan
+// A single active frame keeps native wheel scrolling. Inactive frames pan
 // the workspace; modified wheel gestures (including trackpad pinch) always zoom.
 window.addEventListener('wheel',event=>{
   if(fullscreen || (active && !event.metaKey && !event.ctrlKey && !space))return;

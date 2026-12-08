@@ -3,52 +3,59 @@
 An agent can do everything a person can do on the canvas, **without a server running and without the page open**.
 It reads and edits the canvas through commands. The canvas is one file in your project, so git shows every change.
 
-## The canvas file
+## Canvases, pages and files
 
-The canvas is kept in `canvas.json`, beside your screens file (`dev/canvas/canvas.json` by default). Pass
-`document: 'some/file.json'` to `createCanvasHost`, or `--document` on the command line, to put it elsewhere.
+A project holds **canvases**, and a canvas holds **pages**, like the pages of a design file. Each canvas is a folder
+(`dev/canvas/canvases/<canvas>/` by default; pass `canvases: 'some/folder'` to `createCanvasHost`, or `--canvases` on the command
+line, to put them elsewhere): `canvas.json` holds its name, and `pages/` holds one file per page, in folders that are real folders.
 
-- It holds what is on the canvas: screens, texts, sections, arrows, decisions and the order of the Layers. It does not hold a
-  person's view (camera, zoom, panel sizes), which stays in their browser.
-- It is written with a stable layout, so a change is a small diff, and it has a `version` that is migrated when the format changes.
-- **Commit it.** It is how a canvas is shared. Saved layouts (`layouts/`) stay what they were: named snapshots to switch between.
-- When the canvas page is open it checks the file once a second and loads a change as soon as nobody is dragging or typing.
-  A change made in the page is written to the file a moment later. A write that finds the file changed by someone else is refused
-  (the file carries a hash that the writer must quote), and the page takes the file instead.
-- The first time a page meets the file, the canvas this browser had kept is not lost: it is saved as a layout named
-  "Canvas from this browser <date>".
+- A page holds what is on it: frames, texts, sections, arrows, decisions and the order of the Layers. It does not hold a person's
+  view (camera, zoom, panel sizes), which stays in their browser.
+- Files are written with a stable layout, so a change is a small diff, and each has a `version` that is migrated when the format changes.
+- **Commit them.** It is how a canvas is shared.
+- Every command takes `--canvas <id or name>` and `--page <id or name>`. Without them it uses the only canvas (when there are
+  several, the error lists them) and the first page the Pages panel lists.
+- Several tabs can be open on the same canvas, each on its own page. A page checks its file once a second and loads a change as soon
+  as nobody is dragging or typing; a change made in the page is written to its file a moment later. A write that finds the file
+  changed by someone else is refused (the file carries a hash that the writer must quote), and the page takes the file instead.
+  A change to another page never disturbs this one.
+- A project from before pages (one `canvas.json`, a `layouts/` folder) is moved on first start into a canvas called Main: the old
+  canvas is its first page and each saved layout is a page, in the same folders and order. The old files are moved, not deleted.
 
 ## The commands
 
 ```bash
 npx tio-canvas describe                      # everything on the canvas, as JSON; every object has a "ref"
-npx tio-canvas sources                       # the pages and components that can be added
-npx tio-canvas schema                        # every command and its arguments (schema screen.add for one)
-npx tio-canvas do screen.add --source home --x 200 --y 300 --as a
-npx tio-canvas do '[{"command":"screen.add","source":"home","as":"a"},{"command":"section.wrap","refs":["$a"],"title":"Home"}]'
+npx tio-canvas sources                       # the frames and components that can be added
+npx tio-canvas schema                        # every command and its arguments (schema frame.add for one)
+npx tio-canvas do frame.add --source home --x 200 --y 300 --as a
+npx tio-canvas do canvas.create --name "Checkout flow"
+npx tio-canvas do page.create --name "Mobile" --canvas checkout-flow
+npx tio-canvas do frame.add --source home --canvas checkout-flow --page Mobile
+npx tio-canvas do '[{"command":"frame.add","source":"home","as":"a"},{"command":"section.wrap","refs":["$a"],"title":"Home"}]'
 npx tio-canvas do '...' --dry-run            # see the result, write nothing
 ```
 
 - A batch is **all or nothing**: if command 3 fails nothing is written, and the error names the command.
 - `"as": "name"` names what a command made, and `"$name"` uses it in a later command of the batch.
-- A `ref` is `screen:<id>`, `text:<id>`, `section:<id>`, `arrow:<id>`, `decision:<id>`. A page's title or a text's words work too
+- A `ref` is `frame:<id>`, `text:<id>`, `section:<id>`, `arrow:<id>`, `decision:<id>`. A frame's title or a text's words work too
   when only one object has them. The error says what to give when it is not enough.
-- Positions are canvas pixels (the canvas is 80000 × 45000). Screens are moved where you say; `screen.add` without `x` and `y`
+- Positions are canvas pixels (the canvas is 80000 × 45000). Frames are moved where you say; `frame.add` without `x` and `y`
   finds a free place.
-- `document.undo` and `document.redo` step back and forward over the commands an agent ran. Undo is refused when the file
+- `page.undo` and `page.redo` step back and forward over the commands an agent ran on a page. Undo is refused when the file
   was edited since, so it never undoes somebody else's work.
 - Errors are JSON on stderr with exit code 1 (`{"ok":false,"error":"…","command":3}`).
 
-Commands cover the whole interface: adding and changing screens and their dials, moving, copying and deleting, aligning,
+Commands cover the whole interface: adding and changing frames and their dials, moving, copying and deleting, aligning,
 distributing and setting gaps, measuring, sections (create, wrap, fit, set), texts, arrows (ends, kind, route, style),
-decisions, the order of Layers, and Layouts (save, load, replace, rename, move, delete, order, folders). Run
+decisions, the order of Layers, pages (create, duplicate, rename, move, delete, order, folders) and canvases (create, rename, duplicate, delete, export, import). Run
 `tio-canvas schema` for the list and each argument; `src/document/parity.js` maps every row of the Guide and the Tips to its command.
 
 ## Placing things
 
 Leave `x` and `y` out and the canvas chooses: an empty canvas gets its first thing in the **middle** (40000, 22500); after that new
-screens and texts go **beside what is already there**, on the same top line as the group, wrapping under it when the row gets
-long, never on top of something and never against the edge. `near` puts a new screen or text to the right of one object.
+frames and texts go **beside what is already there**, on the same top line as the group, wrapping under it when the row gets
+long, never on top of something and never against the edge. `near` puts a new frame or text to the right of one object.
 Keep the work in one group near the middle: do not scatter things across the canvas or push them to the edges.
 
 Give `x` and `y` only when you mean a place. The result then carries `warnings` when the box overlaps something, sits far
@@ -85,7 +92,7 @@ the canvas file. Without `--base` and without a `devServer` (below) a page's fra
 components, texts, sections, arrows and decisions are drawn. Everything else on this page works without any browser.
 
 ```js
-// dev/canvas/screens.js: how to start the project's own dev server for pictures (optional)
+// dev/canvas/frames.js: how to start the project's own dev server for pictures (optional)
 export const devServer = { command: 'pnpm dev --port {port}', ready: '/canvas/' };
 ```
 
@@ -100,14 +107,17 @@ claude mcp add tio-canvas -- npx tio-canvas mcp
 
 MCP is optional: the command line does everything it does. There is **nothing to start by hand**. The agent program (Claude Code,
 Cursor, Codex…) launches `npx tio-canvas mcp` itself when it starts, talks to it over stdin and stdout, and stops it when it
-closes; the command above only tells it that command. Any MCP client works the same way. It gives the agent five tools:
+closes; the command above only tells it that command. Any MCP client works the same way. It gives the agent five tools (each takes `canvas` and `page`):
 `canvas_describe`, `canvas_sources`, `canvas_schema`, `canvas_do` and `canvas_screenshot`.
 
 ## Over HTTP
 
-A host that serves the canvas also answers `/canvas/api/document` (the file), `/version` (its hash), `/commands` (POST a batch),
-`/describe`, `/sources` and `/schema`. It accepts only this computer, and a write needs the canvas's own header, like Layouts.
-A published copy (`copyCanvas`) has `document.json`: a read-only canvas.
+A host that serves the canvas answers `/canvas/api/canvases` (list, create, import), `/canvas/api/canvases/<canvas>` (read, rename,
+delete; `/duplicate`, `/export`, `/version`, `/order`, `/folders`), `/canvas/api/canvases/<canvas>/pages` (create, restore) and
+`/pages/<page>` (read, `PUT` with `{ state, base }`, rename or move with `PATCH`, delete, `/duplicate`, `/commands` to POST a batch,
+`/describe`, `/sources`), and `/canvas/api/schema`. `/version` is `{ pages: { <id>: hash }, structure }`, cheap enough to ask every
+second. It accepts only this computer, and a write needs the canvas's own header. A published copy (`copyCanvas`) holds the
+canvases as read-only files.
 
 ## Adding a feature
 

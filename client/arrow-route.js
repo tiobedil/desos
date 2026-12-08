@@ -4,11 +4,11 @@
 // other axis when i is odd, so neighbours always meet at a right angle. coords[i] is the
 // coordinate that segment keeps: y for a horizontal segment, x for a vertical one.
 // The first and last coords always come from the arrow's two ends (normalizeRoute sets
-// them), so moving an end, or the screen it is attached to, can never bend a segment
+// them), so moving an end, or the frame it is attached to, can never bend a segment
 // off the grid: the segments next to it just grow or shrink.
 //
 // Rules that keep a route sensible:
-// - An end attached to a screen leaves that side straight out. When the route meets it
+// - An end attached to a frame leaves that side straight out. When the route meets it
 //   the other way, a short segment (STUB long) is added there.
 // - A single straight segment stands only while both ends line up; otherwise it becomes
 //   three, with the middle one halfway.

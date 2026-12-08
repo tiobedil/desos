@@ -10,9 +10,9 @@ import { DocumentError } from "./format.js";
 import { estimateTextHeight } from "./read.js";
 
 export const HEADER_HEIGHT = 32;
-const KINDS = ["screen", "text", "section", "arrow", "decision"];
+const KINDS = ["frame", "text", "section", "arrow", "decision"];
 
-/** How tall a header strip is in canvas pixels at a zoom: it keeps its size on screen, so zoomed far out it is taller in canvas pixels. */
+/** How tall a header strip is in canvas pixels at a zoom: it keeps its size on frame, so zoomed far out it is taller in canvas pixels. */
 export const headerHeight = (zoom = 1) => HEADER_HEIGHT / Math.max(zoom, 0.1);
 
 export const keyOf = (kind, id) => `${kind}:${id}`;
@@ -20,7 +20,7 @@ export const splitKey = key => { const at = key.indexOf(":"); return [key.slice(
 
 export const find = (model, key) => {
   const [kind, id] = splitKey(key);
-  const list = kind === "screen" ? model.screens : kind === "text" ? model.texts : kind === "section" ? model.sections : kind === "arrow" ? model.arrows : kind === "decision" ? model.decisions : null;
+  const list = kind === "frame" ? model.frames : kind === "text" ? model.texts : kind === "section" ? model.sections : kind === "arrow" ? model.arrows : kind === "decision" ? model.decisions : null;
   return list?.find(item => item.id === id) ?? null;
 };
 
@@ -28,18 +28,18 @@ export const find = (model, key) => {
 export function nameOf(model, key) {
   const object = find(model, key), [kind] = splitKey(key);
   if (!object) return key;
-  if (kind === "screen" || kind === "section") return object.title;
+  if (kind === "frame" || kind === "section") return object.title;
   if (kind === "text") return object.html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
   if (kind === "decision") return object.text || "Decision";
   return object.label?.text ?? "";
 }
 
 /**
- * Finds an object from what an agent writes: its full key ("screen:abc"), its id, or its name when exactly one has it.
+ * Finds an object from what an agent writes: its full key ("frame:abc"), its id, or its name when exactly one has it.
  * `kinds` limits what may be meant. Throws, in words, when nothing or more than one matches.
  */
 export function resolveRef(model, ref, { kinds = KINDS, named = {} } = {}) {
-  if (typeof ref !== "string" || !ref) throw new DocumentError("An object is named by a string: its key (screen:<id>), its id or its title.");
+  if (typeof ref !== "string" || !ref) throw new DocumentError("An object is named by a string: its key (frame:<id>), its id or its title.");
   if (ref.startsWith("$")) {
     if (!named[ref.slice(1)]) throw new DocumentError(`Nothing was named ${ref} earlier in this batch.`);
     return resolveRef(model, named[ref.slice(1)], { kinds, named });
@@ -61,7 +61,7 @@ export function resolveRef(model, ref, { kinds = KINDS, named = {} } = {}) {
 }
 
 export const keysOfKind = (model, kind) => allKeys(model, kind);
-export const allKeys = (model, kind) => (kind === "screen" ? model.screens : kind === "text" ? model.texts : kind === "section" ? model.sections : kind === "arrow" ? model.arrows : model.decisions).map(item => keyOf(kind, item.id));
+export const allKeys = (model, kind) => (kind === "frame" ? model.frames : kind === "text" ? model.texts : kind === "section" ? model.sections : kind === "arrow" ? model.arrows : model.decisions).map(item => keyOf(kind, item.id));
 
 /** A thing's box. A text that fits its words keeps no height, so it is estimated (the page measures the real one). A decision is kept by its middle; here it is a box. */
 export function rectOf(model, key) {
@@ -73,10 +73,10 @@ export function rectOf(model, key) {
   return { x: object.x, y: object.y, width: object.width, height: object.height };
 }
 
-/** The same box with the header strip a screen or section carries on its top edge, as snapping and wrapping count it. */
+/** The same box with the header strip a frame or section carries on its top edge, as snapping and wrapping count it. */
 export function headedRect(model, key, zoom) {
   const rect = rectOf(model, key), [kind] = splitKey(key);
-  if (!rect || (kind !== "screen" && kind !== "section")) return rect;
+  if (!rect || (kind !== "frame" && kind !== "section")) return rect;
   const lift = headerHeight(zoom);
   return { x: rect.x, y: rect.y - lift, width: rect.width, height: rect.height + lift };
 }
@@ -87,13 +87,13 @@ export function setPosition(model, key, x, y) {
   else { object.x = x; object.y = y; }
 }
 
-/** What arrows can attach to, as the canvas gives it to them: screens (an arrow to a top side meets the top of the header), texts, sections, decisions. */
+/** What arrows can attach to, as the canvas gives it to them: frames (an arrow to a top side meets the top of the header), texts, sections, decisions. */
 export function arrowObjects(model, zoom = 1) {
   const lift = headerHeight(zoom);
   const boxed = d => !!d.text?.trim(), POINT = 10;
   const outgoing = id => new Set(model.arrows.filter(a => a.start.binding?.objectId === id).map(a => a.start.binding.side));
   return [
-    ...model.screens.map(s => ({ id: s.id, x: s.x, y: s.y, width: s.width, height: s.height, inset: { top: -lift } })),
+    ...model.frames.map(s => ({ id: s.id, x: s.x, y: s.y, width: s.width, height: s.height, inset: { top: -lift } })),
     ...model.texts.map(t => ({ id: t.id, ...rectOf(model, keyOf("text", t.id)) })),
     ...model.sections.map(s => ({ id: s.id, x: s.x, y: s.y, width: s.width, height: s.height, inset: { top: -lift } })),
     ...model.decisions.map(d => {
@@ -138,13 +138,13 @@ export function outermost(model, keys) {
 function contentsOf(model, boxes, moved) {
   const inside = p => boxes.some(b => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height);
   const decisions = model.decisions.filter(d => inside(d)).map(d => d.id);
-  const held = new Set([...moved].filter(key => key.startsWith("screen:") || key.startsWith("text:") || key.startsWith("section:")).map(key => splitKey(key)[1]).concat(decisions));
+  const held = new Set([...moved].filter(key => key.startsWith("frame:") || key.startsWith("text:") || key.startsWith("section:")).map(key => splitKey(key)[1]).concat(decisions));
   const arrows = model.arrows.filter(a => [a.start, a.end].every(p => p.binding ? held.has(p.binding.objectId) : inside(p))).map(a => a.id);
   return { decisions, arrows };
 }
 
 /**
- * Moves things by (dx, dy), with what is inside any section among them (its screens, texts, sections, the decisions and arrows
+ * Moves things by (dx, dy), with what is inside any section among them (its frames, texts, sections, the decisions and arrows
  * inside it). A moved arrow keeps its shape between what moved; an arrow held by something that stays only has its free end move.
  * Refuses a move that would carry anything off the canvas. Returns the keys that moved.
  */
@@ -198,7 +198,7 @@ export function place(model, keys, sectionId) {
 }
 
 /**
- * Removes things. A section goes with everything inside it: screens, texts, sections, and the decisions and arrows inside.
+ * Removes things. A section goes with everything inside it: frames, texts, sections, and the decisions and arrows inside.
  * An arrow held by something removed lets go and stays where it was. Returns the keys removed.
  */
 export function removeKeys(model, keys) {
@@ -209,7 +209,7 @@ export function removeKeys(model, keys) {
   for (const id of carried.decisions) doomed.add(`decision:${id}`);
   for (const id of carried.arrows) doomed.add(`arrow:${id}`);
   const ids = new Set([...doomed].map(key => splitKey(key)[1]));
-  model.screens = model.screens.filter(s => !doomed.has(`screen:${s.id}`));
+  model.frames = model.frames.filter(s => !doomed.has(`frame:${s.id}`));
   model.texts = model.texts.filter(t => !doomed.has(`text:${t.id}`));
   model.sections = model.sections.filter(s => !doomed.has(`section:${s.id}`));
   model.decisions = model.decisions.filter(d => !doomed.has(`decision:${d.id}`));
@@ -232,7 +232,7 @@ export function settleSection(model, section) {
   for (const [k, p] of Object.entries(parents)) if (p === section.id && rectOf(model, k) && !inside(rectOf(model, k))) { if (parent) parents[k] = parent.id; else delete parents[k]; }
   const covered = r => r.x >= section.x && r.y >= section.y && r.x + r.width <= section.x + section.width && r.y + r.height <= section.y + section.height;
   const levels = new Set([null, ...(parent ? [parent.id, ...ancestors(`section:${parent.id}`, parents)] : [])]);
-  const candidates = [...model.screens.map(s => keyOf("screen", s.id)), ...model.texts.map(t => keyOf("text", t.id)), ...model.sections.filter(s => s !== section).map(s => keyOf("section", s.id))];
+  const candidates = [...model.frames.map(s => keyOf("frame", s.id)), ...model.texts.map(t => keyOf("text", t.id)), ...model.sections.filter(s => s !== section).map(s => keyOf("section", s.id))];
   for (const k of candidates) {
     const rect = rectOf(model, k);
     if (k.startsWith("section:") && rect.width * rect.height >= section.width * section.height) continue;

@@ -33,7 +33,7 @@ for (const spec of documentCommands) {
   for (const [name, rule] of Object.entries(spec.args)) assert.ok(rule.type, `${spec.name}.${name} needs a type`);
 }
 // Every command is run by at least one test.
-const tests = (await Promise.all(["document", "document-cli", "document-server", "document-placement", "document-mcp-process"].map(name => readFile(new URL(`./${name}.mjs`, import.meta.url), "utf8")))).join("\n");
+const tests = (await Promise.all(["document", "document-cli", "canvases", "document-placement", "document-mcp-process"].map(name => readFile(new URL(`./${name}.mjs`, import.meta.url), "utf8")))).join("\n");
 const untested = [...names].filter(name => !tests.includes(`"${name}"`));
 assert.deepEqual(untested, [], `These commands are run by no test: ${untested.join(", ")}`);
 assert.equal(new Set(documentCommands.map(spec => spec.name)).size, documentCommands.length, "command names are unique");

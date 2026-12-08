@@ -48,7 +48,7 @@ export default [
       const text = { id: crypto.randomUUID(), x: args.x ?? 0, y: args.y ?? 0, width: TEXT_DEFAULT_WIDTH, height: 0, fit: true, fitWidth: args.width === undefined, size: args.size, html };
       text.width = args.width ?? widest(text);
       const explicit = args.x !== undefined, height = estimateTextHeight(text);
-      if (!explicit) ({ x: text.x, y: text.y } = freeSpot(model, { width: text.width, height, near: args.near ? ctx.ref(args.near, ["screen", "text", "section"]) : null, gap: 60 }));
+      if (!explicit) ({ x: text.x, y: text.y } = freeSpot(model, { width: text.width, height, near: args.near ? ctx.ref(args.near, ["frame", "text", "section"]) : null, gap: 60 }));
       const warnings = explicit ? warningsFor(model, { x: text.x, y: text.y, width: text.width, height }) : [];
       if (text.x + text.width > extent.width || text.y > extent.height) throw new DocumentError("That text would leave the canvas.");
       model.texts.push(text);

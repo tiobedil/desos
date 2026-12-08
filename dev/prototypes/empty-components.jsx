@@ -19,7 +19,7 @@ const a = () => h('div', { class: 'center' },
   prompt(),
   h('details', { style: { alignSelf: 'stretch', textAlign: 'left' } },
     h('summary', {}, 'Do it yourself'),
-    h('p', {}, 'In ', code('dev/canvas/screens.js'), ' add your folder to ', code('componentDirs'), ', or list components one by one.')));
+    h('p', {}, 'In ', code('dev/canvas/frames.js'), ' add your folder to ', code('componentDirs'), ', or list components one by one.')));
 
 // B. Two clear paths as cards: the agent (primary) and by hand (with the line to paste).
 const b = () => h('div', { class: 'cards' },
@@ -28,7 +28,7 @@ const b = () => h('div', { class: 'cards' },
   h('div', { class: 'card primary' }, h('strong', {}, 'Ask your coding agent'),
     h('p', {}, 'It finds your components and adds a control for every prop.'), prompt()),
   h('div', { class: 'card' }, h('strong', {}, 'Or point the canvas at your folder'),
-    h('p', {}, 'Add this to ', code('dev/canvas/screens.js'), ':'),
+    h('p', {}, 'Add this to ', code('dev/canvas/frames.js'), ':'),
     h('pre', {}, snippet), CopyButton('Copy line', snippet)));
 
 // C. Top-aligned numbered steps: reads like a short recipe, the prompt is the shortcut.
@@ -37,7 +37,7 @@ const c = () => h('div', { class: 'cards' },
     h('p', {}, 'Pick one way to bring them in:')),
   h('ol', {},
     h('li', {}, h('span', {}, 'Keep them in ', code('src/components'), ' (or another usual folder). The canvas finds them by itself.')),
-    h('li', {}, h('span', {}, 'Or add your folder to ', code('componentDirs'), ' in ', code('dev/canvas/screens.js'), '.')),
+    h('li', {}, h('span', {}, 'Or add your folder to ', code('componentDirs'), ' in ', code('dev/canvas/frames.js'), '.')),
     h('li', {}, h('span', {}, 'Or let your coding agent do it.')),
   ),
   h('div', { class: 'row' }, prompt()));

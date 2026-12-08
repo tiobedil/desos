@@ -17,7 +17,7 @@ export function createSmartHandles({ selection, viewport, onDrag }) {
         }
         const name=`Reorder ${entry.model.title}`;
         if(button.getAttribute('aria-label')!==name)button.setAttribute('aria-label',name);
-        // The selection frame starts `lift` pixels above the box (the header strip of a screen along the top), so the dot is moved down by that much: it sits in the middle of the screen itself, under its header.
+        // The selection frame starts `lift` pixels above the box (the header strip of a frame along the top), so the dot is moved down by that much: it sits in the middle of the frame itself, under its header.
         const m=entry.model,position=`${(m.x+m.width/2-box.x)*camera.scale}px ${(m.y+m.height/2-box.y)*camera.scale+lift}px`;
         if(button.style.translate!==position)button.style.translate=position;
         button.toggleAttribute('data-moving',entry===active);

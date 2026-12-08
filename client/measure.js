@@ -4,7 +4,7 @@
 // or to the inside edge of what holds the selection (its section).
 //
 //   const measure = createMeasure({ viewport, camera, objects, selection })
-//     objects()    every screen, text and section: { key, x, y, width, height }
+//     objects()    every frame, text and section: { key, x, y, width, height }
 //     selection()  the selected keys
 //   measure.render()  redraws (call it on every canvas render)
 

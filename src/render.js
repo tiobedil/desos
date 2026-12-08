@@ -21,7 +21,7 @@ import { extent } from "../client/extent.js";
 
 const LIMIT_MS = 90_000;
 // What gets in the way of seeing the canvas itself: the panels and tool bars around it.
-const CHROME = "#layers,.layers-grip,#edit-tools,#history-tools,#zoom-tools,#arrow-inspector,#text-inspector,#inspector,#group-inspector,#canvas-contact,#measure";
+const CHROME = "#layers,.layers-grip,#edit-tools,#corner-tools,#history-tools,#zoom-tools,#arrow-inspector,#text-inspector,#inspector,#group-inspector,#canvas-contact,#measure";
 
 const freePort = () => new Promise((resolve, reject) => { const server = createServer(); server.once("error", reject); server.listen(0, "127.0.0.1", () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
 
@@ -44,7 +44,7 @@ export function regionFor(description, { region, refs }) {
   if (region) return region;
   const boxes = [];
   const want = refs ? new Set(refs) : null;
-  for (const list of [description.screens, description.texts, description.sections, description.decisions]) for (const item of list) if (!want || want.has(item.ref)) boxes.push(item);
+  for (const list of [description.frames, description.texts, description.sections, description.decisions]) for (const item of list) if (!want || want.has(item.ref)) boxes.push(item);
   if (!boxes.length) return null;
   const x = Math.min(...boxes.map(b => b.x)), y = Math.min(...boxes.map(b => b.y)) - 60;
   return { x, y, width: Math.max(...boxes.map(b => b.x + b.width)) - x, height: Math.max(...boxes.map(b => b.y + b.height)) - y };
@@ -59,14 +59,16 @@ export function cameraFor(region, { width, height }, margin = 40, scale) {
 }
 
 /**
- * Takes the picture. Options: { width, height, region, refs, scale, base, chrome (keep the panels), out }.
+ * Takes the picture. Options: { width, height, region, refs, scale, base, chrome (keep the panels), out, canvas, page }.
  * Returns { path, png (Buffer), width, height, region, camera, source }.
  */
 export async function renderCanvas(options, picture = {}) {
   const project = resolveProject(options), loaded = await loadProject(project, { scan: options.scan !== false });
   const doc = createCanvasDocument(project, loaded);
-  const { state } = await doc.read();
+  const { state, canvas, page } = await doc.read({ canvas: picture.canvas, page: picture.page });
   const description = describeCanvas(createModel(state, { ...project, screens: loaded.screens, components: loaded.components }));
+  // This browser starts empty and keeps its view of the page under this key (see client/document-sync.js).
+  const viewKey = `${loaded.storageKey}:${canvas.id}:${page.id}`;
   const size = { width: picture.width ?? 1600, height: picture.height ?? 1000 };
   const region = regionFor(description, picture);
   if (!region) throw new DocumentError(picture.refs ? "None of those objects is on the canvas." : "The canvas is empty: there is nothing to take a picture of.");
@@ -84,10 +86,10 @@ export async function renderCanvas(options, picture = {}) {
       cleanups.push(chrome.stop);
       const { send } = chrome;
       await send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: picture.density ?? 1, mobile: false });
-      // This browser starts empty: give it the camera, and mark it as in step so it does not save a layout of its own.
-      const key = loaded.storageKey;
+      // This browser starts empty: give it the camera, and mark it as in step so it does not save a page of its own.
+      const key = viewKey;
       await send("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem(${JSON.stringify(`${key}:synced`)},'1');if(!localStorage.getItem(${JSON.stringify(key)}))localStorage.setItem(${JSON.stringify(key)},${JSON.stringify(JSON.stringify({ version: 1, camera }))});}catch{}` });
-      await send("Page.navigate", { url: `${base}/canvas/?tio-canvas-picture` });
+      await send("Page.navigate", { url: `${base}/canvas/?canvas=${encodeURIComponent(canvas.id)}&page=${encodeURIComponent(page.id)}&tio-canvas-picture` });
       let ready = false;
       for (let attempt = 0; attempt < 150 && !ready; attempt++) {
         await sleep(100);
@@ -112,7 +114,7 @@ export async function screenshotCommand({ flags, options, print }) {
   if (region && (region.length !== 4 || region.some(Number.isNaN))) throw new DocumentError("--region is x,y,width,height in canvas pixels.");
   const { png: _png, ...result } = await renderCanvas(options, {
     width: number("width"), height: number("height"), scale: number("scale"), density: number("density"), out: flags.out ? String(flags.out) : undefined, base: flags.base ? String(flags.base).replace(/\/$/, "") : undefined,
-    refs: flags.refs ? String(flags.refs).split(",") : undefined, region: region ? { x: region[0], y: region[1], width: region[2], height: region[3] } : undefined, chrome: flags.chrome === true,
+    canvas: flags.canvas ? String(flags.canvas) : undefined, page: flags.page ? String(flags.page) : undefined, refs: flags.refs ? String(flags.refs).split(",") : undefined, region: region ? { x: region[0], y: region[1], width: region[2], height: region[3] } : undefined, chrome: flags.chrome === true,
   });
   print({ ok: true, ...result });
   return 0;

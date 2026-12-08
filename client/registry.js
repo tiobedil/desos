@@ -1,12 +1,12 @@
-// What the canvas knows about screens, whatever project it runs in. The project
-// owns the list of screens (project.js, served from its own config file); this
-// file owns the shape a screen must have and the device presets.
+// What the canvas knows about frames, whatever project it runs in. The project
+// owns the list of frames (project.js, served from its own config file); this
+// file owns the shape a frame must have and the device presets.
 // The page picker groups by kind, so every page, production or prototype, must
 // carry one. Fail loudly when one does not.
 export const screenKinds = { production: 'Production', prototype: 'Prototypes' };
 export function validateScreens(screens) {
   for (const screen of screens) {
-    if (!Object.hasOwn(screenKinds, screen.kind)) throw new Error(`Canvas screen "${screen.id}" needs kind: "production" or "prototype".`);
+    if (!Object.hasOwn(screenKinds, screen.kind)) throw new Error(`Canvas frame "${screen.id}" needs kind: "production" or "prototype".`);
   }
 }
 export const presets = {

@@ -86,7 +86,7 @@
   --canvas-toolbar-bottom: var(--canvas-panel-inset);
   --canvas-toolbar-height: calc(var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border));
   --canvas-spotlight-bottom: calc(var(--canvas-toolbar-bottom) + var(--canvas-toolbar-height) + var(--canvas-menu-offset));
-  --canvas-layers-width: 200px; --canvas-layer-nest: 16px; --canvas-section-radius: 12px; --canvas-layers-default-width: 240px; --canvas-layers-max-width: 420px; --canvas-layers-pull: 48px; --canvas-layers-grip: 12px; --canvas-layers-logo-gap: 18px; --canvas-layer-height: 38px; --canvas-layer-gap: 4px;
+  --canvas-layers-width: 200px; --canvas-layers-collapsed-width: 200px; --canvas-section-padding: 10px; --canvas-layer-nest: 16px; --canvas-section-radius: 12px; --canvas-layers-default-width: 240px; --canvas-layers-max-width: 420px; --canvas-layers-pull: 48px; --canvas-layers-grip: 12px; --canvas-layers-logo-gap: 18px; --canvas-layer-height: 38px; --canvas-layer-gap: 4px;
   --canvas-layers-heading-inset: 18px; --canvas-layer-indent: 10px;
   --canvas-drawer-width: 700px; --canvas-picker-width: 500px; --canvas-picker-height: 700px;
   --canvas-spotlight-width: 520px; --canvas-spotlight-height: 420px; --canvas-spotlight-thumb: 28px; --canvas-spotlight-row: 40px;

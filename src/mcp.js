@@ -17,24 +17,28 @@ export function createTools(options) {
   let opened;
   const canvas = () => (opened ??= openCanvas(options).catch(error => { opened = undefined; throw error; }));
   const summary = documentCommands.map(spec => `${spec.name}: ${spec.summary}`).join("\n");
+  const place = {
+    canvas: { type: "string", description: "which canvas, by id or name; left out, the project's only canvas (canvas.list lists them)" },
+    page: { type: "string", description: "which page of it, by id or name; left out, its first page (page.list lists them)" },
+  };
   const zoom = { type: "number", description: "the zoom to measure header strips at (default 1); only matters for wrapping and fitting sections" };
   return [
     {
       name: "canvas_describe",
-      description: "Reads what is on the canvas: every screen, text, section, arrow and decision with its ref, place and size (canvas pixels), the section holding it, and the Layers order. Read this before changing anything, and after, to check the result.",
-      inputSchema: { type: "object", properties: { zoom } },
-      run: async args => (await canvas()).describe({ zoom: args.zoom }),
+      description: "Reads what is on a page of a canvas: every frame, text, section, arrow and decision with its ref, place and size (canvas pixels), the section holding it, and the Layers order, plus the canvas's page list. Read this before changing anything, and after, to check the result.",
+      inputSchema: { type: "object", properties: { ...place, zoom } },
+      run: async args => (await canvas()).describe({ canvas: args.canvas, page: args.page, zoom: args.zoom }),
     },
     {
       name: "canvas_sources",
-      description: "Lists the pages and components of the project that can be put on the canvas (screen.add takes their id), with the props a component has and how many are on the canvas now.",
-      inputSchema: { type: "object", properties: {} },
-      run: async () => (await canvas()).sources(),
+      description: "Lists the web pages and components of the project that can be put on a page of the canvas as frames (frame.add takes their id), with the props a component has and how many are on the page now.",
+      inputSchema: { type: "object", properties: { ...place } },
+      run: async args => (await canvas()).sources({ canvas: args.canvas, page: args.page }),
     },
     {
       name: "canvas_schema",
       description: "Prints the full arguments of a command (or of every command): what each argument is, which values are allowed, and what a person does on the canvas to get the same result.",
-      inputSchema: { type: "object", properties: { command: { type: "string", description: "a command name such as screen.add, or a group such as arrow" } } },
+      inputSchema: { type: "object", properties: { command: { type: "string", description: "a command name such as frame.add, or a group such as arrow" } } },
       run: async args => {
         const all = documentCommands.map(describeCommand), found = args.command ? all.filter(item => item.name === args.command || item.name.startsWith(`${args.command}.`)) : all;
         if (!found.length) throw new DocumentError(`There is no command "${args.command}".`);
@@ -43,20 +47,21 @@ export function createTools(options) {
     },
     {
       name: "canvas_do",
-      description: `Runs commands on the canvas, saved in the project's canvas file; whoever has the canvas open sees the change at once. A batch is all or nothing. Each command is { "command": "<name>", ...arguments, "as": "<name>" }; "as" names what the command made so a later command can write "$name" for it. Objects are named by their ref (screen:<id>, text:<id>, section:<id>, arrow:<id>, decision:<id>), by id, or by title when only one has it. Sizes and places are canvas pixels (the canvas is 80000 by 45000).\n\nCommands:\n${summary}\n\nCall canvas_schema for the arguments of a command.`,
+      description: `Runs commands on one page of a canvas, saved in the project's page file; whoever has that page open sees the change at once. canvas.* and page.* commands make, rename, move and delete canvases and pages. A batch is all or nothing. Each command is { "command": "<name>", ...arguments, "as": "<name>" }; "as" names what the command made so a later command can write "$name" for it. Objects are named by their ref (frame:<id>, text:<id>, section:<id>, arrow:<id>, decision:<id>), by id, or by title when only one has it. Sizes and places are canvas pixels (the canvas is 80000 by 45000).\n\nCommands:\n${summary}\n\nCall canvas_schema for the arguments of a command.`,
       inputSchema: {
         type: "object", required: ["commands"],
         properties: {
           commands: { type: "array", items: { type: "object", required: ["command"], properties: { command: { type: "string", enum: documentCommands.map(spec => spec.name) }, as: { type: "string" } }, additionalProperties: true }, description: "the commands, run in order" },
-          dryRun: { type: "boolean", description: "run them and report, without keeping the result" }, zoom,
+          dryRun: { type: "boolean", description: "run them and report, without keeping the result" }, ...place, zoom,
         },
       },
-      run: async args => (await canvas()).apply(args.commands, { dryRun: args.dryRun === true, zoom: args.zoom }),
+      run: async args => (await canvas()).apply(args.commands, { canvas: args.canvas, page: args.page, dryRun: args.dryRun === true, zoom: args.zoom }),
     },
     {
       name: "canvas_screenshot",
-      description: "Takes a picture of the canvas (or of some objects, or a region) and returns it as an image, so you can see the result. Starts what it needs and stops it again. Pages are drawn only when the project's config says how to start its dev server (devServer); components, text, sections and arrows are always drawn. Needs a Chromium on this computer.",
+      description: "Takes a picture of a page of the canvas (or of some objects, or a region) and returns it as an image, so you can see the result. Starts what it needs and stops it again. Pages are drawn only when the project's config says how to start its dev server (devServer); components, text, sections and arrows are always drawn. Needs a Chromium on this computer.",
       inputSchema: { type: "object", properties: {
+        ...place,
         refs: { type: "array", items: { type: "string" }, description: "show just these objects (their refs)" },
         region: { type: "object", description: "or this part of the canvas: { x, y, width, height } in canvas pixels", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } } },
         width: { type: "integer", description: "picture width in pixels (default 1600)" }, height: { type: "integer", description: "picture height (default 1000)" },

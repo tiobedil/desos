@@ -22,6 +22,7 @@ export function createHistory(capture, restore, limit = 100) {
       if (!edit) return false;
       restore(edit.after);undo.push(edit);return true;
     },
+    get undoDepth() { return undo.length; },
     get canUndo() { return undo.length > 0; },
     get canRedo() { return redo.length > 0; },
   };

@@ -1,5 +1,8 @@
 import './boot.js';
-import { push as pushDocument, pushNow as pushDocumentNow, updatedFromFile } from './document-sync.js';
+import { push as pushDocument, updatedFromFile, pageKey, canvasId, pageId, pages as pagesListing, canvas as canvasInfo, onPages, openPage, goHome, refreshPages, connected as serverConnected } from './document-sync.js';
+import { call as callServer, canvasUrl } from './canvas-api.js';
+import { canvasFileName } from './page-file.js';
+import { middleParts, measurer } from './middle-ellipsis.js';
 import './tooltip.js';
 import './shortcuts.js';
 import { settings } from './settings.js';
@@ -9,7 +12,7 @@ import {renderInstallGuide} from './install-guide.js';
 import {version} from './version.js';
 import {compareVersions,fetchLatestVersion,isLocalHost} from './update-check.js';
 import {renderUpdate,renderUpdateMessage} from './update-guide.js';
-import {createLayouts} from './layouts.js';
+import {createPagesPanel} from './pages-panel.js';
 import {watchToast} from './toast.js';
 import './device-gate.js';
 import { Button, DialPanel, menuKeys, openDialog, closeSelectMenus, positionSelectMenus } from './ui/index.js';
@@ -45,7 +48,7 @@ import { treeOrder, layerRows, descendants } from './section-tree.js';
 try{localStorage.removeItem('tio-canvas:onboarding');}catch{}
 const $ = selector => document.querySelector(selector);
 const viewport = $('#viewport'), world = $('#world'), selection = $('#selection');
-const key = storageKey, MIN_ZOOM_FLOOR = .01;
+const key = pageKey, MIN_ZOOM_FLOOR = .01;
 // Zoom out stops where the whole workspace fills the viewport.
 const minScale = () => Math.max(MIN_ZOOM_FLOOR, Math.min(innerWidth / extent.width, innerHeight / extent.height));
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -75,7 +78,7 @@ const smartHandles=createSmartHandles({selection,viewport,onDrag:startReorder});
 // A host overlay paints above every iframe layer, including native popovers.
 const contact=document.createElement('div');contact.id='canvas-contact';contact.hidden=true;contact.setAttribute('aria-hidden','true');document.body.append(contact);
 let contactState=null;
-// A screen's theme is its own: it sets the frame's colour scheme, which is what the page inside sees as prefers-color-scheme. It is not saved.
+// A frame's theme is its own: it sets the frame's colour scheme, which is what the page inside sees as prefers-color-scheme. It is not saved.
 // A component frame's dials take the frame's theme, so they match what the frame shows.
 function applyScreenTheme(entry){
   // The dials switch with the component at once, without their colour transitions.
@@ -98,11 +101,11 @@ function renderContact(){
   contact.style.transform=`translate(${camera.x+(entry.model.x+state.x)*camera.scale}px,${camera.y+(entry.model.y+state.y)*camera.scale}px) translate(-50%,-50%)`;
 }
 const HEADER_INSET=4,HEADER_HEIGHT=32;
-// Zoomed out past HEADER_FLOOR, a screen's header stops keeping its size on screen: it shrinks
+// Zoomed out past HEADER_FLOOR, a frame's header stops keeping its size on screen: it shrinks
 // with the canvas, empty (no title or icons). headerUnit is one header pixel in world units.
 const TITLE_ROOM=40,HEADER_FLOOR=.1,headerUnit=()=>1/Math.max(camera.scale,HEADER_FLOOR);
-// A screen as arrows see it: an arrow to its top side meets the top of its header strip (a fixed
-// height on screen). Only that one side moves out: the others, and every point along a side,
+// A frame as arrows see it: an arrow to its top side meets the top of its header strip (a fixed
+// height on frame). Only that one side moves out: the others, and every point along a side,
 // stay in world units, so zooming never changes an arrow's shape.
 const withHeader=m=>({...m,inset:{top:-HEADER_HEIGHT*headerUnit()}});
 function createEntry(definition, loadSaved = true) {
@@ -122,8 +125,8 @@ function createEntry(definition, loadSaved = true) {
   if (controls) { model.props = componentProps(controls, value?.props ?? definition.props); model.dialsMinimized = (value?.dialsMinimized ?? definition.dialsMinimized) === true; }
   const element = document.createElement('section'); element.className = 'screen'; element.dataset.id = model.id;
   if (controls) element.dataset.kind = 'component';
-  // The header strip above a screen holds its title and icons. Pressing anywhere on it selects
-  // and moves the screen, like the title; it is darker than a section so it shows inside one.
+  // The header strip above a frame holds its title and icons. Pressing anywhere on it selects
+  // and moves the frame, like the title; it is darker than a section so it shows inside one.
   const header = document.createElement('div'); header.className = 'screen-header'; header.setAttribute('aria-hidden', 'true');
   const title = document.createElement('button'); title.className = 'screen-title'; title.textContent = model.title; title.setAttribute('aria-label', `Select or move ${model.title}`);
   // The row of small controls above a screen: bare buttons that bring their own skin (canvas.css).
@@ -137,12 +140,12 @@ function createEntry(definition, loadSaved = true) {
   // A page the project no longer has: no page to show, only a note in its place.
   if (model.missing) {
     element.dataset.missing = '';
-    element.append(h('div', { class: 'screen-missing', role: 'img', 'aria-label': `${model.title}: this screen was removed from the project` },
-      h('p', { class: 'screen-missing-title' }, 'This screen was removed from the project'),
+    element.append(h('div', { class: 'screen-missing', role: 'img', 'aria-label': `${model.title}: this frame was removed from the project` },
+      h('p', { class: 'screen-missing-title' }, 'This frame was removed from the project'),
       h('p', { class: 'screen-missing-hint' }, 'Its place is kept in case the page comes back.')));
   }
   const entry = { model, element, title, orientation, theme, more, refresh, fullscreen, iframe: null, visible: false };
-  // With several screens selected, a screen's theme or orientation button sets every selected screen to the same result.
+  // With several frames selected, a frame's theme or orientation button sets every selected frame to the same result.
   const targets=()=>selectedEntries.size>1&&selectedEntries.has(entry)?[...selectedEntries]:[entry];
   orientation.addEventListener('click',()=>{
     stop();const before=history.checkpoint();
@@ -156,7 +159,7 @@ function createEntry(definition, loadSaved = true) {
     updateSelection();schedule();commitEdit(before);
   });
   fullscreen.addEventListener('click',()=>preview.enter(entry));
-  // When the icon row is wider than the screen, one ... button stands in for all of it and opens a menu of them.
+  // When the icon row is wider than the frame, one ... button stands in for all of it and opens a menu of them.
   more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');
   more.addEventListener('click',()=>openScreenActions(entry));
   theme.addEventListener('click',()=>{
@@ -204,8 +207,8 @@ function createEntry(definition, loadSaved = true) {
 // added from the picker. Saved state lives in this browser's localStorage only.
 const entries = saved.version===1 ? screens.map(definition=>createEntry(definition)) : [];
 // Restore instances only from known local sources, never a stored URL.
-// The first screen of a page carries no number; copies count up from (1). When the
-// original was removed, the lowest saved copy stands in as that first screen.
+// The first frame of a page carries no number; copies count up from (1). When the
+// original was removed, the lowest saved copy stands in as that first frame.
 const titleFor = (source, number) => number > 0 ? `${source.title} (${number})` : source.title;
 const firstCopy = new Map();
 const hasFirst = new Set((saved.instances ?? []).filter(instance => instance?.number === 0).map(instance => instance.sourceId));
@@ -226,14 +229,14 @@ if (Array.isArray(saved.instances)) for (const instance of saved.instances.slice
   entries.push(createEntry({ ...source, id: instance.id, sourceId: source.id, number, title: titleFor(source, number) }));
 }
 // A page the project no longer has (deleted, renamed, moved) stays on the canvas as a faded frame
-// with its place and size, never dropped: it is kept in the layout when saved, and becomes the
-// real screen again once the page is back. Component frames have their own way (orphans, above).
+// with its place and size, never dropped: it is kept in the page when saved, and becomes the
+// real frame again once the page is back. Component frames have their own way (orphans, above).
 if (Array.isArray(saved.order)) for (const id of saved.order.slice(0, 500)) {
   const state = saved.screens?.[id];
   if (typeof id !== 'string' || id.length > 100 || !state || typeof state !== 'object' || entries.some(entry => entry.model.id === id) || orphans.some(orphan => orphan.instance.id === id)) continue;
   const instance = saved.instances?.find?.(item => item?.id === id);
   const title = [instance?.title, state.name, state.title].find(value => typeof value === 'string' && value.trim());
-  entries.push(createEntry({ id, kind: 'missing', missing: true, title: (title ?? 'Removed screen').trim().slice(0, 200), sourceId: typeof instance?.sourceId === 'string' ? instance.sourceId : id,
+  entries.push(createEntry({ id, kind: 'missing', missing: true, title: (title ?? 'Removed frame').trim().slice(0, 200), sourceId: typeof instance?.sourceId === 'string' ? instance.sourceId : id,
     number: Number.isInteger(instance?.number) ? instance.number : 0, x: 0, y: 0, width: 800, height: 600, preset: 'custom' }));
 }
 function missingIssues() {
@@ -257,12 +260,26 @@ if(Array.isArray(saved.order)){
   const order=new Map(saved.order.filter(id=>typeof id==='string').map((id,index)=>[id,index]));
   entries.sort((a,b)=>(order.get(a.model.id)??Infinity)-(order.get(b.model.id)??Infinity));
 }
-let layersCollapsed=saved.layersCollapsed===true,layersWidth=Number.isFinite(saved.layersWidth)?saved.layersWidth:0;
+let layersCollapsed=saved.layersCollapsed===true,layersWidth=Number.isFinite(saved.layersWidth)?saved.layersWidth:0,layersSplit=saved.layersSplit&&typeof saved.layersSplit==='object'?saved.layersSplit:null;
 // Sections folded in the Layers drawer (their section ids): only how this person views the list.
 const layerFolds=new Set(Array.isArray(saved.layerFolds)?saved.layerFolds.filter(id=>typeof id==='string').slice(0,200):[]);
-const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollapsed,width:layersWidth,
+// The message above the toolbar; with `undo`, it has an Undo button until it goes away.
+let toastUndo=null;
+function say(message,undo){toastUndo=undo??null;$('#canvas-toast-undo').hidden=!undo;$('#canvas-status').textContent=message;}
+$('#canvas-toast-undo').onclick=()=>{const run=toastUndo;$('#canvas-status').textContent='';run?.();};
+// The Pages section of the panel: this canvas's pages and folders, drawn and handled by the panel like layers.
+// Its Undo and Redo share the buttons with the edits in the page (`history`, below): the newest thing done is undone first.
+const pageSession=Math.random().toString(36).slice(2);
+const pageEdits={depth:()=>history.undoDepth,get canUndo(){return history.canUndo;},get canRedo(){return history.canRedo;},undo:()=>stepEdit('undo'),redo:()=>stepEdit('redo')};
+function expandPages(){if(!layerFolds.has(PAGE_CLOSED))return;layerFolds.delete(PAGE_CLOSED);syncLayers(true);persist();}
+const pagesUi=createPagesPanel({canvasId,currentId:pageId,listing:()=>pagesListing,refresh:refreshPages,openPage,goHome,say,changed:()=>syncLayers(true),expand:expandPages,edits:pageEdits,session:pageSession,historyChanged:()=>updateHistory()});
+const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollapsed,width:layersWidth,split:layersSplit,
+  pages:{open:(id,options)=>pagesUi.open(id,options),select:ids=>pagesUi.select(ids),menu:(id,x,y)=>pagesUi.menu(id,x,y),remove:id=>pagesUi.remove(id)},
   onResize(value){layersWidth=value;cachedWorkArea=null;schedule();persist();},
+  onSplit(value){layersSplit=value;persist();},
   onSelect(id,shift){
+    // An arrow or a decision is chosen from the panel the same way, and stays where it is.
+    if(isArrowLayer(id)||isDecisionLayer(id)){selectLayers(shift?[...currentLayerSelection(),id]:[id]);return;}
     if(isSectionLayer(id)){
       const model=sectionTool?.find(id.slice(8));if(!model)return;
       selectLayers(shift?[...currentLayerSelection(),id]:[id]);
@@ -281,6 +298,7 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
   },
   onSelectMany:selectLayers,
   onDrop(ids,target,before,into){
+    if(ids.some(id=>id.startsWith('page:')||id.startsWith('folder:'))){pagesUi.drop(ids,target,before,into);return;}
     const keys=ids.map(layerKey),targetKey=layerKey(target);
     // Into a section row: inside that section, on top. Beside a row: in the same section as that row.
     const section=into?targetKey.slice(8):sectionTool?.parentOf(targetKey)??null;
@@ -292,11 +310,19 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     syncLayers(true);schedule();commitEdit(before_);
   },
   onRename(id,label){
+    if(id.startsWith('page:')||id.startsWith('folder:')){pagesUi.rename(id,label);return;}
     if(isSectionLayer(id)){beginSectionRename(id.slice(8),label);return;}
     const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
   },
   onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();},
-  onFold(id){const section=id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();}
+  onFold(id){
+    if(id.startsWith('folder:')){pagesUi.toggle(id);return;}
+    const section=id===ARROWS_HEAD?ARROWS_OPEN:id===LAYERS_HEAD?LAYERS_CLOSED:id===PAGES_HEAD?PAGE_CLOSED:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();},
+  // The buttons at the end of a heading: fold every section at once (when any is open they all close, and when all are closed they all open), or add a page or a folder.
+  onAction(name){
+    if(name==='new-page'||name==='new-folder'||name==='fold-folders'){pagesUi.action(name);return;}
+    const ids=foldableSections();if(ids.some(id=>!layerFolds.has(id)))for(const id of ids)layerFolds.add(id);else for(const id of ids)layerFolds.delete(id);syncLayers(true);persist();
+  }
 });
 const ARROW_LAYER=2000;
 function syncObjectOrder(){
@@ -311,15 +337,22 @@ function syncObjectOrder(){
   const arrow=id=>id.startsWith('arrow:');
   objectRanks=new Map([...drawn.filter(id=>!arrow(id)),...drawn.filter(arrow)].map((id,index)=>[id,index+1]));
 }
-// The Layers drawer lists sections, screens and texts. A screen's layer id is its model id; a text's
+// The Layers drawer lists sections, frames, texts, arrows and decisions. A frame's layer id is its model id; an arrow's is "arrow:" and its id, a decision's "decision:" and its id; a text's
 // is "text:" and its id, a section's "section:" and its id.
 const isTextLayer=id=>id.startsWith('text:'),textLayerId=id=>id.slice(5),isSectionLayer=id=>id.startsWith('section:');
-const layerKey=id=>isTextLayer(id)||isSectionLayer(id)?id:`screen:${id}`;
-const currentLayerSelection=()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)];
+const isArrowLayer=id=>id.startsWith('arrow:'),isDecisionLayer=id=>id.startsWith('decision:');
+// The fold at the top of the list that holds every arrow and decision. Its id is also what layerFolds keeps when it is closed.
+// The panel has three sections, each opened and closed by its heading row. What a person chose is kept with the folded
+// sections in layerFolds: Arrows starts closed, so it keeps ARROWS_OPEN once opened; Page and Layers start open, so they keep
+// PAGE_CLOSED and LAYERS_CLOSED once closed. The Pages section is the pages and folders of this canvas (pages-panel.js).
+const PAGES_HEAD='group:pages',ARROWS_HEAD='group:arrows',LAYERS_HEAD='group:layers',ARROWS_OPEN='group:connectors-open',LAYERS_CLOSED='group:layers-closed',PAGE_CLOSED='group:page-closed';
+const foldableSections=()=>[...new Set(Object.values(sectionTool?.parents??{}))];
+const layerKey=id=>isTextLayer(id)||isSectionLayer(id)||isArrowLayer(id)||isDecisionLayer(id)?id:`screen:${id}`;
+const currentLayerSelection=()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`),...(arrowTool?.selectedIds??[]).map(id=>`arrow:${id}`),...(arrowTool?.selectedDecisionIds??[]).map(id=>`decision:${id}`)];
 function selectLayers(ids){
   const wanted=new Set(ids);
   selectedEntries.clear();for(const entry of entries)if(wanted.has(entry.model.id))selectedEntries.add(entry);
-  arrowTool?.clearSelection();
+  arrowTool?.select(ids.filter(isArrowLayer).map(id=>id.slice(6)),ids.filter(isDecisionLayer).map(id=>id.slice(9)));
   textTool?.selectRect(null,ids.filter(isTextLayer).map(textLayerId));
   sectionTool?.select(ids.filter(isSectionLayer).map(id=>id.slice(8)));
   updateSelection(true);
@@ -357,9 +390,39 @@ function syncLayers(force=false){
     else if(byText.has(key))items.push({id:key,kind:'text',title:textTitle(byText.get(key).html),depth,parent});
     else if(isSectionLayer(key)&&sectionTool?.find(key.slice(8))){const id=key.slice(8);items.push({id:key,kind:'section',title:sectionTool.titleOf(id),depth,parent,children:children.get(id)??0,folded:layerFolds.has(id)});}
   }
-  const signature=JSON.stringify([items,selection]);
+  // Arrows and decisions are drawn over everything else, so they sit in a section of their own above the layers: decisions
+  // first, then arrows in their own order. Each section has a heading row that folds it (the Arrows one starts closed).
+  const drawn=arrowTool?.layers()??{arrows:[],decisions:[]},arrowInfo=new Map(drawn.arrows.map(arrow=>[arrow.id,arrow])),decisionInfo=new Map(drawn.decisions.map(decision=>[decision.id,decision]));
+  const decisionTitle=decision=>decision.text.replace(/\s+/g,' ').trim().slice(0,200)||'Decision';
+  const nameOf=id=>{
+    if(!id)return '';
+    const frame=byScreen.get(`screen:${id}`);if(frame)return frame.title;
+    if(byText.has(`text:${id}`))return textTitle(byText.get(`text:${id}`).html);
+    if(sectionTool?.find(id))return sectionTool.titleOf(id);
+    return decisionInfo.has(id)?decisionTitle(decisionInfo.get(id)):'';
+  };
+  const arrowTitle=arrow=>{
+    const label=arrow.label.replace(/\s+/g,' ').trim();if(label)return label.slice(0,200);
+    const from=nameOf(arrow.from),to=nameOf(arrow.to);
+    return from&&to?`${from} → ${to}`:from?`${from} →`:to?`→ ${to}`:'Arrow';
+  };
+  const layerItems=items.splice(0),layersFolded=layerFolds.has(LAYERS_CLOSED),arrowsFolded=!layerFolds.has(ARROWS_OPEN),inside=[];
+  for(const id of objectOrder)if(id.startsWith('arrow:')&&arrowInfo.has(id.slice(6))){const arrow=arrowInfo.get(id.slice(6));inside.push({id,kind:'arrow',arrowKind:arrow.kind,title:arrowTitle(arrow),depth:0,parent:null});}
+  for(const decision of drawn.decisions)inside.push({id:`decision:${decision.id}`,kind:'decision',title:decisionTitle(decision),depth:0,parent:null});
+  // Bottom first, like every list here: the layers, their heading, the arrows, their heading.
+  if(!layersFolded)items.push(...layerItems);
+  if(layerItems.length){
+    const sections=foldableSections(),action=layersFolded||!sections.length?null:sections.some(id=>!layerFolds.has(id))?'collapse':'expand';
+    items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,folded:layersFolded,actions:action?[{name:'fold-all',icon:action==='collapse'?'collapse-all':'expand-all',label:action==='collapse'?'Collapse all sections':'Expand all sections'}]:[]});
+  }
+  if(inside.length){
+    if(!arrowsFolded)items.push(...inside);
+    items.push({id:ARROWS_HEAD,kind:'heading',title:'Arrows',depth:0,parent:null,folded:arrowsFolded});
+  }
+  items.push(...pagesUi.items(layerFolds.has(PAGE_CLOSED)));
+  const chosen=[...selection,...pagesUi.selected()],signature=JSON.stringify([items,chosen]);
   if(!force && signature===layerSignature)return;
-  layerSignature=signature;drawer.update(items,selection);
+  layerSignature=signature;drawer.update(items,chosen);
 }
 function applyLayerOrder(next){
   if(next.every((id,index)=>id===objectOrder[index]))return;
@@ -428,10 +491,12 @@ function restoreDocument(snapshot) {
 }
 const history=createHistory(captureDocument,restoreDocument);
 function updateHistory() {
-  $('#undo').disabled=!history.canUndo;$('#redo').disabled=!history.canRedo;
+  $('#undo').disabled=!pagesUi.history.canUndo;$('#redo').disabled=!pagesUi.history.canRedo;
 }
-function commitEdit(before) {arrowTool?.follow();history.commit(before);arrowTool?.settle();updateHistory();persist();}
-function runHistory(direction) {arrowTool?.cancel();textTool?.cancel();stop();history[direction]();updateHistory();}
+function commitEdit(before) {arrowTool?.follow();if(history.commit(before))pagesUi.history.clearRedo();arrowTool?.settle();updateHistory();persist();}
+// An edit in the page; the steps done to pages and folders (pages-panel.js) take their turn through `pagesUi.history`.
+function stepEdit(direction) {arrowTool?.cancel();textTool?.cancel();stop();history[direction]();}
+function runHistory(direction) {const done=pagesUi.history[direction]();updateHistory();done.finally(updateHistory);}
 function syncTitle(entry) {
   entry.title.textContent=entry.model.title;entry.title.title=entry.model.title;
   entry.title.setAttribute('aria-label',`Select or move ${entry.model.title}`);
@@ -443,7 +508,7 @@ function beginRename(entry, title=entry.title) {
   if(title.isContentEditable)return;
   stop();select(entry);
   const before=history.checkpoint();
-  title.contentEditable='plaintext-only';title.spellcheck=false;title.setAttribute('role','textbox');title.setAttribute('aria-label','Screen name');
+  title.contentEditable='plaintext-only';title.spellcheck=false;title.setAttribute('role','textbox');title.setAttribute('aria-label','Frame name');
   title.focus();
   const range=document.createRange();range.selectNodeContents(title);
   const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
@@ -479,16 +544,15 @@ function beginSectionRename(id,label){
     label.textContent=sectionTool.titleOf(id)??label.textContent;syncLayers(true);schedule();if(changed)commitEdit(before);
   },{once:true});
 }
-function layoutState() {
+function pageState() {
     syncObjectOrder();
-    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined,layerFolds:[...layerFolds].filter(id=>sectionTool?.find(id)), removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
+    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined,layersSplit:layersSplit??undefined,layerFolds:[...layerFolds].filter(id=>id.startsWith('group:')||sectionTool?.find(id)), removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
 }
 function save() {
     if (discardSaves) return;
-    try { const state = layoutState(); localStorage.setItem(key, JSON.stringify(state)); pushDocument(state); } catch {}
+    try { const state = pageState(); localStorage.setItem(key, JSON.stringify(state)); pushDocument(state); } catch {}
 }
 function persist() {
-  syncSaveButton();
   clearTimeout(saveTimer); saveTimer = setTimeout(save, 150);
 }
 // A change made in the last 150ms would be lost if the tab closed now.
@@ -559,7 +623,7 @@ function render(now) {
     if(entry.paintScale!==camera.scale || entry.paintWidth!==m.width || entry.paintCanRotate!==canRotate || entry.paintShown!==shown){
       entry.paintCanRotate=canRotate;entry.paintShown=shown;
       element.toggleAttribute('data-folded',folded>0);
-      // The header strip keeps HEADER_INSET screen pixels between its ends and the title and icons.
+      // The header strip keeps HEADER_INSET frame pixels between its ends and the title and icons.
       row.forEach((b,i)=>{
         b.style.transform=`translate(${-(i*28+HEADER_INSET)/camera.scale}px,${-HEADER_INSET/camera.scale}px) scale(${1/camera.scale})`;
         b.toggleAttribute('data-fold',i>=shown);b.style.setProperty('--i',Math.max(0,i-shown));
@@ -583,7 +647,7 @@ function render(now) {
   if (selectedEntries.size || mixedTexts.length+mixedSections.length>1) {
     // Sections count from the top of their headers.
     const chosen=[...selectedEntries],box = bounds([...chosen.map(entry=>entry.model),...mixedTexts,...mixedSections]);
-    // The outline takes in the header strip of a screen along the top.
+    // The outline takes in the header strip of a frame along the top.
     const unit=camera.scale*headerUnit(),lift=chosen.some(entry=>entry.model.y===box.y)?HEADER_HEIGHT*unit:0;
     Object.assign(selection.style,{left:`${camera.x+box.x*camera.scale}px`,top:`${camera.y+box.y*camera.scale-lift}px`,width:`${box.width*camera.scale}px`,height:`${box.height*camera.scale+lift}px`,borderRadius:lift?`${8*unit}px ${8*unit}px 0 0`:''});
     selection.toggleAttribute('data-single',chosen.length===1&&!mixedTexts.length&&!mixedSections.length);
@@ -597,7 +661,7 @@ function render(now) {
   textTool?.render();
   arrowTool?.render();
   measure?.render();
-  // After the arrow and text toolbars have their place, so the screen bars can stay clear of them.
+  // After the arrow and text toolbars have their place, so the frame bars can stay clear of them.
   keepInspectorsInView();
   if (document.activeElement !== $('#zoom')) $('#zoom').value = `${Math.round(camera.scale*100)}%`;
   const zoomTarget=cameraMotion?.kind==='zoom'?cameraMotion.to.scale:camera.scale;
@@ -610,14 +674,14 @@ function render(now) {
   positionSelectMenus();
   if(cameraMotion)schedule();
 }
-// Zoom to 100%, Fit all and Fit to screen live in the zoom toolbar's three-dots menu and are always listed.
+// Zoom to 100%, Fit all and Fit to frame live in the zoom toolbar's three-dots menu and are always listed.
 // Each is disabled while it would do nothing; its tooltip says what turns it on.
 function syncViewMenu(){
   const state={'zoom-reset':Math.abs(camera.scale-1)<1e-6,fit:!fitAll().length,'fit-screen':!fitSelected().length};
   for(const [id,off] of Object.entries(state)){const button=$(`#${id}`);if(button.disabled!==off)button.disabled=off;}
 }
 // The size toolbars hang under the selection. When the selection is partly off
-// screen, they stop at the viewport edge, and beside the fixed panels (layers and
+// frame, they stop at the viewport edge, and beside the fixed panels (layers and
 // the bottom toolbars) instead of behind them, all with the panels' inset.
 function keepInspectorsInView(){
   const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--canvas-panel-inset'))||0;
@@ -632,7 +696,7 @@ function keepInspectorsInView(){
     for(let pass=0;pass<3;pass++){
       const hit=panels.find(p=>x<p.right+inset&&x+w>p.left-inset&&y<p.bottom+inset&&y+h>p.top-inset);
       if(!hit)break;
-      // Take the shortest way out that stays on screen.
+      // Take the shortest way out that stays on frame.
       const moves=[[p=>p.left-inset-w,'x'],[p=>p.right+inset,'x'],[p=>p.top-inset-h,'y'],[p=>p.bottom+inset,'y']]
         .map(([to,axis])=>({axis,to:to(hit)}))
         .filter(m=>m.axis==='x'?m.to>=minX&&m.to<=maxX:m.to>=minY&&m.to<=maxY)
@@ -643,7 +707,7 @@ function keepInspectorsInView(){
     if(x!==r.left||y!==r.top)bar.style.translate=`${x-r.left}px ${y-r.top}px`;
   }
 }
-// When the whole selection is off screen, a line on the viewport edge spans the part
+// When the whole selection is off frame, a line on the viewport edge spans the part
 // of the edge it lies beyond. Past a corner it is an L at least 10px each way.
 function markOffscreenSelection(box){
   const marker=$('#offscreen-selection');
@@ -684,8 +748,8 @@ const loader=createScreenLoader({
   onError(entry,message){entry.refresh.title=message;$('#canvas-status').textContent=message;}
 });
 function mount(entry,replacing=false){if(entry.model.missing)return;loader.mount(entry,replacing);}
-// Screens and texts share one selection box, one set of gap fields and one group drag.
-// A section counts from the bottom of its header, like a screen, and moves together with what is inside it.
+// Frames and texts share one selection box, one set of gap fields and one group drag.
+// A section counts from the bottom of its header, like a frame, and moves together with what is inside it.
 const groupItems=()=>[...[...selectedEntries].map(entry=>({rect:entry.model,model:entry.model})),...(textTool?.selectedModels()??[]).map(model=>({rect:model,model})),
   ...(sectionTool?.selectedRects()??[]).map(rect=>({section:rect.id,rect}))];
 const groupModels=()=>groupItems().map(item=>item.rect);
@@ -726,7 +790,7 @@ function select(entry, toggle = false) {
   updateSelection(toggle);
 }
 function sourceOf(entry) { return entry.model.sourceId ?? entry.model.id; }
-// Nothing of this page on the canvas yet: the first screen has no number. Otherwise count on from the highest.
+// Nothing of this page on the canvas yet: the first frame has no number. Otherwise count on from the highest.
 function nextNumber(sourceId) {
   const same = entries.filter(entry => sourceOf(entry) === sourceId);
   return same.length ? Math.max(...same.map(entry => entry.model.number ?? 0)) + 1 : 0;
@@ -736,7 +800,7 @@ function deletableEntries() {
 }
 function deleteSelection() {
   stop();const before=history.checkpoint();
-  // A section goes with everything inside it: screens, texts, sections, arrows and decisions.
+  // A section goes with everything inside it: frames, texts, sections, arrows and decisions.
   if(sectionTool?.selectedIds.length){
     const {keys,boxes}=sectionTool.chooseContents();
     for(const entry of entries)if(keys.includes(`screen:${entry.model.id}`))selectedEntries.add(entry);
@@ -863,7 +927,7 @@ function applyMove(event) {
   if (!gesture) return;
   const g=gesture;
   // How far the canvas has panned under the drag (edge panning): the pointer moved that much
-  // less across the canvas than across the screen.
+  // less across the canvas than across the frame.
   const px=g.kind==='pan'?0:camera.x-g.camera.x,py=g.kind==='pan'?0:camera.y-g.camera.y;
   const dx=event.screenX-g.x-px, dy=event.screenY-g.y-py;
   if (g.kind==='pan') { camera.x=g.camera.x+dx; camera.y=g.camera.y+dy; }
@@ -900,10 +964,10 @@ function applyMove(event) {
     }
   } else if (g.kind==='move') {
     if(!g.moved && Math.hypot(dx,dy)<3)return;
-    // Option/Alt held while moving leaves the screens where they are and drags copies; letting go takes the copies away again and the screens carry on.
+    // Option/Alt held while moving leaves the frames where they are and drags copies; letting go takes the copies away again and the frames carry on.
     if(event.altKey===true && !g.duplicated && !g.duplicateDenied){
       if(entries.filter(entry=>entry.model.sourceId).length+g.models.length>200){
-        $('#canvas-status').textContent='The canvas supports up to 200 added screens.';g.duplicateDenied=true;
+        $('#canvas-status').textContent='The canvas supports up to 200 added frames.';g.duplicateDenied=true;
       }else{
         // Whatever was selected along (arrows, decisions, sections) stays with the originals.
         if(g.carried){arrowTool?.carry(-g.carried.x,-g.carried.y);sectionTool?.carry(-g.carried.x,-g.carried.y);g.carried={x:0,y:0};}
@@ -1121,7 +1185,7 @@ function wheelPan(dx,dy,mode) {
   camera.x-=dx*(mode===2?innerWidth:unit);camera.y-=dy*unit;schedule();persist();
 }
 viewport.addEventListener('wheel',event=>{
-  // The size toolbars stay on screen under the pointer, so the wheel pans through them,
+  // The size toolbars stay on frame under the pointer, so the wheel pans through them,
   // except over a number field being typed in.
   if(preview.entry || (event.target.closest('#inspector,#group-inspector input') && event.target===document.activeElement)) return;
   // Dials that do not fit their frame scroll; a plain wheel over them scrolls the dials, not the canvas.
@@ -1193,10 +1257,10 @@ window.addEventListener('message',event=>{
 });
 // A fit of the selection centres on the whole viewport, as with the Layers drawer
 // closed; "Fit all" keeps to the area the drawer leaves free.
-// A section is taken from the top of its header (its `lift`, in screen pixels).
+// A section is taken from the top of its header (its `lift`, in frame pixels).
 const fitAll=()=>[...entries,...(textTool?.objects()??[]).map(model=>({model})),...(sectionTool?.fitTargets(true)??[])];
 const fitSelected=()=>[...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model})),...(sectionTool?.fitTargets(false)??[])];
-// A selected section stands for everything inside it: what lies in a selected section (screens,
+// A selected section stands for everything inside it: what lies in a selected section (frames,
 // texts, sections, and the arrows and decisions in its area) leaves the selection, so a drag
 // moves each thing once, with the section.
 function absorbIntoSections(){
@@ -1215,7 +1279,7 @@ function fitEntries(targets,{fullViewport=false,animated=true}={}) {
   const models=targets.map(target=>target.model);
   const minX=Math.min(...models.map(m=>m.x)),maxX=Math.max(...models.map(m=>m.x+m.width)),maxY=Math.max(...models.map(m=>m.y+m.height));
   const {left:availableLeft,width:availableWidth}=fullViewport?{left:0,width:innerWidth}:workArea();
-  // A section's header sits above it and keeps its size on screen, so how much canvas it takes up depends on the zoom being found: settle on it in a few rounds.
+  // A section's header sits above it and keeps its size on frame, so how much canvas it takes up depends on the zoom being found: settle on it in a few rounds.
   const topAt=scale=>Math.min(...targets.map(target=>target.model.y-(target.lift??0)/scale));
   let scale=1;
   for(let round=0;round<5;round++)scale=clamp(Math.min((availableWidth-160)/(maxX-minX),(innerHeight-280)/(maxY-topAt(scale))),minScale(),2);
@@ -1234,7 +1298,7 @@ function duplicate(entry,offsetX,offsetY=0,keepName=false) {
   const model = { ...entry.model, id:crypto.randomUUID(),sourceId,number,name:keepName?entry.model.name:undefined,title:keepName||entry.model.missing?entry.model.title:titleFor(source,number),x:entry.model.x+offsetX,y:entry.model.y+offsetY };
   const copy = createEntry(model,false);entries.push(copy);return copy;
 }
-// A text-led Option drag carries the selected screens along; these copy and undo-copy them.
+// A text-led Option drag carries the selected frames along; these copy and undo-copy them.
 function duplicateScreensInPlace() {
   const originals=[...selectedEntries];
   if(!originals.length || entries.filter(entry=>entry.model.sourceId).length+originals.length>200)return [];
@@ -1277,14 +1341,14 @@ function duplicateSelection() {
   selectedEntries.clear();copies.forEach(copy=>selectedEntries.add(copy));updateSelection(true);textTool?.duplicateSelected(offset.x,offset.y);fitEntries(copies);commitEdit(before);
 }
 const sourceCount=()=>entries.filter(entry=>entry.model.sourceId).length;
-// Pages and components are added from one panel, each in its own tab.
+// Frames and components are added from one panel, each in its own tab.
 const seenComponents=createSeen(storageKey,componentSources.map(source=>source.id));
 let componentChanges=null;
 watchComponents(components.map(component=>component.id),changes=>{componentChanges=changes;$('#add .ui-badge').hidden=false;});
 const componentGroups=[...new Set(componentSources.map(source=>source.group))];
-const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeholder:'Search',trigger:$('#add'),
+const addPanel=Spotlight({id:'add-pages',label:'Add frames and components',placeholder:'Search',trigger:$('#add'),
   tabs:[
-    {id:'pages',label:'Pages',noun:['page','pages'],
+    {id:'pages',label:'Frames',noun:['frame','frames'],
       groups:Object.entries(screenKinds).map(([id,label])=>({id,label})),
       items:screens.map(source=>({id:source.id,group:source.kind,title:source.title})),
       thumbnail:item=>`/canvas/thumbnails/${encodeURIComponent(item.id)}.webp`,
@@ -1305,7 +1369,7 @@ const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeh
   enabled:()=>!document.body.hasAttribute('data-fullscreen')&&!document.querySelector('dialog[open]')&&!document.documentElement.hasAttribute('data-device-blocked'),
   onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;},
   onClose(){seenComponents.markAll();viewport.focus({preventScroll:true});},
-  // Picking pages does not add them yet: a card follows the pointer until a click on the canvas places them.
+  // Picking frames does not add them yet: a card follows the pointer until a click on the canvas places them.
   onAdd(ids,tabId){if(sourceCount()+ids.length>200)return false;placer.begin(ids,tabId,null,false);return true;},
   onDrag(ids,tabId,event){if(sourceCount()+ids.length>200)return false;placer.begin(ids,tabId,{x:event.clientX,y:event.clientY},true);return true;}
 });
@@ -1327,7 +1391,7 @@ const placer=createPlacer({viewport,pan:event=>start('pan',event),
 });
 document.body.append(addPanel);
 // Native popover dismissal and dialog focus handling keep overlays keyboard-safe.
-// The ... menu of a screen whose icons do not fit: every one of them, by name.
+// The ... menu of a frame whose icons do not fit: every one of them, by name.
 const screenActions=$('#screen-actions-menu');let screenActionsFor=null;
 function openScreenActions(entry){
   if(screenActionsFor===entry && screenActions.matches(':popover-open')){screenActions.hidePopover();return;}
@@ -1342,7 +1406,7 @@ function openScreenActions(entry){
   Object.assign(screenActions.style,{position:'fixed',margin:'0',left:`${Math.max(8,Math.min(innerWidth-screenActions.offsetWidth-8,r.right-screenActions.offsetWidth))}px`,top:`${Math.min(r.bottom+4,innerHeight-screenActions.offsetHeight-8)}px`});
   screenActions.focus({preventScroll:true});
 }
-// Only the ... button of the screen the open menu belongs to looks pressed (a late close event is checked, not trusted).
+// Only the ... button of the frame the open menu belongs to looks pressed (a late close event is checked, not trusted).
 function syncScreenMores(){const open=screenActions.matches(':popover-open');for(const entry of entries)entry.more.setAttribute('aria-expanded',String(open&&entry===screenActionsFor));}
 let screenActionsClosed=null;
 screenActions.addEventListener('toggle',event=>{if(event.newState==='closed'&&!screenActions.matches(':popover-open')){screenActionsClosed={entry:screenActionsFor,time:performance.now()};screenActionsFor=null;}syncScreenMores();});
@@ -1376,7 +1440,7 @@ document.addEventListener('contextmenu',event=>{
   if(event.target.closest('input,textarea,[contenteditable="plaintext-only"],[contenteditable="true"],dialog'))return;
   const textObject=event.target.closest('.text-object');
   if(textObject){event.preventDefault();textTool.selectOnly(textObject.dataset.textId);openContext(null,event.clientX,event.clientY);return;}
-  // A section (its header or its body) gets the same menu as a screen.
+  // A section (its header or its body) gets the same menu as a frame.
   const sectionEl=event.target.closest('.section'),sectionRow=event.target.closest('[data-layer-id^="section:"]');
   const sectionId=sectionEl?.dataset.sectionId??sectionRow?.dataset.layerId.slice(8);
   if(sectionId && sectionTool?.find(sectionId)){
@@ -1405,45 +1469,40 @@ $('#changelog-open').onclick=()=>openGuide($('#changelog'),()=>renderChangelog($
 $('#install-open').onclick=()=>openGuide($('#install'),()=>renderInstallGuide($('#install .install-body')));
 $('#undo').onclick=()=>runHistory('undo');
 $('#redo').onclick=()=>runHistory('redo');
-// ---- Save and load a layout ------------------------------------------------
-// layouts.js owns the dialogs. Loading hands the chosen state to the same storage the
-// canvas starts from and reloads the page, so it comes up exactly as a saved canvas does.
-// Anything not saved first is replaced.
-function hasContent(){return entries.length>0||(textTool?.count()??0)>0||(arrowTool?.count()??0)>0||(sectionTool?.count()??0)>0;}
-function syncSaveButton(){const button=$('#save-layout'),off=!hasContent();if(button.disabled!==off)button.disabled=off;}
+// ---- Pages ------------------------------------------------------------------
+// A page saves itself (document-sync.js keeps its file in step), so there is nothing to save or load: pages-panel.js owns the
+// Pages section of the panel, and picking a page goes to it, in this tab or a new one.
 const fitAfterLoadKey=`${key}:fit-after-load`;
-function applyLayout(state){
-  // A layout kept in the project has no camera and no panel width: those stay as this person has them.
-  const next={...state};
-  if(next.layersWidth===undefined&&layersWidth)next.layersWidth=layersWidth;
-  if(next.layersCollapsed===undefined&&layersCollapsed)next.layersCollapsed=layersCollapsed;
-  if(next.layerFolds===undefined&&layerFolds.size)next.layerFolds=[...layerFolds];
-  discardSaves=true;clearTimeout(saveTimer);saveTimer=0;
+watchToast({onHide(){toastUndo=null;$('#canvas-toast-undo').hidden=true;}});
+// The canvas name heads the panel, cut in the middle when it does not fit: the start and the end tell names apart.
+const nameBox=$('#canvas-name');
+function showCanvasName(){
+  const full=canvasInfo.name||canvasId;let shown=full;
+  if(nameBox.clientWidth>0){const parts=middleParts(full,measurer(nameBox),nameBox.clientWidth);shown=parts.ellipsis?`${parts.head}…${parts.tail}`:full;}
+  nameBox.textContent=shown;nameBox.dataset.tooltip=shown===full?'':full;nameBox.setAttribute('aria-label',full);
+  if(!nameBox.dataset.tooltip)delete nameBox.dataset.tooltip;
+}
+showCanvasName();new ResizeObserver(showCanvasName).observe(nameBox);
+onPages(()=>{showCanvasName();pagesUi.sync();});
+async function exportCanvas(){
+  const status=$('#canvas-status');
   try{
-    localStorage.setItem(key,JSON.stringify(next));
-    if(!state.camera)sessionStorage.setItem(fitAfterLoadKey,'1');
-  }catch{discardSaves=false;throw new Error('This browser has no room to keep the layout, so it was not loaded.');}
-  // The canvas file takes the layout first, so the page that loads next does not read the old canvas back.
-  // If the file cannot take it (it was changed by someone else a moment ago), the page does not reload over their work.
-  pushDocumentNow(next).then(kept=>{
-    if(kept){location.reload();return;}
-    discardSaves=false;
-    $('#canvas-status').textContent='The canvas file changed while this layout was loading, so nothing was replaced. Load it again.';
-  },()=>location.reload());
+    const file=await callServer('GET',`${canvasUrl(canvasId)}/export`);
+    const url=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)+'\n'],{type:'application/json'}));
+    const link=Object.assign(document.createElement('a'),{href:url,download:canvasFileName(file.name??canvasId)});
+    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    status.textContent='Downloaded the canvas file.';
+  }catch(error){status.textContent=error.message;}
 }
-watchToast();
-const layouts=createLayouts({getState:layoutState,hasContent,apply:applyLayout,status:text=>{$('#canvas-status').textContent=text;}});
-$('#save-layout').onclick=()=>layouts.openSave();
-$('#layouts-open').onclick=()=>layouts.openLoad();
-// Cmd+S (Ctrl+S on Windows) saves the layout, also from a field or a screen's own page. The browser's own
-// "save page" never opens; with a dialog open, or nothing on the canvas, the key just does nothing.
-const saveShortcut=event=>(event.metaKey||event.ctrlKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='s';
-function requestSave(){
-  if(preview.entry||document.querySelector('dialog[open]')||!hasContent())return;
-  closeContext();if(moreMenu.matches(':popover-open'))moreMenu.hidePopover();if(zoomMenu.matches(':popover-open'))zoomMenu.hidePopover();
-  stop();clearContact();layouts.openSave();
-}
-window.addEventListener('keydown',event=>{if(!saveShortcut(event))return;event.preventDefault();if(!event.repeat)requestSave();});
+$('#export-canvas').onclick=exportCanvas;
+if(!serverConnected)$('#export-canvas').disabled=true;
+// Cmd+S (Ctrl+S on Windows) has nothing to save, since pages keep themselves; the browser's own "save page" does not open.
+function requestSave(){if(!document.querySelector('dialog[open]'))$('#canvas-status').textContent=serverConnected?'Pages save themselves, so there is nothing to save.':'Changes are kept in this browser only, since there is no dev server.';}
+window.addEventListener('keydown',event=>{
+  if(!((event.metaKey||event.ctrlKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='s'))return;
+  event.preventDefault();
+  if(!event.repeat)requestSave();
+});
 $('#fit').onclick=()=>fitEntries(fitAll());
 $('#fit-screen').onclick=()=>fitEntries(fitSelected(),{fullViewport:true});
 $('#zoom-reset').onclick=()=>zoomAt(1,innerWidth/2,innerHeight/2,true);
@@ -1466,7 +1525,7 @@ $('#zoom').addEventListener('keydown',event=>{
   if(event.key==='Escape'){$('#zoom').value=`${Math.round(camera.scale*100)}%`;$('#zoom').blur();}
 });
 let themeTimer;
-const themeKey=`${key}:theme`;
+const themeKey=`${storageKey}:theme`;
 function setThemeLabel(dark){$('#theme-label').textContent=dark?'Light mode':'Dark mode';}
 // index.html reads `canvas:theme` in <head> so a saved dark mode paints dark from the first frame.
 try{const saved=localStorage.getItem(themeKey);if(saved)localStorage.setItem('canvas:theme',saved);if(saved==='dark'){document.documentElement.setAttribute('data-dark','');setThemeLabel(true);}}catch{}
@@ -1491,17 +1550,17 @@ moreMenu.addEventListener('beforetoggle',event=>{
   moreMenu.style.left=`${Math.max(inset,Math.min(anchor.left+(anchor.width-width)/2,innerWidth-width-inset))}px`;
 });
 moreMenu.addEventListener('toggle',event=>{if(event.newState==='open')moreMenu.focus({preventScroll:true});moreButton.setAttribute('aria-expanded',String(event.newState==='open'));});
-moreMenu.addEventListener('click',event=>{if(event.target.closest('#save-layout,#shortcuts-open,#settings-open,#tips-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
+moreMenu.addEventListener('click',event=>{if(event.target.closest('#export-canvas,#home-menu-open,#shortcuts-open,#settings-open,#tips-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
 menuKeys(moreMenu);
-// The zoom menu opens upward from the bottom-left zoom toolbar and closes after a choice.
+// The zoom menu opens upward from the zoom toolbar's first button, in the bottom right corner and closes after a choice.
 const zoomMenu=$('#zoom-menu'),zoomMore=$('#zoom-more');
 zoomMenu.addEventListener('beforetoggle',event=>{
   if(event.newState!=='open')return;
   closeContext();stop();clearContact();
   const bar=$('#zoom-tools').getBoundingClientRect(),gap=parseFloat(getComputedStyle(zoomMenu).getPropertyValue('--canvas-menu-offset'));
-  zoomMenu.style.top='auto';zoomMenu.style.bottom=`${innerHeight-bar.top+gap}px`;zoomMenu.style.left=`${bar.left}px`;
+  zoomMenu.style.top='auto';zoomMenu.style.bottom=`${innerHeight-bar.top+gap}px`;zoomMenu.style.right='auto';zoomMenu.style.left=`${bar.left}px`;
 });
-zoomMenu.addEventListener('toggle',event=>{if(event.newState==='open')zoomMenu.focus({preventScroll:true});zoomMore.setAttribute('aria-expanded',String(event.newState==='open'));});
+zoomMenu.addEventListener('toggle',event=>{if(event.newState==='open'){const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--canvas-panel-inset'))||0;zoomMenu.style.left=`${Math.max(inset,Math.min(parseFloat(zoomMenu.style.left),innerWidth-zoomMenu.offsetWidth-inset))}px`;}if(event.newState==='open')zoomMenu.focus({preventScroll:true});zoomMore.setAttribute('aria-expanded',String(event.newState==='open'));});
 zoomMenu.addEventListener('click',event=>{if(event.target.closest('.ui-menu-item'))zoomMenu.hidePopover();});
 menuKeys(zoomMenu);
 // ---- Version and updates ----------------------------------------------------
@@ -1551,7 +1610,7 @@ const preview=createFullscreen({
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
 textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.headed()??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
-arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]),...(sectionTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every screen, text and section, even one being
+arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]),...(sectionTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every frame, text and section, even one being
   // reordered (--canvas-smart-drag-layer is 1000).
   rank:id=>objectRanks.has(`arrow:${id}`)?ARROW_LAYER+objectRanks.get(`arrow:${id}`):ARROW_LAYER+objectRanks.size+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects(),...(sectionTool?.headed()??[])],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
 measure=createMeasure({viewport,camera,
@@ -1567,7 +1626,7 @@ sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sec
   rank:key=>objectRanks.get(key)??1,drawGuides,setTool:value=>arrowTool.setTool(value),moveWithOthers:event=>start('move',event),
   selectedKeys:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...textTool.selectedIds.map(id=>`text:${id}`)],
   restoreDocument:snapshot=>{restoreDocument(snapshot);},headerHeight:()=>HEADER_HEIGHT*headerUnit(),
-  // Option/Alt+drag of a section: copies of its screens, texts, arrows and decisions, in place.
+  // Option/Alt+drag of a section: copies of its frames, texts, arrows and decisions, in place.
   copyObjects(keys,boxes){
     const map=new Map(),ids=new Map();
     const screens=keys.filter(key=>key.startsWith('screen:')).map(key=>entries.find(entry=>`screen:${entry.model.id}`===key)).filter(Boolean);
@@ -1586,16 +1645,16 @@ sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sec
 syncObjectOrder();
 updateSelection();
 updateHistory();
-// Migrate any fractional geometry from older saved layouts on first load.
+// Migrate any fractional geometry from older saved pages on first load.
 persist();
 // The toolbars are plain markup that this module resizes (Fit all appears or goes,
 // the Layers drawer fills with rows). Keep them invisible until that is done, so a
 // reload never paints the markup's first guess and then jumps to the real state.
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  // A layout without a camera (one kept in the project) opens with everything in view.
+  // A page without a camera (one kept in the project) opens with everything in view.
   try{if(sessionStorage.getItem(fitAfterLoadKey)){sessionStorage.removeItem(fitAfterLoadKey);fitEntries(fitAll(),{animated:false});}}catch{}
   // A browser with no view of its own yet, or one that has just taken a changed canvas file, shows a canvas whose things are
-  // all out of sight (an agent put them in the middle of an empty canvas) with them in view, not an empty screen.
+  // all out of sight (an agent put them in the middle of an empty canvas) with them in view, not an empty frame.
   if(!saved.camera||updatedFromFile)try{
     const seen=fitAll().some(({model:m})=>{const x=camera.x+m.x*camera.scale,y=camera.y+m.y*camera.scale;return x<innerWidth&&y<innerHeight&&x+m.width*camera.scale>0&&y+m.height*camera.scale>0;});
     if(!seen)fitEntries(fitAll(),{animated:false});

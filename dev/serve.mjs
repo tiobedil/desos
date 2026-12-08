@@ -7,7 +7,7 @@ import { build } from "esbuild";
 import { createCanvasHost } from "../src/server.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const canvas = createCanvasHost({ root, config: "dev/canvas/screens.js" });
+const canvas = createCanvasHost({ root, config: "dev/canvas/frames.js" });
 const SITE = path.join(root, "dev", "site");
 const PROTOTYPES = path.join(root, "dev", "prototypes");
 const port = Number(process.env.PORT ?? 4400);
