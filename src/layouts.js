@@ -219,6 +219,20 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
       await write(id, restored, folder);
       return summary(restored, folder);
     },
+    /**
+     * Put new contents in a saved layout. Its file, id, name, folder, date and author stay, so it keeps its place in the
+     * list whichever way the list is ordered. The old contents are gone (git has them).
+     */
+    async replaceState(id, state) {
+      const file = await locate(id);
+      const problem = stateProblem(state);
+      if (problem) throw new LayoutError(422, problem);
+      if (JSON.stringify(state).length >= MAX_STATE_LENGTH) throw new LayoutError(413, "This layout is too large to save.");
+      const layout = await readAt(id, file.relative);
+      layout.state = state;
+      await write(id, layout, file.folder);
+      return summary(layout, file.folder);
+    },
     async rename(id, name) {
       const file = await locate(id);
       const layout = await readAt(id, file.relative);
@@ -258,6 +272,7 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
         const suffix = `-${n}`;
         chosen = base.slice(0, MAX_FOLDER_NAME - suffix.length) + suffix;
       }
+      await mkdir(where, { recursive: true });
       await mkdir(path.join(where, chosen));
       await writeFile(path.join(where, chosen, ".gitkeep"), "");
       return { path: joined(parent, chosen) };

@@ -42,7 +42,8 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
   const status = text => { document.querySelector('#canvas-status').textContent = text; };
   // A section as snapping, measuring and arrows see it: its top is the top of its header, not the top of its body.
   const liftOf = s => (elements.get(s.id)?.lift ?? HEADER) / camera.scale;
-  const headed = s => { const lift = liftOf(s);return { id: s.id, key: keyOf(s), x: s.x, y: s.y - lift, width: s.width, height: s.height + lift }; };
+  // From the top of its header; `lift` is the header's height, for the gap to be counted from its bottom (see snapRect).
+  const headed = s => { const lift = liftOf(s);return { id: s.id, key: keyOf(s), x: s.x, y: s.y - lift, width: s.width, height: s.height + lift, lift }; };
   // The outermost chosen sections: what moves, measures and spaces as one.
   const roots = () => selected().filter(s => !ancestors(keyOf(s), parents).some(id => chosen.has(id)));
   function prune() {
@@ -325,7 +326,9 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       const { group } = drag, box = bounds(group.items.map(i => { const lift = i.key.startsWith('section:') ? liftOf(i.rect) : 0;return { x: i.x, y: i.y - lift, width: i.rect.width, height: i.rect.height + lift }; }));
       const keysMoving = new Set(group.items.map(i => i.key));
       const others = [...targets(), ...sections.map(headed)].filter(t => !keysMoving.has(t.key));
-      const proposal = { ...box, x: box.x + dx, y: box.y + dy };
+      // The gap above the moving things is counted from the bottom of the top-most section's header.
+      const topLift = Math.max(0, ...group.items.filter(i => i.key.startsWith('section:') && Math.abs(i.y - liftOf(i.rect) - box.y) < 0.5).map(i => liftOf(i.rect)));
+      const proposal = { ...box, x: box.x + dx, y: box.y + dy, lift: topLift };
       const snap = centerSnap(snapRect(proposal, others, tolerance), proposal, tolerance, new Set(group.items.filter(i => i.key.startsWith('section:')).map(i => i.key.slice(8))));
       const ox = Math.round(clamp(snap.x, 0, extent.width - box.width)) - box.x, oy = Math.round(clamp(snap.y, 0, extent.height - box.height)) - box.y;
       drag.offset = { x: ox, y: oy };shift(group, ox, oy);drawGuides(snap.guides);
@@ -440,10 +443,11 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       if (!editingDescription) description.toggleAttribute('data-inline', !section.description);
       const width = section.width * camera.scale;
       // Inside the section (scaled with the canvas), it is scaled back to keep its size on screen.
-      Object.assign(card.style, { left: `${-1 / camera.scale}px`, width: `${width}px`, transform: `scale(${1 / camera.scale})` });
+      Object.assign(card.style, { left: '0px', width: `${width}px`, transform: `scale(${1 / camera.scale})` });
       card.toggleAttribute('data-selected', chosen.has(section.id));
       el.more.hidden = width < MORE_ROOM;
       el.lift = card.offsetHeight || HEADER;card.style.top = `${-el.lift / camera.scale}px`;
+      el.style.setProperty('--outline-w', `${width}px`);el.style.setProperty('--outline-h', `${section.height * camera.scale + el.lift}px`);el.style.setProperty('--outline-lift', `${el.lift}px`);
     }
     const list = selected(), single = list.length === 1 && !selectedKeys().length;
     frame.hidden = !single;

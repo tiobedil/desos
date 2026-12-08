@@ -9,6 +9,10 @@ export function bounds(rectangles) {
   const x = Math.min(...rectangles.map(r => r.x)), y = Math.min(...rectangles.map(r => r.y));
   return { x, y, width: Math.max(...rectangles.map(r => r.x + r.width)) - x, height: Math.max(...rectangles.map(r => r.y + r.height)) - y };
 }
+// A rectangle may carry `lift`: the height of a header strip along its top edge, inside the rectangle. Edges and centres
+// are taken from the whole rectangle, header included; a gap (the space between two things in a column) is taken from
+// the bottom of the header, like a frame's, so what is measured is what the Gap Y field says.
+const lift = (rect, axis) => axis === 'y' ? rect.lift ?? 0 : 0;
 export function snapRect(moving, others, tolerance) {
   const result = { x: moving.x, y: moving.y, guides: [] };
   for (const [axis, size, cross, crossSize] of [['x','width','y','height'],['y','height','x','width']]) {
@@ -27,21 +31,21 @@ export function snapRect(moving, others, tolerance) {
     // fixed grid. Offer that same gap beside any member of the row/column.
     const row = others.filter(r => moving[cross] < r[cross]+r[crossSize] && moving[cross]+moving[crossSize] > r[cross]).sort((a,b)=>a[axis]-b[axis]);
     for (let i=1;i<row.length;i++) {
-      const gap = row[i][axis] - row[i-1][axis] - row[i-1][size];
+      const gap = row[i][axis] + lift(row[i], axis) - row[i-1][axis] - row[i-1][size];
       if (gap <= 0) continue;
       for (const other of row) {
         for (const before of [false,true]) {
-          const value = before ? other[axis]-gap-moving[size] : other[axis]+other[size]+gap;
+          const value = before ? other[axis]+lift(other, axis)-gap-moving[size] : other[axis]+other[size]+gap-lift(moving, axis);
           const from = before ? value+moving[size] : other[axis]+other[size];
-          offer(value, { axis:cross, value:moving[cross]+moving[crossSize]/2, from, to:from+gap, kind:'gap', gap, references:[{axis:cross,value:row[i-1][cross]+row[i-1][crossSize]/2,from:row[i-1][axis]+row[i-1][size],to:row[i][axis],kind:'gap',gap,reference:true}] });
+          offer(value, { axis:cross, value:moving[cross]+moving[crossSize]/2, from, to:from+gap, kind:'gap', gap, references:[{axis:cross,value:row[i-1][cross]+row[i-1][crossSize]/2,from:row[i-1][axis]+row[i-1][size],to:row[i][axis]+lift(row[i], axis),kind:'gap',gap,reference:true}] });
         }
       }
       // Equal spacing when inserting between two existing frames.
-      const available = row[i][axis] - row[i-1][axis] - row[i-1][size] - moving[size];
+      const next = row[i][axis] + lift(row[i], axis), available = next - row[i-1][axis] - row[i-1][size] - moving[size] + lift(moving, axis);
       if (available >= 0) {
-        const value = row[i-1][axis]+row[i-1][size]+available/2;
-        offer(value, {axis:cross,value:moving[cross]+moving[crossSize]/2,from:row[i-1][axis]+row[i-1][size],to:value,kind:'gap',gap:available/2,
-          references:[{axis:cross,value:moving[cross]+moving[crossSize]/2,from:value+moving[size],to:row[i][axis],kind:'gap',gap:available/2,reference:true}]});
+        const value = (row[i-1][axis]+row[i-1][size] + next - moving[size] - lift(moving, axis)) / 2;
+        offer(value, {axis:cross,value:moving[cross]+moving[crossSize]/2,from:row[i-1][axis]+row[i-1][size],to:value+lift(moving, axis),kind:'gap',gap:available/2,
+          references:[{axis:cross,value:moving[cross]+moving[crossSize]/2,from:value+moving[size],to:next,kind:'gap',gap:available/2,reference:true}]});
       }
     }
     if (match) { result[axis] = match.value; result.guides.push(match.guide,...(match.guide.references??[])); }

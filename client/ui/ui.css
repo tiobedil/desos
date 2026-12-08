@@ -129,7 +129,6 @@ html:not([data-tabbing]) :focus-visible { outline: none !important; }
   transition: transform var(--tactile-press) var(--tactile-ease), background-color var(--tactile-press) var(--tactile-ease),
     box-shadow var(--tactile-press) var(--tactile-ease), opacity var(--tactile-press) var(--tactile-ease);
 }
-.ui-select:active { transform: scale(.97); }
 .ui-select:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: var(--canvas-ring); }
 .ui-select .ui-chevron { transition: rotate var(--tactile-in) var(--tactile-ease); }
 .ui-select[aria-expanded="true"] .ui-chevron { rotate: 180deg; }
@@ -492,7 +491,7 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
   .ui-switch, .ui-switch-thumb, .ui-chip, .ui-dial-button, .ui-spotlight-tab, .ui-slider-range::-webkit-slider-thumb { transition: none; }
   .ui-chip:active, .ui-dial-button:active, .ui-switch:active .ui-switch-thumb { transform: none; }
   .ui-switch[aria-checked="true"]:active .ui-switch-thumb { transform: translateX(12px); }
-  .ui-button:active:not(:disabled), .ui-select:active, .ui-segment:active { transform: none; }
+  .ui-button:active:not(:disabled), .ui-segment:active { transform: none; }
   .ui-button, .ui-select, .ui-segment { transition-duration: 150ms; }
   .ui-tooltip, .ui-menu, .ui-spotlight, .ui-dialog, .ui-dialog.ui-drawer, .ui-dialog::backdrop, .ui-select .ui-chevron, .ui-disclosure-panel, .ui-disclosure-toggle .ui-chevron, .ui-disclosure-toggle, .ui-input { transition: none; }
   .ui-enter:not([hidden]), .ui-checkbox[aria-checked="true"] .ui-checkbox-mark::after { animation: none; }

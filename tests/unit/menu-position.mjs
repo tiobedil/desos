@@ -25,4 +25,9 @@ assert.equal(place(450, 300, { aboveOnly: true, height: 54 }).y, 236);
 for (const x of [-2000, -100, 0, 250, 450, 850, 1000, 2000]) {
   for (const y of [-2000, -100, 0, 300, 650, 800, 2000]) validate(place(x, y));
 }
+// alignX: the menu keeps the field's left edge even where chrome is in the way (only the lane moves).
+const wide = { left: 100, right: 500, top: 300, bottom: 336, width: 400 };
+const aligned = menuPosition({ anchor: wide, width: 400, height: 200, viewport, margin, gap, obstacles, alignX: true });
+assert.equal(aligned.x, 100, 'under the field, not pushed past the toolbar');
+assert.equal(menuPosition({ anchor: wide, width: 400, height: 200, viewport, margin, gap, obstacles }).x !== 100, true, 'without alignX it moves to clear the chrome');
 console.log('PASS menu geometry: above/below, endpoint exception, all offscreen edges and fixed toolbar clearance');

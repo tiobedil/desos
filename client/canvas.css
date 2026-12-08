@@ -379,6 +379,19 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .save-body .layout-name-field { display: grid; gap: var(--canvas-menu-gap); }
 .save-body .layout-name-field .ui-input { width: 100%; box-sizing: border-box; text-align: left; }
 .save-body p { margin: 0; }
+.save-panes { display: grid; }
+.save-pane { grid-area: 1 / 1; display: grid; align-content: start; gap: calc(2 * var(--canvas-padding)); }
+.save-pane:not([data-active]) { visibility: hidden; }
+.save-body .ui-segmented { width: 100%; }
+.save-body .ui-segmented .ui-segment { flex: 1; }
+/* The field you type in to find a layout: a chevron at its end, and its list a menu as wide as the field. */
+.ui-input-wrap.layout-combo > .ui-input { padding-left: var(--canvas-padding); padding-right: calc(var(--canvas-padding) + var(--canvas-icon-size) + var(--canvas-chevron-gap)); text-overflow: ellipsis; }
+.ui-input-wrap.layout-combo > .ui-chevron { position: absolute; right: var(--canvas-padding); top: 50%; translate: 0 -50%; color: var(--canvas-text); pointer-events: none; transition: rotate var(--tactile-in) var(--tactile-ease); }
+.ui-input-wrap.layout-combo:has(> .ui-input[aria-expanded="true"]) > .ui-chevron { rotate: 180deg; }
+@media (prefers-reduced-motion: reduce) { .ui-input-wrap.layout-combo > .ui-chevron { transition: none; } }
+.layout-combo-menu .ui-menu-item[data-active] { background: var(--canvas-button-hover); }
+.layout-combo-menu mark { padding: 0; background: none; color: var(--canvas-accent); }
+.layout-combo-empty { margin: 0; padding: var(--canvas-padding); color: var(--canvas-muted); text-align: center; }
 .layouts-error { color: var(--canvas-danger) !important; }
 .layouts-bar { display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
 .layouts-bar .ui-input { flex: 1; min-width: 0; width: auto; text-align: left; }
@@ -479,9 +492,13 @@ body[data-layout-drag], body[data-layout-drag] * { cursor: default !important; u
 /* Sections: a plain box a shade darker than the canvas, with an outline, drawn below what
    is inside it. The title card keeps its size at every zoom (scaled by 1 / zoom). */
 :root { --canvas-section: color-mix(in oklab, var(--canvas-surface), #000 2.5%); --canvas-section-line: var(--canvas-line); }
+:root[data-dark] { --canvas-section-line: oklch(0.32 0.006 265); }
 #section-layer { display: contents; }
-.section { position: absolute; box-sizing: border-box; background: var(--canvas-section); border: calc(1px / var(--canvas-zoom, 1)) solid var(--canvas-section-line); border-top: 0; border-radius: 0 0 calc(var(--canvas-section-radius) / var(--canvas-zoom, 1)) calc(var(--canvas-section-radius) / var(--canvas-zoom, 1)); }
-.section[data-selected] { border-color: var(--canvas-accent); }
+.section { position: absolute; box-sizing: border-box; background: var(--canvas-section); border-radius: 0 0 calc(var(--canvas-section-radius) / var(--canvas-zoom, 1)) calc(var(--canvas-section-radius) / var(--canvas-zoom, 1)); }
+/* The outline is one box around the header and the body, drawn at screen size (the section itself is scaled with
+   the canvas), so no seam shows where the two meet. The script sets its size in screen pixels. */
+.section::after { content: ""; position: absolute; left: 0; top: calc(-1 * var(--outline-lift, 0px) / var(--canvas-zoom, 1)); width: var(--outline-w, 0px); height: var(--outline-h, 0px); box-sizing: border-box; border: 1px solid var(--canvas-section-line); border-radius: 8px 8px var(--canvas-section-radius) var(--canvas-section-radius); transform: scale(calc(1 / var(--canvas-zoom, 1))); transform-origin: 0 0; pointer-events: none; }
+.section[data-selected]::after { border-color: var(--canvas-accent); }
 /* A section's header: the same strip as a screen's, holding the title, the description and a ... button.
    It is the handle that moves the section. */
 .section-card { position: absolute; transform-origin: 0 0; display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-height: 32px; padding: 6px 4px 6px 8px; border-radius: 8px 8px 0 0; background: var(--canvas-frame-header); pointer-events: auto; cursor: move; overflow: hidden; }

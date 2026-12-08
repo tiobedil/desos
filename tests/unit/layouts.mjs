@@ -115,6 +115,23 @@ try {
   assert.equal((await tree.create({ name: "In a spaced folder", state, folder: "Made by hand" })).folder, "Made by hand");
   assert.equal((await tree.list()).folders.includes(".hidden"), false, "a folder that starts with a dot is left alone");
 
+  // ---- Replacing a layout: the same file, name, folder, date and place; new contents ----
+  const rep = createLayoutStore({ dir: path.join(root, "rep"), root, author: async () => "Dewi" });
+  await rep.createFolder({ name: "Shop" });
+  const old = await rep.create({ name: "Checkout", state, folder: "Shop" });
+  const other = await rep.create({ name: "Other", state, folder: "Shop" });
+  await rep.setOrder("Shop", [other.id, old.id]);
+  const fresh = { ...state, order: ["a", "b", "c"], texts: [] };
+  const replaced = await rep.replaceState(old.id, fresh);
+  assert.deepEqual({ ...replaced, createdAt: undefined }, { id: old.id, name: "Checkout", folder: "Shop", createdAt: undefined, createdBy: "Dewi", screens: 3, texts: 0, sections: 0 }, "same id, name and folder");
+  assert.equal(replaced.createdAt, old.createdAt, "the date stays, so the place in a list sorted by date stays");
+  assert.equal((await rep.read(old.id)).state.order.length, 3, "the contents are the new ones");
+  assert.deepEqual((await rep.list()).order, { Shop: [other.id, old.id] }, "its place in the list is kept");
+  assert.deepEqual((await readdir(path.join(root, "rep", "Shop"))).filter(name => name.endsWith(".tmp")), [], "no temporary file is left");
+  await assert.rejects(rep.replaceState(old.id, { version: 2 }), error => error.status === 422);
+  await assert.rejects(rep.replaceState("lay-00000000", fresh), error => error.status === 404);
+  assert.equal((await rep.read(old.id)).state.order.length, 3, "a refused replace changes nothing");
+
   // ---- The custom order: kept in a file in the layouts folder, and it follows renames, moves and deletes ----
   const ord = createLayoutStore({ dir: path.join(root, "ord"), root, author: async () => "Tio" });
   const o1 = await ord.create({ name: "One", state }), o2 = await ord.create({ name: "Two", state });
@@ -165,6 +182,8 @@ try {
   const created = await call("POST", API, { body: { name: "Over HTTP", state }, headers: own });
   assert.equal(created.status, 201); assert.equal(created.body.name, "Over HTTP");
   assert.equal((await call("GET", `${API}/${created.body.id}`)).body.state.order.length, 2);
+  assert.equal((await call("PATCH", `${API}/${created.body.id}`, { body: { state: { ...state, order: ["x"] } }, headers: own })).body.screens, 1, "PATCH with a state replaces the contents");
+  assert.equal((await call("PATCH", `${API}/${created.body.id}`, { body: { state: { version: 3 } }, headers: own })).status, 422);
   const putOrder = (body, headers = own) => call("PUT", `${API}/order`, { body, headers });
   assert.equal((await putOrder({ folder: "", keys: [created.body.id] }, {})).status, 403, "the order needs the canvas header too");
   assert.deepEqual((await putOrder({ folder: "", keys: [created.body.id] })).body, { order: { "": [created.body.id] } });

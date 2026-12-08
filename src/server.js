@@ -188,7 +188,7 @@ export function createCanvasHost(options = {}) {
      *   GET /canvas/api/layouts          { layouts, folders, unreadable, order, folder }
      *   GET /canvas/api/layouts/<id>     one layout with its state
      *   POST /canvas/api/layouts         { name, state, folder? }  keeps a new layout (in a folder)
-     *   PATCH /canvas/api/layouts/<id>   { name?, folder? }        renames it, moves it, or both
+     *   PATCH /canvas/api/layouts/<id>   { name?, folder?, state? } renames it, moves it, replaces its contents, or any of them
      *   PUT /canvas/api/layouts/<id>     a layout as GET gave it; puts a deleted one back as it was
      *   DELETE /canvas/api/layouts/<id>
      *   POST /canvas/api/layouts/folders              { parent?, name, exact? }  makes a folder
@@ -233,6 +233,7 @@ export function createCanvasHost(options = {}) {
         else if (id !== null && request.method === "PATCH") {
           const body = await readJson(request) ?? {};
           let result = null;
+          if (body.state !== undefined) result = await layouts.replaceState(id, body.state);
           if (body.name !== undefined) result = await layouts.rename(id, body.name);
           if (body.folder !== undefined) result = await layouts.move(id, body.folder);
           reply(response, 200, result ?? await layouts.read(id).then(({ state, ...rest }) => rest));

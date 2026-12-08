@@ -1,11 +1,12 @@
 // Saving a layout and loading one back: the Save dialog, the Layouts drawer, and the
 // request that replaces the canvas. Layouts are kept in the project (the dev server
 // writes them, see src/layouts.js), in folders that are real folders there, or travel as a downloaded file.
-import { h, Icon, setIcon, Button, openDialog, menuKeys } from './ui/index.js';
+import { h, Icon, setIcon, Button, MenuItem, openDialog, menuKeys } from './ui/index.js';
 import { marked } from './ui/spotlight.js';
+import { matchRange } from './ui/spotlight-model.js';
 import { watchToast } from './toast.js';
 import { layoutFile, layoutFileName, parseLayoutFile, cleanName, defaultLayoutName } from './layout-file.js';
-import { listRows, customKids, orderKey, CUSTOM, parentOf, nameOf, joinPath, within, dropProblem, renamedPath, cleanSort, nextSort, isDefaultSort } from './layouts-tree.js';
+import { listRows, allFolders, customKids, orderKey, CUSTOM, parentOf, nameOf, joinPath, within, dropProblem, renamedPath, cleanSort, nextSort, isDefaultSort } from './layouts-tree.js';
 import { middleParts, measurer } from './middle-ellipsis.js';
 import { createDrawerResize } from './layouts-resize.js';
 
@@ -74,9 +75,100 @@ export function createLayouts({ getState, hasContent, apply, status }) {
 
   // ---- Save ----
   let afterSave = null;
+  // Two ways to save into the project: a new layout, or the contents of one that is already there (it keeps its file, name,
+  // folder and place in the list; the old contents are lost, and only git has them).
+  const modeControl = $('#save-layout-mode'), paneNew = $('#save-layout-pane-new'), paneReplace = $('#save-layout-pane-replace');
+  const targetInput = $('#save-layout-target'), targetMenu = $('#save-layout-options');
+  const replaceDialog = $('#replace-layout-dialog'), replaceConfirm = $('#replace-layout-confirm');
+  let mode = 'new';
+  // The layout to replace is picked in a field you can type in, like the Add panel's search: letters in order, skipped
+  // letters allowed, the matched ones coloured. Its list is a menu as wide as the field.
+  let targets = [], targetId = '', comboRows = [], comboActive = -1;
+  targetMenu.setAttribute('role', 'listbox');
+  const chosenTarget = () => items.find(item => item.id === targetId) ?? null;
+  const chosenLabel = () => targets.find(target => target.id === targetId)?.label ?? '';
+  const comboOpen = () => targetMenu.matches(':popover-open');
+  /** The layouts to choose from, in the order the Layouts drawer lists them, each with the folders it sits in. */
+  function fillTargets() {
+    const rows = listRows({ items, folders, open: new Set(allFolders(items, folders)), order, sort: view.sort }).filter(row => row.kind === 'layout');
+    targets = rows.map(row => ({ id: row.item.id, label: [...(row.item.folder ? row.item.folder.split('/') : []), row.item.name].join(' / ') }));
+    if (!targets.some(target => target.id === targetId)) targetId = '';
+    if (!comboOpen()) targetInput.value = chosenLabel();
+    targetInput.placeholder = targets.length ? 'Choose a layout' : 'No layouts are saved yet';
+    targetInput.disabled = !targets.length;
+  }
+  function setActive(index, scroll = true) {
+    comboActive = comboRows.length ? Math.max(0, Math.min(index, comboRows.length - 1)) : -1;
+    for (const el of targetMenu.querySelectorAll('[data-active]')) el.removeAttribute('data-active');
+    const el = targetMenu.querySelector(`[data-index="${comboActive}"]`);
+    if (!el) { targetInput.removeAttribute('aria-activedescendant'); return; }
+    el.setAttribute('data-active', '');
+    targetInput.setAttribute('aria-activedescendant', el.id);
+    if (scroll) el.scrollIntoView({ block: 'nearest' });
+  }
+  function placeCombo() {
+    const box = targetInput.getBoundingClientRect();
+    targetMenu.style.minWidth = '0'; targetMenu.style.width = `${box.width}px`; targetMenu.style.boxSizing = 'border-box';
+    // The same distance from the field as a select menu keeps (--canvas-menu-offset).
+    const style = getComputedStyle(targetMenu), height = targetMenu.offsetHeight, gap = parseFloat(style.getPropertyValue('--canvas-menu-offset')) || 4, inset = parseFloat(style.getPropertyValue('--canvas-panel-inset')) || 8;
+    const below = box.bottom + gap, room = innerHeight - below - inset;
+    targetMenu.style.left = `${Math.max(inset, Math.min(box.left, innerWidth - box.width - inset))}px`;
+    targetMenu.style.top = `${height > room && box.top - gap - height >= inset ? box.top - gap - height : below}px`;
+    targetMenu.style.transformOrigin = height > room && box.top - gap - height >= inset ? 'bottom' : 'top';
+  }
+  /** `typed`: filter by what is in the field; otherwise (opened by a press or an arrow) every layout shows. */
+  function openCombo(typed) {
+    const query = typed ? targetInput.value.trim() : '';
+    comboRows = targets.map(target => ({ target, range: query ? matchRange(target.label, query) : null })).filter(row => !query || row.range);
+    targetMenu.replaceChildren(...(comboRows.length
+      ? comboRows.map((row, index) => MenuItem({
+        role: 'option', id: `save-layout-option-${index}`, 'aria-selected': String(row.target.id === targetId), dataset: { index },
+        // A press must not take focus from the field: typing goes on.
+        onPointerdown: event => event.preventDefault(), onClick: () => choose(row.target),
+      }, h('span', { class: 'ui-truncate' }, ...marked(row.target.label, row.range))))
+      : [h('p', { class: 'layout-combo-empty' }, 'No layouts match')]));
+    if (!comboOpen()) targetMenu.showPopover();
+    targetInput.setAttribute('aria-expanded', 'true');
+    placeCombo();
+    setActive(typed ? 0 : Math.max(0, comboRows.findIndex(row => row.target.id === targetId)));
+  }
+  /** Close the list. The field goes back to the chosen layout's name, whatever was typed. */
+  function closeCombo() {
+    if (comboOpen()) targetMenu.hidePopover();
+    targetInput.setAttribute('aria-expanded', 'false'); targetInput.removeAttribute('aria-activedescendant');
+    targetInput.value = chosenLabel();
+  }
+  function choose(target) { targetId = target.id; closeCombo(); syncSaveDialog(); }
+  targetInput.addEventListener('focus', () => targetInput.select());
+  targetInput.addEventListener('click', () => { if (!comboOpen()) openCombo(false); });
+  targetInput.addEventListener('input', () => openCombo(true));
+  targetInput.addEventListener('blur', () => closeCombo());
+  targetInput.addEventListener('keydown', event => {
+    const { key } = event;
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      event.preventDefault();
+      if (!comboOpen()) { openCombo(false); return; }
+      if (comboRows.length) setActive((comboActive + (key === 'ArrowDown' ? 1 : -1) + comboRows.length) % comboRows.length);
+    } else if (key === 'Enter' && comboOpen()) {
+      // Enter picks the highlighted layout; it must not also send the form.
+      event.preventDefault();
+      if (comboRows[comboActive]) choose(comboRows[comboActive].target);
+    } else if (key === 'Escape' && comboOpen()) { event.preventDefault(); event.stopPropagation(); closeCombo(); targetInput.select(); }
+  });
+  saveDialog.addEventListener('cancel', event => { if (comboOpen()) event.preventDefault(); });
+  saveDialog.addEventListener('close', () => closeCombo());
+  function setMode(next) {
+    mode = next; modeControl.setValue(next);
+    for (const [pane, name] of [[paneNew, 'new'], [paneReplace, 'replace']]) { pane.inert = next !== name; pane.toggleAttribute('data-active', next === name); }
+    closeCombo();
+    projectButton.textContent = next === 'replace' ? 'Replace layout…' : 'Save to project';
+    showSaveError('');
+    syncSaveDialog();
+  }
+  modeControl.addEventListener('change', event => setMode(event.detail));
   function syncSaveDialog() {
-    projectButton.disabled = available === false;
-    projectButton.dataset.tooltipDisabled = UNAVAILABLE;
+    projectButton.disabled = available === false || (mode === 'replace' && !chosenTarget());
+    projectButton.dataset.tooltipDisabled = available === false ? UNAVAILABLE : 'Choose the layout to replace.';
     $('#save-layout-hint').textContent = available === false
       ? 'Download file gives you a JSON file you can load again or share.'
       : `Save to project keeps it in ${folder}, so anyone on this branch can load it once you commit it. Download file gives you a JSON file instead.`;
@@ -86,10 +178,10 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     afterSave = onSaved;
     showSaveError('');
     nameInput.value = defaultLayoutName();
-    syncSaveDialog();
+    fillTargets(); setMode('new');
     openDialog(saveDialog);
     nameInput.focus(); nameInput.select();
-    fetchList().then(syncSaveDialog);
+    fetchList().then(() => { fillTargets(); syncSaveDialog(); });
   }
   $('#save-layout-cancel').onclick = () => saveDialog.close();
   function download() {
@@ -101,6 +193,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
   $('#save-layout-form').onsubmit = async event => {
     event.preventDefault();
     if (projectButton.disabled) return;
+    if (mode === 'replace') { askReplace(); return; }
     const name = cleanName(nameInput.value);
     if (!name) { showSaveError('Give the layout a name.'); nameInput.focus(); return; }
     showSaveError(''); projectButton.disabled = true;
@@ -114,6 +207,28 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     } finally { syncSaveDialog(); }
   };
   nameInput.addEventListener('input', () => showSaveError(''));
+  // Replacing asks first: what was there is gone from the project for good.
+  function askReplace() {
+    const item = chosenTarget();
+    if (!item) return;
+    $('#replace-layout-text').textContent = `“${item.name}” will be replaced by what is on the canvas now. Its old contents are lost for good: the only way back is an earlier commit in git, and if it was never committed, there is no way back. It keeps its name, its folder and its place in the list.`;
+    openDialog(replaceDialog);
+    $('#replace-layout-cancel').focus({ preventScroll: true });
+  }
+  $('#replace-layout-cancel').onclick = () => replaceDialog.close();
+  replaceConfirm.onclick = async () => {
+    const item = chosenTarget();
+    if (!item) { replaceDialog.close(); return; }
+    replaceConfirm.disabled = true;
+    try {
+      await call('PATCH', `${BASE}/${item.id}`, { state: getState() });
+      replaceDialog.close(); saveDialog.close(); status(`Replaced “${item.name}” in the project.`); afterSave?.();
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      if (error.unavailable) available = false;
+      replaceDialog.close(); showSaveError(error.message);
+    } finally { replaceConfirm.disabled = false; syncSaveDialog(); }
+  };
 
   // ---- Replacing the canvas ----
   let pending = null;

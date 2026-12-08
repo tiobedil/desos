@@ -1,7 +1,7 @@
 // The canvas's own interface, assembled from the component library. Nothing here
 // styles anything: it names parts and puts them in order. Ids are the hooks the
 // rest of the canvas finds them by.
-import { h, Button, ButtonGroup, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
+import { h, Chevron, Button, ButtonGroup, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
   Dialog, Drawer, DialogBody, DialogFooter, SegmentedControl } from './ui/index.js';
 import { ChangelogFooter } from './changelog.js';
 
@@ -108,13 +108,32 @@ function dialogs() {
     Dialog({ id: 'save-layout-dialog', title: 'Save layout', size: 'fit', returnFocus: () => document.getElementById(document.getElementById('load-layout-dialog').open ? 'load-layout-save' : 'layers-more') },
       DialogBody({ padded: true, className: 'save-body' },
         h('form', { id: 'save-layout-form', novalidate: true },
-          Field({ label: 'Name', className: 'layout-name-field' }, Input({ id: 'save-layout-name', maxlength: 100, autocomplete: 'off', spellcheck: false })),
-          h('p', { id: 'save-layout-error', class: 'layouts-error', role: 'alert', hidden: true }),
-          Callout({ id: 'save-layout-hint', variant: 'neutral' }))),
+          SegmentedControl({ id: 'save-layout-mode', label: 'How to save', options: [{ value: 'new', label: 'New layout' }, { value: 'replace', label: 'Replace a layout' }], value: 'new' }),
+          // The two ways to save are stacked in one grid cell, so the dialog is as tall as the taller one in both and does not jump when
+          // the choice changes; the one not chosen is hidden and inert (layouts.js).
+          h('div', { class: 'save-panes' },
+            h('div', { id: 'save-layout-pane-new', class: 'save-pane', dataset: { active: '' } },
+              Field({ id: 'save-layout-name-field', label: 'Name', className: 'layout-name-field' }, Input({ id: 'save-layout-name', maxlength: 100, autocomplete: 'off', spellcheck: false })),
+              Callout({ id: 'save-layout-hint', variant: 'neutral' })),
+            // A field you can type in to find a layout (layouts.js): its list is the menu below, inside the dialog.
+            h('div', { id: 'save-layout-pane-replace', class: 'save-pane', inert: true },
+              Field({ id: 'save-layout-target-field', label: 'Layout to replace', className: 'layout-name-field' },
+                h('span', { class: 'ui-input-wrap layout-combo' },
+                  Input({ id: 'save-layout-target', role: 'combobox', placeholder: 'Choose a layout', 'aria-label': 'Layout to replace', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': 'save-layout-options', autocomplete: 'off', spellcheck: false }),
+                  Chevron())),
+              Callout({ id: 'save-layout-hint-replace', variant: 'neutral' }, 'The layout you choose keeps its file, name, folder and place in the list, and gets what is on the canvas now. Its old contents are lost; only an earlier commit in git can bring them back.'))),
+          h('p', { id: 'save-layout-error', class: 'layouts-error', role: 'alert', hidden: true }))),
       DialogFooter({},
         Button({ id: 'save-layout-cancel' }, 'Cancel'),
         Button({ id: 'save-layout-download', icon: 'download', dataset: { align: 'end' } }, 'Download file'),
-        Button({ id: 'save-layout-project', variant: 'primary', type: 'submit', form: 'save-layout-form' }, 'Save to project'))),
+        Button({ id: 'save-layout-project', variant: 'primary', type: 'submit', form: 'save-layout-form' }, 'Save to project')),
+      // Inside the dialog, because a modal dialog leaves everything outside it unable to take a press.
+      Menu({ id: 'save-layout-options', label: 'Layouts', variant: 'options', popover: 'manual', className: 'layout-combo-menu' })),
+    Dialog({ id: 'replace-layout-dialog', title: 'Replace layout?', size: 'fit', returnFocus: () => document.getElementById('save-layout-project') },
+      DialogBody({ padded: true, className: 'load-body' }, h('p', { id: 'replace-layout-text' })),
+      DialogFooter({},
+        Button({ id: 'replace-layout-cancel' }, 'Keep the old one'),
+        Button({ id: 'replace-layout-confirm', variant: 'primary', tone: 'danger', dataset: { align: 'end' } }, 'Replace layout'))),
     Drawer({ id: 'layouts-drawer', className: 'layouts-drawer', title: 'Layouts', returnFocus: () => document.getElementById('layouts-open'),
       headerEnd: [Button({ id: 'layouts-expand', icon: 'fullscreen', label: 'Full screen', tooltip: true, pressed: false })] },
       h('div', { class: 'layouts-bar' },

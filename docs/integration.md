@@ -78,6 +78,9 @@ first in your request handler.
   Moving a layout moves its file and its id stays. A folder starting with a dot, or named with characters a file system
   refuses, is left alone.
 
+- **Replacing.** `PATCH /canvas/api/layouts/<id>` with `{ state }` swaps a saved layout's contents and keeps its file, id, name,
+  folder, date and author. The canvas asks first, since the old contents are then only in git.
+
 - **The order is yours.** The Layouts list starts in a custom order that people set by dragging, files and folders mixed.
   It is one file, `layouts/.order.json` (`{ "version": 1, "order": { "<folder path>": ["lay-<id>", "<folder name>/", …] } }`),
   written by `PUT /canvas/api/layouts/order` with `{ folder, keys }`. What the file does not list comes after, in the default order
