@@ -1,6 +1,9 @@
 import './boot.js';
+import { push as pushDocument, pushNow as pushDocumentNow, updatedFromFile } from './document-sync.js';
 import './tooltip.js';
 import './shortcuts.js';
+import { settings } from './settings.js';
+import './tips.js';
 import {renderChangelog} from './changelog.js';
 import {renderInstallGuide} from './install-guide.js';
 import {version} from './version.js';
@@ -9,7 +12,6 @@ import {renderUpdate,renderUpdateMessage} from './update-guide.js';
 import {createLayouts} from './layouts.js';
 import {watchToast} from './toast.js';
 import './device-gate.js';
-import './onboarding.js';
 import { Button, DialPanel, menuKeys, openDialog, closeSelectMenus, positionSelectMenus } from './ui/index.js';
 import { smartLayout, reorderSmartLayout, nearestSmartSlot } from './smart-selection.js';
 import { createSmartHandles } from './smart-handles.js';
@@ -21,10 +23,10 @@ import { enableScrub } from './scrub.js';
 import { emptyPages, emptyComponents } from './pages-empty.js';
 import { renderComponentIssues, issuesBanner } from './component-issues.js';
 import { createSeen, watchComponents, changesText } from './component-refresh.js';
-import { groupSpacing, spaceGroup } from './spacing.js';
+import { groupSpacing, spaceGroup, spacingApplies } from './spacing.js';
 import { createFullscreen } from './fullscreen.js';
 import { createLayerDrawer } from './layers.js';
-import { layerShortcut, reorderLayers, dropLayers } from './layer-order.js';
+import { layerShortcut, reorderLevels, dropLayers } from './layer-order.js';
 import { createScreenLoader } from './screen-loader.js';
 import { screens, components, componentIssues as scanIssues, componentScan, presets, screenKinds, storageKey } from './screens.js';
 import { componentSourceId, componentThumbnailId, normalizeControls, componentProps } from './registry.js';
@@ -39,6 +41,8 @@ import { createEdgePan } from './edge-pan.js';
 import { createSections } from './sections.js';
 import { treeOrder, layerRows, descendants } from './section-tree.js';
 
+// The onboarding tour is gone; its saved "seen" mark is of no use any more.
+try{localStorage.removeItem('tio-canvas:onboarding');}catch{}
 const $ = selector => document.querySelector(selector);
 const viewport = $('#viewport'), world = $('#world'), selection = $('#selection');
 const key = storageKey, MIN_ZOOM_FLOOR = .01;
@@ -124,9 +128,9 @@ function createEntry(definition, loadSaved = true) {
   const title = document.createElement('button'); title.className = 'screen-title'; title.textContent = model.title; title.setAttribute('aria-label', `Select or move ${model.title}`);
   // The row of small controls above a screen: bare buttons that bring their own skin (canvas.css).
   const action=(name,icon,label,tooltip,pressed)=>Button({variant:'bare',className:`screen-action screen-${name}`,icon,label,title:tooltip,pressed});
-  const refresh=action('refresh','refresh',`Refresh ${model.title}`,`Refresh ${model.title}`);
-  const theme=action('theme','theme',`Toggle dark mode for ${model.title}`,'Toggle screen theme',false);
-  const more=action('more','dots-horizontal',`More actions for ${model.title}`,'More');
+  const refresh=action('refresh','refresh',`Refresh ${model.title}`,'Refresh');
+  const theme=action('theme','theme',`Toggle dark mode for ${model.title}`,'Toggle theme',false);
+  const more=action('more','dots-horizontal',`More actions for ${model.title}`,'More actions');
   const fullscreen=action('fullscreen','fullscreen',`Open ${model.title} fullscreen`,'Open fullscreen');
   const orientation=action('orientation','portrait');
   element.append(header,title,orientation,theme,refresh,fullscreen,more); world.append(element);
@@ -366,17 +370,22 @@ function applyLayerOrder(next){
 function moveLayers(action){
   stop();const before=history.checkpoint();
   const chosen=[...[...selectedEntries].map(e=>`screen:${e.model.id}`),...(arrowTool?.selectedIds??[]).map(id=>`arrow:${id}`),...(textTool?.selectedIds??[]).map(id=>`text:${id}`)];
-  objectOrder=reorderLayers(objectOrder,chosen,action);syncObjectOrder();
+  // Arrows are always drawn over everything, so they are a level of their own.
+  objectOrder=reorderLevels(objectOrder,chosen,action,key=>key.startsWith('arrow:')?'#arrows':sectionTool?.parentOf(key)??null);syncObjectOrder();
   entries.sort((a,b)=>objectRanks.get(`screen:${a.model.id}`)-objectRanks.get(`screen:${b.model.id}`));
   syncLayers(true);schedule();commitEdit(before);
 }
 function arrangeSelection(action){
-  const models=[...[...selectedEntries].map(entry=>entry.model),...(textTool?.selectedModels()??[])];
-  if(models.length<2)return;
-  stop();const next=arrangeScreens(models.map(m=>({x:m.x,y:m.y,width:m.width,height:m.height})),action);
+  const items=groupItems();
+  if(items.length<2)return;
+  stop();const next=arrangeScreens(items.map(({rect})=>({x:rect.x,y:rect.y,width:rect.width,height:rect.height})),action);
   if(!next)return;
-  const before=history.checkpoint();
-  models.forEach((model,index)=>{model.x=next[index].x;model.y=next[index].y;});
+  const before=history.checkpoint(),moves=[];
+  items.forEach((item,index)=>{
+    if(item.section)moves.push({id:item.section,dx:next[index].x-item.rect.x,dy:next[index].y-item.rect.y});
+    else{item.model.x=next[index].x;item.model.y=next[index].y;}
+  });
+  sectionTool?.shiftBy(moves);
   updateSelection(true);commitEdit(before);
 }
 
@@ -427,7 +436,7 @@ function syncTitle(entry) {
   entry.title.textContent=entry.model.title;entry.title.title=entry.model.title;
   entry.title.setAttribute('aria-label',`Select or move ${entry.model.title}`);
   entry.fullscreen.setAttribute('aria-label',`Open ${entry.model.title} fullscreen`);
-  entry.refresh.setAttribute('aria-label',`Refresh ${entry.model.title}`);entry.refresh.title=`Refresh ${entry.model.title}`;
+  entry.refresh.setAttribute('aria-label',`Refresh ${entry.model.title}`);entry.refresh.title='Refresh';
   if(entry.iframe)entry.iframe.title=entry.model.title;
 }
 function beginRename(entry, title=entry.title) {
@@ -476,7 +485,7 @@ function layoutState() {
 }
 function save() {
     if (discardSaves) return;
-    try { localStorage.setItem(key, JSON.stringify(layoutState())); } catch {}
+    try { const state = layoutState(); localStorage.setItem(key, JSON.stringify(state)); pushDocument(state); } catch {}
 }
 function persist() {
   syncSaveButton();
@@ -570,16 +579,17 @@ function render(now) {
 
   }
   syncGroupUi();
-  const mixedTexts=textTool?.selectedModels()??[];
-  if (selectedEntries.size || mixedTexts.length>1) {
-    const chosen=[...selectedEntries],box = bounds([...chosen.map(entry=>entry.model),...mixedTexts]);
+  const mixedTexts=textTool?.selectedModels()??[],mixedSections=sectionTool?.headedSelected()??[];
+  if (selectedEntries.size || mixedTexts.length+mixedSections.length>1) {
+    // Sections count from the top of their headers.
+    const chosen=[...selectedEntries],box = bounds([...chosen.map(entry=>entry.model),...mixedTexts,...mixedSections]);
     // The outline takes in the header strip of a screen along the top.
     const unit=camera.scale*headerUnit(),lift=chosen.some(entry=>entry.model.y===box.y)?HEADER_HEIGHT*unit:0;
     Object.assign(selection.style,{left:`${camera.x+box.x*camera.scale}px`,top:`${camera.y+box.y*camera.scale-lift}px`,width:`${box.width*camera.scale}px`,height:`${box.height*camera.scale+lift}px`,borderRadius:lift?`${8*unit}px ${8*unit}px 0 0`:''});
-    selection.toggleAttribute('data-single',chosen.length===1&&!mixedTexts.length);
+    selection.toggleAttribute('data-single',chosen.length===1&&!mixedTexts.length&&!mixedSections.length);
     markOffscreenSelection(box);
     const reordering=gesture?.kind==='reorder';
-    smartHandles.update(chosen,camera,box,{enabled:reordering || (!gesture && !mixedTexts.length && !!smartLayout(chosen.map(entry=>entry.model))),active:reordering?gesture.entry:null,destination:reordering?gesture.plan?.[gesture.sourceIndex]:null});
+    smartHandles.update(chosen,camera,box,{lift:lift,enabled:reordering || (!gesture && !mixedTexts.length && !mixedSections.length && !!smartLayout(chosen.map(entry=>entry.model))),active:reordering?gesture.entry:null,destination:reordering?gesture.plan?.[gesture.sourceIndex]:null});
   } else { smartHandles.update([],camera,null,{enabled:false}); markOffscreenSelection(null); }
   updateGap();
   renderContact();
@@ -603,7 +613,7 @@ function render(now) {
 // Zoom to 100%, Fit all and Fit to screen live in the zoom toolbar's three-dots menu and are always listed.
 // Each is disabled while it would do nothing; its tooltip says what turns it on.
 function syncViewMenu(){
-  const state={'zoom-reset':Math.abs(camera.scale-1)<1e-6,fit:!fitAll().length,'fit-screen':!selectedEntries.size&&!(textTool?.selectedModels().length)};
+  const state={'zoom-reset':Math.abs(camera.scale-1)<1e-6,fit:!fitAll().length,'fit-screen':!fitSelected().length};
   for(const [id,off] of Object.entries(state)){const button=$(`#${id}`);if(button.disabled!==off)button.disabled=off;}
 }
 // The size toolbars hang under the selection. When the selection is partly off
@@ -670,19 +680,22 @@ function notify(entry) {
   entry.iframe?.contentWindow.postMessage({type:'tio-canvas:visibility', visible:entry.visible && !document.hidden}, location.origin);
 }
 const loader=createScreenLoader({
-  onReady(entry){if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);entry.refresh.title=`Refresh ${entry.model.title}`;$('#canvas-status').textContent='';},
+  onReady(entry){if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);entry.refresh.title='Refresh';$('#canvas-status').textContent='';},
   onError(entry,message){entry.refresh.title=message;$('#canvas-status').textContent=message;}
 });
 function mount(entry,replacing=false){if(entry.model.missing)return;loader.mount(entry,replacing);}
 // Screens and texts share one selection box, one set of gap fields and one group drag.
-const groupModels=()=>[...[...selectedEntries].map(entry=>entry.model),...(textTool?.selectedModels()??[])];
+// A section counts from the bottom of its header, like a screen, and moves together with what is inside it.
+const groupItems=()=>[...[...selectedEntries].map(entry=>({rect:entry.model,model:entry.model})),...(textTool?.selectedModels()??[]).map(model=>({rect:model,model})),
+  ...(sectionTool?.selectedRects()??[]).map(rect=>({section:rect.id,rect}))];
+const groupModels=()=>groupItems().map(item=>item.rect);
 function syncGroupUi(){
-  const texts=textTool?.selectedModels().length??0,total=selectedEntries.size+texts;
-  selection.hidden=!(selectedEntries.size||texts>1);
+  const texts=textTool?.selectedModels().length??0,sections=sectionTool?.headedSelected().length??0,total=selectedEntries.size+texts+sections;
+  selection.hidden=!(selectedEntries.size||texts+sections>1);
   groupGrab.hidden=total<2||!selectedEntries.size;
-  $('#inspector').hidden=!selected||texts>0;
+  $('#inspector').hidden=!selected||texts>0||sections>0;
   $('#group-inspector').hidden=total<2;
-  selection.toggleAttribute('data-locked',!selected||selected.model.preset!=='custom'||texts>0);
+  selection.toggleAttribute('data-locked',!selected||selected.model.preset!=='custom'||texts>0||sections>0);
 }
 function updateSelection(preserveArrows=false) {
   closeSelectMenus();
@@ -765,8 +778,11 @@ for (const axis of ['width','height']) $(`#${axis}`).addEventListener('change', 
 function updateGap() {
   const models=groupModels();
   const horizontal=groupSpacing(models,extent,'x'),vertical=groupSpacing(models,extent,'y');
-  const primary=horizontal??vertical;
-  for(const [input,spacing] of [[$('#gap'),primary],[$('#gap-y'),horizontal&&vertical]]){
+  // A gap only means something along an axis where the objects really sit one after another: two sections side by
+  // side have a Gap X and no Gap Y, however differently their tops line up.
+  const across=horizontal&&spacingApplies(models,horizontal),down=vertical&&spacingApplies(models,vertical);
+  const primary=across?horizontal:down?vertical:horizontal??vertical;
+  for(const [input,spacing] of [[$('#gap'),primary],[$('#gap-y'),across&&down?vertical:null]]){
     input.parentElement.hidden=!spacing;
     if(!spacing)continue;
     input.dataset.axis=spacing.axis;
@@ -781,11 +797,16 @@ function updateGap() {
   }
 }
 for(const input of [$('#gap'),$('#gap-y')])input.addEventListener('change',event=>{
-  const items=groupModels(),axis=input.dataset.axis;
-  const models=spaceGroup(items,input.valueAsNumber,extent,axis);
+  const items=groupItems(),axis=input.dataset.axis;
+  const models=spaceGroup(items.map(item=>item.rect),input.valueAsNumber,extent,axis);
   if(!models){input.blur();updateGap();return;}
   const before=history.checkpoint();
-  items.forEach((model,index)=>Object.assign(model,{x:models[index].x,y:models[index].y}));
+  const moves=[];
+  items.forEach((item,index)=>{
+    if(item.section)moves.push({id:item.section,dx:models[index].x-item.rect.x,dy:models[index].y-item.rect.y});
+    else Object.assign(item.model,{x:models[index].x,y:models[index].y});
+  });
+  sectionTool?.shiftBy(moves);
   input.value=String(groupSpacing(models,extent,axis).gap);
   updateSelection(true);commitEdit(before);
 });
@@ -820,7 +841,6 @@ function start(kind,event,entry=null) {
 }
 function move(event) {
   if(!gesture)return;
-  if(gesture.kind==='move' && event.altKey)gesture.duplicate=true;
   pendingMove={screenX:event.screenX,screenY:event.screenY,clientX:event.clientX,clientY:event.clientY,shiftKey:event.shiftKey,altKey:event.altKey,metaKey:event.metaKey,ctrlKey:event.ctrlKey};
   gesture.lastPointer=pendingMove;
   if(gesture.kind!=='pan' && event.clientX!==undefined)edgePan.track(event,move);
@@ -880,11 +900,14 @@ function applyMove(event) {
     }
   } else if (g.kind==='move') {
     if(!g.moved && Math.hypot(dx,dy)<3)return;
-    g.duplicate ||= event.altKey===true;
-    if(g.duplicate && !g.duplicated && !g.duplicateDenied){
+    // Option/Alt held while moving leaves the screens where they are and drags copies; letting go takes the copies away again and the screens carry on.
+    if(event.altKey===true && !g.duplicated && !g.duplicateDenied){
       if(entries.filter(entry=>entry.model.sourceId).length+g.models.length>200){
         $('#canvas-status').textContent='The canvas supports up to 200 added screens.';g.duplicateDenied=true;
       }else{
+        // Whatever was selected along (arrows, decisions, sections) stays with the originals.
+        if(g.carried){arrowTool?.carry(-g.carried.x,-g.carried.y);sectionTool?.carry(-g.carried.x,-g.carried.y);g.carried={x:0,y:0};}
+        g.originalModels=g.models;g.originalTexts=g.texts;
         const copies=g.models.map(({entry,model})=>{
           // A late Option press restores the original and continues with a copy.
           Object.assign(entry.model,{x:model.x,y:model.y});
@@ -898,6 +921,13 @@ function applyMove(event) {
           const textCopies=textTool.duplicateSelected(0);
           if(textCopies)g.texts=textCopies.map(model=>({model,x:model.x,y:model.y}));
         }
+      }
+    }else if(event.altKey!==true){
+      g.duplicateDenied=false;
+      if(g.duplicated){
+        discardScreens(g.models.map(item=>item.entry.model),g.originalModels.map(item=>item.entry.model));
+        if(g.texts!==g.originalTexts){textTool?.discard(g.texts.map(t=>t.model.id));textTool?.selectRect(null,g.originalTexts.map(t=>t.model.id));}
+        g.models=g.originalModels;g.texts=g.originalTexts;g.duplicated=false;g.carried={x:0,y:0};
       }
     }
     g.moved=true;
@@ -1015,7 +1045,8 @@ let nudgeBefore=null;
 function endNudge(){if(!nudgeBefore)return;const before=nudgeBefore;nudgeBefore=null;commitEdit(before);}
 function nudgeSelection(event){
   const dx=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0,dy=event.key==='ArrowUp'?-1:event.key==='ArrowDown'?1:0,step=event.shiftKey?20:10;
-  const models=[...[...selectedEntries].map(entry=>entry.model),...(textTool?.selectedModels()??[])];
+  const models=[...[...selectedEntries].map(entry=>entry.model),...(textTool?.selectedModels()??[]),...(sectionTool?.headedSelected()??[])];
+  if(!models.length)return;
   const mx=Math.min(...models.map(m=>m.x)),my=Math.min(...models.map(m=>m.y)),Mx=Math.max(...models.map(m=>m.x+m.width)),My=Math.max(...models.map(m=>m.y+m.height));
   const ox=clamp(dx*step,-mx,extent.width-Mx),oy=clamp(dy*step,-my,extent.height-My);
   if(!ox&&!oy)return;
@@ -1033,12 +1064,14 @@ function keyboard(event) {
   const typing=event.target?.closest?.('input,textarea,select,.icon-options,[contenteditable]:not([contenteditable="false"])');
   if (event.code==='Space' && !typing && !event.target.closest?.('#layers,.ui-dial-panel')) { if(event.type==='keydown') {event.preventDefault();document.body.dataset.space='';} else delete document.body.dataset.space; }
   if(event.type==='keyup' && event.key.startsWith('Arrow'))endNudge();
-  if(event.type==='keydown' && !typing && (selectedEntries.size || textTool?.selectedIds.length) && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey && !event.target.closest?.('#layers,#screen-context,#layers-menu,dialog,select,.ui-dial-panel') && !gesture){event.preventDefault();nudgeSelection(event);return;}
+  if(event.type==='keydown' && !typing && (selectedEntries.size || textTool?.selectedIds.length || sectionTool?.selectedIds.length) && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key) && !event.metaKey && !event.ctrlKey && !event.target.closest?.('#layers,#screen-context,#layers-menu,dialog,select,.ui-dial-panel') && !gesture){event.preventDefault();nudgeSelection(event);return;}
   const arrangeAction=arrangeShortcut(event);
-  if(event.type==='keydown' && !typing && arrangeAction && selectedEntries.size+(textTool?.selectedIds.length??0)>1){event.preventDefault();if(!event.repeat)arrangeSelection(arrangeAction);return;}
+  if(event.type==='keydown' && !typing && arrangeAction && groupItems().length>1){event.preventDefault();if(!event.repeat)arrangeSelection(arrangeAction);return;}
   if(event.type==='keydown' && !typing && ['horizontal-center','vertical-center'].includes(arrangeAction) && selectedEntries.size+(textTool?.selectedIds.length??0)+(sectionTool?.selectedIds.length??0)===1){event.preventDefault();if(!event.repeat)centerSingle(arrangeAction);return;}
+  // Shift+S: wrap what is selected in a new section.
+  if(event.type==='keydown' && !typing && event.shiftKey && event.code==='KeyS' && !event.metaKey && !event.ctrlKey && !event.altKey && (selectedEntries.size || textTool?.selectedIds.length || sectionTool?.selectedIds.length)){event.preventDefault();if(!event.repeat){stop();sectionTool.wrapSelection();}return;}
   const layerAction=layerShortcut(event);
-  if(event.type==='keydown' && !typing && event.shiftKey && ['Digit1','Digit2'].includes(event.code) && !event.metaKey && !event.ctrlKey && !event.altKey){event.preventDefault();if(!event.repeat)(event.code==='Digit1'?fitEntries(fitAll()):fitEntries([...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model}))],{fullViewport:true}));}
+  if(event.type==='keydown' && !typing && event.shiftKey && ['Digit1','Digit2'].includes(event.code) && !event.metaKey && !event.ctrlKey && !event.altKey){event.preventDefault();if(!event.repeat)(event.code==='Digit1'?fitEntries(fitAll()):fitEntries(fitSelected(),{fullViewport:true}));}
   if(event.type==='keydown' && !typing && layerAction){event.preventDefault();moveLayers(layerAction);}
   if(event.type==='keydown' && !typing && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase()==='a'){
     event.preventDefault();stop();
@@ -1060,12 +1093,6 @@ function moveCamera(to, animated, kind) {
   }else{cameraMotion=null;Object.assign(camera,to);persist();}
   schedule();
 }
-// The onboarding asks for a pan when what it points at has left the screen.
-document.addEventListener('tio-canvas:pan-by',event=>{
-  const {dx=0,dy=0}=event.detail??{};
-  if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
-  moveCamera({scale:camera.scale,x:clamp(camera.x+dx,innerWidth-extent.width*camera.scale,workArea().left),y:clamp(camera.y+dy,innerHeight-extent.height*camera.scale,0)},true,'pan');
-});
 function zoomAt(scale, x, y, animated=false) {
   if (![scale,x,y].every(Number.isFinite)) return;
   scale = clamp(scale,minScale(),2);
@@ -1081,6 +1108,13 @@ function wheelZoom(delta, mode, x, y, sensitivity = ZOOM_SENSITIVITY) {
   const pixels = delta * (mode === 1 ? 16 : mode === 2 ? innerHeight : 1);
   zoomAt(camera.scale*Math.exp(-clamp(pixels,-1000,1000)*sensitivity),x,y);
 }
+// A plain wheel or trackpad scroll pans. With the "sideways scroll zooms" setting on, scrolling sideways zooms at
+// the pointer (right zooms in), scrolling up and down still pans, and panning sideways needs Shift held.
+function wheelScroll(dx,dy,mode,shift,x,y) {
+  if(!settings.horizontalScrollZoom){wheelPan(dx,dy,mode);return;}
+  if(shift){wheelPan(dx||dy,0,mode);return;}
+  if(Math.abs(dx)>Math.abs(dy))wheelZoom(-dx,mode,x,y);else wheelPan(0,dy,mode);
+}
 function wheelPan(dx,dy,mode) {
   cameraMotion=null;
   const unit=mode===1?16:mode===2?innerHeight:1;
@@ -1095,7 +1129,7 @@ viewport.addEventListener('wheel',event=>{
   if(dialBody && dialBody.scrollHeight>dialBody.clientHeight && !event.metaKey && !event.ctrlKey)return;
   event.preventDefault();
   if(event.metaKey || event.ctrlKey)wheelZoom(event.deltaY,event.deltaMode,event.clientX,event.clientY,event.ctrlKey && !event.metaKey ? PINCH_ZOOM_SENSITIVITY : ZOOM_SENSITIVITY);
-  else wheelPan(event.deltaX,event.deltaY,event.deltaMode);
+  else wheelScroll(event.deltaX,event.deltaY,event.deltaMode,event.shiftKey,event.clientX,event.clientY);
 },{passive:false});
 window.addEventListener('message',event=>{
   if(event.origin!==location.origin) return;
@@ -1132,7 +1166,7 @@ window.addEventListener('message',event=>{
   if(data?.type==='tio-canvas:arrange')arrangeSelection(data.action);
   if(data?.type==='tio-canvas:fit-all')fitEntries(fitAll());
   if(data?.type==='tio-canvas:save')requestSave();
-  if(data?.type==='tio-canvas:fit-selection')fitEntries([...selectedEntries],{fullViewport:true});
+  if(data?.type==='tio-canvas:fit-selection')fitEntries(fitSelected(),{fullViewport:true});
   if(data?.type==='tio-canvas:layer' && ['above','below','top','bottom'].includes(data.action))moveLayers(data.action);
   if(data?.type==='tio-canvas:history' && ['undo','redo'].includes(data.direction))runHistory(data.direction);
   if(data?.type==='tio-canvas:select'){
@@ -1148,7 +1182,10 @@ window.addEventListener('message',event=>{
     const m = entry.model;
     wheelZoom(data.delta,data.mode,camera.x+(m.x+data.x)*camera.scale,camera.y+(m.y+data.y)*camera.scale,data.ctrlKey === true ? PINCH_ZOOM_SENSITIVITY : ZOOM_SENSITIVITY);
   }
-  if(data?.type==='tio-canvas:wheel-pan' && [data.dx,data.dy,data.mode].every(Number.isFinite))wheelPan(data.dx,data.dy,data.mode);
+  if(data?.type==='tio-canvas:wheel-pan' && [data.dx,data.dy,data.mode].every(Number.isFinite)){
+    const m=entry.model,x=Number.isFinite(data.x)?camera.x+(m.x+data.x)*camera.scale:innerWidth/2,y=Number.isFinite(data.y)?camera.y+(m.y+data.y)*camera.scale:innerHeight/2;
+    wheelScroll(data.dx,data.dy,data.mode,data.shiftKey===true,x,y);
+  }
   if(data?.type==='tio-canvas:pan') {start('pan',data);}
   if(data?.type==='tio-canvas:move') move(data);
   if(data?.type==='tio-canvas:stop') release();
@@ -1156,7 +1193,9 @@ window.addEventListener('message',event=>{
 });
 // A fit of the selection centres on the whole viewport, as with the Layers drawer
 // closed; "Fit all" keeps to the area the drawer leaves free.
-const fitAll=()=>[...entries,...(textTool?.objects()??[]).map(model=>({model})),...(sectionTool?.objects()??[]).map(model=>({model}))];
+// A section is taken from the top of its header (its `lift`, in screen pixels).
+const fitAll=()=>[...entries,...(textTool?.objects()??[]).map(model=>({model})),...(sectionTool?.fitTargets(true)??[])];
+const fitSelected=()=>[...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model})),...(sectionTool?.fitTargets(false)??[])];
 // A selected section stands for everything inside it: what lies in a selected section (screens,
 // texts, sections, and the arrows and decisions in its area) leaves the selection, so a drag
 // moves each thing once, with the section.
@@ -1174,10 +1213,13 @@ function absorbIntoSections(){
 function fitEntries(targets,{fullViewport=false,animated=true}={}) {
   if(!targets.length)return;
   const models=targets.map(target=>target.model);
-  const minX=Math.min(...models.map(m=>m.x)),minY=Math.min(...models.map(m=>m.y));
-  const maxX=Math.max(...models.map(m=>m.x+m.width)),maxY=Math.max(...models.map(m=>m.y+m.height));
+  const minX=Math.min(...models.map(m=>m.x)),maxX=Math.max(...models.map(m=>m.x+m.width)),maxY=Math.max(...models.map(m=>m.y+m.height));
   const {left:availableLeft,width:availableWidth}=fullViewport?{left:0,width:innerWidth}:workArea();
-  const scale=clamp(Math.min((availableWidth-160)/(maxX-minX),(innerHeight-280)/(maxY-minY)),minScale(),2);
+  // A section's header sits above it and keeps its size on screen, so how much canvas it takes up depends on the zoom being found: settle on it in a few rounds.
+  const topAt=scale=>Math.min(...targets.map(target=>target.model.y-(target.lift??0)/scale));
+  let scale=1;
+  for(let round=0;round<5;round++)scale=clamp(Math.min((availableWidth-160)/(maxX-minX),(innerHeight-280)/(maxY-topAt(scale))),minScale(),2);
+  const minY=topAt(scale);
   const to={scale,
     x:clamp(availableLeft+(availableWidth-(maxX-minX)*scale)/2-minX*scale,innerWidth-extent.width*scale,availableLeft),
     y:clamp((innerHeight-(maxY-minY)*scale)/2-minY*scale,innerHeight-extent.height*scale,0)};
@@ -1267,7 +1309,7 @@ const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeh
   onAdd(ids,tabId){if(sourceCount()+ids.length>200)return false;placer.begin(ids,tabId,null,false);return true;},
   onDrag(ids,tabId,event){if(sourceCount()+ids.length>200)return false;placer.begin(ids,tabId,{x:event.clientX,y:event.clientY},true);return true;}
 });
-const placer=createPlacer({viewport,
+const placer=createPlacer({viewport,pan:event=>start('pan',event),
   thumbnail:id=>id.startsWith('component:')?`/canvas/thumbnails/${encodeURIComponent(componentThumbnailId(id.slice('component:'.length)))}.webp`:`/canvas/thumbnails/${encodeURIComponent(id)}.webp`,
   place(ids,tabId,clientX,clientY){
     const added=ids.map(id=>sources.find(source=>source.id===id)).filter(Boolean);
@@ -1357,6 +1399,8 @@ function renderIssues(){
 }
 function openGuide(dialog,render){closeContext();stop();clearContact();delete document.body.dataset.space;render?.();openDialog(dialog);}
 $('#shortcuts-open').onclick=()=>openGuide($('#shortcuts'));
+$('#settings-open').onclick=()=>openGuide($('#settings'));
+$('#tips-open').onclick=()=>openGuide($('#tips'));
 $('#changelog-open').onclick=()=>openGuide($('#changelog'),()=>renderChangelog($('#changelog .changelog-body')));
 $('#install-open').onclick=()=>openGuide($('#install'),()=>renderInstallGuide($('#install .install-body')));
 $('#undo').onclick=()=>runHistory('undo');
@@ -1379,12 +1423,18 @@ function applyLayout(state){
     localStorage.setItem(key,JSON.stringify(next));
     if(!state.camera)sessionStorage.setItem(fitAfterLoadKey,'1');
   }catch{discardSaves=false;throw new Error('This browser has no room to keep the layout, so it was not loaded.');}
-  location.reload();
+  // The canvas file takes the layout first, so the page that loads next does not read the old canvas back.
+  // If the file cannot take it (it was changed by someone else a moment ago), the page does not reload over their work.
+  pushDocumentNow(next).then(kept=>{
+    if(kept){location.reload();return;}
+    discardSaves=false;
+    $('#canvas-status').textContent='The canvas file changed while this layout was loading, so nothing was replaced. Load it again.';
+  },()=>location.reload());
 }
 watchToast();
 const layouts=createLayouts({getState:layoutState,hasContent,apply:applyLayout,status:text=>{$('#canvas-status').textContent=text;}});
 $('#save-layout').onclick=()=>layouts.openSave();
-$('#load-layout').onclick=()=>layouts.openLoad();
+$('#layouts-open').onclick=()=>layouts.openLoad();
 // Cmd+S (Ctrl+S on Windows) saves the layout, also from a field or a screen's own page. The browser's own
 // "save page" never opens; with a dialog open, or nothing on the canvas, the key just does nothing.
 const saveShortcut=event=>(event.metaKey||event.ctrlKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='s';
@@ -1395,7 +1445,7 @@ function requestSave(){
 }
 window.addEventListener('keydown',event=>{if(!saveShortcut(event))return;event.preventDefault();if(!event.repeat)requestSave();});
 $('#fit').onclick=()=>fitEntries(fitAll());
-$('#fit-screen').onclick=()=>fitEntries([...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model}))],{fullViewport:true});
+$('#fit-screen').onclick=()=>fitEntries(fitSelected(),{fullViewport:true});
 $('#zoom-reset').onclick=()=>zoomAt(1,innerWidth/2,innerHeight/2,true);
 function zoomStep(scale){return scale>.5?.2:scale>.2?.1:.02;}
 function stepZoom(direction){
@@ -1441,7 +1491,7 @@ moreMenu.addEventListener('beforetoggle',event=>{
   moreMenu.style.left=`${Math.max(inset,Math.min(anchor.left+(anchor.width-width)/2,innerWidth-width-inset))}px`;
 });
 moreMenu.addEventListener('toggle',event=>{if(event.newState==='open')moreMenu.focus({preventScroll:true});moreButton.setAttribute('aria-expanded',String(event.newState==='open'));});
-moreMenu.addEventListener('click',event=>{if(event.target.closest('#save-layout,#load-layout,#shortcuts-open,#onboarding-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
+moreMenu.addEventListener('click',event=>{if(event.target.closest('#save-layout,#shortcuts-open,#settings-open,#tips-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
 menuKeys(moreMenu);
 // The zoom menu opens upward from the bottom-left zoom toolbar and closes after a choice.
 const zoomMenu=$('#zoom-menu'),zoomMore=$('#zoom-more');
@@ -1500,12 +1550,12 @@ const preview=createFullscreen({
   onEnter(entry){cameraMotion=null;stop();clearContact();delete document.body.dataset.space;select(entry);if(!entry.iframe)mount(entry);entry.dialFloat?.setActive(true);schedule();},
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
-textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.capture().sections??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
-arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every screen, text and section, even one being
+textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.headed()??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
+arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]),...(sectionTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every screen, text and section, even one being
   // reordered (--canvas-smart-drag-layer is 1000).
-  rank:id=>objectRanks.has(`arrow:${id}`)?ARROW_LAYER+objectRanks.get(`arrow:${id}`):ARROW_LAYER+objectRanks.size+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects()],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
+  rank:id=>objectRanks.has(`arrow:${id}`)?ARROW_LAYER+objectRanks.get(`arrow:${id}`):ARROW_LAYER+objectRanks.size+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects(),...(sectionTool?.headed()??[])],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
 measure=createMeasure({viewport,camera,
-  objects:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,x:t.x,y:t.y,width:t.width,height:t.height})),...(sectionTool?.objects()??[]).map(s=>({key:`section:${s.id}`,x:s.x,y:s.y,width:s.width,height:s.height}))],
+  objects:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,x:t.x,y:t.y,width:t.width,height:t.height})),...(sectionTool?.headed()??[]).map(s=>({key:s.key,x:s.x,y:s.y+s.lift,width:s.width,height:s.height-s.lift}))],
   selection:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)]});
 enableScrub();
 sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sections,savedParents:saved.sectionParents,
@@ -1544,6 +1594,12 @@ persist();
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
   // A layout without a camera (one kept in the project) opens with everything in view.
   try{if(sessionStorage.getItem(fitAfterLoadKey)){sessionStorage.removeItem(fitAfterLoadKey);fitEntries(fitAll(),{animated:false});}}catch{}
+  // A browser with no view of its own yet, or one that has just taken a changed canvas file, shows a canvas whose things are
+  // all out of sight (an agent put them in the middle of an empty canvas) with them in view, not an empty screen.
+  if(!saved.camera||updatedFromFile)try{
+    const seen=fitAll().some(({model:m})=>{const x=camera.x+m.x*camera.scale,y=camera.y+m.y*camera.scale;return x<innerWidth&&y<innerHeight&&x+m.width*camera.scale>0&&y+m.height*camera.scale>0;});
+    if(!seen)fitEntries(fitAll(),{animated:false});
+  }catch(error){document.title='ERR '+error.message;}
   document.body.setAttribute('data-ready','');
 }));
 

@@ -475,6 +475,12 @@ export function createTexts({ viewport, world, camera, edgePan, extent, saved, c
       texts.push(...copies); chosen.clear(); for (const c of copies) chosen.add(c.id);
       schedule(); return copies;
     },
+    // Takes texts away by id (copies that a drag made and then gave up).
+    discard(ids) {
+      const gone = new Set(ids); texts = texts.filter(t => !gone.has(t.id));
+      for (const id of gone) { elements.get(id)?.remove(); elements.delete(id); chosen.delete(id); }
+      schedule();
+    },
     clearSelection() { if (editing) finishEdit(); chosen.clear(); schedule(); },
     selectRect(box, initial = []) {
       chosen.clear(); for (const id of initial) if (find(id)) chosen.add(id);

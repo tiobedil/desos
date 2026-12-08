@@ -2,16 +2,24 @@
 // bottom right of the pointer (the page's thumbnail, or the count when there are several) until
 // the person clicks the canvas, or, when they dragged rows out of the panel, lets go over it.
 // The frames then land with their top left where that happened. Escape, or a click anywhere
-// that is not the canvas, puts them back.
+// that is not the canvas, puts them back. Moving the canvas does not: the wheel, Space+drag and the
+// middle button pan it as always, and so does a plain press that turns into a drag (it is a click,
+// and so a placement, only when the pointer is let go close to where it went down).
 //
-//   const placer = createPlacer({ viewport, thumbnail: id => url, place: (ids, tabId, x, y) => boolean })
+//   const placer = createPlacer({ viewport, thumbnail: id => url, place: (ids, tabId, x, y) => boolean, pan: pointerEvent => void })
 //   placer.begin(ids, tabId, { x, y }, dragging)
 //   placer.active     true while a card follows the pointer
 export const GHOST_OFFSET = 12;
+const DRAG_DISTANCE = 4;
 
-export function createPlacer({ viewport, thumbnail, place }) {
-  let current = null, pointer = null;
-  addEventListener('pointermove', event => { pointer = { x: event.clientX, y: event.clientY }; follow(); }, true);
+export function createPlacer({ viewport, thumbnail, place, pan }) {
+  let current = null, pointer = null, press = null;
+  addEventListener('pointermove', event => {
+    pointer = { x: event.clientX, y: event.clientY };follow();
+    if (press && !press.panning && Math.hypot(event.clientX - press.event.clientX, event.clientY - press.event.clientY) >= DRAG_DISTANCE) {
+      press.panning = true;pan?.(press.event);
+    }
+  }, true);
 
   const ghost = document.createElement('div');
   ghost.className = 'place-ghost';ghost.setAttribute('aria-hidden', 'true');ghost.hidden = true;
@@ -42,7 +50,7 @@ export function createPlacer({ viewport, thumbnail, place }) {
   }
   function end() {
     if (!current) return;
-    current = null;ghost.hidden = true;document.body.removeAttribute('data-placing');
+    current = null;press = null;ghost.hidden = true;document.body.removeAttribute('data-placing');
   }
   function drop(x, y) {
     const { ids, tabId } = current;end();
@@ -51,13 +59,20 @@ export function createPlacer({ viewport, thumbnail, place }) {
 
   addEventListener('pointerdown', event => {
     if (!current || current.dragging) return;
+    // Panning the canvas (middle button, or Space held) is the canvas's own and leaves the frames in hand.
+    if (event.button === 1 || (event.button === 0 && document.body.hasAttribute('data-space'))) return;
     if (event.button !== 0 || !onCanvas(event.clientX, event.clientY)) { end(); return; }
-    // The click is the placement: the canvas below does not also start a marquee or a move.
+    // The press belongs to the placer: the canvas below does not also start a marquee or a move. It is a
+    // placement once it is let go in place, and a pan if it turns into a drag.
     event.preventDefault();event.stopImmediatePropagation();
-    drop(event.clientX, event.clientY);
+    press = { event, panning: false };
   }, true);
-  addEventListener('pointerup', event => { if (current?.dragging) drop(event.clientX, event.clientY); }, true);
-  addEventListener('pointercancel', () => { if (current?.dragging) end(); }, true);
+  addEventListener('pointerup', event => {
+    if (current?.dragging) { drop(event.clientX, event.clientY);return; }
+    const pressed = press;press = null;
+    if (current && pressed && !pressed.panning && event.button === 0) drop(event.clientX, event.clientY);
+  }, true);
+  addEventListener('pointercancel', () => { press = null;if (current?.dragging) end(); }, true);
   addEventListener('keydown', event => {
     if (current && event.key === 'Escape') { event.preventDefault();event.stopImmediatePropagation();end(); }
   }, true);

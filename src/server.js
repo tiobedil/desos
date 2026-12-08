@@ -7,12 +7,15 @@ import { componentThumbnailId } from "../client/registry.js";
 import { componentWatchDirs, resolveModule } from "./component-scan.js";
 import { componentErrorModule } from "./component-bundle.js";
 import { createLayoutStore, LayoutError } from "./layouts.js";
+import { createCanvasDocument } from "./document/index.js";
+import { DocumentError } from "./document/format.js";
 
 const CLIENT = fileURLToPath(new URL("../client", import.meta.url));
 const DEFAULT_STORAGE_EXPORT = /export\s+(?:const|let|var)\s+storageKey\b|export\s*\{[^}]*\bstorageKey\b/;
 
 const THUMBNAIL_FRAME = 200;
 const LAYOUTS_PATH = "/canvas/api/layouts";
+const DOCUMENT_PATH = "/canvas/api/document";
 const MAX_BODY = 2_000_000;
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -115,6 +118,34 @@ export function createCanvasHost(options = {}) {
   }
 
   const layouts = createLayoutStore({ dir: project.layoutsDir, root: project.root });
+  const canvasDocument = async () => createCanvasDocument(project, await recent());
+
+  /**
+   * The canvas document over HTTP (see src/document): the page keeps it in step with the file, and a tool can run commands.
+   *   GET  /canvas/api/document            { exists, state?, hash }
+   *   GET  /canvas/api/document/version    { hash }    (cheap: the page asks every second)
+   *   PUT  /canvas/api/document            { state, base }  keeps the state; base is the hash the writer last saw (null: no file yet)
+   *   POST /canvas/api/document/commands   { commands, dryRun?, zoom? }  runs commands, as `tio-canvas do` does
+   *   GET  /canvas/api/document/describe | /sources | /schema
+   */
+  async function documentRoute(request, response, rest) {
+    const doc = await canvasDocument();
+    if (rest === "" && request.method === "GET") {
+      const { state, hash, exists } = await doc.read();
+      reply(response, 200, exists ? { exists, state, hash } : { exists, hash: null });
+    } else if (rest === "/version" && request.method === "GET") reply(response, 200, { hash: await doc.file.hash() });
+    else if (rest === "" && request.method === "PUT") {
+      const body = await readJson(request) ?? {};
+      try { reply(response, 200, { hash: await doc.file.write(body.state, { base: body.base ?? null }) }); }
+      catch (error) { if (error instanceof DocumentError && error.details?.conflict) { reply(response, 409, { error: error.message, hash: error.details.hash }); return; } throw error; }
+    } else if (rest === "/commands" && request.method === "POST") {
+      const body = await readJson(request) ?? {};
+      reply(response, 200, await doc.apply(body.commands, { dryRun: body.dryRun === true, zoom: body.zoom }));
+    } else if (rest === "/describe" && request.method === "GET") reply(response, 200, await doc.describe());
+    else if (rest === "/sources" && request.method === "GET") reply(response, 200, await doc.sources());
+    else if (rest === "/schema" && request.method === "GET") reply(response, 200, doc.schema());
+    else throw new LayoutError(405, "That is not something the canvas document can do.");
+  }
 
   return {
     project,
@@ -184,32 +215,72 @@ export function createCanvasHost(options = {}) {
     },
 
     /**
-     * The saved layouts, over HTTP. Pass every request to it before the rest:
-     *   GET /canvas/api/layouts          { layouts, unreadable, folder }
+     * The saved layouts and the canvas document, over HTTP. Pass every request to it before the rest (it answers /canvas/api/layouts and /canvas/api/document):
+     *   GET /canvas/api/layouts          { layouts, folders, unreadable, order, folder }
      *   GET /canvas/api/layouts/<id>     one layout with its state
-     *   POST /canvas/api/layouts         { name, state }  keeps a new layout
-     *   PATCH /canvas/api/layouts/<id>   { name }         renames it
+     *   POST /canvas/api/layouts         { name, state, folder? }  keeps a new layout (in a folder)
+     *   PATCH /canvas/api/layouts/<id>   { name?, folder?, state? } renames it, moves it, replaces its contents, or any of them
      *   PUT /canvas/api/layouts/<id>     a layout as GET gave it; puts a deleted one back as it was
      *   DELETE /canvas/api/layouts/<id>
+     *   POST /canvas/api/layouts/folders              { parent?, name, exact? }  makes a folder
+     *   PATCH /canvas/api/layouts/folders/<path>      { name?, parent? }         renames or moves it, with all it holds
+     *   DELETE /canvas/api/layouts/folders/<path>     deletes it and all it holds
+     *   PUT /canvas/api/layouts/order                 { folder, keys }           keeps the custom order of one folder
+     * The order lives in `.order.json` in the layouts folder (ids for layouts, "name/" for folders), in git with the layouts.
+     * A folder's path is its names joined by "/", percent-encoded as one piece.
      * Resolves false for any other path, so the host goes on to serve the file.
      */
     async layoutsApi(request, response) {
       const pathname = new URL(request.url, "http://x").pathname;
-      if (pathname !== LAYOUTS_PATH && !pathname.startsWith(`${LAYOUTS_PATH}/`)) return false;
+      const documentRest = pathname === DOCUMENT_PATH ? "" : pathname.startsWith(`${DOCUMENT_PATH}/`) ? pathname.slice(DOCUMENT_PATH.length) : null;
+      if (pathname !== LAYOUTS_PATH && !pathname.startsWith(`${LAYOUTS_PATH}/`) && documentRest === null) return false;
       const write = request.method !== "GET";
       try {
-        const id = pathname === LAYOUTS_PATH ? null : decodeURIComponent(pathname.slice(LAYOUTS_PATH.length + 1));
+        if (documentRest !== null) {
+          const problem = localProblem(request, write);
+          if (problem) throw new LayoutError(403, problem);
+          await documentRoute(request, response, documentRest);
+          return true;
+        }
+        const rest = pathname === LAYOUTS_PATH ? null : pathname.slice(LAYOUTS_PATH.length + 1);
         const problem = localProblem(request, write);
         if (problem) throw new LayoutError(403, problem);
+        if (rest === "folders" || rest?.startsWith("folders/")) {
+          const folder = rest === "folders" ? null : decodeURIComponent(rest.slice("folders/".length));
+          if (folder === null && request.method === "POST") reply(response, 201, await layouts.createFolder(await readJson(request) ?? {}));
+          else if (folder !== null && request.method === "PATCH") {
+            const body = await readJson(request) ?? {};
+            let result = { path: folder };
+            if (body.name !== undefined) result = await layouts.renameFolder(result.path, body.name);
+            if (body.parent !== undefined) result = await layouts.moveFolder(result.path, body.parent);
+            reply(response, 200, result);
+          } else if (folder !== null && request.method === "DELETE") { await layouts.removeFolder(folder); reply(response, 204); }
+          else throw new LayoutError(405, "That is not something layouts can do.");
+          return true;
+        }
+        if (rest === "order" && request.method === "PUT") {
+          const body = await readJson(request) ?? {};
+          reply(response, 200, { order: await layouts.setOrder(typeof body.folder === "string" ? body.folder : "", body.keys) });
+          return true;
+        }
+        const id = rest === null ? null : decodeURIComponent(rest);
         if (id === null && request.method === "GET") reply(response, 200, { ...(await layouts.list()), folder: path.relative(project.root, project.layoutsDir) });
         else if (id === null && request.method === "POST") reply(response, 201, await layouts.create(await readJson(request)));
         else if (id !== null && request.method === "GET") reply(response, 200, await layouts.read(id));
         else if (id !== null && request.method === "PUT") reply(response, 201, await layouts.restore(id, await readJson(request)));
-        else if (id !== null && request.method === "PATCH") reply(response, 200, await layouts.rename(id, (await readJson(request))?.name));
+        else if (id !== null && request.method === "PATCH") {
+          const body = await readJson(request) ?? {};
+          let result = null;
+          if (body.state !== undefined) result = await layouts.replaceState(id, body.state);
+          if (body.name !== undefined) result = await layouts.rename(id, body.name);
+          if (body.folder !== undefined) result = await layouts.move(id, body.folder);
+          reply(response, 200, result ?? await layouts.read(id).then(({ state, ...rest }) => rest));
+        }
         else if (id !== null && request.method === "DELETE") { await layouts.remove(id); reply(response, 204); }
         else throw new LayoutError(405, "That is not something layouts can do.");
       } catch (error) {
-        if (!(error instanceof LayoutError)) { console.error(error); reply(response, 500, { error: "The layout could not be kept. Check the layouts folder." }); }
+        if (error instanceof DocumentError) reply(response, 422, { error: error.message, ...(error.index !== undefined ? { index: error.index } : {}) });
+        else if (!(error instanceof LayoutError)) { console.error(error); reply(response, 500, { error: documentRest !== null ? "The canvas could not be kept. Check the canvas file." : "The layout could not be kept. Check the layouts folder." }); }
         else reply(response, error.status, { error: error.message });
       }
       return true;

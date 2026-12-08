@@ -54,7 +54,6 @@
   --canvas-scrim: oklch(0 0 0 / .3);
   --canvas-dot: color-mix(in oklch, var(--canvas-muted) 12%, transparent);
   --canvas-checkbox-line: color-mix(in oklch, var(--canvas-muted) 45%, var(--canvas-panel));
-  --canvas-grabber-ink: color-mix(in oklch, var(--canvas-muted) 65%, transparent);
   --canvas-contact-fill: oklch(0.535 0 0 / .22);
   --canvas-contact-line: oklch(0.535 0 0 / .35);
   --canvas-smart-ink: var(--canvas-accent);
@@ -88,8 +87,8 @@
   --canvas-toolbar-height: calc(var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border));
   --canvas-spotlight-bottom: calc(var(--canvas-toolbar-bottom) + var(--canvas-toolbar-height) + var(--canvas-menu-offset));
   --canvas-layers-width: 200px; --canvas-layer-nest: 16px; --canvas-section-radius: 12px; --canvas-layers-default-width: 240px; --canvas-layers-max-width: 420px; --canvas-layers-pull: 48px; --canvas-layers-grip: 12px; --canvas-layers-logo-gap: 18px; --canvas-layer-height: 38px; --canvas-layer-gap: 4px;
-  --canvas-layers-heading-inset: 18px; --canvas-layer-indent: 10px; --canvas-grabber-stroke: 3px;
-  --canvas-drawer-width: 550px; --canvas-picker-width: 500px; --canvas-picker-height: 700px;
+  --canvas-layers-heading-inset: 18px; --canvas-layer-indent: 10px;
+  --canvas-drawer-width: 700px; --canvas-picker-width: 500px; --canvas-picker-height: 700px;
   --canvas-spotlight-width: 520px; --canvas-spotlight-height: 420px; --canvas-spotlight-thumb: 28px; --canvas-spotlight-row: 40px;
   --canvas-checkbox-size: 16px; --canvas-checkbox-target: 44px; --canvas-checkbox-radius: 4px;
   --canvas-check-width: 5px; --canvas-check-height: 9px; --canvas-check-stroke: 2px;
@@ -98,7 +97,7 @@
   --canvas-contact-size: 24px; --canvas-tick: 6px;
   --canvas-dial-width: 280px; --canvas-dial-gap: 12px;
   --canvas-shortcut-key-size: 24px; --canvas-shortcut-key-radius: 4px;
-  --canvas-smart-dot: 10px; --canvas-smart-target: 24px;
+  --canvas-smart-dot: 10px; --canvas-smart-target: 24px; --canvas-snap-dot: 14px;
   --canvas-arrow-fade: .55;
 
   /* Stacking: objects share one stack; all canvas chrome sits above it. */

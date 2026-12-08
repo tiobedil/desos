@@ -56,8 +56,8 @@ export function stateProblem(state) {
  */
 export function parseLayoutFile(text) {
   let file;
-  try { file = JSON.parse(text); } catch { return { error: 'This file is not valid JSON, so it cannot be a saved layout.' }; }
-  if (!isObject(file) || file.format !== FORMAT) return { error: 'This file is not a layout saved from this canvas.' };
+  try { file = JSON.parse(text); } catch { return { error: 'This file could not be read. It may not be a JSON file, or it may not be a layout saved from this canvas.' }; }
+  if (!isObject(file) || file.format !== FORMAT) return { error: 'This file could not be loaded. It may not be a layout JSON file, or its contents may not match a layout saved from this canvas.' };
   const problem = stateProblem(file.state);
   if (problem) return { error: problem };
   const result = { state: file.state };

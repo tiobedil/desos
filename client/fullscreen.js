@@ -97,8 +97,7 @@ export function createFullscreen({ onEnter, onExit }) {
   button.addEventListener('pointercancel', release);
   button.addEventListener('lostpointercapture', release);
   window.addEventListener('blur', () => release());
-  // The onboarding card floats over the preview; pressing it is not pressing outside the menu.
-  document.addEventListener('pointerdown', event => { if (!root.contains(event.target) && !event.target.closest?.('.onboarding-card')) close(); }, true);
+  document.addEventListener('pointerdown', event => { if (!root.contains(event.target)) close(); }, true);
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (!menu.hidden) close(true); else exit(); }
   });

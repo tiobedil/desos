@@ -157,6 +157,6 @@ export function scaleRoute(route, anchor, scale) {
 
 export function readRoute(value) {
   if (!value || !['h', 'v'].includes(value.axis) || !Array.isArray(value.coords) || !value.coords.length || value.coords.length > 64) return null;
-  if (!value.coords.every(n => Number.isFinite(n) && Math.abs(n) <= 80000)) return null;
+  if (!value.coords.every(n => Number.isFinite(n) && Math.abs(n) <= 160000)) return null;
   return { axis: value.axis, coords: [...value.coords] };
 }

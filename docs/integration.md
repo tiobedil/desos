@@ -68,8 +68,24 @@ for (const dir of canvas.watchTargets()) watch(dir, { recursive: true }, notify)
 People can save the canvas layout into the project, so a teammate on the same branch can load it.
 A layout is one file in `layouts/` beside your screens file (`dev/canvas/layouts/lay-<id>.json`
 here; pass `layouts: 'some/folder'` to `createCanvasHost` to put it elsewhere).
-`canvas.layoutsApi(request, response)` answers `/canvas/api/layouts` (list, read, save, rename, delete)
-and resolves `true` when it did, so call it first in your request handler.
+`canvas.layoutsApi(request, response)` answers `/canvas/api/layouts` (list, read, save, rename, move, delete)
+and `/canvas/api/layouts/folders` (make, rename, move, delete a folder), and resolves `true` when it did, so call it
+first in your request handler.
+
+- **Folders are real folders.** People can make folders in the Layouts drawer and move layouts between them. They are plain
+  folders inside `layouts/` (`layouts/Marketing/Launch/lay-<id>.json`), up to 6 deep, so they and their layouts are in the
+  repository the way they are on screen. A new empty folder holds a `.gitkeep`, because git does not keep an empty folder.
+  Moving a layout moves its file and its id stays. A folder starting with a dot, or named with characters a file system
+  refuses, is left alone.
+
+- **Replacing.** `PATCH /canvas/api/layouts/<id>` with `{ state }` swaps a saved layout's contents and keeps its file, id, name,
+  folder, date and author. The canvas asks first, since the old contents are then only in git.
+
+- **The order is yours.** The Layouts list starts in a custom order that people set by dragging, files and folders mixed.
+  It is one file, `layouts/.order.json` (`{ "version": 1, "order": { "<folder path>": ["lay-<id>", "<folder name>/", …] } }`),
+  written by `PUT /canvas/api/layouts/order` with `{ folder, keys }`. What the file does not list comes after, in the default order
+  (folders by name, then layouts newest first), and entries for things that are gone are ignored, so a merge or a hand edit
+  cannot break the list. Renaming, moving or deleting a folder or layout updates it. Commit it with the layouts.
 
 - **Commit the folder.** The canvas never runs git. Do not put `layouts/` in `.gitignore`.
 - **One file per layout.** Two people saving different layouts never touch the same file, so git has nothing to merge.
@@ -77,9 +93,16 @@ and resolves `true` when it did, so call it first in your request handler.
 - **Only on this computer.** The API accepts only a connection from this machine, opened as `localhost`, and refuses a change
   that does not come from the canvas page. A production copy (`copyCanvas`) has no API: Save there offers Download only.
 - **Not personal view.** The camera and the Layers panel width are left out of a project layout, so loading one never moves anyone's view.
-- **A file a merge broke** is named in the Load drawer instead of being hidden.
+- **A file a merge broke** is named in the Layouts drawer instead of being hidden.
 - **Reloading.** The folder is inside your watched directory, so a layout being saved looks like a change to `watchTargets()`;
   skip paths under `canvas.project.layoutsDir` (and the thumbnails folder) in your watcher.
+
+### The canvas file
+
+What is on the canvas is kept in `canvas.json` beside your screens file (`createCanvasHost({ document: 'path' })` to move it).
+`canvas.layoutsApi` answers `/canvas/api/document` too, so a host needs no change. The page and the `tio-canvas` command line
+both read and write that file. Commit it, and skip it in your dev server's file watcher like `layouts/`. See
+[docs/agents.md](agents.md) for the commands, MCP and screenshots.
 
 ### 3. Publish it with your site (optional)
 
@@ -141,6 +164,18 @@ canvas follow these rules; copy them into the project's `AGENTS.md` (or
 - Before saying it is ready, open /canvas and check the screen loads. Tell the
   user if the dev server must restart to pick up the new screen.
 - Never link a prototype from a public page or ship it in the production build.
+```
+
+When an agent should also arrange the canvas (sections, arrows, positions), add this block as well:
+
+```md
+## Canvas (tio-canvas)
+
+- Change the canvas only with `npx tio-canvas do ...` (or the MCP tools); never edit `dev/canvas/canvas.json` by hand.
+- Run `npx tio-canvas describe` first, and `npx tio-canvas schema` to see every command. A batch is all or nothing.
+- Leave `x` and `y` out so things land beside the others (the middle of an empty canvas); read the `warnings` in a result when you do give them. Never scatter things or push them to the edges.
+- Check the result before saying it is done: open `/canvas/` on the running dev server with your browser tool (Playwright or similar) and take a screenshot, or run `npx tio-canvas screenshot --out canvas.png` (add `--base <dev server address>` to draw the real pages) and look at it.
+- Commit `canvas.json` with the change that made it.
 ```
 
 ## Components

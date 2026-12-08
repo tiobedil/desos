@@ -19,6 +19,20 @@ assert.equal(snapRect(rect(182),[rect(0),rect(360)],6).x,180,'Equal gaps when in
 const vertical=snapRect(rect(0,357),[rect(0,0),rect(0,180)],6);
 assert.equal(vertical.y,360,'Vertical spacing');
 assert.equal(snapRect(rect(0,357),[rect(500,0),rect(500,180)],6).y,357,'Do not borrow gaps from unrelated columns');
+// A header strip (`lift`) on top of a rectangle: edges still come from the whole rectangle, a gap from the bottom of the header.
+{
+  const above = { x: 0, y: 0, width: 100, height: 100 };
+  const below = { x: 0, y: 500, width: 100, height: 100, lift: 32 };         // header from 500, body from 532
+  const column = { x: 0, y: 700, width: 100, height: 100 };
+  // The gap between `above` and `below`'s body is 432; a thing placed under `below` is offered that same gap, from the bottom.
+  const moving = { x: 0, y: 1000, width: 100, height: 100, lift: 32 };
+  const gapSnap = snapRect({ ...moving, y: 1000 }, [above, below], 6);
+  assert.equal(gapSnap.y, 600 + 432 - 32, 'the gap under a section is counted from the bottom of its header');
+  assert.equal(snapRect({ x: 0, y: 1030, width: 100, height: 100 }, [above, below], 6).y, 600 + 432, 'a frame under a section: the gap above the section counted from its header bottom');
+  assert.equal(snapRect({ x: 0, y: 1000, width: 100, height: 100 }, [above, { ...below, lift: 0 }], 6).y, 600 + 400, 'with no header it is the whole rectangle (a frame)');
+  assert.equal(snapRect({ x: 0, y: 3, width: 100, height: 100, lift: 32 }, [above], 6).y, 0, 'the top edge of the whole rectangle still aligns');
+  void column;
+}
 console.log('PASS partial intersection, group bounds, alignment anchors, tolerance, horizontal/vertical equal gaps');
 
 const wideRow=Array.from({length:5},(_,i)=>rect(160+i*3920,160,3840,900));

@@ -44,3 +44,14 @@ const rows = spaceGroup(columns,60,20000,'y');
 assert.deepEqual(rows.map(r=>[r.x,r.y]),[[100,100],[240,100],[100,260],[240,260]]);
 assert.equal(groupSpacing(row,20000,'y'),null,'A horizontal row has no vertical spacing control');
 console.log('PASS independent grid column and row gaps');
+
+// Two sections side by side, tops a little apart: a horizontal gap, and nothing to set vertically.
+import { spacingApplies } from '../../client/spacing.js';
+const beside = [{x:45,y:33,width:535,height:620},{x:640,y:85,width:436,height:338}];
+assert.equal(spacingApplies(beside, groupSpacing(beside,20000,'x')), true);
+assert.equal(spacingApplies(beside, groupSpacing(beside,20000,'y')), false, 'no Gap Y for objects side by side');
+assert.equal(spacingApplies(grid, groupSpacing(grid,20000,'x')) && spacingApplies(grid, groupSpacing(grid,20000,'y')), true, 'a grid has both');
+const stacked = [{x:100,y:100,width:200,height:100},{x:150,y:400,width:200,height:100}];
+assert.equal(spacingApplies(stacked, groupSpacing(stacked,20000,'x')), false, 'stacked objects have no Gap X');
+assert.equal(spacingApplies(stacked, groupSpacing(stacked,20000,'y')), true);
+console.log('PASS spacing applies only along the axis the objects follow each other on');

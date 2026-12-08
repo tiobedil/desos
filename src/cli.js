@@ -1,0 +1,122 @@
+// The command line: `tio-canvas <command>`. Everything an agent or a person can do on the canvas, from a terminal,
+// with nothing running: the commands read and write the canvas file of the project (src/document).
+import { readFile } from "node:fs/promises";
+import { openCanvas, DocumentError, documentCommands } from "./document/index.js";
+import { describeCommand } from "./document/commands/define.js";
+
+const USAGE = `tio-canvas: work on the canvas of this project. Nothing has to be running.
+
+  tio-canvas describe                 what is on the canvas, as JSON (every object has a "ref")
+  tio-canvas sources                  the pages and components that can be put on it
+  tio-canvas schema [command]         every command with its arguments (or one)
+  tio-canvas do <command> [--arg value ...]
+  tio-canvas do '<json>'              a command or a list of commands, all or nothing; "-" reads stdin, --file reads a file
+  tio-canvas screenshot [--out file] [--base http://localhost:3000]
+                                      a picture of the canvas (needs Chrome, Chromium or Edge; --base draws the real pages)
+  tio-canvas mcp                      serve the canvas to an AI agent over MCP (stdio)
+  tio-canvas thumbnails ...           make the pictures of pages and components
+
+Options: --root <dir>  --config <file>  --document <file>  --layouts <dir>  --dry-run  --zoom <n>  --no-scan
+Examples:
+  tio-canvas do screen.add --source home --x 200 --y 300
+  tio-canvas do '[{"command":"screen.add","source":"home","as":"a"},{"command":"section.wrap","refs":["$a"]}]'
+`;
+
+/** Splits argv into positional words and --flags (`--name value`, `--name=value`, or a bare `--name` for true). */
+export function parseArgs(argv) {
+  const positional = [], flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    const word = argv[i];
+    if (word === "-" ) positional.push(word);
+    else if (word.startsWith("--")) {
+      const [name, inline] = word.slice(2).split(/=(.*)/s, 2);
+      if (inline !== undefined) flags[name] = inline;
+      else if (argv[i + 1] !== undefined && (!argv[i + 1].startsWith("--") || /^--\d/.test(argv[i + 1]))) flags[name] = argv[++i];
+      else flags[name] = true;
+    } else positional.push(word);
+  }
+  return { positional, flags };
+}
+
+const OPTION_NAMES = new Set(["root", "config", "document", "layouts", "thumbnails", "dry-run", "zoom", "no-scan", "file", "out", "help", "pretty"]);
+
+/** A flag's text as the command's argument needs it. */
+function coerce(spec, name, raw) {
+  const rule = spec.args[name];
+  if (!rule) throw new DocumentError(`${spec.name} has no argument "${name}". It takes: ${Object.keys(spec.args).join(", ") || "nothing"}.`);
+  if (raw === true) return rule.type === "boolean" ? true : (() => { throw new DocumentError(`--${name} needs a value.`); })();
+  switch (rule.type) {
+    case "integer": case "number": { const number = Number(raw); if (raw === "" || Number.isNaN(number)) throw new DocumentError(`--${name} must be a number.`); return number; }
+    case "boolean": if (raw === "true" || raw === "false") return raw === "true"; throw new DocumentError(`--${name} must be true or false.`);
+    case "refs": try { const value = JSON.parse(raw); if (Array.isArray(value)) return value; } catch { /* a comma list */ } return raw.split(",").map(item => item.trim()).filter(Boolean);
+    case "object": case "array": try { return JSON.parse(raw); } catch { throw new DocumentError(`--${name} must be JSON.`); }
+    default: return raw;
+  }
+}
+
+/** The commands a `do` asks for: JSON (from the word, stdin or a file), or one command written as flags. */
+export async function commandsFrom({ positional, flags }, readStdin) {
+  const [first, ...rest] = positional;
+  let json = null;
+  if (flags.file) json = await readFile(flags.file, "utf8");
+  else if (first === "-") json = await readStdin();
+  else if (first && /^\s*[[{]/.test(first)) json = first;
+  if (json !== null) {
+    let value;
+    try { value = JSON.parse(json); } catch { throw new DocumentError("That is not valid JSON."); }
+    return Array.isArray(value) ? value : [value];
+  }
+  if (!first) throw new DocumentError("Say which command to run, or give JSON. `tio-canvas schema` lists the commands.");
+  const spec = documentCommands.find(item => item.name === first);
+  if (!spec) throw new DocumentError(`There is no command "${first}". \`tio-canvas schema\` lists them.`);
+  if (rest.length) throw new DocumentError(`Unexpected "${rest[0]}": arguments are written --name value.`);
+  const entry = { command: first };
+  for (const [name, raw] of Object.entries(flags)) {
+    if (OPTION_NAMES.has(name)) continue;
+    entry[name === "as" ? "as" : name] = name === "as" ? raw : coerce(spec, name, raw);
+  }
+  return [entry];
+}
+
+const canvasOptions = flags => ({
+  root: flags.root ? String(flags.root) : undefined, config: flags.config ? String(flags.config) : undefined, document: flags.document ? String(flags.document) : undefined,
+  layouts: flags.layouts ? String(flags.layouts) : undefined, thumbnails: flags.thumbnails ? String(flags.thumbnails) : undefined, scan: flags["no-scan"] ? false : true,
+});
+
+/**
+ * Runs the command line. `io` = { out(text), err(text), stdin() } so tests can drive it. Returns the exit code.
+ */
+export async function main(argv, io = {}) {
+  const out = io.out ?? (text => process.stdout.write(text)), err = io.err ?? (text => process.stderr.write(text));
+  const readStdin = io.stdin ?? (async () => { const chunks = []; for await (const chunk of process.stdin) chunks.push(chunk); return Buffer.concat(chunks).toString("utf8"); });
+  const { positional, flags } = parseArgs(argv);
+  const [command, ...rest] = positional;
+  const print = value => out(`${JSON.stringify(value, null, 2)}\n`);
+  if (!command || command === "help" || flags.help) { out(USAGE); return command || flags.help ? 0 : 1; }
+  try {
+    if (command === "schema") {
+      const all = documentCommands.map(describeCommand), wanted = rest[0];
+      const found = wanted ? all.filter(item => item.name === wanted || item.name.startsWith(`${wanted}.`)) : all;
+      if (!found.length) throw new DocumentError(`There is no command "${wanted}".`);
+      print(wanted && found.length === 1 ? found[0] : found);
+      return 0;
+    }
+    if (command === "describe") { const canvas = await openCanvas(canvasOptions(flags)); print(await canvas.describe({ zoom: flags.zoom ? Number(flags.zoom) : undefined })); return 0; }
+    if (command === "sources") { const canvas = await openCanvas(canvasOptions(flags)); print(await canvas.sources()); return 0; }
+    if (command === "do") {
+      const commands = await commandsFrom({ positional: rest, flags }, readStdin), canvas = await openCanvas(canvasOptions(flags));
+      const result = await canvas.apply(commands, { dryRun: flags["dry-run"] === true, zoom: flags.zoom ? Number(flags.zoom) : undefined });
+      print({ ok: true, ...result, ...(result.written ? {} : { note: flags["dry-run"] ? "Dry run: nothing was written." : "Nothing changed." }) });
+      return 0;
+    }
+    if (command === "screenshot") { const { screenshotCommand } = await import("./render.js"); return await screenshotCommand({ flags, options: canvasOptions(flags), print, err }); }
+    if (command === "mcp") { const { serveMcp } = await import("./mcp.js"); await serveMcp(canvasOptions(flags)); return 0; }
+    if (command === "thumbnails") { process.argv.splice(2, 1); await import("./thumbnails.js"); return 0; }
+    err(`There is no command "${command}".\n\n${USAGE}`);
+    return 1;
+  } catch (error) {
+    if (error instanceof DocumentError) { err(`${JSON.stringify({ ok: false, error: error.message, ...(error.index !== undefined ? { command: error.index + 1 } : {}) }, null, 2)}\n`); return 1; }
+    err(`${JSON.stringify({ ok: false, error: error?.message ?? String(error) }, null, 2)}\n`);
+    return 1;
+  }
+}

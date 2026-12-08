@@ -1,0 +1,404 @@
+{
+  "format": "tio-canvas-layout",
+  "version": 1,
+  "id": "lay-e53d7a78",
+  "name": "Layout 08-12-2026 15:08",
+  "createdAt": "2026-12-08T08:08:56.958Z",
+  "createdBy": "tiobedil",
+  "state": {
+    "version": 1,
+    "objectOrder": [
+      "screen:421c0e46-81ce-48c4-bf29-1db399ec6248",
+      "screen:dbb1504a-10a8-4738-8c3d-86242f25111a",
+      "screen:95b1c629-3bc8-4236-9bac-cb501d658411",
+      "screen:85348d9e-dde8-4360-b5f6-a5ca715e3044",
+      "section:c0d24a00-628d-45fa-86a0-e2a24c466a1d",
+      "section:186ef5fc-8f67-4e15-8c65-5b534d649d89",
+      "arrow:1e4936b7-6789-4f52-9de8-00ceb8722204",
+      "arrow:08e65a7a-1b73-40ce-b4fb-90749c63c41e",
+      "arrow:901df287-ee6c-4c4e-b818-045aba961953",
+      "arrow:c5c26694-0f7c-46f1-9d18-5b4a0f5a9ba7",
+      "arrow:d81d875d-6830-4838-a268-f2ea9e6180e6",
+      "screen:81651e88-3e8c-429d-871b-5cbef13cb992",
+      "screen:bf8fc149-527a-400e-b3c0-38b799c3df06",
+      "screen:e6b9c4d5-c9bb-4f09-aa7c-6d2085bc2e69",
+      "screen:c458419f-b7a7-476f-9e30-fb3e3acba018"
+    ],
+    "arrows": [
+      {
+        "id": "1e4936b7-6789-4f52-9de8-00ceb8722204",
+        "start": {
+          "x": 30334,
+          "y": 20771,
+          "binding": {
+            "objectId": "85348d9e-dde8-4360-b5f6-a5ca715e3044",
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 30449.86,
+          "y": 20771,
+          "binding": {
+            "objectId": "25792050-e6b0-45aa-9310-ea9afed25c79",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow"
+      },
+      {
+        "id": "08e65a7a-1b73-40ce-b4fb-90749c63c41e",
+        "start": {
+          "x": 30530.36,
+          "y": 22104,
+          "binding": {
+            "objectId": "dfbb9356-c929-4023-9de7-ae2d5f150b3f",
+            "side": "bottom",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 30718,
+          "y": 23371,
+          "binding": {
+            "objectId": "421c0e46-81ce-48c4-bf29-1db399ec6248",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "label": {
+          "text": "Yes",
+          "t": 0.031237110905799736,
+          "from": "start",
+          "distance": 42.246943015657884
+        }
+      },
+      {
+        "id": "901df287-ee6c-4c4e-b818-045aba961953",
+        "start": {
+          "x": 30530.36,
+          "y": 20804,
+          "binding": {
+            "objectId": "25792050-e6b0-45aa-9310-ea9afed25c79",
+            "side": "bottom",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 30530.36,
+          "y": 22048,
+          "binding": {
+            "objectId": "dfbb9356-c929-4023-9de7-ae2d5f150b3f",
+            "side": "top",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "label": {
+          "text": "Yes",
+          "t": 0.02687343630993925,
+          "from": "start",
+          "distance": 33.457399477501895
+        }
+      },
+      {
+        "id": "c5c26694-0f7c-46f1-9d18-5b4a0f5a9ba7",
+        "start": {
+          "x": 30595.86,
+          "y": 22071,
+          "binding": {
+            "objectId": "dfbb9356-c929-4023-9de7-ae2d5f150b3f",
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 30718,
+          "y": 22071,
+          "binding": {
+            "objectId": "dbb1504a-10a8-4738-8c3d-86242f25111a",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "label": {
+          "text": "No",
+          "t": 0.3179948852119093,
+          "from": "start",
+          "distance": 39.1575502205451
+        }
+      },
+      {
+        "id": "d81d875d-6830-4838-a268-f2ea9e6180e6",
+        "start": {
+          "x": 30620.86,
+          "y": 20771,
+          "binding": {
+            "objectId": "25792050-e6b0-45aa-9310-ea9afed25c79",
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 30718,
+          "y": 20771,
+          "binding": {
+            "objectId": "95b1c629-3bc8-4236-9bac-cb501d658411",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "label": {
+          "text": "No",
+          "t": 0.3708544321357142,
+          "from": "start",
+          "distance": 36.02479953766306
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "25792050-e6b0-45aa-9310-ea9afed25c79",
+        "x": 30530.36,
+        "y": 20771,
+        "width": 165,
+        "height": 50,
+        "text": "Have an account?"
+      },
+      {
+        "id": "dfbb9356-c929-4023-9de7-ae2d5f150b3f",
+        "x": 30530.36,
+        "y": 22071,
+        "width": 115,
+        "height": 50,
+        "text": "Logged in?"
+      }
+    ],
+    "texts": [],
+    "sections": [
+      {
+        "id": "186ef5fc-8f67-4e15-8c65-5b534d649d89",
+        "x": 28686,
+        "y": 19993,
+        "width": 3680,
+        "height": 4029,
+        "title": "Login & register flow",
+        "description": "",
+        "showTitle": true,
+        "showDescription": false
+      },
+      {
+        "id": "c0d24a00-628d-45fa-86a0-e2a24c466a1d",
+        "x": 28686,
+        "y": 25022,
+        "width": 6000,
+        "height": 1299,
+        "title": "Components",
+        "description": "",
+        "showTitle": true,
+        "showDescription": false
+      }
+    ],
+    "sectionParents": {
+      "screen:421c0e46-81ce-48c4-bf29-1db399ec6248": "186ef5fc-8f67-4e15-8c65-5b534d649d89",
+      "screen:dbb1504a-10a8-4738-8c3d-86242f25111a": "186ef5fc-8f67-4e15-8c65-5b534d649d89",
+      "screen:95b1c629-3bc8-4236-9bac-cb501d658411": "186ef5fc-8f67-4e15-8c65-5b534d649d89",
+      "screen:85348d9e-dde8-4360-b5f6-a5ca715e3044": "186ef5fc-8f67-4e15-8c65-5b534d649d89",
+      "screen:81651e88-3e8c-429d-871b-5cbef13cb992": "c0d24a00-628d-45fa-86a0-e2a24c466a1d",
+      "screen:bf8fc149-527a-400e-b3c0-38b799c3df06": "c0d24a00-628d-45fa-86a0-e2a24c466a1d",
+      "screen:e6b9c4d5-c9bb-4f09-aa7c-6d2085bc2e69": "c0d24a00-628d-45fa-86a0-e2a24c466a1d",
+      "screen:c458419f-b7a7-476f-9e30-fb3e3acba018": "c0d24a00-628d-45fa-86a0-e2a24c466a1d"
+    },
+    "order": [
+      "81651e88-3e8c-429d-871b-5cbef13cb992",
+      "bf8fc149-527a-400e-b3c0-38b799c3df06",
+      "e6b9c4d5-c9bb-4f09-aa7c-6d2085bc2e69",
+      "c458419f-b7a7-476f-9e30-fb3e3acba018",
+      "421c0e46-81ce-48c4-bf29-1db399ec6248",
+      "dbb1504a-10a8-4738-8c3d-86242f25111a",
+      "95b1c629-3bc8-4236-9bac-cb501d658411",
+      "85348d9e-dde8-4360-b5f6-a5ca715e3044"
+    ],
+    "removedSources": [
+      "home",
+      "sample",
+      "update-states",
+      "empty-components",
+      "arrow-straighten",
+      "layers-resize",
+      "edge-glow"
+    ],
+    "instances": [
+      {
+        "id": "81651e88-3e8c-429d-871b-5cbef13cb992",
+        "sourceId": "component:button",
+        "number": 1,
+        "title": "Button"
+      },
+      {
+        "id": "bf8fc149-527a-400e-b3c0-38b799c3df06",
+        "sourceId": "component:field",
+        "number": 1,
+        "title": "Field"
+      },
+      {
+        "id": "e6b9c4d5-c9bb-4f09-aa7c-6d2085bc2e69",
+        "sourceId": "component:switch",
+        "number": 1,
+        "title": "Switch"
+      },
+      {
+        "id": "c458419f-b7a7-476f-9e30-fb3e3acba018",
+        "sourceId": "component:slider",
+        "number": 1,
+        "title": "Slider"
+      },
+      {
+        "id": "421c0e46-81ce-48c4-bf29-1db399ec6248",
+        "sourceId": "home",
+        "number": 0,
+        "title": "Home page"
+      },
+      {
+        "id": "dbb1504a-10a8-4738-8c3d-86242f25111a",
+        "sourceId": "home",
+        "number": 29,
+        "title": "Login"
+      },
+      {
+        "id": "95b1c629-3bc8-4236-9bac-cb501d658411",
+        "sourceId": "home",
+        "number": 30,
+        "title": "Register"
+      },
+      {
+        "id": "85348d9e-dde8-4360-b5f6-a5ca715e3044",
+        "sourceId": "home",
+        "number": 31,
+        "title": "Landing page"
+      }
+    ],
+    "screens": {
+      "81651e88-3e8c-429d-871b-5cbef13cb992": {
+        "x": 28886,
+        "y": 25521,
+        "width": 1100,
+        "height": 600,
+        "preset": "custom",
+        "title": "Button (1)",
+        "props": {
+          "text": "Add pages",
+          "variant": "secondary",
+          "size": "md",
+          "tone": "none",
+          "icon": "none",
+          "pressed": false,
+          "disabled": false
+        }
+      },
+      "bf8fc149-527a-400e-b3c0-38b799c3df06": {
+        "x": 30386,
+        "y": 25521,
+        "width": 1100,
+        "height": 600,
+        "preset": "custom",
+        "title": "Field (1)",
+        "props": {
+          "label": "W",
+          "value": "1440",
+          "disabled": false
+        }
+      },
+      "e6b9c4d5-c9bb-4f09-aa7c-6d2085bc2e69": {
+        "x": 31886,
+        "y": 25521,
+        "width": 1100,
+        "height": 600,
+        "preset": "custom",
+        "title": "Switch (1)",
+        "props": {
+          "checked": true,
+          "disabled": false
+        }
+      },
+      "c458419f-b7a7-476f-9e30-fb3e3acba018": {
+        "x": 33386,
+        "y": 25521,
+        "width": 1100,
+        "height": 600,
+        "preset": "custom",
+        "title": "Slider (1)",
+        "props": {
+          "value": 40,
+          "max": 100,
+          "step": 1
+        }
+      },
+      "421c0e46-81ce-48c4-bf29-1db399ec6248": {
+        "x": 30726,
+        "y": 22921,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "Home page",
+        "title": "Home page"
+      },
+      "dbb1504a-10a8-4738-8c3d-86242f25111a": {
+        "x": 30726,
+        "y": 21621,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "Login",
+        "title": "Login"
+      },
+      "95b1c629-3bc8-4236-9bac-cb501d658411": {
+        "x": 30726,
+        "y": 20321,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "Register",
+        "title": "Register"
+      },
+      "85348d9e-dde8-4360-b5f6-a5ca715e3044": {
+        "x": 28886,
+        "y": 20321,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "Landing page",
+        "title": "Landing page"
+      }
+    }
+  }
+}

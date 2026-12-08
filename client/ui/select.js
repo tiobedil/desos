@@ -28,9 +28,11 @@ function connect(trigger, menu, focusItem) {
       .map(element => element.getBoundingClientRect());
     // offsetWidth ignores the open animation's scale, which would shift the menu off its field.
     // offsetHeight, like offsetWidth, is the menu's own size: the open animation's scale would make a measured box about 5% short and cut off its bottom padding.
-    const placement = menuPosition({ anchor, width: menu.offsetWidth, height: menu.offsetHeight,
-      viewport: { width: innerWidth, height: innerHeight }, margin, gap, obstacles,
-      aboveOnly: menu.dataset.variant === 'icons' });
+    // A menu as wide as its field stays right under it; the others may move sideways to clear the chrome.
+    const alignX = Boolean(trigger.closest('.ui-dial-row'));
+    const where = { anchor, width: menu.offsetWidth, height: menu.offsetHeight, viewport: { width: innerWidth, height: innerHeight }, margin, gap, aboveOnly: menu.dataset.variant === 'icons', alignX };
+    // With no free lane beside the chrome at that place, the chrome is ignored: the menu opens under its field all the same.
+    const placement = menuPosition({ ...where, obstacles }) ?? (alignX ? menuPosition({ ...where, obstacles: [] }) : null);
     if (!placement) return;
     menu.style.maxHeight = `${placement.height}px`;
     menu.style.left = `${placement.x}px`;

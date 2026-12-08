@@ -18,6 +18,7 @@ export function Disclosure({ id, label, count, open = true, onToggle, className 
   const root = h('section', { class: cx('ui-disclosure', className) }, toggle, panel);
   root.setOpen = value => { root.dataset.open = String(value); toggle.setAttribute('aria-expanded', String(value)); panel.inert = !value; };
   root.items = panel.firstElementChild;
+  root.open = () => root.dataset.open === 'true';
   toggle.addEventListener('click', () => { const value = root.dataset.open !== 'true'; root.setOpen(value); onToggle?.(value); });
   root.setOpen(open);
   return root;

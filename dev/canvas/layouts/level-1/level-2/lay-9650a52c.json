@@ -1,0 +1,301 @@
+{
+  "format": "tio-canvas-layout",
+  "version": 1,
+  "id": "lay-9650a52c",
+  "name": "Layout 08-12-2026 01:49",
+  "createdAt": "2026-12-07T18:49:20.249Z",
+  "createdBy": "tiobedil",
+  "state": {
+    "version": 1,
+    "objectOrder": [
+      "screen:defb959d-e870-4b4f-881a-38bd8fb56676",
+      "screen:bd75954d-16cc-4382-b752-e21140376aef",
+      "screen:d1d51551-aba2-44bb-8f55-6b43eca0973a",
+      "screen:8929c6b9-a0d0-4aff-90e1-cccf1729386c",
+      "section:d0cd7ec2-0a27-4e0b-bd00-38b64d049da5",
+      "arrow:27bf2c47-9b9f-4bae-8436-e047664b1561",
+      "arrow:2b8d6452-343a-4219-9d48-76c61644ff0f",
+      "arrow:329252e4-8721-49d4-8508-5a6c94c18f24",
+      "arrow:bf31250e-792c-49e3-9341-710c28ca9389",
+      "arrow:5a55af8e-4d2d-4fe9-8a9b-915cc4561fce"
+    ],
+    "arrows": [
+      {
+        "id": "27bf2c47-9b9f-4bae-8436-e047664b1561",
+        "start": {
+          "x": 36939,
+          "y": 22119,
+          "binding": {
+            "objectId": "8929c6b9-a0d0-4aff-90e1-cccf1729386c",
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 37054.86,
+          "y": 22119,
+          "binding": {
+            "objectId": "0dcb1f7b-d87f-40f2-ae58-e6c38e532c55",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow"
+      },
+      {
+        "id": "2b8d6452-343a-4219-9d48-76c61644ff0f",
+        "start": {
+          "x": 37135.36,
+          "y": 23452,
+          "binding": {
+            "objectId": "dabbca7a-fc81-4d9c-ab1e-dfe7dddcf6f2",
+            "side": "bottom",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 37323,
+          "y": 24719,
+          "binding": {
+            "objectId": "defb959d-e870-4b4f-881a-38bd8fb56676",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "label": {
+          "text": "Yes",
+          "t": 0.031237110905799736,
+          "from": "start",
+          "distance": 42.246943015657884
+        }
+      },
+      {
+        "id": "329252e4-8721-49d4-8508-5a6c94c18f24",
+        "start": {
+          "x": 37135.36,
+          "y": 22152,
+          "binding": {
+            "objectId": "0dcb1f7b-d87f-40f2-ae58-e6c38e532c55",
+            "side": "bottom",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 37135.36,
+          "y": 23396,
+          "binding": {
+            "objectId": "dabbca7a-fc81-4d9c-ab1e-dfe7dddcf6f2",
+            "side": "top",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "label": {
+          "text": "Yes",
+          "t": 0.02687343630993925,
+          "from": "start",
+          "distance": 33.457399477501895
+        }
+      },
+      {
+        "id": "bf31250e-792c-49e3-9341-710c28ca9389",
+        "start": {
+          "x": 37200.86,
+          "y": 23419,
+          "binding": {
+            "objectId": "dabbca7a-fc81-4d9c-ab1e-dfe7dddcf6f2",
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 37323,
+          "y": 23419,
+          "binding": {
+            "objectId": "bd75954d-16cc-4382-b752-e21140376aef",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "label": {
+          "text": "No",
+          "t": 0.3179948852119093,
+          "from": "start",
+          "distance": 39.1575502205451
+        }
+      },
+      {
+        "id": "5a55af8e-4d2d-4fe9-8a9b-915cc4561fce",
+        "start": {
+          "x": 37225.86,
+          "y": 22119,
+          "binding": {
+            "objectId": "0dcb1f7b-d87f-40f2-ae58-e6c38e532c55",
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 37323,
+          "y": 22119,
+          "binding": {
+            "objectId": "d1d51551-aba2-44bb-8f55-6b43eca0973a",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "label": {
+          "text": "No",
+          "t": 0.3708544321357142,
+          "from": "start",
+          "distance": 36.02479953766306
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "0dcb1f7b-d87f-40f2-ae58-e6c38e532c55",
+        "x": 37135.36,
+        "y": 22119,
+        "width": 165,
+        "height": 50,
+        "text": "Have an account?"
+      },
+      {
+        "id": "dabbca7a-fc81-4d9c-ab1e-dfe7dddcf6f2",
+        "x": 37135.36,
+        "y": 23419,
+        "width": 115,
+        "height": 50,
+        "text": "Logged in?"
+      }
+    ],
+    "texts": [],
+    "sections": [
+      {
+        "id": "d0cd7ec2-0a27-4e0b-bd00-38b64d049da5",
+        "x": 35291,
+        "y": 21341,
+        "width": 3680,
+        "height": 4029,
+        "title": "Login & register flow",
+        "description": "",
+        "showTitle": true,
+        "showDescription": false
+      }
+    ],
+    "sectionParents": {
+      "screen:defb959d-e870-4b4f-881a-38bd8fb56676": "d0cd7ec2-0a27-4e0b-bd00-38b64d049da5",
+      "screen:bd75954d-16cc-4382-b752-e21140376aef": "d0cd7ec2-0a27-4e0b-bd00-38b64d049da5",
+      "screen:d1d51551-aba2-44bb-8f55-6b43eca0973a": "d0cd7ec2-0a27-4e0b-bd00-38b64d049da5",
+      "screen:8929c6b9-a0d0-4aff-90e1-cccf1729386c": "d0cd7ec2-0a27-4e0b-bd00-38b64d049da5"
+    },
+    "order": [
+      "defb959d-e870-4b4f-881a-38bd8fb56676",
+      "bd75954d-16cc-4382-b752-e21140376aef",
+      "d1d51551-aba2-44bb-8f55-6b43eca0973a",
+      "8929c6b9-a0d0-4aff-90e1-cccf1729386c"
+    ],
+    "removedSources": [
+      "home",
+      "sample",
+      "update-states",
+      "empty-components",
+      "arrow-straighten",
+      "layers-resize",
+      "edge-glow"
+    ],
+    "instances": [
+      {
+        "id": "defb959d-e870-4b4f-881a-38bd8fb56676",
+        "sourceId": "home",
+        "number": 0,
+        "title": "Home page"
+      },
+      {
+        "id": "bd75954d-16cc-4382-b752-e21140376aef",
+        "sourceId": "home",
+        "number": 25,
+        "title": "Login"
+      },
+      {
+        "id": "d1d51551-aba2-44bb-8f55-6b43eca0973a",
+        "sourceId": "home",
+        "number": 26,
+        "title": "Register"
+      },
+      {
+        "id": "8929c6b9-a0d0-4aff-90e1-cccf1729386c",
+        "sourceId": "home",
+        "number": 27,
+        "title": "Landing page"
+      }
+    ],
+    "screens": {
+      "defb959d-e870-4b4f-881a-38bd8fb56676": {
+        "x": 37331,
+        "y": 24269,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "Home page",
+        "title": "Home page"
+      },
+      "bd75954d-16cc-4382-b752-e21140376aef": {
+        "x": 37331,
+        "y": 22969,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "Login",
+        "title": "Login"
+      },
+      "d1d51551-aba2-44bb-8f55-6b43eca0973a": {
+        "x": 37331,
+        "y": 21669,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "Register",
+        "title": "Register"
+      },
+      "8929c6b9-a0d0-4aff-90e1-cccf1729386c": {
+        "x": 35491,
+        "y": 21669,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "Landing page",
+        "title": "Landing page"
+      }
+    }
+  }
+}

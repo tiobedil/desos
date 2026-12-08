@@ -1,13 +1,15 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 // Search the free vertical lanes beside fixed chrome, nearest the field first.
-export function menuPosition({ anchor, width, height, viewport, margin, gap, obstacles, aboveOnly = false }) {
+// alignX: the menu sits exactly under (or over) its field, as wide as the field, instead of moving sideways to clear fixed chrome;
+// only the vertical lane is chosen around the chrome.
+export function menuPosition({ anchor, width, height, viewport, margin, gap, obstacles, aboveOnly = false, alignX = false }) {
   const left = margin, right = viewport.width - margin;
   const top = margin, bottom = viewport.height - margin;
   width = Math.min(width, right - left);
   const idealX = anchor.left + (anchor.width - width) / 2;
-  const xs = [idealX, left, right - width];
-  for (const rect of obstacles) xs.push(rect.left - gap - width, rect.right + gap);
+  const xs = alignX ? [idealX] : [idealX, left, right - width];
+  if (!alignX) for (const rect of obstacles) xs.push(rect.left - gap - width, rect.right + gap);
   let best;
   for (const x of new Set(xs.map(value => clamp(value, left, right - width)))) {
     let lanes = [[top, bottom]];

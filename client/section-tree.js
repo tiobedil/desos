@@ -10,7 +10,7 @@
 export const SECTION_MAX = 200, SECTION_MIN = 80;
 const TEXT_MAX = 500;
 
-const number = n => Number.isFinite(n) && Math.abs(n) <= 80000;
+const number = n => Number.isFinite(n) && Math.abs(n) <= 160000;
 export function readSections(value) {
   if (!Array.isArray(value)) return [];
   const ids = new Set();

@@ -1,5 +1,5 @@
 import { BOUNCE, springConstants } from './bounce.js';
-import { SIDES, LABEL_MAX, ARROW_GAP, boundPoint, resolvePoint, snapArrow, arrowGeometry, readArrows, pointAlong, nearestAlong, lineLength, dashPieces, placeLabel, labelT } from './arrow-geometry.js';
+import { SIDES, LABEL_MAX, ARROW_GAP, SNAP_DOT, SNAP_SIDE, boundPoint, sidePoint, resolvePoint, snapArrow, arrowGeometry, readArrows, pointAlong, nearestAlong, lineLength, dashPieces, placeLabel, labelT } from './arrow-geometry.js';
 import { arrowBounds, arrowIntersects, resizeArrows } from './arrow-selection.js';
 import { snapRect } from './geometry.js';
 import { pin, place } from './arrow-follow.js';
@@ -19,7 +19,7 @@ const svgElement = (tag, attributes = {}) => {
 const DECISION_SIZE = 56, DECISION_POINT = 10, DECISION_MAX = 500;
 function readDecisions(value) {
   if (!Array.isArray(value)) return [];
-  const ids = new Set(), number = n => Number.isFinite(n) && Math.abs(n) <= 80000;
+  const ids = new Set(), number = n => Number.isFinite(n) && Math.abs(n) <= 160000;
   return value.slice(0, DECISION_MAX).filter(d => d && typeof d.id === 'string' && d.id.length <= 100 && !ids.has(d.id) && ids.add(d.id) && number(d.x) && number(d.y)
     && Number.isFinite(d.width) && d.width >= 8 && d.width <= 2000 && Number.isFinite(d.height) && d.height >= 8 && d.height <= 2000 && (d.text === undefined || typeof d.text === 'string'))
     .map(d => ({ id: d.id, x: d.x, y: d.y, width: d.width, height: d.height, text: (d.text ?? '').slice(0, LABEL_MAX) }));
@@ -54,7 +54,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
   const outgoing = id => new Set(arrows.filter(a => a.start.binding?.objectId === id).map(a => a.start.binding.side));
   const boxedDecision = d => editingDecision === d.id || !!d.text.trim();
   const decisionBox = d => {
-    const box = { id: d.id, x: d.x - d.width / 2, y: d.y - d.height / 2, width: d.width, height: d.height };
+    const box = { id: d.id, x: d.x - d.width / 2, y: d.y - d.height / 2, width: d.width, height: d.height, pointOnly: !boxedDecision(d) };
     // A flat side of a boxed decision sits inside its box: arrows meet the side as drawn.
     if (boxedDecision(d)) { const out = outgoing(d.id);box.inset = Object.fromEntries(SIDES.map(side => [side, out.has(side) ? 0 : DECISION_POINT])); }
     return box;
@@ -557,9 +557,12 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
   // new gesture). Whatever moves with the screens as part of the selection is carried instead.
   let seen = null, following = null, rebase = true;
   const carried = new Set();
+  // Screens that appeared during this edit (the copies of an Option/Alt drag): nothing hangs on them, so they are not what
+  // the pieces drawn between screens keep their place against.
+  const fresh = new Set();
   const rectsOf = list => new Map(list.map(r => [r.id, { id: r.id, x: r.x, y: r.y, width: r.width, height: r.height }]));
   function pins(rects) {
-    const list = [...rects.values()], all = allObjects(), found = [];
+    const list = [...rects.values()].filter(r => !fresh.has(r.id)), all = allObjects(), found = [];
     const add = (set, value, cross, axis) => { const p = pin(value, cross, axis, list);if (p) found.push({ p, set }); };
     for (const d of decisions) if (!carried.has(d.id)) {
       add(v => { d.x = v; }, d.x, d.y, 'x');add(v => { d.y = v; }, d.y, d.x, 'y');
@@ -581,6 +584,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
   function follow() {
     const now = rectsOf(screens());
     if (rebase || !seen) { seen = now;rebase = false;return; }
+    for (const id of now.keys()) if (!seen.has(id)) fresh.add(id);
     const moved = [...now].some(([id, r]) => { const o = seen.get(id);return o && (o.x !== r.x || o.y !== r.y || o.width !== r.width || o.height !== r.height); });
     if (moved && !following) following = { before: seen, pins: pins(seen) };
     seen = now;
@@ -590,7 +594,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
       if (value !== null) set(Math.round(Math.min(Math.max(value, 0), p.axis === 'x' ? extent.width : extent.height) * 100) / 100);
     }
   }
-  function settle() { follow();following = null;carried.clear(); }
+  function settle() { follow();following = null;carried.clear();fresh.clear(); }
   // Selected decisions and arrows move along with the selected screens.
   function carry(dx, dy) {
     if (!dx && !dy) return;
@@ -657,13 +661,21 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     for (const [id, element] of labelElements) if (!arrows.some(a => a.id === id && a.label)) { if (editingLabel === id) editingLabel = null;element.remove();labelElements.delete(id); }
     if (focusedId) [...layer.querySelectorAll('[data-arrow-id]')].find(node => node.dataset.arrowId === focusedId)?.focus({ preventScroll: true });
     dots.replaceChildren();
-    if (tool === 'arrow' || (drag && ['start', 'end', 'create'].includes(drag.part))) for (const object of all) {
-      const near = !hover || (hover.x >= object.x - 60 / camera.scale && hover.x <= object.x + object.width + 60 / camera.scale && hover.y >= object.y - 60 / camera.scale && hover.y <= object.y + object.height + 60 / camera.scale);
-      if (!near) continue;
-      for (const side of SIDES) {
-        const binding = { objectId: object.id, side, t: .5 }, p = screenPoint(boundPoint(binding, all));
+    // A side's dot, in the middle of the side, shows only while the pointer is right over that side (inside the
+    // shape or outside it). It fills with the accent when the pointer is close enough to take it: a press there
+    // (or letting go of an arrow end there) binds the arrow to that side's middle.
+    if (hover && (tool === 'arrow' || (drag && ['start', 'end', 'create'].includes(drag.part)))) {
+      const taken = snapArrow(hover, all, camera.scale).binding;
+      for (const object of all) for (const side of SIDES) {
+        const p = screenPoint(sidePoint(object, side)), pointer = screenPoint(hover);
+        const a = screenPoint(sidePoint(object, side, 0)), b = screenPoint(sidePoint(object, side, 1));
+        // Distance from the pointer to the side's line (to the dot alone for a diamond).
+        const reach = object.pointOnly ? { x: p.x, y: p.y } : { x: Math.min(Math.max(pointer.x, Math.min(a.x, b.x)), Math.max(a.x, b.x)), y: Math.min(Math.max(pointer.y, Math.min(a.y, b.y)), Math.max(a.y, b.y)) };
+        if (Math.hypot(pointer.x - reach.x, pointer.y - reach.y) > (object.pointOnly ? SNAP_DOT : SNAP_SIDE)) continue;
         const dot = document.createElement('span');dot.className = 'arrow-snap';dot.dataset.side = side;
-        if (drag && ['start', 'end', 'create'].includes(drag.part)) { const active = drag.arrow[drag.part === 'create' ? 'end' : drag.part].binding;dot.toggleAttribute('data-active', active?.objectId === object.id && active.side === side && active.t === .5); }
+        let active = taken?.objectId === object.id && taken.side === side && taken.t === .5;
+        if (drag && ['start', 'end', 'create'].includes(drag.part)) { const held = drag.arrow[drag.part === 'create' ? 'end' : drag.part].binding;active ||= held?.objectId === object.id && held.side === side && held.t === .5; }
+        dot.toggleAttribute('data-active', active);
         dot.style.left = `${p.x}px`;dot.style.top = `${p.y}px`;dots.append(dot);
       }
     }
@@ -703,7 +715,10 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
       }
       for (const name of arrow.kind === 'elbow' ? ['start', 'end'] : ['start', 'middle', 'end']) {
         const p = screenPoint(geometry[name]), button = document.createElement('button');button.type = 'button';button.className = 'smart-handle arrow-node';button.dataset.arrowNode = name;
-        button.setAttribute('aria-label', name === 'middle' ? 'Bend arrow symmetrically' : `Move arrow ${name}`);button.style.left = `${p.x}px`;button.style.top = `${p.y}px`;
+        button.setAttribute('aria-label', name === 'middle' ? 'Bend arrow symmetrically' : `Move arrow ${name}`);
+        // What a double click does here is not visible: say it. An attached end has to be pulled off before it can take a decision.
+        button.dataset.tooltip = name === 'middle' ? 'Drag to bend. Double-click to add text.' : arrow[name].binding ? 'Drag to move or detach' : 'Drag to move. Double-click to add a decision.';
+        button.style.left = `${p.x}px`;button.style.top = `${p.y}px`;
         nodes.append(button);
       }
     } else if (targets.length > 1 && !screenSelectionCount()) {

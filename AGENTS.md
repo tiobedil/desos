@@ -29,6 +29,24 @@ The in-app Change log (More menu → Change log) reads `client/changelog.js`.
   state the reason in your final message.
 - Say in your final message which Change log items you added, or why none.
 
+## Tips
+
+More → Tips (`client/tips.js`) is an accordion of how-tos for everything the interface does
+not say out loud: shortcuts, double clicks, modifier keys (Shift, Option/Alt, Command), hidden
+handles, gestures and settings.
+
+- Any feature added in the same change as its Change log item of type `new` that a person
+  would not find by looking at the screen needs a row in `client/tips.js`, in the group it
+  belongs to. When a feature changes how it works, update its row.
+- A feature that has a visible button or label of its own and nothing hidden (a plain
+  toolbar button, say) does not need one.
+- Also update `client/shortcuts.js` (Guide & hotkeys) when a shortcut is added or changed.
+- Tooltips follow the same rule as the rest of the interface: when you add or change a
+  control, re-read its tooltip. Keep them general (no screen, text or arrow in the words)
+  so they stay right as new tools arrive, and say what a hidden double click or drag does.
+- `pnpm check:changelog` fails when the unreleased entry has a `new` item and
+  `client/tips.js` did not change; use `--no-tip "reason"` only when nothing hidden was added.
+
 ## Commit messages
 
 Every commit that lands on `main` publishes a new npm version (see
@@ -58,3 +76,26 @@ Every prototype is a screen on this repository's own canvas (`pnpm dev`, then
   user to restart their dev server to see the new screen.
 - Projects that install the package follow the rules in `docs/integration.md`
   ("Prototypes"); keep that section in step with this one.
+
+## This is a package
+
+Tio Canvas is an npm package installed in many projects. Nothing may depend on this repository's folders.
+
+- New logic lives in `src/` or `bin/` (and `client/`), and is reachable from `package.json` (`exports`, `files`). No import
+  from `dev/`, `tests/` or `scripts/` in shipped code.
+- The location of the canvas file, the layouts folder and the thumbnails is configurable per project, with a default.
+- Stored formats carry a version and migrate on their own (`src/document/format.js`).
+- A headless browser is never a hard dependency: use one if present, and say clearly what to install when it is not.
+- New API routes go through `layoutsApi`, so a host needs no change. Update `README.md`, `docs/integration.md`, `docs/agents.md`
+  and the rules block in `docs/integration.md` when the setup changes.
+- Check a release with `npm pack` into a temporary project before trusting it.
+
+## Agents must be able to do everything
+
+A person can do nothing on the canvas that an agent cannot do from `tio-canvas do` / MCP, without a browser.
+
+- A feature that changes the canvas is added as a command in `src/document/commands/` (pure code: no DOM), with a `summary`
+  and a `ui` line saying how a person does the same. The page and the command share the same pure helpers; do not copy logic.
+- Every row of the Guide (`client/shortcuts.js`) and Tips (`client/tips.js`) has an entry in `src/document/parity.js`: the command
+  that does it, or a reason it needs none (view only, personal). `tests/unit/document-parity.mjs` fails otherwise.
+- Say in the final message which commands were added or why none.

@@ -8,7 +8,7 @@
      chosen     sunk into a well        [aria-pressed="true"] [aria-checked="true"] [data-checked="true"]
                                         [aria-haspopup="menu"][aria-expanded="true"] (its menu is open)
      disabled   faded, no pointer       :disabled
-     focus      a ring, keyboard only   :focus-visible
+     focus      a ring, after Tab only  :focus-visible with html[data-tabbing]
    Motion is one curve: 120ms for a press, 150ms in and 110ms out for overlays. */
 
 @layer ui {
@@ -38,6 +38,8 @@ button, select, input { font: inherit; color: inherit; }
 }
 .ui-button:hover:not(:disabled) { background: var(--canvas-button-hover); }
 .ui-button:active:not(:disabled) { background: var(--canvas-button-pressed); transform: scale(.97); }
+/* A ring is drawn only after Tab was pressed (see focus-mode.js), whatever moved focus. */
+html:not([data-tabbing]) :focus-visible { outline: none !important; }
 .ui-button:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: var(--canvas-ring); }
 .ui-button:disabled { opacity: .6; cursor: default; }
 .ui-button[data-icon-only] { display: inline-grid; place-items: center; width: var(--canvas-control); padding: 0; }
@@ -101,6 +103,12 @@ button, select, input { font: inherit; color: inherit; }
 }
 .ui-input-wrap { position: relative; display: flex; flex: 1; min-width: 0; }
 .ui-input-wrap > .ui-icon { position: absolute; left: var(--canvas-padding); top: 50%; translate: 0 -50%; color: var(--canvas-muted); }
+.ui-input[type="search"]::-webkit-search-cancel-button, .ui-input[type="search"]::-webkit-search-decoration { appearance: none; -webkit-appearance: none; display: none; }
+.ui-input-wrap > .ui-input-clear { position: absolute; right: 6px; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--canvas-radius); background: transparent; color: var(--canvas-muted); cursor: pointer; }
+.ui-input-wrap > .ui-input-clear .ui-icon { width: 14px; height: 14px; }
+.ui-input-wrap > .ui-input-clear:hover { background: var(--canvas-button-hover); color: var(--canvas-text); }
+.ui-input-wrap > .ui-input:placeholder-shown ~ .ui-input-clear { display: none; }
+.ui-input-wrap > .ui-input[type="search"] { padding-right: 34px; }
 .ui-input-wrap > .ui-input { width: 100%; box-sizing: border-box; padding-left: calc(var(--canvas-padding) + var(--canvas-icon-size) + var(--canvas-chevron-gap)); text-align: left; }
 .ui-input[type="number"] { appearance: textfield; }
 .ui-input::-webkit-inner-spin-button, .ui-input::-webkit-outer-spin-button { appearance: none; margin: 0; }
@@ -121,7 +129,6 @@ button, select, input { font: inherit; color: inherit; }
   transition: transform var(--tactile-press) var(--tactile-ease), background-color var(--tactile-press) var(--tactile-ease),
     box-shadow var(--tactile-press) var(--tactile-ease), opacity var(--tactile-press) var(--tactile-ease);
 }
-.ui-select:active { transform: scale(.97); }
 .ui-select:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: var(--canvas-ring); }
 .ui-select .ui-chevron { transition: rotate var(--tactile-in) var(--tactile-ease); }
 .ui-select[aria-expanded="true"] .ui-chevron { rotate: 180deg; }
@@ -484,7 +491,7 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
   .ui-switch, .ui-switch-thumb, .ui-chip, .ui-dial-button, .ui-spotlight-tab, .ui-slider-range::-webkit-slider-thumb { transition: none; }
   .ui-chip:active, .ui-dial-button:active, .ui-switch:active .ui-switch-thumb { transform: none; }
   .ui-switch[aria-checked="true"]:active .ui-switch-thumb { transform: translateX(12px); }
-  .ui-button:active:not(:disabled), .ui-select:active, .ui-segment:active { transform: none; }
+  .ui-button:active:not(:disabled), .ui-segment:active { transform: none; }
   .ui-button, .ui-select, .ui-segment { transition-duration: 150ms; }
   .ui-tooltip, .ui-menu, .ui-spotlight, .ui-dialog, .ui-dialog.ui-drawer, .ui-dialog::backdrop, .ui-select .ui-chevron, .ui-disclosure-panel, .ui-disclosure-toggle .ui-chevron, .ui-disclosure-toggle, .ui-input { transition: none; }
   .ui-enter:not([hidden]), .ui-checkbox[aria-checked="true"] .ui-checkbox-mark::after { animation: none; }
