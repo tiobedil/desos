@@ -355,10 +355,7 @@ function syncLayers(force=false){
   const hidden=key=>{for(let p=parents[key];p;p=parents[`section:${p}`])if(layerFolds.has(p))return true;return false;};
   // A layer that just got selected opens the folded sections around it, so its row shows.
   const selection=currentLayerSelection();let opened=false;
-  for(const id of selection)if(!layerSelectionSeen.has(id)){
-    for(let p=parents[layerKey(id)];p;p=parents[`section:${p}`])if(layerFolds.delete(p))opened=true;
-    if((isArrowLayer(id)||isDecisionLayer(id))&&!layerFolds.has(CONNECTORS_OPEN)){layerFolds.add(CONNECTORS_OPEN);opened=true;}
-  }
+  for(const id of selection)if(!layerSelectionSeen.has(id))for(let p=parents[layerKey(id)];p;p=parents[`section:${p}`])if(layerFolds.delete(p))opened=true;
   layerSelectionSeen=new Set(selection);if(opened)queueMicrotask(persist);
   for(const {key,depth} of rowsTop.reverse()){
     if(hidden(key))continue;
