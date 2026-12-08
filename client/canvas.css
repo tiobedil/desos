@@ -131,11 +131,11 @@ body[data-gesture] .ui-dial-panel, body[data-space] .ui-dial-panel { pointer-eve
 body:has(.layers-drawer[data-collapsed]) .layers-grip { display: none; }
 /* No resizing while the More menu is open. */
 body:has(#layers-more[aria-expanded="true"]) .layers-grip { display: none; }
-/* The resize glow on the right outline: accent in the middle, fading to transparent
+/* The resize glow on the right outline (and, turned sideways, on the line between two sections of the panel): accent in the middle, fading to transparent
    at both ends with eased stops (smoothstep, 16 steps, centre 50%, spread 40%).
    Tuned in dev/prototypes/edge-glow.jsx. */
-.layers-glow, .pages-glow { position: fixed; width: var(--canvas-edge-w); pointer-events: none; z-index: calc(var(--canvas-toolbar-layer) + 1); opacity: 0; transition: opacity 240ms ease-out;
-  background: linear-gradient(to bottom,
+.layers-glow, .pages-glow, .layers-split::after { position: fixed; width: var(--canvas-edge-w); pointer-events: none; z-index: calc(var(--canvas-toolbar-layer) + 1); opacity: 0; transition: opacity 240ms ease-out;
+  background: linear-gradient(var(--glow-dir, to bottom),
     color-mix(in oklch, var(--canvas-accent) 0.0%, transparent) 0%,
     color-mix(in oklch, var(--canvas-accent) 0.0%, transparent) 10%,
     color-mix(in oklch, var(--canvas-accent) 1.1%, transparent) 12.5%,
@@ -172,6 +172,8 @@ body:has(#layers-more[aria-expanded="true"]) .layers-grip { display: none; }
     color-mix(in oklch, var(--canvas-accent) 0.0%, transparent) 90%,
     color-mix(in oklch, var(--canvas-accent) 0.0%, transparent) 100%); }
 body[data-layers-resize] .layers-glow { opacity: 1; transition-duration: 120ms; }
+.layers-split:is(:hover, :focus-visible, [data-resizing])::after { opacity: 1; }
+.layers-split[data-resizing]::after { transition-duration: 120ms; }
 body[data-fullscreen] .layers-glow, body:has(.layers-drawer[data-collapsed]) .layers-glow { display: none; }
 body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !important; user-select: none; -webkit-user-select: none; }
 #layers-title { display: block; }
@@ -191,8 +193,8 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 /* The line between two open sections takes a drag (or the arrow keys) to resize them, and a double click to share the height equally again. */
 .layers-split { position: absolute; top: -4px; left: 0; right: 0; height: 8px; z-index: 2; cursor: ns-resize; touch-action: none; }
 .layers-split[hidden] { display: none; }
-.layers-split::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; height: 2px; background: var(--canvas-accent); opacity: 0; transition: opacity 120ms; pointer-events: none; }
-.layers-split:hover::after, .layers-split:focus-visible::after, .layers-split[data-resizing]::after { opacity: 1; }
+/* Its glow is the panel's resize glow, sideways, over the hairline the line sits on. */
+.layers-split::after { content: ''; --glow-dir: to right; position: absolute; z-index: auto; left: 0; right: 0; top: 4px; width: auto; height: var(--canvas-edge-w); }
 .layers-split:focus-visible { outline: none; }
 body[data-layers-split], body[data-layers-split] * { cursor: ns-resize !important; user-select: none; -webkit-user-select: none; }
 /* A section's room (--canvas-section-padding) is around what it holds: a closed section is its heading and nothing more. */
@@ -243,7 +245,7 @@ body[data-layer-drag] .layer-row { cursor: default; }
 
 /* The More menu and the screen menu take their width and origin from where they open. */
 #layers-menu { width: var(--canvas-preview-menu); transform-origin: top center; }
-#zoom-menu { transform-origin: bottom right; }
+#zoom-menu { transform-origin: bottom left; }
 #version-label { color: var(--canvas-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Preview is host-viewport fullscreen, not a second document or browser window. */

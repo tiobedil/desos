@@ -1552,15 +1552,15 @@ moreMenu.addEventListener('beforetoggle',event=>{
 moreMenu.addEventListener('toggle',event=>{if(event.newState==='open')moreMenu.focus({preventScroll:true});moreButton.setAttribute('aria-expanded',String(event.newState==='open'));});
 moreMenu.addEventListener('click',event=>{if(event.target.closest('#export-canvas,#home-menu-open,#shortcuts-open,#settings-open,#tips-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
 menuKeys(moreMenu);
-// The zoom menu opens upward from the bottom right zoom toolbar and closes after a choice.
+// The zoom menu opens upward from the zoom toolbar's first button, in the bottom right corner and closes after a choice.
 const zoomMenu=$('#zoom-menu'),zoomMore=$('#zoom-more');
 zoomMenu.addEventListener('beforetoggle',event=>{
   if(event.newState!=='open')return;
   closeContext();stop();clearContact();
   const bar=$('#zoom-tools').getBoundingClientRect(),gap=parseFloat(getComputedStyle(zoomMenu).getPropertyValue('--canvas-menu-offset'));
-  zoomMenu.style.top='auto';zoomMenu.style.bottom=`${innerHeight-bar.top+gap}px`;zoomMenu.style.left='auto';zoomMenu.style.right=`${innerWidth-bar.right}px`;
+  zoomMenu.style.top='auto';zoomMenu.style.bottom=`${innerHeight-bar.top+gap}px`;zoomMenu.style.right='auto';zoomMenu.style.left=`${bar.left}px`;
 });
-zoomMenu.addEventListener('toggle',event=>{if(event.newState==='open')zoomMenu.focus({preventScroll:true});zoomMore.setAttribute('aria-expanded',String(event.newState==='open'));});
+zoomMenu.addEventListener('toggle',event=>{if(event.newState==='open'){const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--canvas-panel-inset'))||0;zoomMenu.style.left=`${Math.max(inset,Math.min(parseFloat(zoomMenu.style.left),innerWidth-zoomMenu.offsetWidth-inset))}px`;}if(event.newState==='open')zoomMenu.focus({preventScroll:true});zoomMore.setAttribute('aria-expanded',String(event.newState==='open'));});
 zoomMenu.addEventListener('click',event=>{if(event.target.closest('.ui-menu-item'))zoomMenu.hidePopover();});
 menuKeys(zoomMenu);
 // ---- Version and updates ----------------------------------------------------

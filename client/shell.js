@@ -70,10 +70,10 @@ function tools() {
       Button({ id: 'undo', icon: 'undo', label: 'Undo', tooltip: true, shortcut: 'mod+z', disabled: true }),
       Button({ id: 'redo', icon: 'redo', label: 'Redo', tooltip: true, shortcut: 'shift+mod+z', disabled: true })),
     Toolbar({ as: 'nav', id: 'zoom-tools', label: 'Canvas zoom controls' },
+      Button({ id: 'zoom-more', icon: 'dots-row', iconOnly: true, label: 'More zoom options', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'zoom-menu', popovertarget: 'zoom-menu' }),
       Button({ id: 'zoom-out', icon: 'zoom-out', label: 'Zoom out', tooltip: true }),
       Field({ className: 'zoom-field' }, Input({ id: 'zoom', inputmode: 'decimal', 'aria-label': 'Zoom percentage', value: '80%' })),
-      Button({ id: 'zoom-in', icon: 'zoom-in', label: 'Zoom in', tooltip: true }),
-      Button({ id: 'zoom-more', icon: 'dots-row', iconOnly: true, label: 'More zoom options', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'zoom-menu', popovertarget: 'zoom-menu' }))),
+      Button({ id: 'zoom-in', icon: 'zoom-in', label: 'Zoom in', tooltip: true }))),
   ];
 }
 
