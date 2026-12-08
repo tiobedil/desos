@@ -1,5 +1,5 @@
 import './boot.js';
-import { push as pushDocument, updatedFromFile, pageKey, canvasId, pageId, pages as pagesListing, canvas as canvasInfo, onPages, openPage, refreshPages, connected as serverConnected } from './document-sync.js';
+import { push as pushDocument, updatedFromFile, pageKey, canvasId, pageId, pages as pagesListing, canvas as canvasInfo, onPages, openPage, goHome, refreshPages, connected as serverConnected } from './document-sync.js';
 import { call as callServer, canvasUrl } from './canvas-api.js';
 import { canvasFileName } from './page-file.js';
 import { middleParts, measurer } from './middle-ellipsis.js';
@@ -268,7 +268,11 @@ let toastUndo=null;
 function say(message,undo){toastUndo=undo??null;$('#canvas-toast-undo').hidden=!undo;$('#canvas-status').textContent=message;}
 $('#canvas-toast-undo').onclick=()=>{const run=toastUndo;$('#canvas-status').textContent='';run?.();};
 // The Pages section of the panel: this canvas's pages and folders, drawn and handled by the panel like layers.
-const pagesUi=createPagesPanel({canvasId,currentId:pageId,listing:()=>pagesListing,refresh:refreshPages,openPage,say,changed:()=>syncLayers(true)});
+// Its Undo and Redo share the buttons with the edits in the page (`history`, below): the newest thing done is undone first.
+const pageSession=Math.random().toString(36).slice(2);
+const pageEdits={depth:()=>history.undoDepth,get canUndo(){return history.canUndo;},get canRedo(){return history.canRedo;},undo:()=>stepEdit('undo'),redo:()=>stepEdit('redo')};
+function expandPages(){if(!layerFolds.has(PAGE_CLOSED))return;layerFolds.delete(PAGE_CLOSED);syncLayers(true);persist();}
+const pagesUi=createPagesPanel({canvasId,currentId:pageId,listing:()=>pagesListing,refresh:refreshPages,openPage,goHome,say,changed:()=>syncLayers(true),expand:expandPages,edits:pageEdits,session:pageSession,historyChanged:()=>updateHistory()});
 const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollapsed,width:layersWidth,split:layersSplit,
   pages:{open:(id,options)=>pagesUi.open(id,options),select:ids=>pagesUi.select(ids),menu:(id,x,y)=>pagesUi.menu(id,x,y),remove:id=>pagesUi.remove(id)},
   onResize(value){layersWidth=value;cachedWorkArea=null;schedule();persist();},
@@ -487,10 +491,12 @@ function restoreDocument(snapshot) {
 }
 const history=createHistory(captureDocument,restoreDocument);
 function updateHistory() {
-  $('#undo').disabled=!history.canUndo;$('#redo').disabled=!history.canRedo;
+  $('#undo').disabled=!pagesUi.history.canUndo;$('#redo').disabled=!pagesUi.history.canRedo;
 }
-function commitEdit(before) {arrowTool?.follow();history.commit(before);arrowTool?.settle();updateHistory();persist();}
-function runHistory(direction) {arrowTool?.cancel();textTool?.cancel();stop();history[direction]();updateHistory();}
+function commitEdit(before) {arrowTool?.follow();if(history.commit(before))pagesUi.history.clearRedo();arrowTool?.settle();updateHistory();persist();}
+// An edit in the page; the steps done to pages and folders (pages-panel.js) take their turn through `pagesUi.history`.
+function stepEdit(direction) {arrowTool?.cancel();textTool?.cancel();stop();history[direction]();}
+function runHistory(direction) {const done=pagesUi.history[direction]();updateHistory();done.finally(updateHistory);}
 function syncTitle(entry) {
   entry.title.textContent=entry.model.title;entry.title.title=entry.model.title;
   entry.title.setAttribute('aria-label',`Select or move ${entry.model.title}`);

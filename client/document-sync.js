@@ -33,7 +33,7 @@ const LOOK_ONLY = query.has('tio-canvas-picture');
 
 /** True when this page started from a file that differs from what the browser had (or reloaded because the file changed). */
 export let updatedFromFile = false;
-let hash = null, structure = null, lastText = null, pushing = 0, timer = 0, pending = null, checking = false;
+let leaving = false, hash = null, structure = null, lastText = null, pushing = 0, timer = 0, pending = null, checking = false;
 const listeners = new Set();
 const keys = () => ({ dirty: `${pageKey}:dirty`, synced: `${pageKey}:synced`, notice: `${storageKey}:notice` });
 
@@ -46,12 +46,19 @@ export const firstPageId = list => listRows({ items: list.pages, folders: list.f
 export const pageName = id => pages.pages.find(page => page.id === id)?.name ?? '';
 
 /** Goes to a page of this canvas: in this tab, or in a new one (two tabs on two pages of one canvas stay in step with the file). */
-export function openPage(id, { newTab = false } = {}) {
+export function openPage(id, { newTab = false, note = '' } = {}) {
   const url = editorUrl(canvasId, id);
-  if (newTab) window.open(url, '_blank', 'noopener'); else location.assign(url);
+  if (newTab) { window.open(url, '_blank', 'noopener'); return; }
+  // The tab is on its way: the every-second check must not send it somewhere else meanwhile. `note` is shown once, on the other page.
+  leaving = true;
+  try { if (note) sessionStorage.setItem(keys().notice, note); } catch { /* the note is only a courtesy */ }
+  location.assign(url);
 }
+// A page brought back from the browser's back-forward cache is live again: the tab is not leaving any more.
+addEventListener('pageshow', event => { if (event.persisted) leaving = false; });
 /** Goes to the home page, with a note it shows once. */
 export function goHome(note) {
+  leaving = true;
   try { if (note) sessionStorage.setItem(keys().notice, note); } catch { /* the note is only a courtesy */ }
   location.replace('/canvas/');
 }
@@ -98,9 +105,11 @@ export function push(state) {
 }
 
 /** The page changed on disk (or refused a write): take it, and show it. */
-async function adopt() {
+async function adopt(onlyIfChanged = false) {
   const page = await call('GET', pageUrl(canvasId, pageId)).catch(() => null);
   if (!page) return;
+  // Only the page's name changed (its file did, its contents did not): nothing to show again, and the edits in the page (undo) stay.
+  if (onlyIfChanged && JSON.stringify(portableState(page.state)) === lastText) { hash = page.hash; return; }
   clearTimeout(timer); timer = 0; pending = null;
   store(page.state, readLocal());
   try { localStorage.removeItem(keys().dirty); sessionStorage.setItem(`${pageKey}:file-updated`, '1'); } catch { /* the page still reloads */ }
@@ -120,7 +129,7 @@ export async function refreshPages() {
 }
 
 async function check() {
-  if (!connected || checking || pushing || timer || document.hidden) return;
+  if (!connected || checking || pushing || timer || document.hidden || leaving) return;
   checking = true;
   try {
     const answer = await call('GET', `${canvasUrl(canvasId)}/version`);
@@ -134,7 +143,7 @@ async function check() {
     }
     if (answer.pages[pageId] === hash) return;
     if (busy()) return;
-    await adopt();
+    await adopt(true);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404 && !error.unavailable) { if (!busy()) goHome('That canvas was deleted.'); }
     /* otherwise the server is restarting: try again next second */

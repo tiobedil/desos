@@ -15,6 +15,11 @@ export const entries = [
     unreleased: true,
     summary: 'A project can now hold several canvases, and each canvas holds pages, like a design file. Every page saves itself in its own file, so you can open one canvas in two browser tabs, put each tab on a different page, and both stay in step. What you put on the canvas, formerly called a screen, is now a frame, and the Layers panel now lists arrows and decisions too. This release changes where canvases are stored and how agents name them, so it is a major version: your old canvas and saved layouts move into a canvas called Main on first start.',
     items: [
+      { type: 'new', text: 'Undo and Redo now also take back and redo what you do to pages and folders: a new page or folder, a rename, a move or reorder, and a delete. They come in the same order as your edits on the page, and they follow you to another page (undoing a new page goes back to the one you were on).' },
+      { type: 'improved', text: 'A new folder is no longer chosen when it appears: it goes straight to being named.' },
+      { type: 'improved', text: 'New page and New folder open the Pages section when it was closed, so you see what you made.' },
+      { type: 'improved', text: 'Deleting the page you are on takes you to the page right above it in the list, or the one below it when there is none above.' },
+      { type: 'fixed', text: 'Renaming the page you are on no longer reloads it, so the edits you made on it can still be undone.' },
       { type: 'new', text: 'The top left panel is redesigned in three sections, each folded smoothly by the arrow at the start of its heading: Pages, Arrows (every arrow and decision, closed to start with) and Layers, whose heading has a button that opens or closes every section in the list at once.' },
       { type: 'improved', text: 'The top left panel now always fills the height of the window. Each of its sections scrolls on its own and shares the height equally, and a short one takes only what it needs. Drag the line between two sections, which glows while you do, to resize them, and double click it to share the height equally again.' },
       { type: 'improved', text: 'The zoom controls moved to the bottom right, with Undo and Redo just left of them, and the More zoom options button is now the first one.' },

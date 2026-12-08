@@ -6,6 +6,7 @@ import { menuKeys } from './ui/index.js';
 import { cleanName } from './page-file.js';
 import { call, ApiError, canvasUrl, pageUrl } from './canvas-api.js';
 import { listRows, customKids, allFolders, parentOf, nameOf, joinPath, within, renamedPath } from './pages-tree.js';
+import { createPageHistory } from './page-history.js';
 
 const VIEW_KEY = 'tio-canvas:pages-view';
 const PAGE = 'page:', FOLDER = 'folder:';
@@ -19,10 +20,18 @@ const saveOpen = open => { try { let stored = {}; try { stored = JSON.parse(loca
  * listing()  the pages list the editor has: { pages, folders, order }
  * refresh()  asks the server for that list again (and tells the editor when it arrives)
  * openPage(id, { newTab })   goes to a page
+ * goHome(note)   goes to the home page (a canvas with no page left)
  * say(message, undo)   the message above the toolbar, with an Undo button when there is something to undo
  * changed()  the rows or the choice changed: draw the panel again
+ * expand()   opens the Pages section when it is closed (a new page or folder must be seen)
+ * edits      the edits inside the open page, whose Undo and Redo share the line with the steps here: see page-history.js
+ * session    a name for this load of the page
+ * historyChanged()   the Undo and Redo buttons may need to change
+ *
+ * What a person does to pages and folders (a new page or folder, a rename, a move, a delete) is kept as a step in `history`, so
+ * Undo and Redo take it back and do it again, and the open page's own edits come in the order they happened.
  */
-export function createPagesPanel({ canvasId, currentId, listing, refresh, openPage, say, changed }) {
+export function createPagesPanel({ canvasId, currentId, listing, refresh, openPage, goHome, say, changed, expand = () => {}, edits, session, historyChanged = () => {}, storage = sessionStorage }) {
   const BASE = canvasUrl(canvasId);
   const pagePath = id => pageUrl(canvasId, id), folderUrl = path => `${BASE}/folders/${encodeURIComponent(path)}`;
   const snapshot = () => { const list = listing(); return { items: list.pages.map(page => ({ ...page })), folders: [...list.folders], order: Object.fromEntries(Object.entries(list.order ?? {}).map(([folder, keys]) => [folder, [...keys]])) }; };
@@ -72,6 +81,11 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
   }
   const failed = error => { if (!(error instanceof ApiError)) throw error; say(error.message); };
   const settle = async () => { try { await refresh(); } catch (error) { if (!(error instanceof ApiError)) throw error; } sync(); };
+  const history = createPageHistory({
+    storage, key: `tio-canvas:page-history:${canvasId}`, session, edits, changed: historyChanged,
+    apply: (op, direction) => applyOp(op, direction),
+    go: answer => answer.home ? goHome(answer.home) : openPage(answer.goto, { note: answer.note }),
+  });
 
   // ---- Clicking ----
   function toggle(id) {
@@ -92,14 +106,21 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
   /** A new page or folder goes in the one folder that is chosen, else at the top. */
   const targetFolder = () => { const folders = [...chosen].filter(isFolder); return folders.length === 1 && chosen.size === 1 ? pathOf(folders[0]) : ''; };
   async function newPage() {
-    try { const made = await call('POST', `${BASE}/pages`, { folder: targetFolder() }); openPage(made.id); } catch (error) { failed(error); }
+    expand();
+    try {
+      const made = await call('POST', `${BASE}/pages`, { folder: targetFolder() });
+      history.record({ type: 'page.create', id: made.id, from: currentId, go: true });
+      openPage(made.id);
+    } catch (error) { failed(error); }
   }
   async function newFolder(parent = targetFolder()) {
+    expand();
     try {
       // The server finds a free name ("New folder", "New folder 2"); the person then names it on the spot.
       const made = await call('POST', `${BASE}/folders`, { parent, name: 'New folder' });
+      history.record({ type: 'folder.create', parent, name: nameOf(made.path) });
       if (parent) unfold(parent);
-      chosen = new Set([`${FOLDER}${made.path}`]);
+      // It is not chosen: it goes straight to being named.
       await settle();
       await new Promise(resolve => requestAnimationFrame(resolve));
       const label = [...document.querySelectorAll('#pages-list [data-layer-id]')].find(button => button.dataset.layerId === `${FOLDER}${made.path}`)?.querySelector('.layer-label');
@@ -115,6 +136,12 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
   const action = name => { if (name === 'new-page') newPage(); else if (name === 'new-folder') newFolder(); else if (name === 'fold-folders') foldFolders(); };
 
   // ---- Renaming: the name in the row is edited in place ----
+  /** Renames a folder and keeps the folders the person has open open under their new names. Answers the new path. */
+  async function renameFolderTo(path, name) {
+    const { path: next } = await call('PATCH', folderUrl(path), { name });
+    const moved = [...open].map(entry => renamedPath(entry, path, next)); open.clear(); for (const entry of moved) open.add(entry); saveOpen(open);
+    return next;
+  }
   function rename(id, label) {
     if (label.isContentEditable) return;
     const folder = isFolder(id), current = nameOfRow(id);
@@ -137,9 +164,13 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
       label.textContent = name;
       try {
         if (folder) {
-          const { path } = await call('PATCH', folderUrl(pathOf(id)), { name });
-          const moved = [...open].map(entry => renamedPath(entry, pathOf(id), path)); open.clear(); for (const entry of moved) open.add(entry); saveOpen(open);
-        } else await call('PATCH', pagePath(pageOf(id)), { name });
+          const from = pathOf(id), to = await renameFolderTo(from, name);
+          // A folder named right after it was made is still the one step of making it.
+          if (!history.amend(op => op.type === 'folder.create' && joinPath(op.parent, op.name) === from, op => { op.name = nameOf(to); })) history.record({ type: 'rename', kind: 'folder', parent: parentOf(from), from: current, to: nameOf(to) });
+        } else {
+          const done = await call('PATCH', pagePath(pageOf(id)), { name });
+          history.record({ type: 'rename', kind: 'page', id: pageOf(id), from: current, to: done?.name ?? name });
+        }
       } catch (error) { failed(error); }
       await settle();
     }, { once: true });
@@ -155,7 +186,8 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     const at = into ? 0 : (() => { const index = rest.indexOf(keyOf(targetId)); return index < 0 ? rest.length : before ? index : index + 1; })();
     const keys = [...rest.slice(0, at), ...movingKeys, ...rest.slice(at)];
     // The panel moves the rows at once; the files follow, and the list is asked for again after.
-    const moves = [];
+    const moves = [], steps = [], orders = {};
+    for (const level of [folder, ...moving.map(levelOf)]) orders[level] ??= [...(model.order[level] ?? [])];
     for (const id of moving) {
       if (levelOf(id) === folder) continue;
       if (isFolder(id)) {
@@ -166,8 +198,10 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
         model.order = Object.fromEntries(Object.entries(model.order).map(([where, list]) => [renamedPath(where, from, to), list]));
         const moved = [...open].map(entry => renamedPath(entry, from, to)); open.clear(); for (const entry of moved) open.add(entry);
         moves.push(() => call('PATCH', folderUrl(from), { parent: folder }));
+        steps.push({ kind: 'folder', leaf: nameOf(from), parent: folder, oldParent: parentOf(from) });
       } else {
         const page = model.items.find(item => item.id === pageOf(id));
+        steps.push({ kind: 'page', page: pageOf(id), folder, oldFolder: page?.folder ?? '' });
         if (page) page.folder = folder;
         moves.push(() => call('PATCH', pagePath(pageOf(id)), { folder }));
       }
@@ -178,6 +212,7 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     try {
       for (const move of moves) await move();
       await call('PUT', `${BASE}/order`, { folder, keys });
+      if (steps.length || JSON.stringify(orders[folder]) !== JSON.stringify(keys)) history.record({ type: 'move', moves: steps, target: folder, keys, before: orders });
     } catch (error) { failed(error); }
     await settle();
   }
@@ -188,28 +223,112 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     const ids = new Set(group.filter(id => !isFolder(id)).map(pageOf));
     return model.items.filter(page => ids.has(page.id) || paths.has(page.folder ?? ''));
   };
+  const labelOf = (group, names = group.map(nameOfRow)) => group.length === 1 ? `“${names[0]}”` : plural(group.length, 'row');
+  /** What a delete takes away, kept whole: the folders (outermost first), every page in it, and the order lists of the places it leaves. */
+  async function captureDeletion(group) {
+    const paths = [...new Set(group.filter(isFolder).flatMap(folderId => within(model.folders, pathOf(folderId))))].sort((a, b) => a.split('/').length - b.split('/').length);
+    const wholes = await Promise.all(pagesUnder(group).map(page => call('GET', pagePath(page.id))));
+    const lists = Object.entries(model.order).filter(([where]) => group.some(one => where === levelOf(one) || (isFolder(one) && (where === pathOf(one) || where.startsWith(`${pathOf(one)}/`)))));
+    return { paths, wholes, lists };
+  }
+  async function deleteGroup(group, snap) {
+    for (const one of group) await call('DELETE', isFolder(one) ? folderUrl(pathOf(one)) : pagePath(pageOf(one)));
+    for (const path of snap.paths) open.delete(path);
+    saveOpen(open); chosen = new Set();
+  }
+  async function restoreDeletion(snap) {
+    // Folders first, outermost first, then each page back in its own folder.
+    for (const path of snap.paths) await call('POST', `${BASE}/folders`, { parent: parentOf(path), name: nameOf(path), exact: true });
+    for (const whole of snap.wholes) await call('POST', `${BASE}/pages/restore`, whole);
+    for (const [where, keys] of snap.lists) await call('PUT', `${BASE}/order`, { folder: where, keys });
+  }
+  /** Where the tab goes when its page is gone: the page right above it in the list, else the one below, else home. */
+  function afterLeaving(gone) {
+    const everywhere = new Set(open); for (let at = model.items.find(page => page.id === currentId)?.folder ?? ''; at; at = parentOf(at)) everywhere.add(at);
+    const order = listRows({ items: model.items, folders: model.folders, open: everywhere, order: model.order }).filter(row => row.kind === 'page').map(row => row.item.id);
+    const at = order.indexOf(currentId);
+    const above = order.slice(0, Math.max(at, 0)).reverse().find(id => !gone.has(id)), below = order.slice(at + 1).find(id => !gone.has(id));
+    const next = above ?? below ?? order.find(id => !gone.has(id));
+    return next ? { goto: next } : { home: 'That canvas has no pages left.' };
+  }
   async function remove(id) {
-    const group = groupOf(id);
-    const roots = group.filter(isFolder), paths = [...new Set(roots.flatMap(folderId => within(model.folders, pathOf(folderId))))].sort((a, b) => a.split('/').length - b.split('/').length);
-    const label = group.length === 1 ? `“${nameOfRow(group[0])}”` : plural(group.length, 'row');
+    const group = groupOf(id), label = labelOf(group);
     try {
-      const wholes = await Promise.all(pagesUnder(group).map(page => call('GET', pagePath(page.id))));
-      // The custom order of the folders this touches, to put back with them.
-      const lists = Object.entries(model.order).filter(([where]) => group.some(one => where === levelOf(one) || (isFolder(one) && (where === pathOf(one) || where.startsWith(`${pathOf(one)}/`)))));
-      for (const one of group) await call('DELETE', isFolder(one) ? folderUrl(pathOf(one)) : pagePath(pageOf(one)));
-      for (const path of paths) open.delete(path);
-      saveOpen(open); chosen = new Set();
+      const snap = await captureDeletion(group);
+      const gone = new Set(snap.wholes.map(whole => whole.id)), leaving = gone.has(currentId);
+      const next = leaving ? afterLeaving(gone) : null;
+      await deleteGroup(group, snap);
+      const step = history.record({ type: 'delete', group, label, snap, current: leaving ? currentId : '' });
+      if (next) { next.home ? goHome(next.home) : openPage(next.goto, { note: `Deleted ${label}. Undo brings it back.` }); return; }
       await settle();
-      say(`Deleted ${label}.`, async () => {
-        try {
-          // Folders first, outermost first, then each page back in its own folder.
-          for (const path of paths) await call('POST', `${BASE}/folders`, { parent: parentOf(path), name: nameOf(path), exact: true });
-          for (const whole of wholes) await call('POST', `${BASE}/pages/restore`, whole);
-          for (const [where, keys] of lists) await call('PUT', `${BASE}/order`, { folder: where, keys });
-          await settle(); say(`Restored ${label}.`);
-        } catch (error) { failed(error); await settle(); }
-      });
+      say(`Deleted ${label}.`, () => history.undoById(step));
     } catch (error) { failed(error); await settle(); }
+  }
+
+  // ---- Undo and Redo: what each step undoes and does again ----
+  const exists = id => listing().pages.some(page => page.id === id);
+  async function runOp(op, direction) {
+    const undo = direction === 'undo';
+    switch (op.type) {
+      case 'page.create': {
+        if (undo) {
+          op.whole = await call('GET', pagePath(op.id));
+          await call('DELETE', pagePath(op.id));
+          if (op.id !== currentId) return {};
+          return exists(op.from) && op.from !== op.id ? { goto: op.from } : afterLeaving(new Set([op.id]));
+        }
+        await call('POST', `${BASE}/pages/restore`, op.whole);
+        return op.go ? { goto: op.id } : {};
+      }
+      case 'folder.create': {
+        const path = joinPath(op.parent, op.name);
+        if (undo) {
+          // Pages or folders put in it since are not thrown away with it.
+          const used = model.items.some(page => within([page.folder ?? ''], path).length) || model.folders.some(other => other.startsWith(`${path}/`));
+          if (used) { say(`“${op.name}” has something in it now, so it stays.`); return { failed: true }; }
+          await call('DELETE', folderUrl(path)); open.delete(path); saveOpen(open);
+        } else { await call('POST', `${BASE}/folders`, { parent: op.parent, name: op.name, exact: true }); if (op.parent) unfold(op.parent); }
+        return {};
+      }
+      case 'rename': {
+        const [from, to] = undo ? [op.to, op.from] : [op.from, op.to];
+        if (op.kind === 'page') await call('PATCH', pagePath(op.id), { name: to });
+        else await renameFolderTo(joinPath(op.parent, from), to);
+        return {};
+      }
+      case 'move': {
+        if (undo) {
+          for (const move of [...op.moves].reverse()) {
+            if (move.kind === 'folder') await call('PATCH', folderUrl(joinPath(move.parent, move.leaf)), { parent: move.oldParent });
+            else await call('PATCH', pagePath(move.page), { folder: move.oldFolder });
+          }
+          // The order lists the move touched go back as they were; one that no longer exists is left alone.
+          for (const [where, keys] of Object.entries(op.before)) { try { await call('PUT', `${BASE}/order`, { folder: where, keys }); } catch (error) { if (!(error instanceof ApiError)) throw error; } }
+        } else {
+          for (const move of op.moves) {
+            if (move.kind === 'folder') await call('PATCH', folderUrl(joinPath(move.oldParent, move.leaf)), { parent: move.parent });
+            else await call('PATCH', pagePath(move.page), { folder: move.folder });
+          }
+          await call('PUT', `${BASE}/order`, { folder: op.target, keys: op.keys });
+        }
+        return {};
+      }
+      case 'delete': {
+        if (undo) {
+          await restoreDeletion(op.snap);
+          say(`Restored ${op.label}.`);
+          return op.current ? { goto: op.current, note: `Brought back ${op.label}.` } : {};
+        }
+        // The pages may have been edited since they came back: take them whole again.
+        op.snap = await captureDeletion(op.group);
+        await deleteGroup(op.group, op.snap);
+        return op.current ? { ...afterLeaving(new Set(op.snap.wholes.map(whole => whole.id))), note: `Deleted ${op.label}. Undo brings it back.` } : {};
+      }
+      default: throw new ApiError('That step is not known.', { status: 400 });
+    }
+  }
+  async function applyOp(op, direction) {
+    try { return await runOp(op, direction) ?? {}; } catch (error) { failed(error); return { failed: true }; } finally { await settle(); }
   }
 
   // ---- The menu: right-click a row (or the Menu key on a focused one) ----
@@ -242,9 +361,13 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     else setTimeout(() => { const label = [...document.querySelectorAll('#pages-list [data-layer-id]')].find(button => button.dataset.layerId === id)?.querySelector('.layer-label'); if (label) rename(id, label); });
   });
   async function duplicate(id) {
-    try { const made = await call('POST', `${pagePath(pageOf(id))}/duplicate`, {}); await settle(); say(`Made “${made.name}”.`); } catch (error) { failed(error); }
+    try {
+      const made = await call('POST', `${pagePath(pageOf(id))}/duplicate`, {});
+      history.record({ type: 'page.create', id: made.id, from: currentId, go: false });
+      await settle(); say(`Made “${made.name}”.`);
+    } catch (error) { failed(error); }
   }
 
   warnUnreadable();
-  return { items, selected, sync, open: openRow, select, drop, rename, action, menu: menuAt, remove, toggle };
+  return { items, selected, sync, open: openRow, select, drop, rename, action, menu: menuAt, remove, toggle, history };
 }
