@@ -50,6 +50,7 @@ body:not([data-ready]) :is(#layers,.layers-grip,#edit-tools,#corner-tools,#arrow
 #canvas-toast[hidden] { display: none; }
 #canvas-status { margin: 0; min-width: 0; }
 #canvas-toast-close { flex: none; width: 24px; height: 24px; }
+#canvas-toast .ui-button[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { #canvas-toast { animation: none; } }
 
 /* Resize handles, the marquee and the guides. */
@@ -134,7 +135,7 @@ body:has(#layers-more[aria-expanded="true"]) .layers-grip { display: none; }
 /* The resize glow on the right outline (and, turned sideways, on the line between two sections of the panel): accent in the middle, fading to transparent
    at both ends with eased stops (smoothstep, 16 steps, centre 50%, spread 40%).
    Tuned in dev/prototypes/edge-glow.jsx. */
-.layers-glow, .pages-glow, .layers-split::after { position: fixed; width: var(--canvas-edge-w); pointer-events: none; z-index: calc(var(--canvas-toolbar-layer) + 1); opacity: 0; transition: opacity 240ms ease-out;
+.layers-glow, .layers-split::after { position: fixed; width: var(--canvas-edge-w); pointer-events: none; z-index: calc(var(--canvas-toolbar-layer) + 1); opacity: 0; transition: opacity 240ms ease-out;
   background: linear-gradient(var(--glow-dir, to bottom),
     color-mix(in oklch, var(--canvas-accent) 0.0%, transparent) 0%,
     color-mix(in oklch, var(--canvas-accent) 0.0%, transparent) 10%,
@@ -197,9 +198,6 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 .layers-split::after { content: ''; --glow-dir: to right; position: absolute; z-index: auto; left: 0; right: 0; top: 4px; width: auto; height: var(--canvas-edge-w); }
 .layers-split:focus-visible { outline: none; }
 body[data-layers-split], body[data-layers-split] * { cursor: ns-resize !important; user-select: none; -webkit-user-select: none; }
-/* A section's room (--canvas-section-padding) is around what it holds: a closed section is its heading and nothing more. */
-.layers-pages-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 var(--canvas-section-padding) var(--canvas-section-padding); }
-.layers-pages-body[hidden] { display: none; }
 .layers-head { flex: none; }
 /* A heading row (Page, Arrows, Layers) opens and closes its section. It runs edge to edge with square corners and is shorter than
    a layer row. It has --canvas-section-padding (10px) of room on every side; closed, its arrow points right. */
@@ -208,12 +206,13 @@ body[data-layers-split], body[data-layers-split] * { cursor: ns-resize !importan
 .layer-heading-row .layer-chevron { transition: rotate 160ms var(--canvas-snap-ease); }
 .layer-heading-row[aria-expanded="false"] .layer-chevron { rotate: -90deg; }
 @media (prefers-reduced-motion: reduce) { .layer-heading-row .layer-chevron { transition: none; } }
-/* The button on the Layers heading that folds every section at once. */
-.layer-action { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; margin-inline-start: auto; cursor: pointer; }
-.layer-action[hidden] { display: none; }
-.layer-action .ui-icon { width: 16px; height: 16px; }
+/* The buttons at the end of a heading: Layers folds every section at once; Pages adds a page or a folder. */
+.layer-heading-row .layer-label { flex: 1 1 auto; min-width: 0; text-align: left; }
+.layer-action { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; cursor: pointer; color: var(--canvas-muted); }
+.layer-action:hover, .layer-action:focus-visible { color: var(--canvas-text); }
+.layer-action:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 2px; border-radius: 4px; }
+.layer-action .ui-icon { width: 16px; height: 16px; opacity: 1; }
 .layer-heading-row .layer-fold { display: none; }
-.layers-pages-button { width: 100%; justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); }
 /* A list scrolls by itself and keeps the scroll to itself. With no rows left it has no room under it: layers.js sets data-closed
    (rows still closing up do not count), and the room closes with the same 180ms as the rows, so nothing jumps. */
 .layers-drawer ol { position: relative; margin: 0; padding: 0 var(--canvas-section-padding) var(--canvas-section-padding); list-style: none; overflow: auto; min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; transition: padding-bottom 180ms var(--canvas-snap-ease); }
@@ -236,8 +235,7 @@ body[data-layer-drag] iframe { pointer-events: none; }
 .layer-row { user-select: none; touch-action: none; }
 /* Layer names are regular weight, and their icons (and the fold arrow) are softer than the text; the fold arrow comes back to full on hover. */
 .layers-drawer .layer-row, .layer-ghost .layer-row { font-weight: 400; }
-.layers-pages-button { font-weight: 400; }
-.layer-row .ui-icon, .layers-pages-button .ui-icon { opacity: .6; }
+.layer-row .ui-icon { opacity: .6; }
 .layer-fold:hover svg { opacity: 1; }
 body[data-layer-drag] .layer-row { cursor: default; }
 /* A pointer selecting a layer draws no focus ring; the keyboard still does. */
@@ -412,103 +410,8 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .device-gate-icons { display: flex; gap: 16px; color: var(--canvas-text); }
 .device-gate-icons .ui-icon { width: 32px; height: 32px; }
 
-/* The Pages drawer: every page of this canvas, in folders. */
-.pages-error { color: var(--canvas-danger) !important; }
-.pages-bar { display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
-.pages-bar .ui-input { flex: 1; min-width: 0; width: auto; text-align: left; }
-/* The Layouts drawer: wider than other drawers (700px, 500px to the whole window), and its right edge resizes it like the Layers
-   panel. It lets the edge strip and glow reach outside, so its own scrolling body rounds the bottom corners. */
-.ui-dialog.ui-drawer.pages-drawer { overflow: visible; }
-.ui-dialog.ui-drawer.pages-drawer[data-expanded] { inset: 0; width: 100vw; height: 100dvh; max-width: none; border-radius: 0; box-shadow: none; }
-.pages-drawer[data-expanded] .pages-body { border-radius: 0; }
-.pages-grip { position: absolute; top: 0; bottom: 0; right: calc(-0.5 * var(--canvas-layers-grip)); width: var(--canvas-layers-grip); cursor: ew-resize; touch-action: none; z-index: 3; }
-.pages-drawer[data-expanded] :is(.pages-grip, .pages-glow) { display: none; }
-.pages-glow { position: absolute; z-index: auto; left: calc(100% + var(--canvas-border)); top: calc(var(--canvas-panel-radius) - var(--canvas-border)); bottom: calc(var(--canvas-panel-radius) - var(--canvas-border)); }
-.pages-drawer[data-resizing] .pages-glow { opacity: 1; transition-duration: 120ms; }
-body[data-drawer-resize], body[data-drawer-resize] * { cursor: ew-resize !important; user-select: none; -webkit-user-select: none; }
-.pages-bar .ui-button { flex: none; }
-/* The list scrolls both ways; the header row sticks to the top and scrolls sideways with the rows, so the columns stay lined up. */
-.pages-body { display: flex; flex-direction: column; padding: 0; border-radius: 0 0 calc(var(--canvas-panel-radius) - var(--canvas-border)) calc(var(--canvas-panel-radius) - var(--canvas-border)); }
-.pages-table { --page-columns: minmax(100px, 2fr) minmax(70px, 1fr) minmax(110px, 1.5fr) minmax(76px, .75fr) minmax(76px, .75fr); position: relative; flex: none; box-sizing: border-box; width: 100%; min-height: 100%; padding: 0 var(--canvas-padding) var(--canvas-padding); }
-.pages-head { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: var(--page-columns); align-items: center; height: 32px; margin-inline: calc(-1 * var(--canvas-padding)); padding-inline: var(--canvas-padding); background: var(--canvas-panel); border-bottom: var(--canvas-hairline) solid var(--canvas-line); }
-.pages-th { position: relative; display: flex; align-items: center; gap: 4px; align-self: stretch; min-width: 0; margin: 0; padding: 0 var(--canvas-padding); border: 0; border-radius: 0; background: transparent; color: var(--canvas-muted); font: inherit; font-size: var(--canvas-guide-label); font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; }
-.pages-th > span:first-child { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pages-th:hover { color: var(--canvas-text); }
-.pages-sort-icon { display: none; flex: none; width: 14px; height: 14px; }
-/* A column the list is sorted by, other than Name ascending (where it starts): its whole column is tinted, header to bottom, and its title shows the way it runs. */
-.pages-drawer { --page-sort-bg: color-mix(in oklch, var(--canvas-text) 4%, var(--canvas-panel)); }
-.pages-th[data-sorted] { background: var(--page-sort-bg); color: var(--canvas-text); }
-.pages-th[data-sorted] .pages-sort-icon { display: block; }
-.pages-sort-bg { position: absolute; top: 0; bottom: 0; z-index: 0; background: var(--page-sort-bg); pointer-events: none; }
-.pages-sort-bg[hidden] { display: none; }
-.pages-note { display: flex; flex-direction: column; gap: var(--canvas-padding); margin: 0; padding: var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); color: var(--canvas-muted); }
-.pages-note[hidden] { display: none; }
-.pages-note p { margin: 0; }
-.pages-note strong { color: var(--canvas-text); }
-/* With no page to list, the note is the whole content: centred both ways in a narrow column. */
-.pages-body:has(.pages-list:empty) { align-items: center; justify-content: center; }
-.pages-body:has(.pages-list:empty) .pages-table { display: none; }
-.pages-body:has(.pages-list:empty) .pages-note { align-items: center; max-width: 360px; padding: 0; text-align: center; text-wrap: balance; }
-/* The drawer's own toast: bottom centre of the drawer, above the list. */
-.pages-toast { position: absolute; bottom: var(--canvas-layers-heading-inset); left: 50%; translate: -50% 0; z-index: 2; display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); padding-left: calc(2 * var(--canvas-padding)); max-width: calc(100% - 2 * var(--canvas-layers-heading-inset)); box-sizing: border-box; background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); }
-.pages-toast[hidden] { display: none; }
-.pages-toast p { margin: 0; min-width: 0; }
-.pages-toast .ui-button[hidden] { display: none; }
-#pages-toast-close { flex: none; width: 24px; height: 24px; }
-@media (prefers-reduced-motion: reduce) { .pages-toast { animation: none; } }
-.pages-list { list-style: none; margin: 0; padding: var(--canvas-menu-gap) 0 0; }
-.page-row { position: relative; border-radius: var(--canvas-radius); }
-.page-row + .page-row { margin-top: 2px; }
-/* Hover and chosen rows are a faded tint of the accent colour, so they read apart from a sorted column's grey band. */
-.pages-drawer { --page-hover: color-mix(in oklab, var(--canvas-accent) 7%, transparent); --page-chosen: color-mix(in oklab, var(--canvas-accent) 13%, transparent); }
-.page-row[data-active], .page-row[data-menu] { background: var(--page-hover); }
-/* A pointer's highlight is :hover, so it goes with the pointer. With the keyboard in charge (data-keys) it is the highlighted row alone. */
-.pages-drawer .page-row[data-selected] { background: var(--page-chosen); }
-/* Chosen rows that touch are one block: the gap between them is filled and the corners between them are square. */
-.page-row[data-join-prev] { border-top-left-radius: 0; border-top-right-radius: 0; }
-.page-row[data-join-next] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.page-row[data-join-prev]::before { content: ''; position: absolute; inset: -2px 0 auto; height: 2px; background: var(--page-chosen); pointer-events: none; }
-.pages-body:focus { outline: 0; }
-.page-row[data-dragging] { opacity: .4; }
-.page-open { display: grid; grid-template-columns: var(--page-columns); align-items: center; width: 100%; height: var(--canvas-layer-height); margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; color: var(--canvas-text); font: inherit; text-align: left; cursor: default; user-select: none; -webkit-user-select: none; touch-action: none; }
-.page-open:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: calc(-1 * var(--canvas-ring)); }
-.page-cell { min-width: 0; padding-inline: var(--canvas-padding); }
-.page-text { display: block; overflow: hidden; white-space: nowrap; }
-/* Numbers and dates are secondary: the name leads. */
-.page-open > .page-text { color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
-.page-name { display: flex; align-items: center; gap: 6px; padding-inline: 0 var(--canvas-padding); padding-left: calc(var(--canvas-menu-gap) + var(--depth, 0) * var(--canvas-layer-nest)); }
-.page-name .page-title { flex: 1; min-width: 0; padding: 0; color: var(--canvas-text); }
-.page-chevron { flex: none; width: 16px; height: 16px; display: grid; place-items: center; color: var(--canvas-muted); }
-.page-chevron svg { width: 14px; height: 14px; rotate: -90deg; transition: rotate 120ms ease-out; }
-.page-chevron[data-open="true"] svg { rotate: 0deg; }
-.page-icon { flex: none; width: 18px; height: 18px; color: var(--canvas-muted); }
-.page-row[data-kind="folder"] .page-icon { color: var(--canvas-text); }
-.pages-list mark { padding: 0; background: none; color: var(--canvas-accent); }
-/* Where a dragged row will land: the folder, and what is shown inside it, outlined in the accent colour. It slides between folders. */
-.pages-drop { position: absolute; left: calc(var(--canvas-padding) - 2px); right: calc(var(--canvas-padding) - 2px); box-sizing: border-box; border: var(--canvas-border) solid var(--canvas-accent); border-radius: var(--canvas-radius); pointer-events: none; transition: top 140ms var(--canvas-snap-ease), height 140ms var(--canvas-snap-ease); }
-.pages-drop[hidden] { display: none; }
-@media (prefers-reduced-motion: reduce) { .pages-drop { transition: none; } }
-/* With the custom order, a line shows the gap a dragged row will take, starting where a row at the chosen level starts, with a dot, like the Layers panel; a folder's row is outlined to go into it. */
-.pages-drop-line { position: absolute; top: 0; left: 0; z-index: 3; height: 2px; border-radius: 1px; background: var(--canvas-accent); pointer-events: none; transition: transform 140ms var(--canvas-snap-ease); }
-.pages-drop-line::before { content: ''; position: absolute; left: -6px; top: 50%; width: 6px; height: 6px; translate: 0 -50%; border: 2px solid var(--canvas-accent); border-radius: 50%; background: var(--canvas-panel); box-sizing: border-box; }
-.pages-drop-line[hidden] { display: none; }
-@media (prefers-reduced-motion: reduce) { .pages-drop-line { transition: none; } }
-.page-row[data-drop-into] { box-shadow: inset 0 0 0 var(--canvas-border) var(--canvas-accent); }
-.page-ghost { position: absolute; top: 0; left: 0; z-index: 5; display: flex; align-items: center; height: var(--canvas-layer-height); overflow: hidden; border-radius: var(--canvas-radius); background: var(--canvas-panel); box-shadow: var(--canvas-shadow); color: var(--canvas-text); pointer-events: none; }
-.page-ghost { flex-direction: column; align-items: stretch; height: auto; gap: var(--canvas-layer-gap); overflow: visible; background: none; box-shadow: none; }
-.page-ghost-card { display: flex; align-items: center; height: var(--canvas-layer-height); overflow: hidden; border-radius: var(--canvas-radius); background: var(--canvas-panel); box-shadow: var(--canvas-shadow); }
-.page-ghost-more { padding-inline: var(--canvas-padding); color: var(--canvas-muted); }
-.page-ghost .page-name { flex: 1; min-width: 0; padding-left: var(--canvas-menu-gap); }
-.page-ghost[hidden] { display: none; }
-body[data-page-drag], body[data-page-drag] * { cursor: default !important; user-select: none; -webkit-user-select: none; }
-#page-confirm { width: var(--page-menu-width); min-width: 0; flex-direction: column; align-items: stretch; gap: var(--canvas-padding); padding: calc(1.5 * var(--canvas-padding)); }
-#page-confirm p { margin: 0; }
-.page-confirm-actions { display: flex; gap: var(--canvas-padding); }
-.page-confirm-actions .ui-button { flex: 1; min-width: 0; }
-.page-rename:focus-visible { outline: 0; }
-.page-rename { flex: 1; width: auto; min-width: 0; height: 28px; margin: 0; text-align: left; }
-#page-menu, #page-confirm { --page-menu-width: 170px; }
-#page-menu { width: var(--page-menu-width); min-width: 0; }
+/* The menu of a page or folder row in the panel. */
+#page-menu { --page-menu-width: 170px; width: var(--page-menu-width); min-width: 0; }
 
 /* Sections: a plain box a shade darker than the canvas, with an outline, drawn below what
    is inside it. The title card keeps its size at every zoom (scaled by 1 / zoom). */

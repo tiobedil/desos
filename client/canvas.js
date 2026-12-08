@@ -1,5 +1,5 @@
 import './boot.js';
-import { push as pushDocument, updatedFromFile, pageKey, canvasId, pageId, pageName, pages as pagesListing, canvas as canvasInfo, onPages, openPage, connected as serverConnected } from './document-sync.js';
+import { push as pushDocument, updatedFromFile, pageKey, canvasId, pageId, pages as pagesListing, canvas as canvasInfo, onPages, openPage, refreshPages, connected as serverConnected } from './document-sync.js';
 import { call as callServer, canvasUrl } from './canvas-api.js';
 import { canvasFileName } from './page-file.js';
 import { middleParts, measurer } from './middle-ellipsis.js';
@@ -12,7 +12,7 @@ import {renderInstallGuide} from './install-guide.js';
 import {version} from './version.js';
 import {compareVersions,fetchLatestVersion,isLocalHost} from './update-check.js';
 import {renderUpdate,renderUpdateMessage} from './update-guide.js';
-import {createPages} from './pages.js';
+import {createPagesPanel} from './pages-panel.js';
 import {watchToast} from './toast.js';
 import './device-gate.js';
 import { Button, DialPanel, menuKeys, openDialog, closeSelectMenus, positionSelectMenus } from './ui/index.js';
@@ -263,7 +263,14 @@ if(Array.isArray(saved.order)){
 let layersCollapsed=saved.layersCollapsed===true,layersWidth=Number.isFinite(saved.layersWidth)?saved.layersWidth:0,layersSplit=saved.layersSplit&&typeof saved.layersSplit==='object'?saved.layersSplit:null;
 // Sections folded in the Layers drawer (their section ids): only how this person views the list.
 const layerFolds=new Set(Array.isArray(saved.layerFolds)?saved.layerFolds.filter(id=>typeof id==='string').slice(0,200):[]);
+// The message above the toolbar; with `undo`, it has an Undo button until it goes away.
+let toastUndo=null;
+function say(message,undo){toastUndo=undo??null;$('#canvas-toast-undo').hidden=!undo;$('#canvas-status').textContent=message;}
+$('#canvas-toast-undo').onclick=()=>{const run=toastUndo;$('#canvas-status').textContent='';run?.();};
+// The Pages section of the panel: this canvas's pages and folders, drawn and handled by the panel like layers.
+const pagesUi=createPagesPanel({canvasId,currentId:pageId,listing:()=>pagesListing,refresh:refreshPages,openPage,say,changed:()=>syncLayers(true)});
 const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollapsed,width:layersWidth,split:layersSplit,
+  pages:{open:(id,options)=>pagesUi.open(id,options),select:ids=>pagesUi.select(ids),menu:(id,x,y)=>pagesUi.menu(id,x,y),remove:id=>pagesUi.remove(id)},
   onResize(value){layersWidth=value;cachedWorkArea=null;schedule();persist();},
   onSplit(value){layersSplit=value;persist();},
   onSelect(id,shift){
@@ -287,6 +294,7 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
   },
   onSelectMany:selectLayers,
   onDrop(ids,target,before,into){
+    if(ids.some(id=>id.startsWith('page:')||id.startsWith('folder:'))){pagesUi.drop(ids,target,before,into);return;}
     const keys=ids.map(layerKey),targetKey=layerKey(target);
     // Into a section row: inside that section, on top. Beside a row: in the same section as that row.
     const section=into?targetKey.slice(8):sectionTool?.parentOf(targetKey)??null;
@@ -298,13 +306,19 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     syncLayers(true);schedule();commitEdit(before_);
   },
   onRename(id,label){
+    if(id.startsWith('page:')||id.startsWith('folder:')){pagesUi.rename(id,label);return;}
     if(isSectionLayer(id)){beginSectionRename(id.slice(8),label);return;}
     const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
   },
   onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();},
-  onFold(id){const section=id===ARROWS_HEAD?ARROWS_OPEN:id===LAYERS_HEAD?LAYERS_CLOSED:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();},
-  // Folds every section at once; when any is open they all close, and when all are closed they all open.
-  onFoldAll(){const ids=foldableSections();if(ids.some(id=>!layerFolds.has(id)))for(const id of ids)layerFolds.add(id);else for(const id of ids)layerFolds.delete(id);syncLayers(true);persist();}
+  onFold(id){
+    if(id.startsWith('folder:')){pagesUi.toggle(id);return;}
+    const section=id===ARROWS_HEAD?ARROWS_OPEN:id===LAYERS_HEAD?LAYERS_CLOSED:id===PAGES_HEAD?PAGE_CLOSED:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();},
+  // The buttons at the end of a heading: fold every section at once (when any is open they all close, and when all are closed they all open), or add a page or a folder.
+  onAction(name){
+    if(name==='new-page'||name==='new-folder'){pagesUi.action(name);return;}
+    const ids=foldableSections();if(ids.some(id=>!layerFolds.has(id)))for(const id of ids)layerFolds.add(id);else for(const id of ids)layerFolds.delete(id);syncLayers(true);persist();
+  }
 });
 const ARROW_LAYER=2000;
 function syncObjectOrder(){
@@ -326,8 +340,8 @@ const isArrowLayer=id=>id.startsWith('arrow:'),isDecisionLayer=id=>id.startsWith
 // The fold at the top of the list that holds every arrow and decision. Its id is also what layerFolds keeps when it is closed.
 // The panel has three sections, each opened and closed by its heading row. What a person chose is kept with the folded
 // sections in layerFolds: Arrows starts closed, so it keeps ARROWS_OPEN once opened; Page and Layers start open, so they keep
-// PAGE_CLOSED and LAYERS_CLOSED once closed.
-const ARROWS_HEAD='group:arrows',LAYERS_HEAD='group:layers',ARROWS_OPEN='group:connectors-open',LAYERS_CLOSED='group:layers-closed',PAGE_CLOSED='group:page-closed';
+// PAGE_CLOSED and LAYERS_CLOSED once closed. The Pages section is the pages and folders of this canvas (pages-panel.js).
+const PAGES_HEAD='group:pages',ARROWS_HEAD='group:arrows',LAYERS_HEAD='group:layers',ARROWS_OPEN='group:connectors-open',LAYERS_CLOSED='group:layers-closed',PAGE_CLOSED='group:page-closed';
 const foldableSections=()=>[...new Set(Object.values(sectionTool?.parents??{}))];
 const layerKey=id=>isTextLayer(id)||isSectionLayer(id)||isArrowLayer(id)||isDecisionLayer(id)?id:`screen:${id}`;
 const currentLayerSelection=()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`),...(arrowTool?.selectedIds??[]).map(id=>`arrow:${id}`),...(arrowTool?.selectedDecisionIds??[]).map(id=>`decision:${id}`)];
@@ -395,15 +409,16 @@ function syncLayers(force=false){
   if(!layersFolded)items.push(...layerItems);
   if(layerItems.length){
     const sections=foldableSections(),action=layersFolded||!sections.length?null:sections.some(id=>!layerFolds.has(id))?'collapse':'expand';
-    items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,folded:layersFolded,action});
+    items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,folded:layersFolded,actions:action?[{name:'fold-all',icon:action==='collapse'?'collapse-all':'expand-all',label:action==='collapse'?'Collapse all sections':'Expand all sections'}]:[]});
   }
   if(inside.length){
     if(!arrowsFolded)items.push(...inside);
     items.push({id:ARROWS_HEAD,kind:'heading',title:'Arrows',depth:0,parent:null,folded:arrowsFolded});
   }
-  const signature=JSON.stringify([items,selection]);
+  items.push(...pagesUi.items(layerFolds.has(PAGE_CLOSED)));
+  const chosen=[...selection,...pagesUi.selected()],signature=JSON.stringify([items,chosen]);
   if(!force && signature===layerSignature)return;
-  layerSignature=signature;drawer.update(items,selection);
+  layerSignature=signature;drawer.update(items,chosen);
 }
 function applyLayerOrder(next){
   if(next.every((id,index)=>id===objectOrder[index]))return;
@@ -1449,13 +1464,10 @@ $('#install-open').onclick=()=>openGuide($('#install'),()=>renderInstallGuide($(
 $('#undo').onclick=()=>runHistory('undo');
 $('#redo').onclick=()=>runHistory('redo');
 // ---- Pages ------------------------------------------------------------------
-// A page saves itself (document-sync.js keeps its file in step), so there is nothing to save or load: pages.js owns the
-// drawer that lists them, and picking one goes to it, in this tab or a new one.
+// A page saves itself (document-sync.js keeps its file in step), so there is nothing to save or load: pages-panel.js owns the
+// Pages section of the panel, and picking a page goes to it, in this tab or a new one.
 const fitAfterLoadKey=`${key}:fit-after-load`;
-watchToast();
-const pagesUi=createPages({canvasId,currentId:pageId,listing:()=>pagesListing,openPage});
-const showPageName=()=>{const name=pageName(pageId);$('#page-current').textContent=name||'Pages';$('#pages-open').dataset.tooltip=name?`${name}: pages of this canvas`:'Pages of this canvas';};
-showPageName();
+watchToast({onHide(){toastUndo=null;$('#canvas-toast-undo').hidden=true;}});
 // The canvas name heads the panel, cut in the middle when it does not fit: the start and the end tell names apart.
 const nameBox=$('#canvas-name');
 function showCanvasName(){
@@ -1465,25 +1477,7 @@ function showCanvasName(){
   if(!nameBox.dataset.tooltip)delete nameBox.dataset.tooltip;
 }
 showCanvasName();new ResizeObserver(showCanvasName).observe(nameBox);
-// The Page section: its heading folds the row that opens the pages.
-const pageHeading=$('#pages-section'),pageBody=$('#pages-section-body');
-// It opens and closes like the Layers rows do: the body's height, its bottom room and its opacity run together (180ms), so the
-// panel never jumps when the room under the row goes.
-let pageMotion;
-function syncPageSection(animate){
-  const closed=layerFolds.has(PAGE_CLOSED);pageHeading.setAttribute('aria-expanded',String(!closed));pageHeading.closest('.layers-section').toggleAttribute('data-folded',closed);
-  pageMotion?.cancel();pageMotion=null;
-  if(!animate||matchMedia('(prefers-reduced-motion: reduce)').matches){pageBody.hidden=closed;return;}
-  const open={height:`${(pageBody.hidden=false,pageBody.offsetHeight)}px`,paddingBottom:getComputedStyle(pageBody).paddingBottom,opacity:1},shut={height:'0px',paddingBottom:'0px',opacity:0};
-  pageBody.style.overflow='hidden';
-  const motion=pageMotion=pageBody.animate(closed?[open,shut]:[shut,open],{duration:180,easing:'cubic-bezier(0.23, 1, 0.32, 1)',fill:'forwards'});
-  const done=()=>{if(pageMotion!==motion)return;pageMotion=null;pageBody.style.overflow='';pageBody.hidden=closed;motion.cancel();};
-  motion.onfinish=done;motion.oncancel=()=>{if(pageMotion===motion){pageMotion=null;pageBody.style.overflow='';}};
-}
-syncPageSection(false);
-pageHeading.onclick=()=>{if(layerFolds.has(PAGE_CLOSED))layerFolds.delete(PAGE_CLOSED);else layerFolds.add(PAGE_CLOSED);syncPageSection(true);persist();};
-onPages(()=>{showPageName();showCanvasName();pagesUi.changed();});
-$('#pages-open').onclick=()=>pagesUi.open();
+onPages(()=>{showCanvasName();pagesUi.sync();});
 async function exportCanvas(){
   const status=$('#canvas-status');
   try{

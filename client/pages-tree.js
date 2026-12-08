@@ -1,4 +1,4 @@
-// The folders and pages of the Pages drawer as a list of rows. No DOM: pages.js draws it.
+// The folders and pages of the Pages section as a list of rows. No DOM: pages-panel.js turns it into the panel's rows.
 // Folders are real folders in the project (see src/pages.js); a folder is named by its path,
 // the names of the folders above it and its own joined by "/" ("" is the top).
 import { matchRange } from './ui/spotlight-model.js';

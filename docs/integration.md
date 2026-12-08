@@ -73,13 +73,13 @@ holds its name and `pages/` holds one file per page (`pg-<id>.json`). `/canvas/`
 and resolves `true` when it did, so call it first in your request handler. The page and the `tio-canvas` command line read and
 write the same files.
 
-- **Folders are real folders.** People can make folders in the Pages drawer and move pages between them. They are plain folders
+- **Folders are real folders.** People can make folders in the Pages section of the panel and move pages between them. They are plain folders
   inside the canvas's `pages/` (`pages/Marketing/Launch/pg-<id>.json`), up to 6 deep, so they are in the repository the way they are
   on screen. A new empty folder holds a `.gitkeep`, because git does not keep an empty folder. Moving a page moves its file and
   its id stays. A folder starting with a dot, or named with characters a file system refuses, is left alone.
 - **One file per page.** Two people working on different pages never touch the same file, so git has nothing to merge. A page
   is written as it is edited; a write that quotes an old hash is refused (409), so one tab never overwrites another's work.
-- **The order is yours.** The Pages list starts in a custom order that people set by dragging, files and folders mixed.
+- **The order is yours.** The Pages section of the panel starts in a custom order that people set by dragging, files and folders mixed.
   It is one file, `pages/.order.json` (`{ "version": 1, "order": { "<folder path>": ["pg-<id>", "<folder name>/", …] } }`).
   What the file does not list comes after, in the default order, and entries for things that are gone are ignored, so a merge or a
   hand edit cannot break the list. Commit it with the pages.
@@ -89,7 +89,7 @@ write the same files.
 - **Only on this computer.** The API accepts only a connection from this machine, opened as `localhost`, and refuses a change
   that does not come from the canvas page. A production copy (`copyCanvas`) has no API: it shows the committed canvases, read only.
 - **Not personal view.** The camera and the Layers panel width are left out of a page, so opening one never moves anyone's view.
-- **A file a merge broke** is named in the Pages drawer instead of being hidden.
+- **A file a merge broke** is named in a message when the canvas opens instead of being hidden.
 - **From an earlier version.** A project with one `canvas.json` and a `layouts/` folder is moved, once, into a canvas called Main
   (the old canvas is its first page, each layout is a page in the same folders and order). Old files are moved, not deleted.
 - **Reloading.** The folder is inside your watched directory, so a page being saved looks like a change to `watchTargets()`;

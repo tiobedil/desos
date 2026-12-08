@@ -1,11 +1,11 @@
 import { h } from './ui/index.js';
 
-// The sections of the top left panel (Page, Arrows, Layers) share its height. By default CSS shares it: each open section gets an
+// The sections of the top left panel (Pages, Arrows, Layers) share its height. By default CSS shares it: each open section gets an
 // equal part, and a section whose content is shorter than its part takes only what it needs (the rest goes to the others).
 // A line between two open sections can be dragged. From then on every open section keeps the height it has (`sizes`, in px)
 // until the line is double clicked, which hands the sharing back to CSS; the last open section is the exception, it always takes the
 // rest of the height. A closed section is just its heading either way.
-const ORDER = ['page', 'arrows', 'layers'];
+const ORDER = ['pages', 'arrows', 'layers'];
 const MIN_BODY = 46;
 const STEP = 16;
 

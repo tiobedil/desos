@@ -2,7 +2,7 @@
 // styles anything: it names parts and puts them in order. Ids are the hooks the
 // rest of the canvas finds them by.
 import { h, Chevron, Button, ButtonGroup, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
-  Dialog, Drawer, DialogBody, DialogFooter, SegmentedControl } from './ui/index.js';
+  Dialog, DialogBody, DialogFooter, SegmentedControl } from './ui/index.js';
 import { ChangelogFooter } from './changelog.js';
 
 const moreButton = () => document.querySelector('#layers-more');
@@ -85,13 +85,10 @@ function layersDrawer() {
       Button({ id: 'layers-more', icon: 'menu', iconOnly: true, label: 'More', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'layers-menu', popovertarget: 'layers-menu' }, Badge({ hidden: true })),
       Button({ id: 'layers-toggle', icon: 'sidebar-close', label: 'Close sidebar', 'aria-controls': 'layers-list', 'aria-expanded': 'true' })),
     // Three sections fill the panel's height. Each scrolls on its own, and layers-split.js lets a person drag the line between two
-    // of them. Page is always there; the heading of Arrows and Layers is put in by layers.js, and the section hides without one.
+    // of them. The heading of each (Pages, Arrows, Layers) is put in by layers.js, and a section hides without one.
     h('div', { class: 'layers-sections' },
-      h('section', { class: 'layers-section', dataset: { section: 'page' } },
-        h('button', { id: 'pages-section', type: 'button', class: 'layer-row layer-heading-row ui-row', 'aria-expanded': 'true', 'aria-controls': 'pages-section-body', dataset: { kind: 'heading' } },
-          Icon('chevron-down', { className: 'layer-chevron' }), h('span', { class: 'layer-label' }, 'Page')),
-        h('div', { id: 'pages-section-body', class: 'layers-pages-body' },
-          Button({ id: 'pages-open', variant: 'ghost', icon: 'tree', className: 'layers-pages-button', tooltip: 'Pages of this canvas', 'aria-haspopup': 'dialog', 'aria-controls': 'pages-drawer' }, h('span', { id: 'page-current' }, 'Page')))),
+      h('section', { class: 'layers-section', dataset: { section: 'pages' }, hidden: true },
+        h('ol', { id: 'pages-list', 'aria-label': 'Pages and folders' })),
       h('section', { class: 'layers-section', dataset: { section: 'arrows' }, hidden: true },
         h('ol', { id: 'arrows-list', 'aria-label': 'Arrows and decisions' })),
       h('section', { class: 'layers-section', dataset: { section: 'layers' }, hidden: true },
@@ -117,49 +114,19 @@ function dialogs() {
     Dialog({ id: 'changelog', title: 'Change log', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'changelog-body' }), ChangelogFooter()),
     Dialog({ id: 'install', title: 'Install in a project', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'install-body' })),
     Dialog({ id: 'component-issues', title: 'Fix your components', size: 'fit', returnFocus: () => document.getElementById('add') }, DialogBody({ padded: true, className: 'issues-body' })),
-    Drawer({ id: 'pages-drawer', className: 'pages-drawer', title: 'Pages', returnFocus: () => document.getElementById('pages-open'),
-      headerEnd: [Button({ id: 'pages-expand', icon: 'fullscreen', label: 'Full frame', tooltip: true, pressed: false })] },
-      h('div', { class: 'pages-bar' },
-        Input({ id: 'pages-search', icon: 'search', type: 'search', placeholder: 'Search pages and folders', 'aria-label': 'Search pages and folders', autocomplete: 'off', spellcheck: false }),
-        Button({ id: 'pages-new-folder', icon: 'folder-plus', label: 'New folder', tooltip: 'New folder' }),
-        Button({ id: 'pages-new', icon: 'plus' }, 'New page')),
-      DialogBody({ className: 'pages-body', tabIndex: -1 },
-        // The header row and the rows share one grid, so the columns line up and scroll sideways together.
-        h('div', { id: 'pages-table', class: 'pages-table' },
-          h('div', { id: 'pages-sort-bg', class: 'pages-sort-bg', hidden: true, 'aria-hidden': 'true' }),
-          h('div', { id: 'pages-head', class: 'pages-head' }),
-          h('ul', { id: 'pages-list', class: 'pages-list', 'aria-label': 'Pages and folders' }),
-          h('div', { id: 'pages-drop', class: 'pages-drop', hidden: true, 'aria-hidden': 'true' }),
-          h('div', { id: 'pages-drop-line', class: 'pages-drop-line', hidden: true, 'aria-hidden': 'true' })),
-        h('div', { id: 'pages-note', class: 'pages-note', role: 'status' })),
-      // The right edge takes a drag to resize the drawer; the glow shows while it does.
-      h('div', { id: 'pages-grip', class: 'pages-grip', 'aria-hidden': 'true' }),
-      h('div', { class: 'pages-glow', 'aria-hidden': 'true' }),
-      h('div', { id: 'pages-ghost', class: 'page-ghost', hidden: true, 'aria-hidden': 'true' }),
-      // The drawer is modal, so the toast above the toolbar would sit behind it: this one is inside.
-      h('div', { id: 'pages-toast', class: 'ui-enter pages-toast', hidden: true },
-        h('p', { id: 'pages-toast-text', role: 'status' }),
-        Button({ id: 'pages-toast-undo', size: 'sm', hidden: true }, 'Undo'),
-        Button({ id: 'pages-toast-close', variant: 'ghost', icon: 'close', label: 'Dismiss message', tooltip: 'Dismiss' })),
-      // Inside the drawer, so it can be used while the drawer is modal.
-      // Both are popover="manual": pages.js closes them in steps (the confirmation first, then the menu), never the drawer with them.
-      Menu({ id: 'page-menu', label: 'Page actions', popover: 'manual' },
-        MenuItem({ id: 'page-open-tab', icon: 'fullscreen' }, 'Open in new tab'),
-        MenuItem({ id: 'page-duplicate', icon: 'duplicate' }, 'Duplicate'),
-        MenuItem({ id: 'page-new-folder', icon: 'folder' }, 'New folder'),
-        MenuItem({ id: 'page-rename', icon: 'edit' }, 'Rename'),
-        MenuItem({ id: 'page-delete', icon: 'trash', danger: true, 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'page-confirm' }, 'Delete')),
-      Panel({ id: 'page-confirm', className: 'ui-menu', popover: 'manual', role: 'alertdialog', 'aria-label': 'Delete this page?' },
-        h('p', { id: 'page-confirm-text' }, 'Delete this page?'),
-        h('div', { class: 'page-confirm-actions' },
-          Button({ id: 'page-confirm-keep', size: 'sm' }, 'Keep'),
-          Button({ id: 'page-confirm-delete', size: 'sm', variant: 'primary', tone: 'danger' }, 'Delete')))),
     Dialog({ id: 'update', title: 'Update', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'update-body', 'aria-live': 'polite' })),
   ];
 }
 
 function menus() {
   return [
+    // Right-click a page or folder in the panel (or press the Menu key on it). One menu serves every row; pages-panel.js hides what does not fit it.
+    Menu({ id: 'page-menu', label: 'Page actions' },
+      MenuItem({ id: 'page-open-tab', icon: 'fullscreen' }, 'Open in new tab'),
+      MenuItem({ id: 'page-duplicate', icon: 'duplicate' }, 'Duplicate'),
+      MenuItem({ id: 'page-new-folder', icon: 'folder' }, 'New folder'),
+      MenuItem({ id: 'page-rename', icon: 'edit' }, 'Rename'),
+      MenuItem({ id: 'page-delete', icon: 'trash', danger: true }, 'Delete')),
     // The two kinds of arrow the Arrow tool draws. The chosen one is checked and its icon goes on the tool.
     Menu({ id: 'arrow-kind-menu', label: 'Arrow types' },
       MenuItem({ id: 'arrow-kind-straight', role: 'menuitemradio', checked: true, icon: 'arrow', dataset: { arrowKind: 'straight' }, 'aria-keyshortcuts': 'A' }, 'Arrow', h('kbd', { class: 'menu-key' }, 'A')),
@@ -213,6 +180,7 @@ export function buildShell() {
     ...tools(), layersDrawer(), previewControls(), ...dialogs(), ...menus(), deviceGate(),
     h('div', { id: 'canvas-toast', class: 'ui-enter', hidden: true },
       h('p', { id: 'canvas-status', role: 'status' }),
+      Button({ id: 'canvas-toast-undo', size: 'sm', hidden: true }, 'Undo'),
       Button({ id: 'canvas-toast-close', variant: 'ghost', icon: 'close', label: 'Dismiss message', tooltip: 'Dismiss' })),
   ];
 }

@@ -113,7 +113,7 @@ const busy = () => {
 };
 
 /** Takes the list of pages again (a rename, a new folder, a page somebody made) and tells whoever shows it. */
-async function refreshPages() {
+export async function refreshPages() {
   const info = await call('GET', canvasUrl(canvasId));
   canvas.name = info.name; pages = { pages: info.pages, folders: info.folders ?? [], order: info.order ?? {}, unreadable: info.unreadable ?? [], folder: info.folder };
   tell();

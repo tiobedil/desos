@@ -1,5 +1,5 @@
 // The canvases, their pages and folders, as the dev server serves them (src/server.js, canvasesRoute). One small place that
-// talks to it, shared by the editor, the Pages drawer and the home page.
+// talks to it, shared by the editor, the Pages section of the panel and the home page.
 export const API = '/canvas/api';
 
 /** A refusal in words, with the HTTP status; `unavailable` is true when there is no dev server to talk to (a static site, another machine). */
