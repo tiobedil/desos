@@ -15,8 +15,12 @@ import { portableState } from './layout-file.js';
 const API = '/canvas/api/document', LAYOUTS = '/canvas/api/layouts';
 const DIRTY = `${storageKey}:dirty`, SYNCED = `${storageKey}:synced`;
 const POLL_MS = 1000, PUSH_MS = 250;
+// A picture taken by `tio-canvas screenshot` only looks: it never writes the file (its page measures things and would correct them).
+const LOOK_ONLY = new URLSearchParams(location.search).has('tio-canvas-picture');
 const WRITE = { 'content-type': 'application/json', 'x-tio-canvas': '1' };
 
+/** True when this page started from a canvas file that differs from what the browser had (or reloaded because the file changed). */
+export let updatedFromFile = false;
 let active = false, hash = null, lastText = null, pushing = 0, timer = 0, pending = null, checking = false;
 
 const readLocal = () => { try { const value = JSON.parse(localStorage.getItem(storageKey)); return value?.version === 1 ? value : null; } catch { return null; } };
@@ -44,7 +48,7 @@ async function send(state) {
 
 /** Sends this browser's canvas to the file at once (for a layout loaded, or a reload that is about to happen). */
 export async function pushNow(state) {
-  if (!active) return true;
+  if (!active || LOOK_ONLY) return true;
   clearTimeout(timer); timer = 0; pending = null;
   const portable = portableState(state);
   if (JSON.stringify(portable) === lastText) return true;
@@ -58,7 +62,7 @@ const untouched = state => !['texts', 'arrows', 'decisions', 'sections', 'instan
 
 /** Called on every save of the canvas: sends it to the file a moment later, when it differs from what the file has. */
 export function push(state) {
-  if (!active) return;
+  if (!active || LOOK_ONLY) return;
   const portable = portableState(state);
   if (JSON.stringify(portable) === lastText) return;
   if (hash === null && untouched(portable)) return;
@@ -115,13 +119,14 @@ async function start() {
       let synced = false;
       try { synced = localStorage.getItem(SYNCED) !== null; } catch { /* treated as new */ }
       if (local && !synced && JSON.stringify(portableState(local)) !== lastText) await keepAside(local);
+      if (local && JSON.stringify(portableState(local)) !== lastText) updatedFromFile = true;
       store(document_.state, local);
     }
   } else if (local) await pushNow(local);
   try { localStorage.setItem(SYNCED, '1'); } catch { /* only a hint */ }
   setInterval(check, POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-  try { if (sessionStorage.getItem(`${storageKey}:file-updated`)) { sessionStorage.removeItem(`${storageKey}:file-updated`); const status = document.querySelector('#canvas-status'); if (status) status.textContent = 'The canvas was updated from its file.'; } } catch { /* no message */ }
+  try { if (sessionStorage.getItem(`${storageKey}:file-updated`)) { updatedFromFile = true; sessionStorage.removeItem(`${storageKey}:file-updated`); const status = document.querySelector('#canvas-status'); if (status) status.textContent = 'The canvas was updated from its file.'; } } catch { /* no message */ }
 }
 
 await start();

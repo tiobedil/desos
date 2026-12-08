@@ -44,24 +44,53 @@ distributing and setting gaps, measuring, sections (create, wrap, fit, set), tex
 decisions, the order of Layers, and Layouts (save, load, replace, rename, move, delete, order, folders). Run
 `tio-canvas schema` for the list and each argument; `src/document/parity.js` maps every row of the Guide and the Tips to its command.
 
+## Placing things
+
+Leave `x` and `y` out and the canvas chooses: an empty canvas gets its first thing in the **middle** (40000, 22500); after that new
+screens and texts go **beside what is already there**, on the same top line as the group, wrapping under it when the row gets
+long, never on top of something and never against the edge. `near` puts a new screen or text to the right of one object.
+Keep the work in one group near the middle: do not scatter things across the canvas or push them to the edges.
+
+Give `x` and `y` only when you mean a place. The result then carries `warnings` when the box overlaps something, sits far
+(over 4000 pixels) from everything else, or hugs the edge of an otherwise empty canvas. Read them and move it. A section made
+with `section.wrap` warns when it spills over something it does not hold: place first, wrap after. A header keeps its size on
+screen, so it covers more canvas the further out someone is zoomed; the automatic places leave room for one at 25%.
+
+Sizes you did not set come from an estimate: a text's height and a decision's box depend on how the real font wraps the words,
+and nothing in the command line can measure that. The estimates are close (a two-line 40 pixel text: 100 estimated, 103 real).
+The first time a page opens the canvas it measures the real ones and corrects the file, so `describe` can differ by a few
+pixels until then.
+
+When the open page takes a changed file and nothing of the canvas is in view, it zooms to show everything.
+
 ## Seeing the result
 
+Look at the canvas before you say it is done. Pick whichever is easiest where you are:
+
+1. **Your own browser tool (Playwright, a browser MCP, anything that opens a page).** If the project's dev server is running,
+   open `/canvas/` on it (the project's own address, for example `http://localhost:3000/canvas/`) and take a screenshot. This
+   shows the real pages in their frames, and the page picks up your `tio-canvas do` changes within a second, so there is no
+   need to reload. If the first view is empty, press Fit all (Shift+1) or call `tio-canvas describe` to see where things are.
+2. **`tio-canvas screenshot`**, which needs nothing running and no setup, and writes a PNG you can open:
+
 ```bash
-npx tio-canvas screenshot --out canvas.png                      # the whole canvas
-npx tio-canvas screenshot --refs section:ab12 --width 1600        # part of it (refs, or --region x,y,width,height)
-npx tio-canvas screenshot --chrome                              # with the panels and toolbars
+npx tio-canvas screenshot --out canvas.png                         # the whole canvas
+npx tio-canvas screenshot --refs section:ab12 --width 1600         # part of it (refs, or --region x,y,width,height)
+npx tio-canvas screenshot --base http://localhost:3000             # draw the real pages from a dev server that is already running
+npx tio-canvas screenshot --chrome                                 # with the panels and toolbars
 ```
 
-A picture needs a browser, so the command starts one for a moment (any installed Chrome, Chromium or Edge; set `CHROME_BIN`
-to choose) and stops it. If the project has a `devServer` (see below) its real pages are drawn; without one the picture shows
-components, texts, sections and arrows only, and a page's frame is left as an empty box. Everything else works without a browser.
+It starts its own headless Chrome, Chromium or Edge for a moment (set `CHROME_BIN` to choose one) and stops it; it never writes
+the canvas file. Without `--base` and without a `devServer` (below) a page's frame says "This is the canvas alone": only the
+components, texts, sections, arrows and decisions are drawn. Everything else on this page works without any browser.
 
 ```js
 // dev/canvas/screens.js: how to start the project's own dev server for pictures (optional)
 export const devServer = { command: 'pnpm dev --port {port}', ready: '/canvas/' };
 ```
 
-The command picks a free port, waits for `ready`, takes the picture and stops the server it started. A server you already run is never touched.
+With a `devServer` the command picks a free port, waits for `ready`, takes the picture and stops the server it started. A server you
+already run is never touched.
 
 ## MCP
 
@@ -69,7 +98,9 @@ The command picks a free port, waits for `ready`, takes the picture and stops th
 claude mcp add tio-canvas -- npx tio-canvas mcp
 ```
 
-Any MCP client works the same way (a stdio server, command `npx tio-canvas mcp`). It gives the agent five tools:
+MCP is optional: the command line does everything it does. There is **nothing to start by hand**. The agent program (Claude Code,
+Cursor, Codex…) launches `npx tio-canvas mcp` itself when it starts, talks to it over stdin and stdout, and stops it when it
+closes; the command above only tells it that command. Any MCP client works the same way. It gives the agent five tools:
 `canvas_describe`, `canvas_sources`, `canvas_schema`, `canvas_do` and `canvas_screenshot`.
 
 ## Over HTTP

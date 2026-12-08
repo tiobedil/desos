@@ -366,6 +366,26 @@ function headerAt(zoom) { return 32 / Math.max(zoom, 0.1); }
     await runCommands(made.state, project, [{ command: "folder.create", name: "My flows" }, { command: "layout.move", id: saved[0].id, folder: "My-flows" }], { layouts });
     assert.equal((await layouts.list()).layouts[0].folder, "My-flows", "folder names take dashes for spaces");
 
+    // The rest of Layouts: list, rename, order, and folders (rename, move, delete).
+    const listed = await runCommands(made.state, project, [{ command: "layout.list" }], { layouts });
+    assert.deepEqual(listed.results[0].layouts.map(item => [item.name, item.folder]), [["Start", "My-flows"]], "layout.list shows the layouts with their folders");
+    assert.ok(listed.results[0].folders.some(item => item.path === "My-flows" || item === "My-flows"), "and the folders");
+    await runCommands(made.state, project, [{ command: "layout.rename", id: saved[0].id, name: "Opening" }], { layouts });
+    assert.equal((await layouts.list()).layouts[0].name, "Opening");
+    await runCommands(made.state, project, [{ command: "layout.save", name: "Second" }, { command: "folder.create", name: "Archive" }], { layouts });
+    const both = (await layouts.list()).layouts, second = both.find(item => item.name === "Second");
+    await runCommands(made.state, project, [{ command: "layout.order", keys: [second.id, "Archive/", saved[0].id] }], { layouts });
+    assert.deepEqual((await layouts.list()).order[""].slice(0, 2), [second.id, "Archive/"], "layout.order saves the order of a folder");
+    await runCommands(made.state, project, [{ command: "folder.rename", path: "Archive", name: "Old stuff" }], { layouts });
+    assert.ok((await layouts.list()).folders.some(item => (item.path ?? item) === "Old-stuff"), "folder.rename (spaces become dashes)");
+    await runCommands(made.state, project, [{ command: "folder.move", path: "Old-stuff", parent: "My-flows" }], { layouts });
+    assert.ok((await layouts.list()).folders.some(item => (item.path ?? item) === "My-flows/Old-stuff"), "folder.move");
+    await runCommands(made.state, project, [{ command: "folder.delete", path: "My-flows/Old-stuff" }, { command: "layout.delete", id: second.id }], { layouts });
+    const left = await layouts.list();
+    assert.deepEqual(left.layouts.map(item => item.name), ["Opening"], "layout.delete");
+    assert.ok(!left.folders.some(item => (item.path ?? item) === "My-flows/Old-stuff"), "folder.delete");
+    await assert.rejects(() => runCommands(made.state, project, [{ command: "layout.delete", id: "lay-00000000" }], { layouts }), /does not exist|not found|No layout/i);
+
     // Undo: only over what the commands did, and never over somebody else's edit.
     const root = dir, doc = { ...project, root, documentFile: path.join(dir, "canvas.json") };
     const history = createHistory(doc), file = createDocumentFile(doc.documentFile);

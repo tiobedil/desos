@@ -5,6 +5,7 @@ import { extent } from "../../../client/extent.js";
 import { DocumentError } from "../format.js";
 import { arrowObjects, find, keyOf, splitKey } from "../objects.js";
 import { DECISION_SIZE, DECISION_MAX } from "../read.js";
+import { warningsFor } from "../placement.js";
 import { command } from "./define.js";
 
 const ENDS = ["screen", "text", "section", "decision"];
@@ -139,7 +140,7 @@ export default [
     run(ctx, args) {
       const { model } = ctx;
       if (model.decisions.length >= DECISION_MAX) throw new DocumentError(`The canvas supports up to ${DECISION_MAX} decisions.`);
-      let decision;
+      let decision, warnings = [];
       if (args.atArrow) {
         const key = ctx.ref(args.atArrow, ["arrow"]), arrow = find(model, key);
         if (arrow[args.end].binding) throw new DocumentError("That end is attached to something: detach it with arrow.set (from or to as { x, y }) first.");
@@ -150,11 +151,16 @@ export default [
         arrow[args.end] = { x: tip.x, y: tip.y, binding: { objectId: decision.id, side, t: 0.5 } };
       } else {
         if (args.x === undefined || args.y === undefined) throw new DocumentError("decision.create needs x and y, or atArrow.");
+        warnings = warningsFor(model, { x: args.x - DECISION_SIZE / 2, y: args.y - DECISION_SIZE / 2, width: DECISION_SIZE, height: DECISION_SIZE }, { overlap: false });
         decision = { id: crypto.randomUUID(), x: args.x, y: args.y, width: DECISION_SIZE, height: DECISION_SIZE, text: "" };
         model.decisions.push(decision);
       }
-      if (args.text) decision.text = args.text.slice(0, LABEL_MAX);
-      return { ref: keyOf("decision", decision.id), x: decision.x, y: decision.y };
+      if (args.text) {
+        decision.text = args.text.slice(0, LABEL_MAX);
+        // An estimate from the length of the words, as in decision.set; the page measures the real box.
+        decision.width = Math.min(300, Math.max(DECISION_SIZE, Math.ceil(decision.text.length * 9 + 28))); decision.height = decision.width > 100 ? 50 : DECISION_SIZE;
+      }
+      return { ref: keyOf("decision", decision.id), x: decision.x, y: decision.y, ...(warnings.length ? { warnings } : {}) };
     },
   }),
   command({

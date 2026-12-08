@@ -1,5 +1,5 @@
 import './boot.js';
-import { push as pushDocument, pushNow as pushDocumentNow } from './document-sync.js';
+import { push as pushDocument, pushNow as pushDocumentNow, updatedFromFile } from './document-sync.js';
 import './tooltip.js';
 import './shortcuts.js';
 import { settings } from './settings.js';
@@ -1594,6 +1594,12 @@ persist();
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
   // A layout without a camera (one kept in the project) opens with everything in view.
   try{if(sessionStorage.getItem(fitAfterLoadKey)){sessionStorage.removeItem(fitAfterLoadKey);fitEntries(fitAll(),{animated:false});}}catch{}
+  // A browser with no view of its own yet, or one that has just taken a changed canvas file, shows a canvas whose things are
+  // all out of sight (an agent put them in the middle of an empty canvas) with them in view, not an empty screen.
+  if(!saved.camera||updatedFromFile)try{
+    const seen=fitAll().some(({model:m})=>{const x=camera.x+m.x*camera.scale,y=camera.y+m.y*camera.scale;return x<innerWidth&&y<innerHeight&&x+m.width*camera.scale>0&&y+m.height*camera.scale>0;});
+    if(!seen)fitEntries(fitAll(),{animated:false});
+  }catch(error){document.title='ERR '+error.message;}
   document.body.setAttribute('data-ready','');
 }));
 

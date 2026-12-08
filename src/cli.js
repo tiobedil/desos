@@ -11,7 +11,8 @@ const USAGE = `tio-canvas: work on the canvas of this project. Nothing has to be
   tio-canvas schema [command]         every command with its arguments (or one)
   tio-canvas do <command> [--arg value ...]
   tio-canvas do '<json>'              a command or a list of commands, all or nothing; "-" reads stdin, --file reads a file
-  tio-canvas screenshot [--out file]  a picture of the canvas (needs a Chromium; see the guide)
+  tio-canvas screenshot [--out file] [--base http://localhost:3000]
+                                      a picture of the canvas (needs Chrome, Chromium or Edge; --base draws the real pages)
   tio-canvas mcp                      serve the canvas to an AI agent over MCP (stdio)
   tio-canvas thumbnails ...           make the pictures of pages and components
 

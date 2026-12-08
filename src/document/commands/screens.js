@@ -1,10 +1,10 @@
 // Screens: pages and components on the canvas. Adding, naming, sizing, turning, and a component's dials.
 import { presets, componentProps } from "../../../client/registry.js";
 import { extent } from "../../../client/extent.js";
-import { intersects } from "../../../client/geometry.js";
 import { DocumentError } from "../format.js";
 import { resolveScreen, titleFor, MAX_SCREEN_SIZE, MIN_SCREEN_SIZE, MAX_SOURCE_SCREENS } from "../model.js";
 import { adopt, headedRect, keyOf, keysOfKind, place } from "../objects.js";
+import { freeSpot, warningsFor, HEADER_ROOM } from "../placement.js";
 import { command } from "./define.js";
 
 const sourceOf = screen => screen.sourceId ?? screen.id;
@@ -18,17 +18,6 @@ export function resolveSource(model, word) {
   if (byTitle.length === 1) return byTitle[0];
   if (byTitle.length > 1) throw new DocumentError(`"${word}" is the title of more than one page or component: ${byTitle.map(source => source.id).join(", ")}. Use the id.`);
   throw new DocumentError(`This project has no page or component "${word}". \`sources\` lists them.`);
-}
-
-/** A place for a new box that touches nothing on the canvas: along the first row, then the rows below. */
-export function freeSpot(model, width, height, zoom, gap = 100) {
-  const taken = [...keysOfKind(model, "screen"), ...keysOfKind(model, "text"), ...keysOfKind(model, "section")].map(key => headedRect(model, key, zoom));
-  const rowHeight = Math.max(height, ...taken.map(rect => rect.height), 0);
-  for (let row = 0; row < 40; row++) for (let x = 160; x + width <= extent.width; x += Math.max(200, Math.round(width / 2))) {
-    const y = 160 + row * (rowHeight + gap + 100), box = { x: x - gap / 2, y: y - gap / 2, width: width + gap, height: height + gap };
-    if (y + height <= extent.height && !taken.some(rect => intersects(box, rect))) return { x, y };
-  }
-  throw new DocumentError("There is no free place left on the canvas for this screen. Give x and y.");
 }
 
 const nextNumber = (model, sourceId) => {
@@ -52,7 +41,7 @@ export function checkProps(model, screen, props) {
 export default [
   command({
     name: "screen.add",
-    summary: "Puts a page or a component on the canvas as a new screen. Without x and y it goes to the first free place.",
+    summary: "Puts a page or a component on the canvas as a new screen. Without x and y it goes beside what is already there (to the right of `near` when given), or in the middle of an empty canvas, never on top of something. With x and y it goes there, and the result carries `warnings` when that overlaps something or is far from everything.",
     ui: "Add pages and components (Command+K), then click the canvas",
     args: {
       source: { type: "string", required: true, description: "a page id or title, or a component id or title (`sources` lists them)" },
@@ -62,8 +51,9 @@ export default [
       name: { type: "string", description: "a title of its own instead of the page's" },
       props: { type: "object", description: "a component's dial values, by prop name" },
       section: { type: "ref", description: "a section to put it in (otherwise the section its middle falls in)" },
+      near: { type: "ref", description: "without x and y: put it to the right of this object" },
     },
-    returns: "{ ref, title, x, y, width, height }",
+    returns: "{ ref, title, x, y, width, height, warnings? }",
     run(ctx, args) {
       const { model } = ctx, source = resolveSource(model, args.source);
       if (model.screens.filter(screen => screen.instance).length >= MAX_SOURCE_SCREENS) throw new DocumentError(`The canvas supports up to ${MAX_SOURCE_SCREENS} added screens.`);
@@ -71,13 +61,15 @@ export default [
       const value = { preset: args.preset ?? (isComponent ? "custom" : undefined), width: args.width, height: args.height, name: args.name, props: args.props && checkProps(model, { ...source, sourceId: source.id, title: source.title }, args.props) };
       // Size first, to find a place that fits it.
       const probe = resolveScreen({ ...source, x: 0, y: 0 }, { ...value, x: 0, y: 0 }, model.controls.get(source.id));
-      const at = args.x !== undefined && args.y !== undefined ? { x: args.x, y: args.y } : freeSpot(model, probe.width, probe.height, ctx.zoom);
+      const at = args.x !== undefined && args.y !== undefined ? { x: args.x, y: args.y } : freeSpot(model, { width: probe.width, height: probe.height, header: HEADER_ROOM, near: args.near ? ctx.ref(args.near, ["screen", "text", "section"]) : null });
       if (at.x < 0 || at.y < 0 || at.x + probe.width > extent.width || at.y + probe.height > extent.height) throw new DocumentError(`A screen at (${at.x}, ${at.y}) of ${probe.width} by ${probe.height} would leave the canvas, which is ${extent.width} by ${extent.height}.`);
+      const explicit = args.x !== undefined && args.y !== undefined;
+      const warnings = explicit ? warningsFor(model, { x: at.x, y: at.y - HEADER_ROOM, width: probe.width, height: probe.height + HEADER_ROOM }) : [];
       const screen = { ...resolveScreen({ ...source, id: crypto.randomUUID(), sourceId: source.id, number, title: titleFor(source, number) }, { ...value, ...at }, model.controls.get(source.id)), instance: true };
       model.screens.push(screen);
       const key = keyOf("screen", screen.id);
       if (args.section) place(model, [key], ctx.ref(args.section, ["section"])); else adopt(model, [key]);
-      return { ref: key, title: screen.title, x: screen.x, y: screen.y, width: screen.width, height: screen.height };
+      return { ref: key, title: screen.title, x: screen.x, y: screen.y, width: screen.width, height: screen.height, ...(warnings.length ? { warnings } : {}) };
     },
   }),
   command({

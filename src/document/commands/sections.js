@@ -3,7 +3,8 @@ import { extent } from "../../../client/extent.js";
 import { bounds } from "../../../client/geometry.js";
 import { descendants, SECTION_MAX, SECTION_MIN } from "../../../client/section-tree.js";
 import { DocumentError } from "../format.js";
-import { adopt, headedRect, keyOf, moveKeys, outermost, settleSection, find } from "../objects.js";
+import { adopt, headedRect, keyOf, moveKeys, outermost, settleSection, find, withContents } from "../objects.js";
+import { warningsFor, HEADER_ROOM } from "../placement.js";
 import { command } from "./define.js";
 
 /** The room left around what a section is fitted to hold, in canvas pixels (the hug double click and Shift+S). */
@@ -25,16 +26,17 @@ export default [
       title: { type: "string", default: "Section" }, description: { type: "string" },
       showTitle: { type: "boolean" }, showDescription: { type: "boolean" },
     },
-    returns: "{ ref }",
+    returns: "{ ref, x, y, width, height, warnings? }",
     run(ctx, args) {
       const { model } = ctx;
       if (model.sections.length >= SECTION_MAX) throw new DocumentError(`The canvas supports up to ${SECTION_MAX} sections.`);
       inside(model, args);
+      const warnings = warningsFor(model, { x: args.x, y: args.y, width: args.width, height: args.height }, { overlap: false });
       const section = { id: crypto.randomUUID(), x: args.x, y: args.y, width: args.width, height: args.height, title: args.title.slice(0, 200), description: (args.description ?? "").slice(0, TEXT_MAX),
         showTitle: args.showTitle ?? true, showDescription: args.showDescription ?? Boolean(args.description) };
       model.sections.push(section);
       settleSection(model, section);
-      return { ref: keyOf("section", section.id), x: section.x, y: section.y, width: section.width, height: section.height };
+      return { ref: keyOf("section", section.id), x: section.x, y: section.y, width: section.width, height: section.height, ...(warnings.length ? { warnings } : {}) };
     },
   }),
   command({
@@ -42,7 +44,7 @@ export default [
     summary: "Wraps screens, texts and sections in a new section, `padding` away on every side, counted from their outer edges (header strips included).",
     ui: "Shift+S with something selected",
     args: { refs: { type: "refs", required: true }, padding: { type: "integer", min: 0, max: 2000, default: FIT_PADDING }, title: { type: "string", default: "Section" } },
-    returns: "{ ref }",
+    returns: "{ ref, x, y, width, height, warnings? }",
     run(ctx, args) {
       const { model } = ctx;
       if (model.sections.length >= SECTION_MAX) throw new DocumentError(`The canvas supports up to ${SECTION_MAX} sections.`);
@@ -50,10 +52,13 @@ export default [
       const left = Math.max(0, box.x - args.padding), top = Math.max(0, box.y - args.padding);
       const right = Math.min(extent.width, box.x + box.width + args.padding), bottom = Math.min(extent.height, box.y + box.height + args.padding);
       const section = { id: crypto.randomUUID(), x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top), title: args.title.slice(0, 200), description: "", showTitle: true, showDescription: false };
+      const inside = withContents(model, keys);
+      const crowded = warningsFor(model, { x: section.x, y: section.y - HEADER_ROOM, width: section.width, height: section.height + HEADER_ROOM }, { ignore: inside }).filter(text => text.startsWith("It overlaps"));
+      const warnings = crowded.map(text => text.replace("It overlaps", "The section now overlaps").replace(/ Leave .*$/, " which it does not hold. Move them apart first, or wrap them too."));
       model.sections.push(section);
       settleSection(model, section);
       for (const key of keys) model.parents[key] = section.id;
-      return { ref: keyOf("section", section.id), x: section.x, y: section.y, width: section.width, height: section.height };
+      return { ref: keyOf("section", section.id), x: section.x, y: section.y, width: section.width, height: section.height, ...(warnings.length ? { warnings } : {}) };
     },
   }),
   command({

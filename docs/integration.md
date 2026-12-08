@@ -173,7 +173,8 @@ When an agent should also arrange the canvas (sections, arrows, positions), add 
 
 - Change the canvas only with `npx tio-canvas do ...` (or the MCP tools); never edit `dev/canvas/canvas.json` by hand.
 - Run `npx tio-canvas describe` first, and `npx tio-canvas schema` to see every command. A batch is all or nothing.
-- Check the result with `npx tio-canvas screenshot --out canvas.png` and look at it before saying it is done.
+- Leave `x` and `y` out so things land beside the others (the middle of an empty canvas); read the `warnings` in a result when you do give them. Never scatter things or push them to the edges.
+- Check the result before saying it is done: open `/canvas/` on the running dev server with your browser tool (Playwright or similar) and take a screenshot, or run `npx tio-canvas screenshot --out canvas.png` (add `--base <dev server address>` to draw the real pages) and look at it.
 - Commit `canvas.json` with the change that made it.
 ```
 
