@@ -12,8 +12,8 @@ import { adopt, keyOf, moveKeys, outermost, place, rectOf, refreshArrows, remove
 import { titleFor } from "../model.js";
 import { command } from "./define.js";
 
-const MOVABLE = ["screen", "text", "section", "decision", "arrow"];
-const SHAPES = ["screen", "text", "section"];
+const MOVABLE = ["frame", "text", "section", "decision", "arrow"];
+const SHAPES = ["frame", "text", "section"];
 
 /** What a group of objects measures as: outermost objects with their boxes (a section's box is its own, header not counted, as the Gap field does). */
 function group(ctx, refs, kinds = SHAPES) {
@@ -31,27 +31,27 @@ function applyRects(ctx, keys, rects, next) {
 }
 
 const nextNumber = (model, sourceId) => {
-  const same = model.screens.filter(screen => (screen.sourceId ?? screen.id) === sourceId);
+  const same = model.frames.filter(screen => (screen.sourceId ?? screen.id) === sourceId);
   return same.length ? Math.max(...same.map(screen => screen.number ?? 0)) + 1 : 0;
 };
 
-/** Copies things, with what is inside a section (its screens, texts, sections, and the decisions and arrows inside it). Returns { from → to } keys. */
+/** Copies things, with what is inside a section (its frames, texts, sections, and the decisions and arrows inside it). Returns { from → to } keys. */
 export function copyKeys(ctx, keys, dx, dy) {
   const { model } = ctx, copies = new Map(), ids = new Map();
   const all = withContents(model, keys), sectionRoots = keys.filter(key => key.startsWith("section:"));
   const inSection = sectionRoots.length > 0;
   for (const key of all) {
     const [kind, id] = splitKey(key), source = find(model, key);
-    if (kind === "screen") {
-      if (model.screens.filter(screen => screen.instance).length >= 200) throw new DocumentError("The canvas supports up to 200 added screens.");
+    if (kind === "frame") {
+      if (model.frames.filter(screen => screen.instance).length >= 200) throw new DocumentError("The canvas supports up to 200 added frames.");
       const sourceId = source.sourceId ?? source.id, page = model.sources.get(sourceId);
       const number = source.missing ? source.number : nextNumber(model, sourceId);
-      // A copy made with a section keeps a name its screen was given; a plain copy is numbered like a new screen. (The page keeps no
-      // title for an unnamed screen: it is the page's title and its number, whenever it is loaded.)
+      // A copy made with a section keeps a name its frame was given; a plain copy is numbered like a new frame. (The page keeps no
+      // title for an unnamed frame: it is the page's title and its number, whenever it is loaded.)
       const keepName = inSection;
       const copy = { ...structuredClone(source), id: crypto.randomUUID(), sourceId, number, instance: true, x: source.x + dx, y: source.y + dy };
       if (keepName && source.name) copy.title = source.name; else { delete copy.name; copy.title = source.missing || !page ? source.title : titleFor(page, number); }
-      model.screens.push(copy); copies.set(key, keyOf("screen", copy.id)); ids.set(id, copy.id);
+      model.frames.push(copy); copies.set(key, keyOf("frame", copy.id)); ids.set(id, copy.id);
     } else if (kind === "text") {
       const copy = { ...structuredClone(source), id: crypto.randomUUID(), x: source.x + dx, y: source.y + dy };
       model.texts.push(copy); copies.set(key, keyOf("text", copy.id)); ids.set(id, copy.id);
@@ -96,7 +96,7 @@ export function copyKeys(ctx, keys, dx, dy) {
 export default [
   command({
     name: "object.move",
-    summary: "Moves screens, texts, sections, decisions or arrows. A section takes everything inside it along, and the arrows between what moved keep their shape. Give a shift (dx, dy) or the new top left (x, y) of the group.",
+    summary: "Moves frames, texts, sections, decisions or arrows. A section takes everything inside it along, and the arrows between what moved keep their shape. Give a shift (dx, dy) or the new top left (x, y) of the group.",
     ui: "Drag, or the arrow keys (10 px, 20 px with Shift)",
     args: {
       refs: { type: "refs", required: true },
@@ -137,7 +137,7 @@ export default [
   }),
   command({
     name: "object.duplicate",
-    summary: "Copies screens, texts or sections. A section is copied with everything inside it and the arrows and decisions lying inside. Without a shift the copy goes to the first free place beside the original.",
+    summary: "Copies frames, texts or sections. A section is copied with everything inside it and the arrows and decisions lying inside. Without a shift the copy goes to the first free place beside the original.",
     ui: "Command+D, or Option+drag, or the right-click menu",
     args: { refs: { type: "refs", required: true }, dx: { type: "number" }, dy: { type: "number" } },
     returns: "{ copies: { from: to } }",
@@ -146,7 +146,7 @@ export default [
       let dx = args.dx, dy = args.dy;
       if (dx === undefined && dy === undefined) {
         const everything = withContents(model, keys), box = bounds([...everything].map(key => headedRect(model, key, ctx.zoom)));
-        const others = ["screen", "text", "section"].flatMap(kind => (kind === "screen" ? model.screens : kind === "text" ? model.texts : model.sections).map(item => keyOf(kind, item.id))).filter(key => !everything.has(key)).map(key => headedRect(model, key, ctx.zoom));
+        const others = ["frame", "text", "section"].flatMap(kind => (kind === "frame" ? model.frames : kind === "text" ? model.texts : model.sections).map(item => keyOf(kind, item.id))).filter(key => !everything.has(key)).map(key => headedRect(model, key, ctx.zoom));
         const offset = duplicateOffset(box, others, extent);
         if (!offset) throw new DocumentError("There is no free place on the canvas for a copy. Give dx and dy.");
         ({ x: dx, y: dy } = offset);
@@ -157,7 +157,7 @@ export default [
   }),
   command({
     name: "object.measure",
-    summary: "Reports the distances from screens, texts or sections to what is around them (each side to the nearest thing facing it, or to the inside edge of the section holding them), or to one object. Measured from the bottom of a header (the edge of the body), like the red lines.",
+    summary: "Reports the distances from frames, texts or sections to what is around them (each side to the nearest thing facing it, or to the inside edge of the section holding them), or to one object. Measured from the bottom of a header (the edge of the body), like the red lines.",
     ui: "Hold Option with something selected; point at another object to measure to that one",
     args: { refs: { type: "refs", required: true }, to: { type: "ref", description: "measure only to this object" } },
     returns: "{ lines: [{ axis, at, from, to, value }] }",
@@ -165,7 +165,7 @@ export default [
       const { model } = ctx, keys = ctx.refs(args.refs, SHAPES), taken = new Set(keys);
       const body = key => ({ key, ...rectOf(model, key) });
       const box = bounds(keys.map(key => rectOf(model, key)));
-      const all = SHAPES.flatMap(kind => (kind === "screen" ? model.screens : kind === "text" ? model.texts : model.sections).map(item => keyOf(kind, item.id))).filter(key => !taken.has(key));
+      const all = SHAPES.flatMap(kind => (kind === "frame" ? model.frames : kind === "text" ? model.texts : model.sections).map(item => keyOf(kind, item.id))).filter(key => !taken.has(key));
       const to = args.to ? ctx.ref(args.to, SHAPES) : null;
       if (to && taken.has(to)) throw new DocumentError("`to` must be something that is not in refs.");
       return { lines: measurements(box, all.map(body), to ? body(to) : null) };
@@ -173,7 +173,7 @@ export default [
   }),
   command({
     name: "object.align",
-    summary: "Lines up two or more screens, texts or sections inside the box they make together.",
+    summary: "Lines up two or more frames, texts or sections inside the box they make together.",
     ui: "Option+A, H, D (left, middle, right) and Option+W, V, S (top, middle, bottom)",
     args: {
       refs: { type: "refs", required: true },
@@ -189,7 +189,7 @@ export default [
   }),
   command({
     name: "object.distribute",
-    summary: "Spreads three or more screens, texts or sections so the gaps between them are equal, keeping the first and last where they are.",
+    summary: "Spreads three or more frames, texts or sections so the gaps between them are equal, keeping the first and last where they are.",
     ui: "Control+Option+H (horizontal) or V (vertical)",
     args: { refs: { type: "refs", required: true }, axis: { type: "string", required: true, enum: ["x", "y"] } },
     returns: "{ moved }",
@@ -202,7 +202,7 @@ export default [
   }),
   command({
     name: "object.gap",
-    summary: "Sets the space between screens, texts or sections that follow one another (a row, a column, or a grid's rows or columns). A section's gap is counted from the bottom of its header, like a screen's.",
+    summary: "Sets the space between frames, texts or sections that follow one another (a row, a column, or a grid's rows or columns). A section's gap is counted from the bottom of its header, like a frame's.",
     ui: "The Gap field under a selection of two or more",
     args: {
       refs: { type: "refs", required: true }, value: { type: "integer", required: true, min: 0, description: "the space in canvas pixels" },
@@ -222,7 +222,7 @@ export default [
   }),
   command({
     name: "object.center",
-    summary: "Centres one screen, text or section across the section that holds it, or across `area` when no section does.",
+    summary: "Centres one frame, text or section across the section that holds it, or across `area` when no section does.",
     ui: "Option+H and Option+V with one object selected",
     args: {
       ref: { type: "ref", required: true }, axis: { type: "string", enum: ["x", "y", "both"], default: "both" },
@@ -244,19 +244,19 @@ export default [
     },
   }),
   command({
-    name: "screens.reorder",
-    summary: "Swaps the place of screens that sit in a neat row, column or grid: `move` takes the place of `to`, and the ones in between shift to make room.",
-    ui: "Select a row, column or grid, then drag one centre dot onto another screen's place",
+    name: "frame.reorder",
+    summary: "Swaps the place of frames that sit in a neat row, column or grid: `move` takes the place of `to`, and the ones in between shift to make room.",
+    ui: "Select a row, column or grid, then drag one centre dot onto another frame's place",
     args: {
-      refs: { type: "refs", required: true, description: "every screen of the row, column or grid" },
-      move: { type: "ref", required: true }, to: { type: "ref", required: true, description: "the screen whose place it takes" },
+      refs: { type: "refs", required: true, description: "every frame of the row, column or grid" },
+      move: { type: "ref", required: true }, to: { type: "ref", required: true, description: "the frame whose place it takes" },
     },
     returns: "{ moved }",
     run(ctx, args) {
-      const keys = ctx.refs(args.refs, ["screen"]), from = ctx.ref(args.move, ["screen"]), to = ctx.ref(args.to, ["screen"]);
+      const keys = ctx.refs(args.refs, ["frame"]), from = ctx.ref(args.move, ["frame"]), to = ctx.ref(args.to, ["frame"]);
       for (const key of [from, to]) if (!keys.includes(key)) throw new DocumentError(`${key} is not among refs.`);
       const rects = keys.map(key => rectOf(ctx.model, key)), layout = smartLayout(rects);
-      if (!layout) throw new DocumentError("These screens are not a neat row, column or grid, so there is no order to rearrange.");
+      if (!layout) throw new DocumentError("These frames are not a neat row, column or grid, so there is no order to rearrange.");
       const slotOf = key => layout.order.indexOf(keys.indexOf(key));
       const next = reorderSmartLayout(layout, slotOf(from), slotOf(to), extent);
       if (!next) throw new DocumentError("That order does not fit on the canvas.");
@@ -271,7 +271,7 @@ export default [
     returns: "{ order: [keys, bottom to top] }",
     run(ctx, args) {
       const { model } = ctx, action = { forward: "above", backward: "below", front: "top", back: "bottom" }[args.action];
-      const keys = ctx.refs(args.refs, ["screen", "text", "section", "arrow"]);
+      const keys = ctx.refs(args.refs, ["frame", "text", "section", "arrow"]);
       model.objectOrder = reorderLevels(model.objectOrder, keys, action, key => key.startsWith("arrow:") ? "#arrows" : model.parents[key] ?? null);
       return { order: [...model.objectOrder] };
     },
@@ -287,7 +287,7 @@ export default [
     },
     returns: "{ order: [keys, bottom to top] }",
     run(ctx, args) {
-      const { model } = ctx, keys = ctx.refs(args.refs, ["screen", "text", "section"]), target = ctx.ref(args.target, ["screen", "text", "section"]);
+      const { model } = ctx, keys = ctx.refs(args.refs, ["frame", "text", "section"]), target = ctx.ref(args.target, ["frame", "text", "section"]);
       if (keys.includes(target)) throw new DocumentError("Objects cannot be dropped onto themselves.");
       const into = args.position === "into";
       if (into && !target.startsWith("section:")) throw new DocumentError("Only a section can hold objects: use position above or below for this target.");

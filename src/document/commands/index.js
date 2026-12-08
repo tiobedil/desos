@@ -1,10 +1,11 @@
-import screens from "./screens.js";
+import frames from "./frames.js";
 import objects from "./objects.js";
 import sections from "./sections.js";
 import texts from "./texts.js";
 import arrows from "./arrows.js";
-import layouts from "./layouts.js";
+import pages from "./pages.js";
+import canvases from "./canvases.js";
 
 /** Every command that works on the document itself, in the order `schema` lists them. */
-export const documentCommands = [...screens, ...objects, ...sections, ...texts, ...arrows, ...layouts];
+export const documentCommands = [...frames, ...objects, ...sections, ...texts, ...arrows, ...pages, ...canvases];
 export const commandByName = new Map(documentCommands.map(spec => [spec.name, spec]));

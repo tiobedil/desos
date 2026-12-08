@@ -4,10 +4,10 @@ import { readFile } from "node:fs/promises";
 import { openCanvas, DocumentError, documentCommands } from "./document/index.js";
 import { describeCommand } from "./document/commands/define.js";
 
-const USAGE = `tio-canvas: work on the canvas of this project. Nothing has to be running.
+const USAGE = `tio-canvas: work on the canvases of this project. Nothing has to be running.
 
-  tio-canvas describe                 what is on the canvas, as JSON (every object has a "ref")
-  tio-canvas sources                  the pages and components that can be put on it
+  tio-canvas describe                 what is on a page of a canvas, as JSON (every object has a "ref"), and the page list
+  tio-canvas sources                  the frames and components that can be put on it
   tio-canvas schema [command]         every command with its arguments (or one)
   tio-canvas do <command> [--arg value ...]
   tio-canvas do '<json>'              a command or a list of commands, all or nothing; "-" reads stdin, --file reads a file
@@ -16,10 +16,14 @@ const USAGE = `tio-canvas: work on the canvas of this project. Nothing has to be
   tio-canvas mcp                      serve the canvas to an AI agent over MCP (stdio)
   tio-canvas thumbnails ...           make the pictures of pages and components
 
-Options: --root <dir>  --config <file>  --document <file>  --layouts <dir>  --dry-run  --zoom <n>  --no-scan
+A canvas is a file you open, and holds pages. Every command works on one page: --canvas and --page name it (by id or by name).
+Left out, the only canvas is used, and its first page. canvas.* and page.* commands make, rename, move and delete canvases and pages.
+
+Options: --canvas <id|name>  --page <id|name>  --root <dir>  --config <file>  --canvases <dir>  --dry-run  --zoom <n>  --no-scan
 Examples:
-  tio-canvas do screen.add --source home --x 200 --y 300
-  tio-canvas do '[{"command":"screen.add","source":"home","as":"a"},{"command":"section.wrap","refs":["$a"]}]'
+  tio-canvas do canvas.list
+  tio-canvas do frame.add --source home --x 200 --y 300 --canvas main --page "Page 1"
+  tio-canvas do '[{"command":"frame.add","source":"home","as":"a"},{"command":"section.wrap","refs":["$a"]}]'
 `;
 
 /** Splits argv into positional words and --flags (`--name value`, `--name=value`, or a bare `--name` for true). */
@@ -38,7 +42,7 @@ export function parseArgs(argv) {
   return { positional, flags };
 }
 
-const OPTION_NAMES = new Set(["root", "config", "document", "layouts", "thumbnails", "dry-run", "zoom", "no-scan", "file", "out", "help", "pretty"]);
+const OPTION_NAMES = new Set(["root", "config", "canvases", "canvas", "page", "thumbnails", "dry-run", "zoom", "no-scan", "file", "out", "help", "pretty"]);
 
 /** A flag's text as the command's argument needs it. */
 function coerce(spec, name, raw) {
@@ -79,9 +83,11 @@ export async function commandsFrom({ positional, flags }, readStdin) {
 }
 
 const canvasOptions = flags => ({
-  root: flags.root ? String(flags.root) : undefined, config: flags.config ? String(flags.config) : undefined, document: flags.document ? String(flags.document) : undefined,
-  layouts: flags.layouts ? String(flags.layouts) : undefined, thumbnails: flags.thumbnails ? String(flags.thumbnails) : undefined, scan: flags["no-scan"] ? false : true,
+  root: flags.root ? String(flags.root) : undefined, config: flags.config ? String(flags.config) : undefined, canvases: flags.canvases ? String(flags.canvases) : undefined,
+  thumbnails: flags.thumbnails ? String(flags.thumbnails) : undefined, scan: flags["no-scan"] ? false : true,
 });
+/** Where a command works: the canvas and the page named by --canvas and --page (by id or name). */
+const placeOptions = flags => ({ canvas: flags.canvas ? String(flags.canvas) : undefined, page: flags.page ? String(flags.page) : undefined });
 
 /**
  * Runs the command line. `io` = { out(text), err(text), stdin() } so tests can drive it. Returns the exit code.
@@ -101,11 +107,11 @@ export async function main(argv, io = {}) {
       print(wanted && found.length === 1 ? found[0] : found);
       return 0;
     }
-    if (command === "describe") { const canvas = await openCanvas(canvasOptions(flags)); print(await canvas.describe({ zoom: flags.zoom ? Number(flags.zoom) : undefined })); return 0; }
-    if (command === "sources") { const canvas = await openCanvas(canvasOptions(flags)); print(await canvas.sources()); return 0; }
+    if (command === "describe") { const canvas = await openCanvas(canvasOptions(flags)); print(await canvas.describe({ ...placeOptions(flags), zoom: flags.zoom ? Number(flags.zoom) : undefined })); return 0; }
+    if (command === "sources") { const canvas = await openCanvas(canvasOptions(flags)); print(await canvas.sources(placeOptions(flags))); return 0; }
     if (command === "do") {
       const commands = await commandsFrom({ positional: rest, flags }, readStdin), canvas = await openCanvas(canvasOptions(flags));
-      const result = await canvas.apply(commands, { dryRun: flags["dry-run"] === true, zoom: flags.zoom ? Number(flags.zoom) : undefined });
+      const result = await canvas.apply(commands, { ...placeOptions(flags), dryRun: flags["dry-run"] === true, zoom: flags.zoom ? Number(flags.zoom) : undefined });
       print({ ok: true, ...result, ...(result.written ? {} : { note: flags["dry-run"] ? "Dry run: nothing was written." : "Nothing changed." }) });
       return 0;
     }

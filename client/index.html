@@ -9,10 +9,9 @@
   <script>try{if(localStorage.getItem('canvas:theme')==='dark')document.documentElement.setAttribute('data-dark','')}catch{}</script>
   <link rel="stylesheet" href="/canvas/ui/tokens.css">
   <link rel="stylesheet" href="/canvas/ui/ui.css">
-  <link rel="stylesheet" href="/canvas/canvas.css">
 </head>
 <body>
-  <!-- The interface is built by shell.js from the component library in ui/. -->
-  <script type="module" src="/canvas/canvas.js"></script>
+  <!-- The home page (home.js) or the editor (canvas.js, built by shell.js from the component library in ui/): entry.js picks. -->
+  <script type="module" src="/canvas/entry.js"></script>
 </body>
 </html>

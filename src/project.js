@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -5,25 +6,30 @@ import { scanComponents } from "./component-scan.js";
 import { validateScreens, validateComponents, presets, screenKinds } from "../client/registry.js";
 import { DEFAULT_DOCUMENT } from "./document/format.js";
 
-export const DEFAULT_CONFIG = "dev/canvas/screens.js";
+export const DEFAULT_CONFIG = "dev/canvas/frames.js";
+/** What the config was called before frames were called frames; used when the project has that and no frames.js. */
+const LEGACY_CONFIG = "dev/canvas/screens.js";
 export const DEFAULT_STORAGE_KEY = "tio-canvas:v1";
 
 /**
- * Where a project keeps what is its own: the list of screens and of components
+ * Where a project keeps what is its own: the list of frames and of components
  * (a standalone ES module the browser loads as it stands, so it must import
- * nothing), the thumbnails beside it, the layouts people saved (`layouts/`, beside it too)
- * and the canvas document (`canvas.json`, beside it as well).
+ * nothing), the thumbnails beside it, and the canvases people work in (`canvases/`, beside it too).
  */
-export function resolveProject({ root = process.cwd(), config = DEFAULT_CONFIG, thumbnails, layouts, document } = {}) {
+export function resolveProject({ root = process.cwd(), config: given, thumbnails, canvases, layouts, document } = {}) {
+  let config = given ?? DEFAULT_CONFIG;
+  if (given === undefined && !existsSync(path.resolve(root, DEFAULT_CONFIG)) && existsSync(path.resolve(root, LEGACY_CONFIG))) config = LEGACY_CONFIG;
   const configFile = path.resolve(root, config);
   return {
     root: path.resolve(root),
     configFile,
     projectDir: path.dirname(configFile),
     thumbnailsDir: path.resolve(root, thumbnails ?? path.join(path.dirname(config), "thumbnails")),
-    layoutsDir: path.resolve(root, layouts ?? path.join(path.dirname(config), "layouts")),
-    // The canvas as it is now, in one file beside the config: what a person, an AI agent and the command line all work on.
-    documentFile: path.resolve(root, document ?? path.join(path.dirname(config), DEFAULT_DOCUMENT))
+    // The canvases of the project, a folder each (see canvases.js): what a person, an AI agent and the command line all work on.
+    canvasesDir: path.resolve(root, canvases ?? path.join(path.dirname(config), "canvases")),
+    // Where a project from before pages kept its canvas and its saved layouts; they are moved into the canvases folder, once.
+    legacyLayoutsDir: path.resolve(root, layouts ?? path.join(path.dirname(config), "layouts")),
+    legacyDocumentFile: path.resolve(root, document ?? path.join(path.dirname(config), DEFAULT_DOCUMENT))
   };
 }
 
@@ -59,8 +65,10 @@ async function importConfig(file) {
 export async function loadProject(project, { scan = true } = {}) {
   // A unique query per call defeats the module cache; Date.now() alone can repeat within one millisecond.
   const module = await importConfig(project.configFile);
-  if (!Array.isArray(module.screens)) throw new Error(`${project.configFile} must export "screens", an array.`);
-  validateScreens(module.screens);
+  // The list of frames is exported as `frames`; `screens` is what it was called before, and still works.
+  const frames = module.frames ?? module.screens;
+  if (!Array.isArray(frames)) throw new Error(`${project.configFile} must export "frames", an array.`);
+  validateScreens(frames);
   const listed = module.components ?? [];
   validateComponents(listed);
   for (const name of ["componentDirs", "componentExclude"]) {
@@ -78,5 +86,5 @@ export async function loadProject(project, { scan = true } = {}) {
   }
   const wrapper = module.componentPreview?.wrapper;
   if (wrapper !== undefined && (typeof wrapper !== 'string' || !wrapper)) throw new Error(`${project.configFile}: componentPreview.wrapper must be the path of a file that exports the wrapper.`);
-  return { screens: module.screens, componentWrapper: wrapper ?? null, components: [...listed, ...auto], autoComponents: auto, componentIssues: issues, componentScan, storageKey: module.storageKey ?? DEFAULT_STORAGE_KEY, devServer: readDevServer(module.devServer, project.configFile), presets, screenKinds };
+  return { screens: frames, componentWrapper: wrapper ?? null, components: [...listed, ...auto], autoComponents: auto, componentIssues: issues, componentScan, storageKey: module.storageKey ?? DEFAULT_STORAGE_KEY, devServer: readDevServer(module.devServer, project.configFile), presets, screenKinds };
 }

@@ -63,17 +63,17 @@ Every commit that lands on `main` publishes a new npm version (see
 
 ## Prototypes
 
-Every prototype is a screen on this repository's own canvas (`pnpm dev`, then
+Every prototype is a frame on this repository's own canvas (`pnpm dev`, then
 /canvas/). Never a separate server, port, or standalone page.
 
 - Code: `dev/prototypes/<name>.jsx` (React, DialKit for tuning controls inside
   the page). `dev/serve.mjs` builds it at `/prototypes/<name>.js` and `.css`.
 - Page: `dev/site/<name>.html`, loading the canvas tokens and that script, like
   the existing ones.
-- Screen: an entry in `dev/canvas/screens.js` with `kind: 'prototype'`, placed
-  where it overlaps no other screen.
+- Frame: an entry in `dev/canvas/frames.js` with `kind: 'prototype'`, placed
+  where it overlaps no other frame.
 - Check it loads through your own `dev/serve.mjs` on a free port, then tell the
-  user to restart their dev server to see the new screen.
+  user to restart their dev server to see the new frame.
 - Projects that install the package follow the rules in `docs/integration.md`
   ("Prototypes"); keep that section in step with this one.
 
@@ -83,7 +83,7 @@ Tio Canvas is an npm package installed in many projects. Nothing may depend on t
 
 - New logic lives in `src/` or `bin/` (and `client/`), and is reachable from `package.json` (`exports`, `files`). No import
   from `dev/`, `tests/` or `scripts/` in shipped code.
-- The location of the canvas file, the layouts folder and the thumbnails is configurable per project, with a default.
+- The location of the canvases folder (each canvas is a folder of page files) and the thumbnails is configurable per project, with a default.
 - Stored formats carry a version and migrate on their own (`src/document/format.js`).
 - A headless browser is never a hard dependency: use one if present, and say clearly what to install when it is not.
 - New API routes go through `layoutsApi`, so a host needs no change. Update `README.md`, `docs/integration.md`, `docs/agents.md`

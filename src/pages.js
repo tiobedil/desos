@@ -1,19 +1,22 @@
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
-import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { LAYOUT_ID, MAX_STATE_LENGTH, cleanName, parseLayoutFile, projectLayoutFile, stateProblem } from "../client/layout-file.js";
+import { createHash } from "node:crypto";
+import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { PAGE_ID, MAX_STATE_LENGTH, cleanName, parsePageFile, projectPageFile, stateProblem } from "../client/page-file.js";
 
 /** A refusal with the HTTP status it deserves and words for the person. */
-export class LayoutError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+export class PageError extends Error {
+  constructor(status, message, details) { super(message); this.status = status; if (details !== undefined) this.details = details; }
 }
 
-const FILE = /^(lay-[0-9a-f]{8})\.json$/;
-// The custom order of what is in each folder, kept in the layouts folder so it is in the repository too.
+const FILE = /^((?:pg|lay)-[0-9a-f]{8})\.json$/;
+/** A short hash of a page's text, to tell whether the file changed since it was read. */
+export const hashOf = text => createHash("sha256").update(text).digest("hex").slice(0, 16);
+// The custom order of what is in each folder, kept in the pages folder so it is in the repository too.
 const ORDER_FILE = ".order.json";
 const MAX_ORDER_KEYS = 2000;
-// How many folders deep layouts may sit. Past it the tree is left alone, so a runaway tree cannot stall the list.
+// How many folders deep pages may sit. Past it the tree is left alone, so a runaway tree cannot stall the list.
 export const MAX_FOLDER_DEPTH = 6;
 const MAX_FOLDER_NAME = 60;
 
@@ -30,10 +33,10 @@ export const cleanFolderName = value => tidyFolderName(value).replace(/ /g, "-")
 
 /** The names of a folder path: "a/b" is ["a", "b"], "" is []. Refuses anything that is not made of clean names. */
 function segmentsOf(folder) {
-  if (typeof folder !== "string") throw new LayoutError(400, "That is not a folder.");
+  if (typeof folder !== "string") throw new PageError(400, "That is not a folder.");
   if (folder === "") return [];
   const names = folder.split("/");
-  if (names.length > MAX_FOLDER_DEPTH || names.some(name => name !== tidyFolderName(name))) throw new LayoutError(400, "That is not a folder.");
+  if (names.length > MAX_FOLDER_DEPTH || names.some(name => name !== tidyFolderName(name))) throw new PageError(400, "That is not a folder.");
   return names;
 }
 
@@ -42,25 +45,37 @@ const gitUser = root => new Promise(resolve =>
   execFile("git", ["config", "user.name"], { cwd: root, timeout: 3000 }, (error, out) => resolve(error ? "" : cleanName(String(out)))));
 
 /**
- * The layouts a project keeps in one folder, a file each: `<folder>/<id>.json`, and in folders
+ * The pages a project keeps in one folder, a file each: `<folder>/<id>.json`, and in folders
  * inside it as deep as people make them: `<folder>/<name>/<id>.json`. The folders are real folders,
- * so they are in the repository the way they are here. A layout's id never changes when it moves.
- * Files are never edited in place by two people, so git has nothing to merge: a layout is made once,
+ * so they are in the repository the way they are here. A page's id never changes when it moves.
+ * Files are never edited in place by two people, so git has nothing to merge: a page is made once,
  * can be renamed or moved, and can be deleted.
  */
-export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
+export function createPageStore({ dir, root, author = () => gitUser(root) }) {
+  // What a page file is called, hashed, and read as, kept for as long as the file is not replaced. A write always renames a new
+  // file into place, so (inode, size, time) tells that it changed without reading it: the page asks every second.
+  const known = new Map();
+  const cached = async (file, make) => {
+    const info = await stat(file);
+    const key = `${info.ino}:${info.size}:${info.mtimeMs}`, hit = known.get(file);
+    if (hit?.key === key && hit.value) return { ...hit.value, changed: info.mtimeMs };
+    const text = await readFile(file, "utf8");
+    const value = make(text);
+    known.set(file, { key, value });
+    return { ...value, changed: info.mtimeMs };
+  };
   const folderPath = folder => path.join(dir, ...segmentsOf(folder));
-  /** The folder as a real folder inside the layouts folder, or a refusal in words. */
+  /** The folder as a real folder inside the pages folder, or a refusal in words. */
   const existingFolder = async folder => {
     const target = folderPath(folder);
     if (folder === "") return target;
     // A link is not followed: the folder tree is made of real folders only.
     const info = await lstat(target).catch(() => null);
-    if (!info?.isDirectory()) throw new LayoutError(404, "That folder does not exist.");
+    if (!info?.isDirectory()) throw new PageError(404, "That folder does not exist.");
     return target;
   };
 
-  /** Every layout file and every folder under the layouts folder, and the files that are in the way. */
+  /** Every page file and every folder under the pages folder, and the files that are in the way. */
   async function scan() {
     const files = [], folders = [], unreadable = [], seen = new Set();
     async function walk(folder, depth) {
@@ -81,38 +96,42 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
     return { files, folders, unreadable };
   }
   const locate = async id => {
-    if (!LAYOUT_ID.test(id)) throw new LayoutError(400, "That is not a layout id.");
+    if (!PAGE_ID.test(id)) throw new PageError(400, "That is not a page id.");
     const found = (await scan()).files.find(file => file.id === id);
-    if (!found) throw new LayoutError(404, "That layout does not exist.");
+    if (!found) throw new PageError(404, "That page does not exist.");
     return found;
   };
-  const summary = (layout, folder) => {
-    const { id, name, createdAt, createdBy, state } = layout;
-    return { id, name, folder, createdAt, createdBy, screens: state.order?.length ?? 0, texts: state.texts?.length ?? 0, sections: state.sections?.length ?? 0 };
+  const summary = (page, folder) => {
+    const { id, name, createdAt, createdBy, state, hash, changed } = page;
+    return { id, name, folder, createdAt, createdBy, frames: state.order?.length ?? 0, texts: state.texts?.length ?? 0, sections: state.sections?.length ?? 0, ...(hash ? { hash } : {}), ...(changed ? { changed } : {}) };
   };
   const readAt = async (id, relative) => {
-    let text;
-    try { text = await readFile(path.join(dir, ...relative.split("/")), "utf8"); } catch { throw new LayoutError(404, "That layout does not exist."); }
-    const layout = parseLayoutFile(text);
-    if (layout.error || layout.id !== id || !layout.name) throw new LayoutError(422, "That layout file is damaged.");
-    return layout;
+    let page;
+    try {
+      page = await cached(path.join(dir, ...relative.split("/")), text => {
+        const read = parsePageFile(text);
+        return { ...read, hash: hashOf(text) };
+      });
+    } catch { throw new PageError(404, "That page does not exist."); }
+    if (page.error || page.id !== id || !page.name) throw new PageError(422, "That page file is damaged.");
+    return page;
   };
   // Written beside its target, then renamed over it, so a reader never sees half a file.
-  const write = async (id, layout, folder) => {
+  const write = async (id, page, folder) => {
     const target = await existingFolder(folder);
     await mkdir(target, { recursive: true });
     const temporary = path.join(target, `.${id}.${randomBytes(4).toString("hex")}.tmp`);
-    try { await writeFile(temporary, projectLayoutFile(layout)); await rename(temporary, path.join(target, `${id}.json`)); }
+    try { await writeFile(temporary, projectPageFile(page)); await rename(temporary, path.join(target, `${id}.json`)); }
     finally { await rm(temporary, { force: true }); }
   };
   const named = value => {
     const name = cleanName(value);
-    if (!name) throw new LayoutError(400, "A layout needs a name.");
+    if (!name) throw new PageError(400, "A page needs a name.");
     return name;
   };
   const folderNamed = value => {
     const name = cleanFolderName(value);
-    if (!name) throw new LayoutError(400, "A folder needs a name.");
+    if (!name) throw new PageError(400, "A folder needs a name.");
     return name;
   };
   const joined = (parent, name) => parent ? `${parent}/${name}` : name;
@@ -120,10 +139,10 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
   const exists = async target => Boolean(await lstat(target).catch(() => null));
 
   // ---- The custom order ----
-  // { "<folder path>": ["<id>", "<folder name>/", ...] }: the layouts (by id) and folders (by name, with a "/") of each
+  // { "<folder path>": ["<id>", "<folder name>/", ...] }: the pages (by id) and folders (by name, with a "/") of each
   // folder in the order people put them in. Anything not listed comes after, in the default order, and an entry for
   // something that is gone is ignored, so a merge or a hand edit cannot break the list.
-  const orderKey = key => typeof key === "string" && (LAYOUT_ID.test(key) || (key.endsWith("/") && key.length > 1 && tidyFolderName(key.slice(0, -1)) === key.slice(0, -1)));
+  const orderKey = key => typeof key === "string" && (PAGE_ID.test(key) || (key.endsWith("/") && key.length > 1 && tidyFolderName(key.slice(0, -1)) === key.slice(0, -1)));
   function cleanOrder(value) {
     const out = {};
     if (!value || typeof value !== "object" || Array.isArray(value)) return out;
@@ -166,21 +185,51 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
   };
   const dropFolderOrder = (order, folder) => { for (const key of Object.keys(order)) if (key === folder || key.startsWith(`${folder}/`)) delete order[key]; };
 
-  return {
-    /** Every readable layout, newest first, every folder, and the files in the tree that could not be read. */
+  const api = {
+    /** Every readable page, oldest first, every folder, and the files in the tree that could not be read. */
     async list() {
       const { files, folders, unreadable } = await scan();
-      const layouts = [], broken = [...unreadable];
+      const pages = [], broken = [...unreadable];
       for (const file of files) {
-        try { layouts.push(summary(await readAt(file.id, file.relative), file.folder)); } catch { broken.push(file.relative); }
+        try { pages.push(summary(await readAt(file.id, file.relative), file.folder)); } catch { broken.push(file.relative); }
       }
-      layouts.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || a.id.localeCompare(b.id));
-      return { layouts, folders: folders.sort((a, b) => a.localeCompare(b)), unreadable: broken.sort(), order: await readOrder() };
+      pages.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)) || a.id.localeCompare(b.id));
+      return { pages, folders: folders.sort((a, b) => a.localeCompare(b)), unreadable: broken.sort(), order: await readOrder() };
     },
-    /** Put the things of one folder in this order: ids for layouts, names with a "/" for folders. An empty list goes back to the default. */
+    /**
+     * What the page asks every second, cheap: the hash of every page file, and one hash for what the list shows (which pages,
+     * their names, their folders and the order). A page whose contents change moves only its own hash.
+     */
+    async versions() {
+      const { files, folders } = await scan();
+      const pages = {}, shown = [];
+      for (const file of files) {
+        try { const page = await readAt(file.id, file.relative); pages[file.id] = page.hash; shown.push([file.id, file.folder, page.name]); } catch { /* a damaged file is not listed */ }
+      }
+      shown.sort((a, b) => a[0].localeCompare(b[0]));
+      const present = new Set(files.map(file => path.join(dir, ...file.relative.split("/"))));
+      for (const file of known.keys()) if (!present.has(file)) known.delete(file);
+      return { pages, structure: hashOf(JSON.stringify({ shown, folders: folders.sort(), order: await readOrder() })) };
+    },
+    /**
+     * Keeps new contents for a page, but only when the file is still what the writer last saw (`base` is the hash it read):
+     * a page changed by somebody else in between refuses with a 409 and its newer hash, so two writers never overwrite each other.
+     */
+    async writeState(id, state, { base } = {}) {
+      const file = await locate(id);
+      const problem = stateProblem(state);
+      if (problem) throw new PageError(422, problem);
+      if (JSON.stringify(state).length >= MAX_STATE_LENGTH) throw new PageError(413, "This page is too large to save.");
+      const page = await readAt(id, file.relative);
+      if (base !== undefined && page.hash !== base) throw new PageError(409, "The page changed on disk since it was read.", { hash: page.hash });
+      page.state = state;
+      await write(id, page, file.folder);
+      return (await readAt(id, file.relative)).hash;
+    },
+    /** Put the things of one folder in this order: ids for pages, names with a "/" for folders. An empty list goes back to the default. */
     async setOrder(folder, keys) {
       await existingFolder(folder);
-      if (!Array.isArray(keys) || keys.length > MAX_ORDER_KEYS || !keys.every(orderKey)) throw new LayoutError(400, "That is not an order.");
+      if (!Array.isArray(keys) || keys.length > MAX_ORDER_KEYS || !keys.every(orderKey)) throw new PageError(400, "That is not an order.");
       await editOrder(order => { order[folder] = [...new Set(keys)]; });
       return readOrder();
     },
@@ -189,67 +238,74 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
       const { state, ...rest } = await readAt(id, file.relative);
       return { ...summary({ ...rest, state }, file.folder), state };
     },
-    async create({ name, state, folder = "" }) {
+    /** Makes a page. `id`, `createdAt` and `createdBy` are for an import, which keeps them; without them they are made here. */
+    async create({ name, state, folder = "", id: wanted, createdAt, createdBy }) {
       name = named(name);
       const problem = stateProblem(state);
-      if (problem) throw new LayoutError(422, problem);
-      if (JSON.stringify(state).length >= MAX_STATE_LENGTH) throw new LayoutError(413, "This layout is too large to save.");
+      if (problem) throw new PageError(422, problem);
+      if (JSON.stringify(state).length >= MAX_STATE_LENGTH) throw new PageError(413, "This page is too large to save.");
       await existingFolder(folder);
       const taken = new Set((await scan()).files.map(file => file.id));
-      let id;
-      do id = `lay-${randomBytes(4).toString("hex")}`; while (taken.has(id));
-      const layout = { id, name, createdAt: new Date().toISOString(), createdBy: await author(), state };
-      await write(id, layout, folder);
-      return summary(layout, folder);
+      let id = typeof wanted === "string" && PAGE_ID.test(wanted) && !taken.has(wanted) ? wanted : null;
+      while (!id || taken.has(id)) id = `pg-${randomBytes(4).toString("hex")}`;
+      const page = { id, name, createdAt: typeof createdAt === "string" && !Number.isNaN(Date.parse(createdAt)) ? createdAt : new Date().toISOString(), createdBy: typeof createdBy === "string" ? cleanName(createdBy) : await author(), state };
+      await write(id, page, folder);
+      return summary(page, folder);
+    },
+    /** A copy of a page, beside the original, named "<name> copy" unless a name is given. */
+    async duplicate(id, { name } = {}) {
+      const file = await locate(id);
+      const source = await readAt(id, file.relative);
+      return api.create({ name: name ?? `${source.name} copy`, state: source.state, folder: file.folder });
     },
     /**
-     * Put a layout back exactly as it was (its id, date, author and folder kept), for an undone delete.
+     * Put a page back exactly as it was (its id, date, author and folder kept), for an undone delete.
      * Refuses when that id is in use, or the folder is gone.
      */
-    async restore(id, layout) {
-      if (!LAYOUT_ID.test(id)) throw new LayoutError(400, "That is not a layout id.");
-      const name = named(layout?.name);
-      const problem = stateProblem(layout?.state);
-      if (problem) throw new LayoutError(422, problem);
-      if (typeof layout.createdAt !== "string" || Number.isNaN(Date.parse(layout.createdAt))) throw new LayoutError(422, "That layout has no valid date.");
-      const folder = layout.folder ?? "";
+    async restore(id, page) {
+      if (!PAGE_ID.test(id)) throw new PageError(400, "That is not a page id.");
+      const name = named(page?.name);
+      const problem = stateProblem(page?.state);
+      if (problem) throw new PageError(422, problem);
+      if (typeof page.createdAt !== "string" || Number.isNaN(Date.parse(page.createdAt))) throw new PageError(422, "That page has no valid date.");
+      const folder = page.folder ?? "";
       await existingFolder(folder);
-      if ((await scan()).files.some(file => file.id === id)) throw new LayoutError(409, "A layout with that id exists already.");
-      const restored = { id, name, createdAt: layout.createdAt, createdBy: cleanName(layout.createdBy), state: layout.state };
+      if ((await scan()).files.some(file => file.id === id)) throw new PageError(409, "A page with that id exists already.");
+      const restored = { id, name, createdAt: page.createdAt, createdBy: cleanName(page.createdBy), state: page.state };
       await write(id, restored, folder);
       return summary(restored, folder);
     },
     /**
-     * Put new contents in a saved layout. Its file, id, name, folder, date and author stay, so it keeps its place in the
+     * Put new contents in a saved page. Its file, id, name, folder, date and author stay, so it keeps its place in the
      * list whichever way the list is ordered. The old contents are gone (git has them).
      */
     async replaceState(id, state) {
       const file = await locate(id);
       const problem = stateProblem(state);
-      if (problem) throw new LayoutError(422, problem);
-      if (JSON.stringify(state).length >= MAX_STATE_LENGTH) throw new LayoutError(413, "This layout is too large to save.");
-      const layout = await readAt(id, file.relative);
-      layout.state = state;
-      await write(id, layout, file.folder);
-      return summary(layout, file.folder);
+      if (problem) throw new PageError(422, problem);
+      if (JSON.stringify(state).length >= MAX_STATE_LENGTH) throw new PageError(413, "This page is too large to save.");
+      const page = await readAt(id, file.relative);
+      page.state = state;
+      await write(id, page, file.folder);
+      return summary(page, file.folder);
     },
     async rename(id, name) {
       const file = await locate(id);
-      const layout = await readAt(id, file.relative);
-      layout.name = named(name);
-      await write(id, layout, file.folder);
-      return summary(layout, file.folder);
+      const page = await readAt(id, file.relative);
+      page.name = named(name);
+      await write(id, page, file.folder);
+      return summary(page, file.folder);
     },
-    /** Move a layout into a folder ("" is the top), or out of one. Its file is moved, so git sees a move. */
+    /** Move a page into a folder ("" is the top), or out of one. Its file is moved, so git sees a move. */
     async move(id, folder) {
       const file = await locate(id);
       const target = await existingFolder(folder);
-      const layout = await readAt(id, file.relative);
+      const page = await readAt(id, file.relative);
       if (folder !== file.folder) {
         await rename(path.join(dir, ...file.relative.split("/")), path.join(target, `${id}.json`));
         await editOrder(order => without(order, entry => entry === id));
       }
-      return summary(layout, folder);
+      return summary(page, folder);
     },
     async remove(id) {
       const file = await locate(id);
@@ -265,10 +321,10 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
     async createFolder({ parent = "", name, exact = false }) {
       const base = folderNamed(name);
       const where = await existingFolder(parent);
-      if (segmentsOf(parent).length >= MAX_FOLDER_DEPTH) throw new LayoutError(400, `Folders can go ${MAX_FOLDER_DEPTH} deep.`);
+      if (segmentsOf(parent).length >= MAX_FOLDER_DEPTH) throw new PageError(400, `Folders can go ${MAX_FOLDER_DEPTH} deep.`);
       let chosen = base;
       for (let n = 2; await exists(path.join(where, chosen)); n++) {
-        if (exact) throw new LayoutError(409, "A folder with that name is already there.");
+        if (exact) throw new PageError(409, "A folder with that name is already there.");
         const suffix = `-${n}`;
         chosen = base.slice(0, MAX_FOLDER_NAME - suffix.length) + suffix;
       }
@@ -278,12 +334,12 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
       return { path: joined(parent, chosen) };
     },
     async renameFolder(folder, name) {
-      if (folder === "") throw new LayoutError(400, "That is not a folder.");
+      if (folder === "") throw new PageError(400, "That is not a folder.");
       const from = await existingFolder(folder);
       const next = folderNamed(name), parent = parentOf(folder);
       const to = path.join(path.dirname(from), next);
       // "a" to "A" is the same folder on a file system that ignores case: only a different folder in the way refuses.
-      if (next !== folder.split("/").pop() && next.toLowerCase() !== folder.split("/").pop().toLowerCase() && await exists(to)) throw new LayoutError(409, "A folder with that name is already there.");
+      if (next !== folder.split("/").pop() && next.toLowerCase() !== folder.split("/").pop().toLowerCase() && await exists(to)) throw new PageError(409, "A folder with that name is already there.");
       if (next !== folder.split("/").pop()) {
         await rename(from, to);
         const leaf = folder.split("/").pop();
@@ -293,26 +349,27 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
     },
     /** Move a folder, with all it holds, into another folder ("" is the top). */
     async moveFolder(folder, parent) {
-      if (folder === "") throw new LayoutError(400, "That is not a folder.");
+      if (folder === "") throw new PageError(400, "That is not a folder.");
       const from = await existingFolder(folder);
       const into = await existingFolder(parent);
-      if (parent === folder || parent.startsWith(`${folder}/`)) throw new LayoutError(400, "A folder cannot go inside itself.");
+      if (parent === folder || parent.startsWith(`${folder}/`)) throw new PageError(400, "A folder cannot go inside itself.");
       const leaf = folder.split("/").pop();
       if (parentOf(folder) === parent) return { path: folder };
       const { folders } = await scan();
       const height = Math.max(0, ...folders.filter(item => item === folder || item.startsWith(`${folder}/`)).map(item => segmentsOf(item).length - segmentsOf(folder).length));
-      if (segmentsOf(parent).length + 1 + height > MAX_FOLDER_DEPTH) throw new LayoutError(400, `Folders can go ${MAX_FOLDER_DEPTH} deep.`);
+      if (segmentsOf(parent).length + 1 + height > MAX_FOLDER_DEPTH) throw new PageError(400, `Folders can go ${MAX_FOLDER_DEPTH} deep.`);
       const to = path.join(into, leaf);
-      if (await exists(to)) throw new LayoutError(409, "A folder with that name is already there.");
+      if (await exists(to)) throw new PageError(409, "A folder with that name is already there.");
       await rename(from, to);
       await editOrder(order => { if (order[parentOf(folder)]) order[parentOf(folder)] = order[parentOf(folder)].filter(entry => entry !== `${leaf}/`); retarget(order, folder, joined(parent, leaf)); });
       return { path: joined(parent, leaf) };
     },
-    /** Delete a folder and every layout and folder in it. */
+    /** Delete a folder and every page and folder in it. */
     async removeFolder(folder) {
-      if (folder === "") throw new LayoutError(400, "That is not a folder.");
+      if (folder === "") throw new PageError(400, "That is not a folder.");
       await rm(await existingFolder(folder), { recursive: true });
       await editOrder(order => { const leaf = folder.split("/").pop(), parent = parentOf(folder); if (order[parent]) order[parent] = order[parent].filter(entry => entry !== `${leaf}/`); dropFolderOrder(order, folder); });
     },
   };
+  return api;
 }

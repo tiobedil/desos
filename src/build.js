@@ -4,7 +4,7 @@ import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { resolveProject, loadProject } from "./project.js";
 import { componentFrames } from "./server.js";
-import { createDocumentFile } from "./document/format.js";
+import { createCanvasStore } from "./canvases.js";
 import { bundleComponents } from "./component-bundle.js";
 
 const CLIENT = fileURLToPath(new URL("../client", import.meta.url));
@@ -13,7 +13,7 @@ const CLIENT = fileURLToPath(new URL("../client", import.meta.url));
  * Copy the canvas into `<target>`, ready to be served at /canvas: the package's
  * files, the project's screens and components written as `project.js`, one
  * script per component, and only the thumbnails of screens and components that
- * exist, and `document.json` when the project has a canvas file (a first visit starts from it). Returns the screens, so the project can add its own
+ * exist, and the committed canvases (a first visit starts from them). Returns the screens, so the project can add its own
  * checks (for example, that no production screen points at a prototype).
  */
 export async function copyCanvas({ target, ...options }) {
@@ -23,15 +23,26 @@ export async function copyCanvas({ target, ...options }) {
   await cp(CLIENT, target, { recursive: true });
   // The canvas page needs what a component is called and which dials it has; its
   // render function travels inside the component's own script instead.
-  await writeFile(path.join(target, "project.js"), `export const screens = ${JSON.stringify(screens)};\nexport const components = ${JSON.stringify(components)};\nexport const storageKey = ${JSON.stringify(storageKey)};\n`);
+  await writeFile(path.join(target, "project.js"), `export const frames = ${JSON.stringify(screens)};\nexport const components = ${JSON.stringify(components)};\nexport const storageKey = ${JSON.stringify(storageKey)};\n`);
   // One pass for all of them: what they share (React above all) ships once, in components/chunks/.
   for (const file of await bundleComponents(project, { components, wrapper: componentWrapper })) {
     await mkdir(path.dirname(path.join(target, "components", file.path)), { recursive: true });
     await writeFile(path.join(target, "components", file.path), file.text);
   }
-  // The canvas as committed, for a first visit to start from (a copy without a dev server cannot save changes; they stay in the visitor's browser).
-  const document = await createDocumentFile(project.documentFile).read().catch(() => null);
-  if (document) await writeFile(path.join(target, "document.json"), JSON.stringify({ state: document.state }));
+  // The canvases as committed, for a first visit to start from (a copy without a dev server cannot save changes; they stay in the visitor's browser):
+  // canvases/index.json lists them, canvases/<id>/index.json lists the pages of one, and canvases/<id>/<page>.json holds a page.
+  const store = createCanvasStore({ dir: project.canvasesDir, root: project.root, emptyState: () => ({ version: 1 }) });
+  const listed = await store.list().catch(() => []);
+  if (listed.length) {
+    await mkdir(path.join(target, "canvases"), { recursive: true });
+    await writeFile(path.join(target, "canvases", "index.json"), JSON.stringify({ canvases: listed }));
+    for (const item of listed) {
+      const canvas = await store.open(item.id), { pages, folders, order } = await canvas.pages.list();
+      await mkdir(path.join(target, "canvases", item.id), { recursive: true });
+      await writeFile(path.join(target, "canvases", item.id, "index.json"), JSON.stringify({ id: item.id, name: item.name, pages, folders, order }));
+      for (const page of pages) await writeFile(path.join(target, "canvases", item.id, `${page.id}.json`), JSON.stringify({ state: (await canvas.pages.read(page.id)).state }));
+    }
+  }
   await mkdir(path.join(target, "thumbnails"), { recursive: true });
   if (existsSync(project.thumbnailsDir)) {
     await cp(project.thumbnailsDir, path.join(target, "thumbnails"), {

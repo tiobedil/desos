@@ -13,9 +13,17 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: 'With nothing on the canvas, the top left panel shrinks to its title bar and Layouts moves into the More menu, in the place of Save layout.',
+    summary: 'A project can now hold several canvases, and each canvas holds pages, like a design file. Every page saves itself in its own file, so you can open one canvas in two browser tabs, put each tab on a different page, and both stay in step. What you put on the canvas, formerly called a screen, is now a frame. This release changes where canvases are stored and how agents name them, so it is a major version: your old canvas and saved layouts move into a canvas called Main on first start.',
     items: [
-      { type: 'improved', text: 'With nothing on the canvas, the Layouts button leaves the top left panel and appears in the More menu instead of Save layout, which has nothing to save yet.' },
+      { type: 'new', text: 'A home page at /canvas/ lists every canvas of the project: open one, make a new one, or rename, copy, export, import or delete it from its menu.' },
+      { type: 'new', text: 'A canvas now holds pages, and each page is its own board in its own file. Open the same canvas in two tabs, put each tab on a different page, and both stay in step with the files.' },
+      { type: 'new', text: 'Pages open at once from the Pages list, in this tab or in a new tab, and New page adds one and goes to it. There is nothing to save or load any more: a page keeps itself.' },
+      { type: 'new', text: 'Export canvas file in the More menu downloads a whole canvas, with all its pages and folders, as one file; Import canvas file on the home page turns it back into a canvas.' },
+      { type: 'improved', text: 'Your old canvas and saved layouts are moved into a canvas called Main on first start: the canvas is its first page and each layout is a page in the same folders and order.' },
+      { type: 'improved', text: 'Editing a page in one tab no longer overwrites changes another tab made to a different page, and a page that someone deletes moves your tab to another page.' },
+      { type: 'improved', text: 'What you put on the canvas, a screen before, is now called a frame everywhere: Add frames, the Frames tab, the panel and the messages. The project list is now dev/canvas/frames.js; screens.js is still read.' },
+      { type: 'improved', text: 'Command+S no longer opens a Save dialog: it tells you that pages save themselves.' },
+      { type: 'improved', text: 'The logo in the top left panel and All canvases in the More menu take you back to the home page.' },
     ],
   },
   {

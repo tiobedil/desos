@@ -1,5 +1,5 @@
-// The folders and layouts of the Layouts drawer as a list of rows. No DOM: layouts.js draws it.
-// Folders are real folders in the project (see src/layouts.js); a folder is named by its path,
+// The folders and pages of the Pages drawer as a list of rows. No DOM: pages.js draws it.
+// Folders are real folders in the project (see src/pages.js); a folder is named by its path,
 // the names of the folders above it and its own joined by "/" ("" is the top).
 import { matchRange } from './ui/spotlight-model.js';
 
@@ -14,7 +14,7 @@ const folderCompare = (a, b) => text(nameOf(a), nameOf(b));
  * column, and which way. Pressing a column title again reverses it, and a third time is custom again.
  */
 export const CUSTOM = 'custom';
-export const SORT_KEYS = ['name', 'author', 'created', 'screens', 'sections'];
+export const SORT_KEYS = ['name', 'author', 'created', 'frames', 'sections'];
 export const DEFAULT_SORT = { key: CUSTOM, dir: 'asc' };
 export const isDefaultSort = sort => sort.key === CUSTOM;
 export const cleanSort = sort => SORT_KEYS.includes(sort?.key) && ['asc', 'desc'].includes(sort?.dir) ? { key: sort.key, dir: sort.dir } : { ...DEFAULT_SORT };
@@ -22,10 +22,10 @@ export const cleanSort = sort => SORT_KEYS.includes(sort?.key) && ['asc', 'desc'
 export const nextSort = (sort, key) => key !== sort.key ? { key, dir: 'asc' } : sort.dir === 'asc' ? { key, dir: 'desc' } : { ...DEFAULT_SORT };
 const VALUE = {
   name: item => item.name, author: item => item.createdBy || '', created: item => Date.parse(item.createdAt) || 0,
-  screens: item => item.screens ?? 0, sections: item => item.sections ?? 0,
+  frames: item => item.frames ?? 0, sections: item => item.sections ?? 0,
 };
-/** A comparer for layouts. A layout with nothing in the column goes last whichever way it runs; equal ones go by name. */
-function layoutCompare({ key, dir }) {
+/** A comparer for pages. A page with nothing in the column goes last whichever way it runs; equal ones go by name. */
+function pageCompare({ key, dir }) {
   const value = VALUE[key], sign = dir === 'desc' ? -1 : 1;
   const missing = item => (key === 'author' || key === 'created') && !value(item);
   return (a, b) => {
@@ -35,7 +35,7 @@ function layoutCompare({ key, dir }) {
   };
 }
 
-/** Every folder, including the ones only a layout points to, each one's parents too. */
+/** Every folder, including the ones only a page points to, each one's parents too. */
 export function allFolders(items, folders) {
   const all = new Set();
   for (const path of [...folders, ...items.map(item => item.folder ?? '')]) {
@@ -44,19 +44,19 @@ export function allFolders(items, folders) {
   return [...all];
 }
 
-/** What a folder or a layout is called in the custom order: a layout by its id, a folder by its name and a "/". */
+/** What a folder or a page is called in the custom order: a page by its id, a folder by its name and a "/". */
 export const orderKey = row => row.kind === 'folder' ? `${nameOf(row.path)}/` : row.item.id;
 
 /**
- * The folders and layouts that sit directly in `parent`, in the custom order: the ones the order lists, as it lists them,
- * then the rest in the default order (folders by name, then layouts, newest first). Entries for what is gone are ignored.
- * Returns [{ kind: 'folder', path } | { kind: 'layout', item }].
+ * The folders and pages that sit directly in `parent`, in the custom order: the ones the order lists, as it lists them,
+ * then the rest in the default order (folders by name, then pages, oldest first). Entries for what is gone are ignored.
+ * Returns [{ kind: 'folder', path } | { kind: 'page', item }].
  */
 export function customKids({ items, folders, order = {} }, parent) {
   const every = allFolders(items, folders);
   const kids = [
     ...every.filter(path => parentOf(path) === parent).sort(folderCompare).map(path => ({ kind: 'folder', path })),
-    ...items.filter(item => (item.folder ?? '') === parent).sort(layoutCompare({ key: 'created', dir: 'desc' })).map(item => ({ kind: 'layout', item })),
+    ...items.filter(item => (item.folder ?? '') === parent).sort(pageCompare({ key: 'created', dir: 'asc' })).map(item => ({ kind: 'page', item })),
   ];
   const rank = new Map((order[parent] ?? []).map((key, index) => [key, index]));
   const listed = kids.filter(kid => rank.has(orderKey(kid))).sort((a, b) => rank.get(orderKey(a)) - rank.get(orderKey(b)));
@@ -70,20 +70,20 @@ export function customKids({ items, folders, order = {} }, parent) {
  *   open     a Set of the folder paths that are unfolded
  *   query    what was typed: letters in order, skipped letters allowed (see matchRange)
  *   order    the custom order, { "<folder path>": [keys] } (see customKids)
- *   sort     { key, dir }: `custom` follows `order`; a column puts the folders first, by name, and the layouts by that column
- * A query finds a folder or a layout by its name (a layout by its author too, as typed); a folder that matches shows
- * everything in it, and a layout that matches shows the folders around it, unfolded whatever `open` says. A blank query
+ *   sort     { key, dir }: `custom` follows `order`; a column puts the folders first, by name, and the pages by that column
+ * A query finds a folder or a page by its name (a page by its author too, as typed); a folder that matches shows
+ * everything in it, and a page that matches shows the folders around it, unfolded whatever `open` says. A blank query
  * shows the tree as it is folded.
- * Rows: { kind: 'folder', key, path, name, depth, range, open, empty } | { kind: 'layout', key, item, depth, range }
+ * Rows: { kind: 'folder', key, path, name, depth, range, open, empty } | { kind: 'page', key, item, depth, range }
  */
 export function listRows({ items, folders, open = new Set(), query = '', order = {}, sort = DEFAULT_SORT }) {
   const needle = query.trim().toLowerCase();
   const every = allFolders(items, folders);
   const custom = sort.key === CUSTOM;
-  const folderSign = sort.key === 'name' && sort.dir === 'desc' ? -1 : 1, compare = custom ? null : layoutCompare(sort);
+  const folderSign = sort.key === 'name' && sort.dir === 'desc' ? -1 : 1, compare = custom ? null : pageCompare(sort);
   const kidsOf = parent => custom ? customKids({ items, folders, order }, parent) : [
     ...every.filter(path => parentOf(path) === parent).sort((a, b) => folderSign * folderCompare(a, b)).map(path => ({ kind: 'folder', path })),
-    ...items.filter(item => (item.folder ?? '') === parent).sort(compare).map(item => ({ kind: 'layout', item })),
+    ...items.filter(item => (item.folder ?? '') === parent).sort(compare).map(item => ({ kind: 'page', item })),
   ];
   function rowsIn(parent, depth, covered) {
     const out = [];
@@ -98,7 +98,7 @@ export function listRows({ items, folders, open = new Set(), query = '', order =
       } else {
         const item = kid.item, range = needle ? matchRange(item.name, query) : null;
         if (needle && !covered && !range && !String(item.createdBy ?? '').toLowerCase().includes(needle)) continue;
-        out.push({ kind: 'layout', key: item.id, item, depth, range });
+        out.push({ kind: 'page', key: item.id, item, depth, range });
       }
     }
     return out;

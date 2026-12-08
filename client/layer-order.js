@@ -13,7 +13,7 @@ export function reorderLayers(items,ids,action){
   if(action==='below')for(let i=1;i<result.length;i++)if(chosen.has(result[i])&&!chosen.has(result[i-1]))[result[i],result[i-1]]=[result[i-1],result[i]];
   return result;
 }
-// Cmd+[ and Cmd+] only ever reorder layers at the same level: the screens, texts and sections that sit side by side in
+// Cmd+[ and Cmd+] only ever reorder layers at the same level: the frames, texts and sections that sit side by side in
 // the same section (or all at the top), as the Layers panel shows them. A layer at another level is never passed, so
 // nothing changes order out of sight. `levelOf(key)` names a layer's level; each level is reordered on its own and
 // keeps the places it already had in the flat list.

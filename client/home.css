@@ -1,0 +1,35 @@
+/* The home page: the list of canvases. Controls are components (ui/ui.css); tokens are in ui/tokens.css. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; font: var(--canvas-font)/1.5 system-ui, sans-serif; color: var(--canvas-text); background: var(--canvas-surface); }
+
+.home { width: min(720px, calc(100% - 48px)); margin: 0 auto; padding: 72px 0 96px; display: grid; gap: 16px; }
+.home-head { display: flex; align-items: center; gap: 12px; min-height: var(--canvas-control); }
+.home-head h1 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 600; }
+.home-logo { width: 28px; height: 28px; flex: none; background: currentColor; mask: url(/canvas/tio-logo.png) center / 100% 100% no-repeat; -webkit-mask: url(/canvas/tio-logo.png) center / 100% 100% no-repeat; }
+.home-actions { margin-left: auto; display: flex; gap: 8px; }
+.home-bar .ui-input-wrap { width: 100%; }
+
+.home-status { margin: 0; padding: 10px 12px; border-radius: var(--canvas-radius); background: var(--canvas-panel); box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge); }
+.home-status[data-tone="error"] { color: var(--canvas-danger); }
+
+.home-list { list-style: none; margin: 0; padding: 4px; display: grid; gap: 2px; border-radius: var(--canvas-panel-radius); background: var(--canvas-panel); box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge), 0 1px 2px var(--canvas-drop); }
+.home-card { display: flex; align-items: center; gap: 4px; border-radius: calc(var(--canvas-panel-radius) - 4px); }
+.home-card:hover, .home-card:focus-within { background: var(--canvas-button-hover); }
+.home-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: inherit; text-decoration: none; border-radius: inherit; outline: none; }
+.home-open:focus-visible { box-shadow: 0 0 0 var(--canvas-ring) var(--canvas-focus); }
+.home-icon { flex: none; width: 20px; height: 20px; color: var(--canvas-muted); }
+.home-text { display: grid; min-width: 0; }
+.home-name { font-weight: 600; font-size: 14px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-meta { color: var(--canvas-muted); }
+.home-more { margin-right: 4px; flex: none; }
+.home-none { padding: 20px 12px; text-align: center; color: var(--canvas-muted); }
+
+.home-empty { padding: 40px 24px; text-align: center; display: grid; justify-items: center; gap: 8px; border-radius: var(--canvas-panel-radius); background: var(--canvas-panel); box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge); }
+.home-empty h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.home-empty p { margin: 0; max-width: 46ch; color: var(--canvas-muted); text-wrap: balance; }
+.home-empty-actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+.home-error { margin: 8px 0 0; color: var(--canvas-danger); }
+#home-name-form { display: grid; gap: 4px; min-width: min(360px, 80vw); }
+#home-menu { position: fixed; inset: auto; margin: 0; }

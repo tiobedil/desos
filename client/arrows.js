@@ -59,7 +59,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     if (boxedDecision(d)) { const out = outgoing(d.id);box.inset = Object.fromEntries(SIDES.map(side => [side, out.has(side) ? 0 : DECISION_POINT])); }
     return box;
   };
-  // Everything an arrow can attach to: the canvas's screens and texts, and the decisions.
+  // Everything an arrow can attach to: the canvas's frames and texts, and the decisions.
   const allObjects = () => [...objects(), ...decisions.map(decisionBox)];
   const layer = document.createElement('div');layer.id = 'arrow-layer';world.append(layer);
   const dots = document.createElement('div');dots.id = 'arrow-snaps';
@@ -336,12 +336,12 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
 
   // Elbow arrows. A segment or a bend that an end holds is loosened first (see arrow-route.js),
   // so the end stays where it is; the drag then sets the segment's coordinate, snapping to any
-  // parallel segment within 6 screen pixels so segments can be lined up again.
-  // Snapping while moving a bend, a segment, a free end or a decision, within 6 screen pixels.
+  // parallel segment within 6 frame pixels so segments can be lined up again.
+  // Snapping while moving a bend, a segment, a free end or a decision, within 6 frame pixels.
   // A value that puts the line straight wins (a segment in line with a parallel one, an end
   // level with the other end, a decision in line with the far end of an arrow joined to it).
-  // Otherwise the nearest of: the edges and centres of screens, texts and other decisions,
-  // equal spacing between or beside them (as screens snap), and the ends and bends of other
+  // Otherwise the nearest of: the edges and centres of frames, texts and other decisions,
+  // equal spacing between or beside them (as frames snap), and the ends and bends of other
   // arrows. Each snap shows the canvas's guides.
   const SNAP = 6;
   function pointTargets(arrowId, decisionIds = new Set()) {
@@ -416,7 +416,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
   }
 
   // Text on an arrow: one label per arrow, kept as a fraction of the way along the line,
-  // so it slides with the line when the arrow or its screens move.
+  // so it slides with the line when the arrow or its frames move.
   let editingLabel = null, labelBefore = null;
   function editLabel(arrow, point) {
     if (editingLabel) labelElements.get(editingLabel)?.blur();
@@ -551,14 +551,14 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     for (const [id, element] of decisionElements) if (!decisions.some(d => d.id === id)) { if (editingDecision === id) editingDecision = null;element.remove();decisionElements.delete(id); }
   }
 
-  // Keeping decisions, elbow bends and free ends in place between screens that move or change
+  // Keeping decisions, elbow bends and free ends in place between frames that move or change
   // size (see arrow-follow.js). The pins are taken from where everything was before the first
   // change, and kept for the whole edit, until settle() (each finished edit, or the start of a
-  // new gesture). Whatever moves with the screens as part of the selection is carried instead.
+  // new gesture). Whatever moves with the frames as part of the selection is carried instead.
   let seen = null, following = null, rebase = true;
   const carried = new Set();
-  // Screens that appeared during this edit (the copies of an Option/Alt drag): nothing hangs on them, so they are not what
-  // the pieces drawn between screens keep their place against.
+  // Frames that appeared during this edit (the copies of an Option/Alt drag): nothing hangs on them, so they are not what
+  // the pieces drawn between frames keep their place against.
   const fresh = new Set();
   const rectsOf = list => new Map(list.map(r => [r.id, { id: r.id, x: r.x, y: r.y, width: r.width, height: r.height }]));
   function pins(rects) {
@@ -595,12 +595,12 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     }
   }
   function settle() { follow();following = null;carried.clear();fresh.clear(); }
-  // Selected decisions and arrows move along with the selected screens.
+  // Selected decisions and arrows move along with the selected frames.
   function carry(dx, dy) {
     if (!dx && !dy) return;
     for (const d of decisions) if (chosenDecisions.has(d.id)) { d.x += dx;d.y += dy;carried.add(d.id); }
     // A selected arrow goes along unless an end is held by something that stays: then the
-    // arrow keeps its shape between the screens like any other.
+    // arrow keeps its shape between the frames like any other.
     const moving = new Set([...movingIds(), ...chosenDecisions]);
     for (const a of selected()) {
       if ([a.start, a.end].some(p => p.binding && !moving.has(p.binding.objectId))) continue;
@@ -781,7 +781,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
         for (const name of ['start', 'end']) if (copy[name].binding) copy[name].binding.objectId = map.get(copy[name].binding.objectId) ?? copy[name].binding.objectId;
         arrows.push(copy);carried.add(copy.id);
       }
-      // The copies stay where they are: they do not follow the screens the drag moves.
+      // The copies stay where they are: they do not follow the frames the drag moves.
       schedule();
     },
     // Adds to the selection what gather() would move with these boxes.

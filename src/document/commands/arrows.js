@@ -1,4 +1,4 @@
-// Arrows and decisions: the lines that show how screens connect, and the diamonds where a flow splits.
+// Arrows and decisions: the lines that show how frames connect, and the diamonds where a flow splits.
 import { SIDES, LABEL_MAX, ARROW_GAP, boundPoint, arrowGeometry } from "../../../client/arrow-geometry.js";
 import { freeSegment, pruneRoute, removeCorner, splitSegment, readRoute } from "../../../client/arrow-route.js";
 import { extent } from "../../../client/extent.js";
@@ -8,7 +8,7 @@ import { DECISION_SIZE, DECISION_MAX } from "../read.js";
 import { warningsFor } from "../placement.js";
 import { command } from "./define.js";
 
-const ENDS = ["screen", "text", "section", "decision"];
+const ENDS = ["frame", "text", "section", "decision"];
 const WIDTHS = [2, 4, 6, 8, 10];
 const GLUE = { description: "where the arrow ends: { ref, side?, t? } to attach to an object's side (side top, right, bottom or left, by default the one facing the other end; t 0 to 1 along it, by default the middle), or { x, y } for a free end" };
 
@@ -56,7 +56,7 @@ function label(ctx, arrow, spec) {
 export default [
   command({
     name: "arrow.create",
-    summary: "Draws an arrow between two objects (screens, texts, sections, decisions) or points. An end attached to an object follows it when it moves.",
+    summary: "Draws an arrow between two objects (frames, texts, sections, decisions) or points. An end attached to an object follows it when it moves.",
     ui: "The arrow tool (A) or elbow arrow tool (E): drag; a dot in the middle of a side takes the end",
     args: { from: { type: "object", required: true, ...GLUE }, to: { type: "object", required: true, ...GLUE }, ...styleArgs, label: { type: "string", description: "text on the arrow" } },
     returns: "{ ref }",

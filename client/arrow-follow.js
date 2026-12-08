@@ -1,16 +1,16 @@
-// When screens move or change size, what is drawn between them keeps its place relative to
+// When frames move or change size, what is drawn between them keeps its place relative to
 // them: decisions, the bends of elbow arrows, and free arrow ends.
 //
-// Each coordinate is pinned, on its own axis, to the nearest screen edge on each side. The
+// Each coordinate is pinned, on its own axis, to the nearest frame edge on each side. The
 // nearest one is the shortest distance along the axis plus the distance across it, so a
-// screen far up or down the canvas does not count for much.
-// - A screen farther than ALONE_REACH across the axis does not count at all.
-// - With a screen on both sides it keeps the same fraction of the space between them, so a
-//   decision halfway between two screens stays halfway when the gap changes.
-// - With a screen on one side only it keeps its distance to that edge, if that screen is
-//   near (ALONE_REACH); a far screen moving should not drag it across the canvas.
-// - Inside a screen it keeps its fraction of that screen.
-// A pin whose screens are gone leaves the value as it is; one whose screens are back where
+// frame far up or down the canvas does not count for much.
+// - A frame farther than ALONE_REACH across the axis does not count at all.
+// - With a frame on both sides it keeps the same fraction of the space between them, so a
+//   decision halfway between two frames stays halfway when the gap changes.
+// - With a frame on one side only it keeps its distance to that edge, if that frame is
+//   near (ALONE_REACH); a far frame moving should not drag it across the canvas.
+// - Inside a frame it keeps its fraction of that frame.
+// A pin whose frames are gone leaves the value as it is; one whose frames are back where
 // they started (a cancelled drag) returns exactly to where it was.
 
 export const ALONE_REACH = 600;

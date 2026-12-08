@@ -6,7 +6,8 @@ import { createCapturer } from "./capture.js";
 import { componentThumbnailId } from "../client/registry.js";
 import { componentWatchDirs, resolveModule } from "./component-scan.js";
 import { componentErrorModule } from "./component-bundle.js";
-import { createLayoutStore, LayoutError } from "./layouts.js";
+import { PageError } from "./pages.js";
+import { defaultPageName } from "../client/page-file.js";
 import { createCanvasDocument } from "./document/index.js";
 import { DocumentError } from "./document/format.js";
 
@@ -14,8 +15,7 @@ const CLIENT = fileURLToPath(new URL("../client", import.meta.url));
 const DEFAULT_STORAGE_EXPORT = /export\s+(?:const|let|var)\s+storageKey\b|export\s*\{[^}]*\bstorageKey\b/;
 
 const THUMBNAIL_FRAME = 200;
-const LAYOUTS_PATH = "/canvas/api/layouts";
-const DOCUMENT_PATH = "/canvas/api/document";
+const API_PATH = "/canvas/api";
 const MAX_BODY = 2_000_000;
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -25,28 +25,28 @@ const reply = (response, status, body) => {
 };
 
 async function readJson(request) {
-  if (!/^application\/json\b/i.test(request.headers["content-type"] ?? "")) throw new LayoutError(415, "Send JSON.");
+  if (!/^application\/json\b/i.test(request.headers["content-type"] ?? "")) throw new PageError(415, "Send JSON.");
   let size = 0;
   const chunks = [];
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new LayoutError(413, "This layout is too large to save.");
+    if (size > MAX_BODY) throw new PageError(413, "This page is too large to save.");
     chunks.push(chunk);
   }
-  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new LayoutError(400, "That is not valid JSON."); }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new PageError(400, "That is not valid JSON."); }
 }
 
 /**
- * Layouts are files in the project, so only the person at this computer may touch
+ * Pages are files in the project, so only the person at this computer may touch
  * them: the connection and the Host header must both be this machine (the Host
  * check stops a page on another site from reaching the dev server by rebinding its
  * name), and a change must come from the canvas page itself.
  */
 function localProblem(request, write) {
   const address = request.socket.remoteAddress ?? "";
-  if (!(address === "::1" || address === "127.0.0.1" || address === "::ffff:127.0.0.1")) return "Layouts can only be saved from this computer.";
+  if (!(address === "::1" || address === "127.0.0.1" || address === "::ffff:127.0.0.1")) return "The canvas can only be changed from this computer.";
   const host = request.headers.host ?? "";
-  if (!LOCAL_HOSTS.has(host.replace(/:\d+$/, ""))) return "Layouts can only be saved when the canvas is opened as localhost.";
+  if (!LOCAL_HOSTS.has(host.replace(/:\d+$/, ""))) return "The canvas can only be changed when it is opened as localhost.";
   if (write) {
     const origin = request.headers.origin;
     if (origin && origin !== `http://${host}`) return "That request did not come from the canvas.";
@@ -84,8 +84,8 @@ export function componentFrames(components) {
  *                            before serving /canvas/thumbnails/<id>.webp: makes it
  *                            when the screen has none yet (see below)
  *   layoutsApi(request, response)
- *                            answers /canvas/api/layouts, where people keep saved
- *                            layouts in the project; resolves true when it answered
+ *                            answers /canvas/api/..., where the canvases, their pages
+ *                            and folders are kept in the project; resolves true when it answered
  *
  * Nothing here ships: a production build is `copyCanvas` in ./build.js.
  */
@@ -117,34 +117,119 @@ export function createCanvasHost(options = {}) {
     return find(await recent()) ?? find(await load());
   }
 
-  const layouts = createLayoutStore({ dir: project.layoutsDir, root: project.root });
   const canvasDocument = async () => createCanvasDocument(project, await recent());
 
+  /** `page` and `canvas` ids come from the address; the store refuses anything that is not one. */
+  const part = value => decodeURIComponent(value);
+
   /**
-   * The canvas document over HTTP (see src/document): the page keeps it in step with the file, and a tool can run commands.
-   *   GET  /canvas/api/document            { exists, state?, hash }
-   *   GET  /canvas/api/document/version    { hash }    (cheap: the page asks every second)
-   *   PUT  /canvas/api/document            { state, base }  keeps the state; base is the hash the writer last saw (null: no file yet)
-   *   POST /canvas/api/document/commands   { commands, dryRun?, zoom? }  runs commands, as `tio-canvas do` does
-   *   GET  /canvas/api/document/describe | /sources | /schema
+   * The canvases over HTTP: the list, one canvas, its pages and folders, and each page's contents. The page keeps the page
+   * it shows in step with its file, and a tool can run commands (see src/document).
+   *   GET    /canvas/api/canvases                       { canvases, folder }
+   *   POST   /canvas/api/canvases                       { name } makes one; { file, name? } makes one from an exported file
+   *   GET    /canvas/api/canvases/<c>                   { id, name, pages, folders, order, unreadable, folder }
+   *   PATCH  /canvas/api/canvases/<c>                   { name }
+   *   DELETE /canvas/api/canvases/<c>
+   *   POST   /canvas/api/canvases/<c>/duplicate         { name? }
+   *   GET    /canvas/api/canvases/<c>/export            the whole canvas as one file (JSON)
+   *   GET    /canvas/api/canvases/<c>/version           { pages: { <id>: hash }, structure }  (cheap: the page asks every second)
+   *   POST   /canvas/api/canvases/<c>/pages             { name, state?, folder? } adds a page (empty unless a state is given)
+   *   POST   /canvas/api/canvases/<c>/pages/restore     { id, name, folder, createdAt, createdBy, state } puts a deleted page back as it was
+   *   GET    /canvas/api/canvases/<c>/pages/<p>         the page: name, folder, state, hash
+   *   PUT    /canvas/api/canvases/<c>/pages/<p>         { state, base } keeps the state; base is the hash the writer last saw. 409 when the page changed since.
+   *   PATCH  /canvas/api/canvases/<c>/pages/<p>         { name?, folder? } renames it, moves it, or both
+   *   DELETE /canvas/api/canvases/<c>/pages/<p>
+   *   POST   /canvas/api/canvases/<c>/pages/<p>/duplicate    { name? }
+   *   POST   /canvas/api/canvases/<c>/pages/<p>/commands     { commands, dryRun?, zoom? }  runs commands, as `tio-canvas do` does
+   *   GET    /canvas/api/canvases/<c>/pages/<p>/describe | /sources
+   *   POST   /canvas/api/canvases/<c>/folders           { parent?, name, exact? }
+   *   PATCH  /canvas/api/canvases/<c>/folders/<path>    { name?, parent? }
+   *   DELETE /canvas/api/canvases/<c>/folders/<path>
+   *   PUT    /canvas/api/canvases/<c>/order             { folder, keys }
+   *   GET    /canvas/api/schema
+   * A folder's path is its names joined by "/", percent-encoded as one piece.
    */
-  async function documentRoute(request, response, rest) {
-    const doc = await canvasDocument();
-    if (rest === "" && request.method === "GET") {
-      const { state, hash, exists } = await doc.read();
-      reply(response, 200, exists ? { exists, state, hash } : { exists, hash: null });
-    } else if (rest === "/version" && request.method === "GET") reply(response, 200, { hash: await doc.file.hash() });
-    else if (rest === "" && request.method === "PUT") {
+  async function canvasesRoute(request, response, rest) {
+    const doc = await canvasDocument(), store = doc.canvases, method = request.method;
+    const segments = rest.split("/").filter(Boolean).map(part);
+    const [first, canvasId, sub, ...tail] = segments;
+    if (first === "schema" && method === "GET") { reply(response, 200, doc.schema()); return; }
+    if (first !== "canvases") throw new PageError(404, "That is not something the canvases can do.");
+    if (canvasId === undefined) {
+      if (method === "GET") reply(response, 200, { canvases: await store.list(), folder: path.relative(project.root, store.dir) });
+      else if (method === "POST") {
+        const body = await readJson(request) ?? {};
+        reply(response, 201, typeof body.file === "string" ? await store.importFile(body.file, { name: body.name }) : await store.create({ name: body.name }));
+      } else throw new PageError(405, "That is not something the canvases can do.");
+      return;
+    }
+    const canvas = await store.open(canvasId);
+    if (sub === undefined) {
+      if (method === "GET") reply(response, 200, { id: canvas.id, name: canvas.name, ...(await canvas.pages.list()), folder: path.relative(project.root, path.join(store.dir, canvas.id)) });
+      else if (method === "PATCH") reply(response, 200, await store.rename(canvasId, (await readJson(request) ?? {}).name));
+      else if (method === "DELETE") { await store.remove(canvasId); reply(response, 204); }
+      else throw new PageError(405, "That is not something the canvases can do.");
+      return;
+    }
+    if (sub === "duplicate" && method === "POST") { reply(response, 201, await store.duplicate(canvasId, { name: (await readJson(request) ?? {}).name })); return; }
+    if (sub === "export" && method === "GET") { reply(response, 200, JSON.parse(await store.exportFile(canvasId))); return; }
+    if (sub === "version" && method === "GET") { reply(response, 200, await canvas.pages.versions()); return; }
+    if (sub === "order" && method === "PUT") {
       const body = await readJson(request) ?? {};
-      try { reply(response, 200, { hash: await doc.file.write(body.state, { base: body.base ?? null }) }); }
-      catch (error) { if (error instanceof DocumentError && error.details?.conflict) { reply(response, 409, { error: error.message, hash: error.details.hash }); return; } throw error; }
-    } else if (rest === "/commands" && request.method === "POST") {
+      reply(response, 200, { order: await canvas.pages.setOrder(typeof body.folder === "string" ? body.folder : "", body.keys) });
+      return;
+    }
+    if (sub === "folders") {
+      const folder = tail.length ? tail.join("/") : null;
+      if (folder === null && method === "POST") reply(response, 201, await canvas.pages.createFolder(await readJson(request) ?? {}));
+      else if (folder !== null && method === "PATCH") {
+        const body = await readJson(request) ?? {};
+        let result = { path: folder };
+        if (body.name !== undefined) result = await canvas.pages.renameFolder(result.path, body.name);
+        if (body.parent !== undefined) result = await canvas.pages.moveFolder(result.path, body.parent);
+        reply(response, 200, result);
+      } else if (folder !== null && method === "DELETE") { await store.removeFolder(canvasId, folder); reply(response, 204); }
+      else throw new PageError(405, "That is not something pages can do.");
+      return;
+    }
+    if (sub !== "pages") throw new PageError(404, "That is not something the canvases can do.");
+    const [pageId, action] = tail;
+    if (pageId === undefined) {
+      if (method !== "POST") throw new PageError(405, "That is not something pages can do.");
       const body = await readJson(request) ?? {};
-      reply(response, 200, await doc.apply(body.commands, { dryRun: body.dryRun === true, zoom: body.zoom }));
-    } else if (rest === "/describe" && request.method === "GET") reply(response, 200, await doc.describe());
-    else if (rest === "/sources" && request.method === "GET") reply(response, 200, await doc.sources());
-    else if (rest === "/schema" && request.method === "GET") reply(response, 200, doc.schema());
-    else throw new LayoutError(405, "That is not something the canvas document can do.");
+      let name = body.name;
+      if (typeof name !== "string" || !name.trim()) {
+        const taken = new Set((await canvas.pages.list()).pages.map(page => page.name));
+        for (let n = taken.size + 1; ; n++) if (!taken.has(defaultPageName(n))) { name = defaultPageName(n); break; }
+      }
+      reply(response, 201, await canvas.pages.create({ name, state: body.state ?? doc.emptyState(), folder: body.folder ?? "" }));
+      return;
+    }
+    if (pageId === "restore" && method === "POST") { const body = await readJson(request) ?? {}; reply(response, 201, await canvas.pages.restore(body.id, body)); return; }
+    if (action === undefined) {
+      if (method === "GET") reply(response, 200, await canvas.pages.read(pageId));
+      else if (method === "PUT") {
+        const body = await readJson(request) ?? {};
+        try { reply(response, 200, { hash: await canvas.pages.writeState(pageId, body.state, { base: body.base ?? undefined }) }); }
+        catch (error) { if (error instanceof PageError && error.status === 409) { reply(response, 409, { error: error.message, hash: error.details?.hash }); return; } throw error; }
+      } else if (method === "PATCH") {
+        const body = await readJson(request) ?? {};
+        let result = null;
+        if (body.name !== undefined) result = await canvas.pages.rename(pageId, body.name);
+        if (body.folder !== undefined) result = await canvas.pages.move(pageId, body.folder);
+        reply(response, 200, result ?? await canvas.pages.read(pageId).then(({ state, ...summary }) => summary));
+      } else if (method === "DELETE") { await store.removePage(canvasId, pageId); reply(response, 204); }
+      else throw new PageError(405, "That is not something pages can do.");
+      return;
+    }
+    if (action === "duplicate" && method === "POST") { reply(response, 201, await canvas.pages.duplicate(pageId, { name: (await readJson(request) ?? {}).name })); return; }
+    const options = { canvas: canvasId, page: pageId };
+    if (action === "commands" && method === "POST") {
+      const body = await readJson(request) ?? {};
+      reply(response, 200, await doc.apply(body.commands, { ...options, dryRun: body.dryRun === true, zoom: body.zoom }));
+    } else if (action === "describe" && method === "GET") reply(response, 200, await doc.describe(options));
+    else if (action === "sources" && method === "GET") reply(response, 200, await doc.sources(options));
+    else throw new PageError(405, "That is not something pages can do.");
   }
 
   return {
@@ -165,7 +250,7 @@ export function createCanvasHost(options = {}) {
 
     /**
      * The project's config, plus the storage key when the config names none.
-     * The key decides where a browser keeps the saved layout, so two projects
+     * The key decides where a browser keeps its own view of a page, so two projects
      * opened on one origin must not share one.
      */
     async projectModule() {
@@ -215,72 +300,21 @@ export function createCanvasHost(options = {}) {
     },
 
     /**
-     * The saved layouts and the canvas document, over HTTP. Pass every request to it before the rest (it answers /canvas/api/layouts and /canvas/api/document):
-     *   GET /canvas/api/layouts          { layouts, folders, unreadable, order, folder }
-     *   GET /canvas/api/layouts/<id>     one layout with its state
-     *   POST /canvas/api/layouts         { name, state, folder? }  keeps a new layout (in a folder)
-     *   PATCH /canvas/api/layouts/<id>   { name?, folder?, state? } renames it, moves it, replaces its contents, or any of them
-     *   PUT /canvas/api/layouts/<id>     a layout as GET gave it; puts a deleted one back as it was
-     *   DELETE /canvas/api/layouts/<id>
-     *   POST /canvas/api/layouts/folders              { parent?, name, exact? }  makes a folder
-     *   PATCH /canvas/api/layouts/folders/<path>      { name?, parent? }         renames or moves it, with all it holds
-     *   DELETE /canvas/api/layouts/folders/<path>     deletes it and all it holds
-     *   PUT /canvas/api/layouts/order                 { folder, keys }           keeps the custom order of one folder
-     * The order lives in `.order.json` in the layouts folder (ids for layouts, "name/" for folders), in git with the layouts.
-     * A folder's path is its names joined by "/", percent-encoded as one piece.
-     * Resolves false for any other path, so the host goes on to serve the file.
+     * The canvases, their pages and folders, over HTTP (see `canvasesRoute` above for the routes). Pass every request to it before the
+     * rest: it answers everything under /canvas/api/ and resolves true when it did, false for any other path, so the host goes on to serve the file.
+     * (It keeps the name it had when saved layouts were all it served, so a host needs no change.)
      */
     async layoutsApi(request, response) {
       const pathname = new URL(request.url, "http://x").pathname;
-      const documentRest = pathname === DOCUMENT_PATH ? "" : pathname.startsWith(`${DOCUMENT_PATH}/`) ? pathname.slice(DOCUMENT_PATH.length) : null;
-      if (pathname !== LAYOUTS_PATH && !pathname.startsWith(`${LAYOUTS_PATH}/`) && documentRest === null) return false;
+      if (!pathname.startsWith(`${API_PATH}/`)) return false;
       const write = request.method !== "GET";
       try {
-        if (documentRest !== null) {
-          const problem = localProblem(request, write);
-          if (problem) throw new LayoutError(403, problem);
-          await documentRoute(request, response, documentRest);
-          return true;
-        }
-        const rest = pathname === LAYOUTS_PATH ? null : pathname.slice(LAYOUTS_PATH.length + 1);
         const problem = localProblem(request, write);
-        if (problem) throw new LayoutError(403, problem);
-        if (rest === "folders" || rest?.startsWith("folders/")) {
-          const folder = rest === "folders" ? null : decodeURIComponent(rest.slice("folders/".length));
-          if (folder === null && request.method === "POST") reply(response, 201, await layouts.createFolder(await readJson(request) ?? {}));
-          else if (folder !== null && request.method === "PATCH") {
-            const body = await readJson(request) ?? {};
-            let result = { path: folder };
-            if (body.name !== undefined) result = await layouts.renameFolder(result.path, body.name);
-            if (body.parent !== undefined) result = await layouts.moveFolder(result.path, body.parent);
-            reply(response, 200, result);
-          } else if (folder !== null && request.method === "DELETE") { await layouts.removeFolder(folder); reply(response, 204); }
-          else throw new LayoutError(405, "That is not something layouts can do.");
-          return true;
-        }
-        if (rest === "order" && request.method === "PUT") {
-          const body = await readJson(request) ?? {};
-          reply(response, 200, { order: await layouts.setOrder(typeof body.folder === "string" ? body.folder : "", body.keys) });
-          return true;
-        }
-        const id = rest === null ? null : decodeURIComponent(rest);
-        if (id === null && request.method === "GET") reply(response, 200, { ...(await layouts.list()), folder: path.relative(project.root, project.layoutsDir) });
-        else if (id === null && request.method === "POST") reply(response, 201, await layouts.create(await readJson(request)));
-        else if (id !== null && request.method === "GET") reply(response, 200, await layouts.read(id));
-        else if (id !== null && request.method === "PUT") reply(response, 201, await layouts.restore(id, await readJson(request)));
-        else if (id !== null && request.method === "PATCH") {
-          const body = await readJson(request) ?? {};
-          let result = null;
-          if (body.state !== undefined) result = await layouts.replaceState(id, body.state);
-          if (body.name !== undefined) result = await layouts.rename(id, body.name);
-          if (body.folder !== undefined) result = await layouts.move(id, body.folder);
-          reply(response, 200, result ?? await layouts.read(id).then(({ state, ...rest }) => rest));
-        }
-        else if (id !== null && request.method === "DELETE") { await layouts.remove(id); reply(response, 204); }
-        else throw new LayoutError(405, "That is not something layouts can do.");
+        if (problem) throw new PageError(403, problem);
+        await canvasesRoute(request, response, pathname.slice(API_PATH.length));
       } catch (error) {
         if (error instanceof DocumentError) reply(response, 422, { error: error.message, ...(error.index !== undefined ? { index: error.index } : {}) });
-        else if (!(error instanceof LayoutError)) { console.error(error); reply(response, 500, { error: documentRest !== null ? "The canvas could not be kept. Check the canvas file." : "The layout could not be kept. Check the layouts folder." }); }
+        else if (!(error instanceof PageError)) { console.error(error); reply(response, 500, { error: "The canvas could not be kept. Check the canvas folder." }); }
         else reply(response, error.status, { error: error.message });
       }
       return true;

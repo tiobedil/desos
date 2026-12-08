@@ -1,5 +1,5 @@
 // Iframe lifecycle. Document readiness excludes images and
-// other nonessential requests; the old painted screen survives refresh failure.
+// other nonessential requests; the old painted frame survives refresh failure.
 // The development server adds the bridge to the pages it serves. A production
 // page is served untouched, so the canvas adds the bridge itself. These are
 // same-origin documents, which is what makes that possible.
@@ -42,7 +42,7 @@ export function createScreenLoader({onReady,onError,timeout=15000}) {
   function mount(entry,replacing=false) {
     if(entry.pending)return;
     const frame=document.createElement('iframe'),url=new URL(entry.model.src,location.origin);
-    if(url.origin!==location.origin)throw new Error('Canvas screens must use local pages.');
+    if(url.origin!==location.origin)throw new Error('Canvas frames must use local pages.');
     url.searchParams.set('canvasScreen','1');frame.title=entry.model.title;
     // Native lazy loading keeps host loading independent from embedded media.
     // An invisible refresh replacement must load eagerly, not wait to be seen.
@@ -52,7 +52,7 @@ export function createScreenLoader({onReady,onError,timeout=15000}) {
       entry.refresh.disabled=true;entry.element.setAttribute('aria-busy','true');
       entry.refreshTimer=setTimeout(()=>{
         if(entry.pending!==frame)return;
-        cancel(entry);onError(entry,'Refresh timed out. The previous screen is still shown. Try again.');
+        cancel(entry);onError(entry,'Refresh timed out. The previous frame is still shown. Try again.');
       },timeout);
     }else entry.iframe=frame;
     const record={entry,frame,settling:false};

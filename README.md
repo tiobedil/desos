@@ -25,10 +25,10 @@ you. These are the problems this tool exists to solve:
 | You can only look at one page, at one size, at a time. | Every page is on one board, side by side, each in a frame the size of a real device. |
 | Checking a layout on phone, tablet and laptop means resizing a window again and again. | Device presets (iPhone, iPad, laptop, desktop and more) sit next to each other, live. Rotate a phone or set any custom size. |
 | Screenshots pasted into a design tool go stale the moment the code changes. | The frames are the real pages, not pictures, so they always show your latest code (a frame refreshes on its own button, or with your dev server's reload). |
-| Nobody can see how the pages connect, so user flows live in someone's head. | Draw arrows, decisions and notes between the real screens, and group them into titled sections. |
+| Nobody can see how the pages connect, so user flows live in someone's head. | Draw arrows, decisions and notes between the real frames, and group them into titled sections. |
 | Every state of a component (variants, disabled, loading, dark mode) needs its own story or test page. | A component frame comes with a control for every prop the canvas finds. Flip them and watch. |
-| Reviews turn into "which page did you mean?" and a pile of screenshots. | Save the whole layout into the project. Anyone on the branch loads it and sees the same board. |
-| Dark mode and responsive bugs are found late. | Switch one screen, or all of them, to dark mode with one click. |
+| Reviews turn into "which page did you mean?" and a pile of screenshots. | Pages are saved in your project as you work. Anyone on the branch opens the same canvas and sees the same boards. |
+| Dark mode and responsive bugs are found late. | Switch one frame, or all of them, to dark mode with one click. |
 | A design tool is one more thing to keep in sync with the code. | There is nothing to sync. The canvas reads your project directly. |
 
 ## What you get
@@ -45,18 +45,18 @@ you. These are the problems this tool exists to solve:
 - **Component explorer.** The canvas finds your React components, reads their
   props and gives each frame dials for them. Try every variant without touching
   code. See [Components](docs/integration.md#components).
-- **Sections, arrows and notes.** Group screens into titled sections. Connect
+- **Sections, arrows and notes.** Group frames into titled sections. Connect
   them with straight or elbow arrows that stay attached when things move. Add
   text, and decision diamonds for branching flows. Perfect for user flows,
   site maps and design reviews.
-- **Shareable layouts.** Save a layout into the project or as a file, and load
-  it again from a searchable file-explorer list. Group layouts in folders that
-  are real folders in your repository.
-- **Agents can use it too.** The canvas is one file in your project, and an AI agent can read and change all of it from the
+- **Canvases and pages.** A project holds canvases, and a canvas holds pages, like a design file. Each page is its own
+  board in its own file, in folders that are real folders in your repository, so a team shares them through git. Open one
+  canvas in two tabs, one on each page, and both stay in step. Export a whole canvas as one file.
+- **Agents can use it too.** The canvas lives in files in your project, and an AI agent can read and change all of it from the
   command line or over MCP, with nothing running. See [Letting an AI agent work on the canvas](docs/agents.md).
-- **Prototypes on the same board.** Try an idea as a screen next to the real
+- **Prototypes on the same board.** Try an idea as a frame next to the real
   pages, and compare them directly.
-- **Dark mode, per screen or for everything.**
+- **Dark mode, per frame or for everything.**
 - **Built-in tips.** More → Tips explains every shortcut and hidden gesture, and
   More → Guide & hotkeys lists them all.
 - **Safe by design.** It is a development tool. It ships nothing to visitors and
@@ -90,11 +90,11 @@ Install the @tio-canvas/canvas package in this project as a development tool.
 
 1. Add it as a dev dependency with this project's package manager: @tio-canvas/canvas.
 2. Read node_modules/@tio-canvas/canvas/docs/integration.md and follow its "Use it in a project" section.
-3. Create dev/canvas/screens.js listing the real pages of this project (id, kind, title, src, x, y, width, height, preset). Give storageKey a name unique to this project. The file must not import anything.
+3. Create dev/canvas/frames.js listing the real pages of this project, each one a frame (id, kind, title, src, x, y, width, height, preset). Give storageKey a name unique to this project. The file must not import anything.
 4. Wire the dev server: serve the package client at /canvas with createCanvasHost from "@tio-canvas/canvas/server" (locate, projectModule, pageScripts, interfaceKitBundle, watchTargets, layoutsApi). Do this for development only.
 5. Do not link /canvas from any public page, and do not publish it unless I ask.
 6. Copy the rules block from the "Prototypes" section of that integration.md into this project's AGENTS.md (or CLAUDE.md), and follow it for every prototype.
-7. Start the dev server, open /canvas, and confirm every screen loads. Tell me the URL and anything you could not verify.
+7. Start the dev server, open /canvas, and confirm every frame loads. Tell me the URL and anything you could not verify.
 ```
 
 ### Option 2: Install it yourself
@@ -125,8 +125,8 @@ WordPress, use Option 1.
 5. **Download two files** and put them in the same folder as your `index.html`
    (open each link, then save the page with the same name):
    - [`canvas-server.mjs`](https://raw.githubusercontent.com/tiobedil/tio-canvas/main/client/templates/canvas-server.mjs) starts your site with the canvas.
-   - [`canvas-screens.mjs`](https://raw.githubusercontent.com/tiobedil/tio-canvas/main/client/templates/canvas-screens.mjs) lists the pages the canvas shows.
-6. **Tell the canvas which pages to show.** Open `canvas-screens.mjs` in a text
+   - [`canvas-frames.mjs`](https://raw.githubusercontent.com/tiobedil/tio-canvas/main/client/templates/canvas-frames.mjs) lists the pages the canvas shows.
+6. **Tell the canvas which pages to show.** Open `canvas-frames.mjs` in a text
    editor (Notepad, or a free editor such as Visual Studio Code; not Word). Each
    block between `{` and `}` is one page. Change `src` to the address of your
    page, for example `/about.html`. Copy a whole block to add another page.
@@ -139,7 +139,7 @@ WordPress, use Option 1.
 8. **Open the canvas.** Go to <http://localhost:4400/canvas/> in your browser.
    To stop it, click the Terminal and press Ctrl+C.
 
-If a page shows "Not found", its `src` in `canvas-screens.mjs` does not match a
+If a page shows "Not found", its `src` in `canvas-frames.mjs` does not match a
 real file name. If you see a red error in the Terminal, read the last line: it
 names the file and the problem. Still stuck? Use Option 1.
 
@@ -196,10 +196,11 @@ control for each prop, using TypeScript if your project has it.
 No account. It runs on your computer. Checking for a newer version is the only
 thing that asks the network, and only on your machine.
 
-**How do I share a layout with my team?**
-Press Command+S (Ctrl+S on Windows) and save it into the project. Anyone on the
-branch can load it from the **Layouts** button in the top left panel, where layouts
-sit in real folders you can make and rearrange.
+**How do I share a canvas with my team?**
+Commit it. A canvas is a folder of page files in your project (`dev/canvas/canvases/`),
+so anyone on the branch opens `/canvas/`, picks the canvas and sees the same pages.
+There is nothing to save: pages keep themselves. To send one canvas outside the
+project, use More, then Export canvas file.
 
 ## License
 

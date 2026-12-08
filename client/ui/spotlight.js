@@ -19,7 +19,7 @@ export function marked(text, range) {
  * A search panel that floats above the toolbar (like macOS Spotlight) and adds
  * several of a list of items at once. No scrim: the canvas behind stays usable.
  *
- *   const spotlight = Spotlight({ id: 'add-pages', label: 'Add pages', trigger: button,
+ *   const spotlight = Spotlight({ id: 'add-pages', label: 'Add frames', trigger: button,
  *     groups: [{ id: 'production', label: 'Production' }],
  *     items: [{ id, group, title }],
  *     thumbnail: item => url, count: item => n, remaining: () => slots left,
@@ -27,7 +27,7 @@ export function marked(text, range) {
  *   document.body.append(spotlight)
  *
  * Several lists share one panel as tabs: pass `tabs` in place of groups and items.
- *   tabs: [{ id: 'pages', label: 'Pages', noun: ['page', 'pages'], groups, items, thumbnail, count, empty, banner, isNew }]
+ *   tabs: [{ id: 'pages', label: 'Frames', noun: ['frame', 'frames'], groups, items, thumbnail, count, empty, banner, isNew }]
  * `isNew(id)`, when given, marks a row with a small "New" pill.
  * A tab may carry a banner, { text, action, onAction }: a line with one button, shown above that tab's list.
  * Pass a function that returns one (or null) when the banner can change while the page is open.
@@ -108,7 +108,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     const left = remaining();
     if (error) return error;
     const [one, many] = current.noun;
-    if (left <= 0) return `The canvas is full. Remove screens to add more ${many}.`;
+    if (left <= 0) return `The canvas is full. Remove frames to add more ${many}.`;
     if (current.state.size > left) return `Only ${plural(left, `more ${one} fits`, `more ${many} fit`)}. Select fewer ${many}.`;
     return '';
   }
@@ -184,7 +184,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     const { state, order } = current;
     const chosen = ids ?? (state.size ? order.filter(key => state.selected.has(key)) : state.active && reachable.includes(state.active) ? [state.active] : []);
     if (!chosen.length || remaining() <= 0 || chosen.length > remaining()) { sync(); return; }
-    if (onAdd(chosen, current.id) === false) { error = `Cannot add these ${current.noun[1]}. Remove screens or select fewer ${current.noun[1]}.`; sync(); return; }
+    if (onAdd(chosen, current.id) === false) { error = `Cannot add these ${current.noun[1]}. Remove frames or select fewer ${current.noun[1]}.`; sync(); return; }
     input.value = ''; state.clear();
     close();
   }

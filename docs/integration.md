@@ -17,25 +17,25 @@ pnpm add -D @tio-canvas/canvas     # or: npm i -D @tio-canvas/canvas
 
 ## Use it in a project
 
-### 1. List your screens
+### 1. List your frames
 
-Create `dev/canvas/screens.js` (any path works; pass it as `config`). It is a
+Create `dev/canvas/frames.js` (any path works; pass it as `config`). It is a
 standalone ES module that the **browser loads as it stands**, so it must not
 import anything.
 
 ```js
-export const storageKey = 'my-project:canvas:v1'; // where the browser keeps the saved layout
-export const screens = [
+export const storageKey = 'my-project:canvas:v1'; // where the browser keeps what it remembers about each page
+export const frames = [
   { id: 'home', kind: 'production', title: 'Home',
     src: '/', x: 160, y: 160, width: 1440, height: 900, preset: 'laptop' },
 ];
 ```
 
-- `id` is stable: saved layouts refer to it. `kind` is `production` or `prototype`.
+- A frame is one of your pages shown on the canvas. `id` is stable: saved pages refer to it. (`screens.js` and `export const screens` are still read, from before frames were called frames.) `kind` is `production` or `prototype`.
   Both are checked and a mistake throws.
 - `preset` is a key of the device presets (`laptop`, `iphone-16`, `ipad-air`, …; see `client/registry.js`).
 - `storageKey` is optional. Two projects served from one origin (for example
-  `localhost:4321`) must not share a key, or they overwrite each other's layout.
+  `localhost:4321`) must not share a key, or they overwrite what each other's browser remembers.
 
 Page thumbnails live in `dev/canvas/thumbnails/<id>.webp` and are made for you (see Thumbnails below).
 
@@ -45,7 +45,7 @@ The package does not own a server. Your dev server asks it where things are:
 
 ```js
 import { createCanvasHost } from '@tio-canvas/canvas/server';
-const canvas = createCanvasHost({ root, config: 'dev/canvas/screens.js' });
+const canvas = createCanvasHost({ root, config: 'dev/canvas/frames.js' });
 
 // For a request under /canvas:
 const { directory, localPath, project, component } = canvas.locate(pathname);   // which file to read
@@ -55,7 +55,7 @@ const { directory, localPath, project, component } = canvas.locate(pathname);   
 const { bridge, tools } = canvas.pageScripts(url, request.headers); // scripts to add before </body>
 // For GET /__dev/interface-kit.js:
 const script = await canvas.interfaceKitBundle();
-// Before anything else, so saved layouts work (see "Saved layouts"):
+// Before anything else, so canvases and pages work (see "Canvases and pages"):
 if (await canvas.layoutsApi(request, response)) return;
 // Reload the workspace when any of these change:
 for (const dir of canvas.watchTargets()) watch(dir, { recursive: true }, notify);
@@ -63,64 +63,57 @@ for (const dir of canvas.watchTargets()) watch(dir, { recursive: true }, notify)
 
 `tio-web`'s `build/serve.mjs` is the reference integration.
 
-### Saved layouts
+### Canvases and pages
 
-People can save the canvas layout into the project, so a teammate on the same branch can load it.
-A layout is one file in `layouts/` beside your screens file (`dev/canvas/layouts/lay-<id>.json`
-here; pass `layouts: 'some/folder'` to `createCanvasHost` to put it elsewhere).
-`canvas.layoutsApi(request, response)` answers `/canvas/api/layouts` (list, read, save, rename, move, delete)
-and `/canvas/api/layouts/folders` (make, rename, move, delete a folder), and resolves `true` when it did, so call it
-first in your request handler.
+A project holds canvases and a canvas holds pages (like a design file). Each canvas is a folder in `canvases/` beside your frames
+file (`dev/canvas/canvases/<canvas>/`; pass `canvases: 'some/folder'` to `createCanvasHost` to put it elsewhere): `canvas.json`
+holds its name and `pages/` holds one file per page (`pg-<id>.json`). `/canvas/` is the home page that lists the canvases;
+`/canvas/?canvas=<id>&page=<id>` opens one page. Several tabs can be open on the same canvas, each on its own page, and stay in step.
+`canvas.layoutsApi(request, response)` answers everything under `/canvas/api/` (see [docs/agents.md](agents.md) for the routes),
+and resolves `true` when it did, so call it first in your request handler. The page and the `tio-canvas` command line read and
+write the same files.
 
-- **Folders are real folders.** People can make folders in the Layouts drawer and move layouts between them. They are plain
-  folders inside `layouts/` (`layouts/Marketing/Launch/lay-<id>.json`), up to 6 deep, so they and their layouts are in the
-  repository the way they are on screen. A new empty folder holds a `.gitkeep`, because git does not keep an empty folder.
-  Moving a layout moves its file and its id stays. A folder starting with a dot, or named with characters a file system
-  refuses, is left alone.
-
-- **Replacing.** `PATCH /canvas/api/layouts/<id>` with `{ state }` swaps a saved layout's contents and keeps its file, id, name,
-  folder, date and author. The canvas asks first, since the old contents are then only in git.
-
-- **The order is yours.** The Layouts list starts in a custom order that people set by dragging, files and folders mixed.
-  It is one file, `layouts/.order.json` (`{ "version": 1, "order": { "<folder path>": ["lay-<id>", "<folder name>/", …] } }`),
-  written by `PUT /canvas/api/layouts/order` with `{ folder, keys }`. What the file does not list comes after, in the default order
-  (folders by name, then layouts newest first), and entries for things that are gone are ignored, so a merge or a hand edit
-  cannot break the list. Renaming, moving or deleting a folder or layout updates it. Commit it with the layouts.
-
-- **Commit the folder.** The canvas never runs git. Do not put `layouts/` in `.gitignore`.
-- **One file per layout.** Two people saving different layouts never touch the same file, so git has nothing to merge.
-  A layout is never edited after it is saved, except to rename it. To change one, load it, edit, save a new one, and delete the old.
+- **Folders are real folders.** People can make folders in the Pages drawer and move pages between them. They are plain folders
+  inside the canvas's `pages/` (`pages/Marketing/Launch/pg-<id>.json`), up to 6 deep, so they are in the repository the way they are
+  on screen. A new empty folder holds a `.gitkeep`, because git does not keep an empty folder. Moving a page moves its file and
+  its id stays. A folder starting with a dot, or named with characters a file system refuses, is left alone.
+- **One file per page.** Two people working on different pages never touch the same file, so git has nothing to merge. A page
+  is written as it is edited; a write that quotes an old hash is refused (409), so one tab never overwrites another's work.
+- **The order is yours.** The Pages list starts in a custom order that people set by dragging, files and folders mixed.
+  It is one file, `pages/.order.json` (`{ "version": 1, "order": { "<folder path>": ["pg-<id>", "<folder name>/", …] } }`).
+  What the file does not list comes after, in the default order, and entries for things that are gone are ignored, so a merge or a
+  hand edit cannot break the list. Commit it with the pages.
+- **A canvas keeps at least one page.** Deleting the last page is refused; deleting a canvas deletes its folder (only git can bring it back).
+- **Export and import.** `GET .../canvases/<id>/export` is the whole canvas as one file; `POST /canvas/api/canvases` with `{ file }` imports one.
+- **Commit the folder.** The canvas never runs git. Do not put `canvases/` in `.gitignore`.
 - **Only on this computer.** The API accepts only a connection from this machine, opened as `localhost`, and refuses a change
-  that does not come from the canvas page. A production copy (`copyCanvas`) has no API: Save there offers Download only.
-- **Not personal view.** The camera and the Layers panel width are left out of a project layout, so loading one never moves anyone's view.
-- **A file a merge broke** is named in the Layouts drawer instead of being hidden.
-- **Reloading.** The folder is inside your watched directory, so a layout being saved looks like a change to `watchTargets()`;
-  skip paths under `canvas.project.layoutsDir` (and the thumbnails folder) in your watcher.
+  that does not come from the canvas page. A production copy (`copyCanvas`) has no API: it shows the committed canvases, read only.
+- **Not personal view.** The camera and the Layers panel width are left out of a page, so opening one never moves anyone's view.
+- **A file a merge broke** is named in the Pages drawer instead of being hidden.
+- **From an earlier version.** A project with one `canvas.json` and a `layouts/` folder is moved, once, into a canvas called Main
+  (the old canvas is its first page, each layout is a page in the same folders and order). Old files are moved, not deleted.
+- **Reloading.** The folder is inside your watched directory, so a page being saved looks like a change to `watchTargets()`;
+  skip paths under `canvas.project.canvasesDir` (and the thumbnails folder) in your watcher.
 
-### The canvas file
-
-What is on the canvas is kept in `canvas.json` beside your screens file (`createCanvasHost({ document: 'path' })` to move it).
-`canvas.layoutsApi` answers `/canvas/api/document` too, so a host needs no change. The page and the `tio-canvas` command line
-both read and write that file. Commit it, and skip it in your dev server's file watcher like `layouts/`. See
-[docs/agents.md](agents.md) for the commands, MCP and screenshots.
+See [docs/agents.md](agents.md) for the commands, MCP and screenshots.
 
 ### 3. Publish it with your site (optional)
 
 ```js
 import { copyCanvas } from '@tio-canvas/canvas/build';
-const screens = await copyCanvas({ root, config: 'dev/canvas/screens.js', target: 'dist/canvas' });
+const frames = await copyCanvas({ root, config: 'dev/canvas/frames.js', target: 'dist/canvas' });
 ```
 
-This writes the canvas, your screens and components as `project.js`, one script
+This writes the canvas, your frames and components as `project.js`, your canvases and their pages (read only), one script
 per component (what they share, React above all, sits once in
-`components/chunks/`), only the thumbnails of screens and components that exist, and a
+`components/chunks/`), only the thumbnails of frames and components that exist, and a
 `noindex` tag. Do not link to it from a public page.
 
 ### 4. Thumbnails
 
-The Add pages panel shows a small picture of each page and each component (about
+The Add frames panel shows a small picture of each frame and each component (about
 1 KB, 96px on the short side; a component's file is `component-<id>.webp`). The dev server makes a missing one by itself the first time the
-canvas asks for it, so a page you add to `screens.js` gets its thumbnail on the
+canvas asks for it, so a frame you add to `frames.js` gets its thumbnail on the
 next load. A component's picture is also made again once its source file is newer
 than the picture; a page's stays until you refresh it with `tio-canvas thumbnails`. Pass the request to the host before you serve a file under `/canvas`:
 
@@ -137,7 +130,7 @@ to refresh them after a page changes, with the dev server running:
 ```bash
 npx tio-canvas thumbnails http://localhost:4321            # all of them
 npx tio-canvas thumbnails http://localhost:4321 --missing
-npx tio-canvas thumbnails --check          # fails when a screen has no thumbnail
+npx tio-canvas thumbnails --check          # fails when a frame has no thumbnail
 ```
 
 Options: `--config <file>`, `--out <dir>`.
@@ -153,16 +146,16 @@ canvas follow these rules; copy them into the project's `AGENTS.md` (or
 ```md
 ## Prototypes (tio-canvas)
 
-- Every prototype is a screen on the canvas. Never start a separate server, port
+- Every prototype is a frame on the canvas. Never start a separate server, port
   or standalone page for it, and never hand the user a URL outside /canvas.
 - Put its files in the project's prototype folder (create `dev/prototypes/` if
   there is none), served by the project's own dev server in development only.
-- List it in `dev/canvas/screens.js` with `kind: 'prototype'`, a stable `id`,
-  a clear `title`, and a free spot (x, y) that overlaps no other screen.
+- List it in `dev/canvas/frames.js` with `kind: 'prototype'`, a stable `id`,
+  a clear `title`, and a free spot (x, y) that overlaps no other frame.
 - Put tuning controls (for example DialKit sliders) inside the prototype page,
   so they work in its canvas frame.
-- Before saying it is ready, open /canvas and check the screen loads. Tell the
-  user if the dev server must restart to pick up the new screen.
+- Before saying it is ready, open /canvas and check the frame loads. Tell the
+  user if the dev server must restart to pick up the new frame.
 - Never link a prototype from a public page or ship it in the production build.
 ```
 
@@ -171,11 +164,11 @@ When an agent should also arrange the canvas (sections, arrows, positions), add 
 ```md
 ## Canvas (tio-canvas)
 
-- Change the canvas only with `npx tio-canvas do ...` (or the MCP tools); never edit `dev/canvas/canvas.json` by hand.
+- Change the canvas only with `npx tio-canvas do ...` (or the MCP tools); never edit the page files in `dev/canvas/canvases/` by hand.
 - Run `npx tio-canvas describe` first, and `npx tio-canvas schema` to see every command. A batch is all or nothing.
 - Leave `x` and `y` out so things land beside the others (the middle of an empty canvas); read the `warnings` in a result when you do give them. Never scatter things or push them to the edges.
 - Check the result before saying it is done: open `/canvas/` on the running dev server with your browser tool (Playwright or similar) and take a screenshot, or run `npx tio-canvas screenshot --out canvas.png` (add `--base <dev server address>` to draw the real pages) and look at it.
-- Commit `canvas.json` with the change that made it.
+- Commit the changed page files with the change that made them.
 ```
 
 ## Components
@@ -247,7 +240,7 @@ matches the source. The notice only appears for something certain:
 ### 2. List a component by hand
 
 Do this for a component the scan cannot draw as it stands (it needs a provider or
-a `render` function), or to choose its dials yourself. Add `components` to the same config file as `screens`. The file still imports
+a `render` function), or to choose its dials yourself. Add `components` to the same config file as `frames`. The file still imports
 nothing: you name the file that exports the component, and the canvas does the
 importing when it builds the frame.
 
@@ -292,7 +285,7 @@ export const components = [
   `exports` is everything `module` exports. Return a React element, or a DOM node.
   There is no JSX here, because the browser also loads this file as it stands.
 
-What a frame shows is saved with the layout, per frame, so the same component can
+What a frame shows is saved with the page, per frame, so the same component can
 be on the canvas several times with different props.
 
 ### 3. Styles and theme

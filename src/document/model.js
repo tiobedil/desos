@@ -1,5 +1,5 @@
 // The canvas document as something to work on: every screen, text, section, arrow and decision of a
-// saved state, with the pages and components of the project that the screens come from. It is built
+// saved state, with the web pages and components of the project that the frames come from. It is built
 // the way the canvas builds itself from a saved state (client/canvas.js), without a page, and gives the
 // same state back, so what a command changes is what the canvas shows.
 import { presets, componentSourceId, componentProps, normalizeControls } from "../../client/registry.js";
@@ -10,6 +10,10 @@ import { readArrows } from "../../client/arrow-geometry.js";
 import { readTexts, readDecisions } from "./read.js";
 
 export const MAX_SCREEN_SIZE = 3840, MIN_SCREEN_SIZE = 160, MAX_SOURCE_SCREENS = 200;
+// A saved page names a frame's layer "screen:<id>" (what the pages in git hold); here, and for every agent, it is "frame:<id>".
+const keyIn = key => typeof key === "string" && key.startsWith("screen:") ? `frame:${key.slice(7)}` : key;
+const keyOut = key => key.startsWith("frame:") ? `screen:${key.slice(6)}` : key;
+const parentsIn = parents => parents && typeof parents === "object" && !Array.isArray(parents) ? Object.fromEntries(Object.entries(parents).map(([key, value]) => [keyIn(key), value])) : parents;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const finite = (n, fallback, min, max) => Number.isFinite(n) ? clamp(n, min, max) : fallback;
 export const titleFor = (source, number) => number > 0 ? `${source.title} (${number})` : source.title;
@@ -87,21 +91,21 @@ export function createModel(state, project) {
     screens.sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
   }
   const model = {
-    project, sources, controls, screens, orphans,
+    project, sources, controls, frames: screens, orphans,
     texts: readTexts(saved.texts), sections: readSections(saved.sections), arrows: readArrows(saved.arrows), decisions: readDecisions(saved.decisions),
-    parents: {}, objectOrder: Array.isArray(saved.objectOrder) ? saved.objectOrder.filter(id => typeof id === "string") : [],
+    parents: {}, objectOrder: Array.isArray(saved.objectOrder) ? saved.objectOrder.filter(id => typeof id === "string").map(keyIn) : [],
     // Anything in the state this version does not know is kept as it is.
     extra: Object.fromEntries(Object.entries(saved).filter(([name]) => !KNOWN.has(name))),
   };
-  model.parents = readParents(saved.sectionParents, new Set(keysOf(model)), new Set(model.sections.map(section => section.id)));
+  model.parents = readParents(parentsIn(saved.sectionParents), new Set(keysOf(model)), new Set(model.sections.map(section => section.id)));
   syncOrder(model);
   return model;
 }
 
 const KNOWN = new Set(["version", "camera", "objectOrder", "arrows", "decisions", "texts", "sections", "sectionParents", "order", "layersCollapsed", "layersWidth", "layerFolds", "removedSources", "instances", "screens"]);
 
-/** The layer key of every object: "screen:<id>", "text:<id>", "section:<id>", "arrow:<id>". */
-export const keysOf = model => [...model.screens.map(s => `screen:${s.id}`), ...model.arrows.map(a => `arrow:${a.id}`), ...model.texts.map(t => `text:${t.id}`), ...model.sections.map(s => `section:${s.id}`)];
+/** The layer key of every object: "frame:<id>", "text:<id>", "section:<id>", "arrow:<id>". */
+export const keysOf = model => [...model.frames.map(s => `frame:${s.id}`), ...model.arrows.map(a => `arrow:${a.id}`), ...model.texts.map(t => `text:${t.id}`), ...model.sections.map(s => `section:${s.id}`)];
 
 /** The layer order lists exactly what exists: gone things leave it, new things join it on top (as the canvas does). */
 export function syncOrder(model) {
@@ -116,16 +120,16 @@ export function syncOrder(model) {
 /** The state the canvas loads and keeps (what `layoutState` in client/canvas.js makes), without what belongs to one person's view. */
 export function toState(model) {
   syncOrder(model);
-  const originals = new Set(model.screens.filter(screen => !screen.instance && !screen.missing).map(screen => screen.id));
+  const originals = new Set(model.frames.filter(screen => !screen.instance && !screen.missing).map(screen => screen.id));
   return {
     version: 1,
-    objectOrder: model.objectOrder,
-    arrows: model.arrows, decisions: model.decisions, texts: model.texts, sections: model.sections, sectionParents: model.parents,
-    order: model.screens.map(screen => screen.id),
+    objectOrder: model.objectOrder.map(keyOut),
+    arrows: model.arrows, decisions: model.decisions, texts: model.texts, sections: model.sections, sectionParents: Object.fromEntries(Object.entries(model.parents).map(([key, value]) => [keyOut(key), value])),
+    order: model.frames.map(screen => screen.id),
     removedSources: model.project.screens.filter(page => !originals.has(page.id)).map(page => page.id),
-    instances: [...model.screens.filter(screen => screen.instance).map(screen => ({ id: screen.id, sourceId: screen.sourceId, number: screen.number, title: model.controls.has(screen.sourceId) ? model.sources.get(screen.sourceId)?.title : screen.title })),
+    instances: [...model.frames.filter(screen => screen.instance).map(screen => ({ id: screen.id, sourceId: screen.sourceId, number: screen.number, title: model.controls.has(screen.sourceId) ? model.sources.get(screen.sourceId)?.title : screen.title })),
       ...model.orphans.map(orphan => orphan.instance)],
-    screens: Object.fromEntries([...model.screens.map(screen => [screen.id, { x: screen.x, y: screen.y, width: screen.width, height: screen.height, preset: screen.preset, name: screen.name, title: screen.title, props: screen.props, dialsMinimized: screen.dialsMinimized || undefined }]),
+    screens: Object.fromEntries([...model.frames.map(screen => [screen.id, { x: screen.x, y: screen.y, width: screen.width, height: screen.height, preset: screen.preset, name: screen.name, title: screen.title, props: screen.props, dialsMinimized: screen.dialsMinimized || undefined }]),
       ...model.orphans.map(orphan => [orphan.instance.id, orphan.state])]),
     ...model.extra,
   };

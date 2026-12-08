@@ -4,7 +4,7 @@ import { rubberBand } from './text-format.js';
 import { BOUNCE, spring } from './bounce.js';
 export function deviceKind(preset,presets){return presets[preset]?.device??'custom';}
 export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany,onFold}){
-  const list=root.querySelector('ol'),layouts=root.querySelector('.layers-layouts'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#screens-count');
+  const list=root.querySelector('ol'),layouts=root.querySelector('.layers-pages'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#frames-count');
   const rows=new Map(),ghost=document.createElement('div');ghost.className='layer-ghost';ghost.hidden=true;ghost.setAttribute('aria-hidden','true');ghost.inert=true;document.body.append(ghost);
   let current=[],selected=new Set(),drag=null,scrollFrame=0,info=new Map(),folding=false;
   const FOLD_MS=180,FOLD_EASE='cubic-bezier(0.23, 1, 0.32, 1)';

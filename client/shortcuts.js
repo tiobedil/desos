@@ -14,10 +14,9 @@ const sections = [
     ['Resize from the middle', [['alt', drag]]],
     ['Open the context menu', [[{ g: 'Right-click' }]]],
     ['Delete selection', [['backspace'], ['Delete']]],
-    ['Save layout', [['mod', 'S']]],
     ['Undo', [['mod', 'Z']]],
     ['Redo', { mac: [['mod', 'shift', 'Z']], win: [['mod', 'shift', 'Z'], ['mod', 'Y']] }],
-    ['Rename a screen or section', [[{ g: 'Double-click title or layer name' }]]],
+    ['Rename a frame or section', [[{ g: 'Double-click title or layer name' }]]],
   ]],
   ['Navigation and selection', [
     ['Nudge selection by 10 px', [[arrows]]],
@@ -63,12 +62,12 @@ const sections = [
     ['Distribute vertical spacing', [['ctrl', 'alt', 'V']]],
   ]],
   ['Reorder · select a row, column or grid', [
-    ['Reorder screens', [[{ g: 'Drag a center dot' }]]],
+    ['Reorder frames', [[{ g: 'Drag a center dot' }]]],
     ['Cancel reorder drag', [['Esc']]],
   ]],
-  ['Add pages and components', [
+  ['Add frames and components', [
     ['Open or close the panel', [['mod', 'K']]],
-    ['Switch between Pages and Components', [['Tab']]],
+    ['Switch between Frames and Components', [['Tab']]],
     ['Move the highlight', [['↑'], ['↓']]],
     ['Select a range of results', [['shift', '↑'], ['shift', '↓']]],
     ['Add what is selected in this tab, or the highlighted row', [['Enter']]],
@@ -87,7 +86,7 @@ const sections = [
     ['Toggle individual layers', [['mod', { g: 'click' }]]],
   ]],
   ['Fields and menus', [
-    ['Save screen name / apply zoom', [['Enter']]],
+    ['Save frame name / apply zoom', [['Enter']]],
     ['Cancel rename / reset zoom', [['Esc']]],
     ['Move through context menu', [['↑'], ['↓']]],
     ['First / last menu item', [['Home'], ['End']]],

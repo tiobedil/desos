@@ -15,7 +15,7 @@ export function arrangeShortcut(event) {
   return Object.hasOwn(alignmentKeys, event.code) ? alignmentKeys[event.code] : null;
 }
 
-// Arrange within the selection's existing bounds, never resize or reorder screens.
+// Arrange within the selection's existing bounds, never resize or reorder frames.
 // Distribution shares the gap fields' bands, so grid columns/rows stay together.
 export function arrangeScreens(rectangles, action) {
   if (rectangles.length < 2) return null;

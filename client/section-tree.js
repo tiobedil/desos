@@ -1,4 +1,4 @@
-// Sections are containers on the canvas. Anything listed in the Layers drawer (screens,
+// Sections are containers on the canvas. Anything listed in the Layers drawer (frames,
 // texts and other sections) can sit inside one. Membership is a map from a layer key
 // ("screen:<id>", "text:<id>", "section:<id>") to the id of the section it is in; a key
 // missing from the map is at the top level.
