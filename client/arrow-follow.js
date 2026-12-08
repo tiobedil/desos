@@ -4,6 +4,7 @@
 // Each coordinate is pinned, on its own axis, to the nearest screen edge on each side. The
 // nearest one is the shortest distance along the axis plus the distance across it, so a
 // screen far up or down the canvas does not count for much.
+// - A screen farther than ALONE_REACH across the axis does not count at all.
 // - With a screen on both sides it keeps the same fraction of the space between them, so a
 //   decision halfway between two screens stays halfway when the gap changes.
 // - With a screen on one side only it keeps its distance to that edge, if that screen is
@@ -26,6 +27,8 @@ export function pin(value, cross, axis, rects) {
       if (b > a && (!inside || rect.width * rect.height < inside.area)) inside = { id: rect.id, area: rect.width * rect.height, f: (value - a) / (b - a) };
       continue;
     }
+    // A screen far off to the side of the line is not next to the point, however it lines up along it.
+    if (off > ALONE_REACH) continue;
     if (b <= value && (!low || value - b + off < low.score)) low = { id: rect.id, score: value - b + off };
     if (a >= value && (!high || a - value + off < high.score)) high = { id: rect.id, score: a - value + off };
   }

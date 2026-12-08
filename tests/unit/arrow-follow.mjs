@@ -28,4 +28,10 @@ assert.equal(place(p, map([{ ...a, width: 800 }, b]), map([a, b])), 200);
 // The nearer screen across the line wins over a far one at the same distance along it.
 const far = { id: 'far', x: 800, y: 5000, width: 400, height: 300 };
 assert.equal(pin(600, 150, 'x', [a, far, b]).high, 'b');
+
+// A screen far to the side (across the line) does not pin a point, even if it is the only one above it:
+// dragging it must not drag a decision that sits in another group. (y: 100 above, 5000 across.)
+const aside = { id: 'aside', x: 5000, y: -400, width: 400, height: 300 }, below = { id: 'below', x: 0, y: 700, width: 400, height: 300 };
+assert.equal(pin(0, 150, 'y', [aside, below]), null, 'a far screen beside it is not a neighbour, and the one below is out of reach');
+assert.equal(pin(0, 150, 'y', [aside, { ...below, y: 100 }]).high, 'below');
 console.log('arrow-follow ok');
