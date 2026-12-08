@@ -203,6 +203,11 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 body[data-layer-drag] { cursor: default; user-select: none; }
 body[data-layer-drag] iframe { pointer-events: none; }
 .layer-row { user-select: none; touch-action: none; }
+/* Layer names are regular weight, and their icons (and the fold arrow) are softer than the text; the fold arrow comes back to full on hover. */
+.layers-drawer .layer-row, .layer-ghost .layer-row { font-weight: 400; }
+.layers-pages-button { font-weight: 400; }
+.layer-row .ui-icon, .layers-pages-button .ui-icon { opacity: .6; }
+.layer-fold:hover svg { opacity: 1; }
 body[data-layer-drag] .layer-row { cursor: default; }
 /* A pointer selecting a layer draws no focus ring; the keyboard still does. */
 .layers-drawer[data-pointer] :is(.layer-row,.layer-row span):focus-visible { outline: none; }

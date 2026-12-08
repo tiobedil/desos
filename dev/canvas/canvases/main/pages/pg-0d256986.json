@@ -1,6 +1,10 @@
 {
-  "format": "tio-canvas-document",
+  "format": "tio-canvas-page",
   "version": 1,
+  "id": "pg-0d256986",
+  "name": "Page 1",
+  "createdAt": "2026-12-08T14:50:59.026Z",
+  "createdBy": "tiobedil",
   "state": {
     "version": 1,
     "objectOrder": [],

@@ -1,5 +1,5 @@
 {
-  "format": "tio-canvas-layout",
+  "format": "tio-canvas-page",
   "version": 1,
   "id": "lay-45a0e0cb",
   "name": "Layout 08-12-2026 12:52",
@@ -310,7 +310,7 @@
     "screens": {
       "defb959d-e870-4b4f-881a-38bd8fb56676": {
         "x": 34406,
-        "y": 25263.624353619,
+        "y": 25264,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
@@ -319,7 +319,7 @@
       },
       "bd75954d-16cc-4382-b752-e21140376aef": {
         "x": 32566,
-        "y": 25263.624353619,
+        "y": 25264,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
@@ -328,7 +328,7 @@
       },
       "d1d51551-aba2-44bb-8f55-6b43eca0973a": {
         "x": 30726,
-        "y": 25263.624353619,
+        "y": 25264,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
@@ -337,7 +337,7 @@
       },
       "8929c6b9-a0d0-4aff-90e1-cccf1729386c": {
         "x": 28886,
-        "y": 25263.624353619,
+        "y": 25264,
         "width": 1440,
         "height": 900,
         "preset": "laptop",

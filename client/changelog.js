@@ -20,6 +20,7 @@ export const entries = [
       { type: 'new', text: 'A canvas now holds pages, and each page is its own board in its own file. Open the same canvas in two tabs, put each tab on a different page, and both stay in step with the files.' },
       { type: 'new', text: 'Pages open at once from the Pages list, in this tab or in a new tab, and New page adds one and goes to it. There is nothing to save or load any more: a page keeps itself.' },
       { type: 'new', text: 'Export canvas file in the More menu downloads a whole canvas, with all its pages and folders, as one file; Import canvas file on the home page turns it back into a canvas.' },
+      { type: 'improved', text: 'Layer names are now regular weight, and the icons in the top left panel are softer, so the names stand out more.' },
       { type: 'improved', text: 'The fold arrow on a Layers row no longer lights up a grey square when you point at it; only its colour changes.' },
       { type: 'improved', text: 'Your old canvas and saved layouts are moved into a canvas called Main on first start: the canvas is its first page and each layout is a page in the same folders and order.' },
       { type: 'improved', text: 'Editing a page in one tab no longer overwrites changes another tab made to a different page, and a page that someone deletes moves your tab to another page.' },
