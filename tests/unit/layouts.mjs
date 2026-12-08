@@ -13,7 +13,7 @@ try {
   // ---- The store ----
   const dir = path.join(root, "store");
   const store = createLayoutStore({ dir, root, author: async () => "Tio" });
-  assert.deepEqual(await store.list(), { layouts: [], folders: [], unreadable: [] }, "no folder yet means nothing saved");
+  assert.deepEqual(await store.list(), { layouts: [], folders: [], unreadable: [], order: {} }, "no folder yet means nothing saved");
   const made = await store.create({ name: "  First\n layout ", state });
   assert.match(made.id, /^lay-[0-9a-f]{8}$/);
   assert.deepEqual({ ...made, id: undefined, createdAt: undefined }, { id: undefined, name: "First layout", folder: "", createdAt: undefined, createdBy: "Tio", screens: 2, texts: 1, sections: 0 });
@@ -115,6 +115,34 @@ try {
   assert.equal((await tree.create({ name: "In a spaced folder", state, folder: "Made by hand" })).folder, "Made by hand");
   assert.equal((await tree.list()).folders.includes(".hidden"), false, "a folder that starts with a dot is left alone");
 
+  // ---- The custom order: kept in a file in the layouts folder, and it follows renames, moves and deletes ----
+  const ord = createLayoutStore({ dir: path.join(root, "ord"), root, author: async () => "Tio" });
+  const o1 = await ord.create({ name: "One", state }), o2 = await ord.create({ name: "Two", state });
+  await ord.createFolder({ name: "Alpha" }); await ord.createFolder({ name: "Beta" });
+  assert.deepEqual((await ord.list()).order, {}, "no order until someone sets one");
+  await assert.rejects(ord.setOrder("", [o2.id, "Beta/", o1.id, "Alpha/", o1.id, "../x/", 5]), error => error.status === 400, "a bad key refuses the whole order");
+  assert.deepEqual(await ord.setOrder("", [o2.id, "Beta/", o1.id, "Alpha/", o1.id]), { "": [o2.id, "Beta/", o1.id, "Alpha/"] }, "kept, each entry once");
+  const file = JSON.parse(await readFile(path.join(root, "ord", ".order.json"), "utf8"));
+  assert.deepEqual(file, { version: 1, order: { "": [o2.id, "Beta/", o1.id, "Alpha/"] } }, "a plain file in the layouts folder");
+  assert.deepEqual((await ord.list()).layouts.length, 2, "the order file is not mistaken for a layout");
+  await assert.rejects(ord.setOrder("Nope", [o1.id]), error => error.status === 404);
+  await ord.createFolder({ parent: "Alpha", name: "Deep" });
+  await ord.setOrder("Alpha", ["Deep/"]); await ord.setOrder("Alpha/Deep", [o1.id]);
+  await ord.renameFolder("Alpha", "Omega");
+  assert.deepEqual((await ord.list()).order, { "": [o2.id, "Beta/", o1.id, "Omega/"], Omega: ["Deep/"], "Omega/Deep": [o1.id] }, "a renamed folder keeps its place and its own order");
+  await ord.moveFolder("Omega", "Beta");
+  assert.deepEqual((await ord.list()).order, { "": [o2.id, "Beta/", o1.id], "Beta/Omega": ["Deep/"], "Beta/Omega/Deep": [o1.id] }, "a moved folder leaves its old list and takes its own order along");
+  await ord.move(o2.id, "Beta");
+  assert.deepEqual((await ord.list()).order[""], ["Beta/", o1.id], "a moved layout leaves the old list");
+  await ord.removeFolder("Beta/Omega");
+  assert.deepEqual((await ord.list()).order, { "": ["Beta/", o1.id] }, "a deleted folder takes its order with it");
+  await ord.remove(o1.id);
+  assert.deepEqual((await ord.list()).order, { "": ["Beta/"] });
+  await ord.setOrder("", []);
+  assert.deepEqual((await ord.list()).order, {}); assert.ok(!(await readdir(path.join(root, "ord"))).includes(".order.json"), "an empty order is no file");
+  await writeFile(path.join(root, "ord", ".order.json"), "{ not json");
+  assert.deepEqual((await ord.list()).order, {}, "a file a merge broke is ignored");
+
   // ---- Over HTTP, through the host ----
   await mkdir(path.join(root, "dev/canvas"), { recursive: true });
   await writeFile(path.join(root, "dev/canvas/screens.js"), "export const screens = [];\n");
@@ -133,10 +161,16 @@ try {
   const own = { "x-tio-canvas": "1" };
   const API = "/canvas/api/layouts";
   assert.equal((await call("GET", "/canvas/canvas.js")).status, 404, "other paths fall through to the host");
-  assert.deepEqual((await call("GET", API)).body, { layouts: [], folders: [], unreadable: [], folder: path.join("dev", "canvas", "layouts") });
+  assert.deepEqual((await call("GET", API)).body, { layouts: [], folders: [], unreadable: [], order: {}, folder: path.join("dev", "canvas", "layouts") });
   const created = await call("POST", API, { body: { name: "Over HTTP", state }, headers: own });
   assert.equal(created.status, 201); assert.equal(created.body.name, "Over HTTP");
   assert.equal((await call("GET", `${API}/${created.body.id}`)).body.state.order.length, 2);
+  const putOrder = (body, headers = own) => call("PUT", `${API}/order`, { body, headers });
+  assert.equal((await putOrder({ folder: "", keys: [created.body.id] }, {})).status, 403, "the order needs the canvas header too");
+  assert.deepEqual((await putOrder({ folder: "", keys: [created.body.id] })).body, { order: { "": [created.body.id] } });
+  assert.deepEqual((await call("GET", API)).body.order, { "": [created.body.id] });
+  assert.equal((await putOrder({ folder: "", keys: "x" })).status, 400);
+
   assert.equal((await call("PATCH", `${API}/${created.body.id}`, { body: { name: "Better" }, headers: own })).body.name, "Better");
   // Refusals: a change needs the canvas's own header, the same origin, JSON, and this machine's name.
   assert.equal((await call("POST", API, { body: { name: "x", state } })).status, 403, "a change without the canvas header");

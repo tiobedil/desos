@@ -78,6 +78,12 @@ first in your request handler.
   Moving a layout moves its file and its id stays. A folder starting with a dot, or named with characters a file system
   refuses, is left alone.
 
+- **The order is yours.** The Layouts list starts in a custom order that people set by dragging, files and folders mixed.
+  It is one file, `layouts/.order.json` (`{ "version": 1, "order": { "<folder path>": ["lay-<id>", "<folder name>/", …] } }`),
+  written by `PUT /canvas/api/layouts/order` with `{ folder, keys }`. What the file does not list comes after, in the default order
+  (folders by name, then layouts newest first), and entries for things that are gone are ignored, so a merge or a hand edit
+  cannot break the list. Renaming, moving or deleting a folder or layout updates it. Commit it with the layouts.
+
 - **Commit the folder.** The canvas never runs git. Do not put `layouts/` in `.gitignore`.
 - **One file per layout.** Two people saving different layouts never touch the same file, so git has nothing to merge.
   A layout is never edited after it is saved, except to rename it. To change one, load it, edit, save a new one, and delete the old.

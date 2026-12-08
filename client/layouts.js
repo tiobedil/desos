@@ -5,7 +5,7 @@ import { h, Icon, setIcon, Button, openDialog, menuKeys } from './ui/index.js';
 import { marked } from './ui/spotlight.js';
 import { watchToast } from './toast.js';
 import { layoutFile, layoutFileName, parseLayoutFile, cleanName, defaultLayoutName } from './layout-file.js';
-import { listRows, parentOf, nameOf, joinPath, within, dropProblem, renamedPath } from './layouts-tree.js';
+import { listRows, customKids, orderKey, CUSTOM, parentOf, nameOf, joinPath, within, dropProblem, renamedPath, cleanSort, nextSort, isDefaultSort } from './layouts-tree.js';
 import { middleParts, measurer } from './middle-ellipsis.js';
 import { createDrawerResize } from './layouts-resize.js';
 
@@ -32,17 +32,17 @@ async function call(method, url, body) {
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const when = iso => { const date = new Date(iso); return Number.isNaN(+date) ? '' : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
 
-// What the drawer remembers about how a person likes it: its width, whether it fills the screen, and which folders are
-// unfolded. Kept in this browser only. The columns are not sized by hand: they share the drawer's width.
+// What the drawer remembers about how a person likes it: its width, whether it fills the screen, how the list is sorted
+// and which folders are unfolded. Kept in this browser only. The columns are not sized by hand: they share the drawer's width.
 const VIEW_KEY = 'tio-canvas:layouts-view';
 const DRAWER_MIN = 500;
-const COLUMNS = ['Name', 'Author', 'Created', 'Screens', 'Sections'];
+const COLUMNS = [['name', 'Name'], ['author', 'Author'], ['created', 'Created'], ['screens', 'Screens'], ['sections', 'Sections']];
 const number = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
 function readView() {
   try {
     const stored = JSON.parse(localStorage.getItem(VIEW_KEY));
     if (!stored || typeof stored !== 'object') return {};
-    return { width: number(stored.width) !== null ? Math.max(DRAWER_MIN, stored.width) : undefined, full: stored.full === true, open: Array.isArray(stored.open) ? stored.open.filter(path => typeof path === 'string') : [] };
+    return { width: number(stored.width) !== null ? Math.max(DRAWER_MIN, stored.width) : undefined, full: stored.full === true, sort: stored.sortV === 2 ? cleanSort(stored.sort) : cleanSort(), open: Array.isArray(stored.open) ? stored.open.filter(path => typeof path === 'string') : [] };
   } catch { return {}; }
 }
 
@@ -60,14 +60,14 @@ export function createLayouts({ getState, hasContent, apply, status }) {
   const confirm = $('#load-layout-dialog');
 
   // ---- The dev server ----
-  let available = null, folder = 'the layouts folder', items = [], folders = [], unreadable = [], loading = false, lastFailure = '';
+  let available = null, folder = 'the layouts folder', items = [], folders = [], order = {}, unreadable = [], loading = false, lastFailure = '';
   async function fetchList() {
     try {
       const data = await call('GET', BASE);
-      available = true; items = data.layouts; folders = data.folders ?? []; unreadable = data.unreadable ?? []; folder = data.folder || folder; lastFailure = '';
+      available = true; items = data.layouts; folders = data.folders ?? []; order = data.order ?? {}; unreadable = data.unreadable ?? []; folder = data.folder || folder; lastFailure = '';
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
-      available = error.unavailable ? false : available; lastFailure = error.message; items = []; folders = []; unreadable = [];
+      available = error.unavailable ? false : available; lastFailure = error.message; items = []; folders = []; order = {}; unreadable = [];
     }
     return available;
   }
@@ -117,8 +117,11 @@ export function createLayouts({ getState, hasContent, apply, status }) {
 
   // ---- Replacing the canvas ----
   let pending = null;
+  // Where focus goes when the dialog closes: back to the row (or the Upload button) that opened it.
+  let returnTo = () => null;
   function showConfirm({ text, error = false }) {
     $('#load-layout-text').textContent = text;
+    $('#load-layout-dialog-title').textContent = error ? 'Couldn’t load layout' : 'Load layout';
     const cancel = $('#load-layout-cancel'); cancel.textContent = error ? 'Close' : 'Cancel';
     if (error) cancel.dataset.align = 'end'; else delete cancel.dataset.align;
     for (const id of ['#load-layout-save', '#load-layout-replace']) $(id).hidden = error;
@@ -133,7 +136,10 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     showConfirm({ text: `Loading ${label} replaces everything on this canvas. Anything you have not saved is lost.` });
   }
   $('#load-layout-cancel').onclick = () => confirm.close();
-  confirm.addEventListener('close', () => { pending = null; });
+  confirm.addEventListener('close', () => {
+    pending = null;
+    if (drawer.open) (returnTo() ?? bodyEl).focus({ preventScroll: true });
+  });
   $('#load-layout-save').onclick = () => openSave(() => { const first = $('#load-layout-save'); first.disabled = true; first.textContent = 'Saved'; });
   $('#load-layout-replace').onclick = () => { if (pending) run(pending); };
 
@@ -142,22 +148,49 @@ export function createLayouts({ getState, hasContent, apply, status }) {
   fileInput.onchange = async () => {
     const file = fileInput.files[0]; fileInput.value = '';
     if (!file) return;
+    returnTo = () => $('#layouts-upload');
     const result = file.size > 5e6 ? { error: 'This file is too large to be a saved layout.' } : parseLayoutFile(await file.text());
     if (result.error) { pending = null; showConfirm({ text: result.error, error: true }); return; }
     request(result.state, `“${file.name}”`);
   };
 
   // ---- The drawer ----
-  const view = { open: [], ...readView() };
-  const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ ...view, width: view.width ?? null })); } catch { /* no room: the view is not kept */ } };
+  const view = { open: [], sort: cleanSort(), ...readView() };
+  const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify({ ...view, sortV: 2, width: view.width ?? null })); } catch { /* no room: the view is not kept */ } };
   const open = new Set(view.open);
-  const table = $('#layouts-table'), head = $('#layouts-head'), bodyEl = drawer.querySelector('.layouts-body'), drop = $('#layouts-drop'), ghost = $('#layouts-ghost');
+  const table = $('#layouts-table'), head = $('#layouts-head'), bodyEl = drawer.querySelector('.layouts-body'), ghost = $('#layouts-ghost');
   const newFolderButton = $('#layouts-new-folder'), expandButton = $('#layouts-expand');
   let shown = [], rowOf = new Map(), activeKey = null;
 
   // The header row: one label per column. The columns are fractions of the width (see .layouts-table), so they
   // follow the drawer when it is resized.
-  head.append(...COLUMNS.map(label => h('div', { class: 'layouts-th' }, h('span', {}, label))));
+  // A title is a button: it sorts the list by that column, and pressing it again turns the order around. Name, ascending,
+  // is where the list starts, so it shows nothing; any other order lights its whole column and shows the way it runs.
+  const sortBg = $('#layouts-sort-bg');
+  const headCells = COLUMNS.map(([key, label]) => {
+    const cell = h('button', { type: 'button', class: 'layouts-th', dataset: { col: key, tooltip: 'Sort by this column. Press again to reverse it.' } }, h('span', {}, label), Icon('arrow-up', { className: 'layouts-sort-icon' }));
+    cell.onclick = () => { view.sort = nextSort(view.sort, key); saveView(); activeKey = null; render(); bodyEl.scrollTop = 0; };
+    return cell;
+  });
+  head.append(...headCells);
+  function showSort() {
+    const lit = !isDefaultSort(view.sort);
+    for (const cell of headCells) {
+      const mine = cell.dataset.col === view.sort.key;
+      cell.toggleAttribute('data-sorted', lit && mine);
+      cell.setAttribute('aria-label', `Sort by ${cell.textContent}${mine ? `, ${view.sort.dir === 'asc' ? 'ascending' : 'descending'}` : ''}`);
+      if (mine) setIcon(cell.querySelector('svg'), view.sort.dir === 'asc' ? 'arrow-up' : 'arrow-down');
+    }
+    placeSort();
+  }
+  /** The column's tint runs from the header down to the bottom of the drawer, so it sits behind the rows as one band. */
+  function placeSort() {
+    const cell = headCells.find(one => one.hasAttribute('data-sorted'));
+    sortBg.hidden = !cell;
+    if (!cell) return;
+    const base = table.getBoundingClientRect(), box = cell.getBoundingClientRect();
+    Object.assign(sortBg.style, { left: `${box.left - base.left}px`, width: `${box.width}px` });
+  }
 
   // Text that does not fit is cut in the middle, where the start and the end stay. The full text is the tooltip.
   function fit(span, room, width) {
@@ -177,7 +210,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     const width = measurer(spans[0]), rooms = spans.map(span => span.clientWidth);
     spans.forEach((span, index) => fit(span, rooms[index] - 1, width));
   }
-  new ResizeObserver(() => fitAll()).observe(table);
+  new ResizeObserver(() => { fitAll(); placeSort(); }).observe(table);
 
   // Width and size of the drawer. Opening it is the only time the width is read from what is remembered.
   const resizer = createDrawerResize({ drawer, grip: $('#layouts-grip'), min: DRAWER_MIN, onResize: width => { view.width = Math.round(width); saveView(); } });
@@ -197,16 +230,18 @@ export function createLayouts({ getState, hasContent, apply, status }) {
   expandButton.onclick = () => { view.full = !drawer.hasAttribute('data-expanded'); setExpanded(view.full); saveView(); };
 
   // ---- Rows ----
-  const setNote = text => { note.textContent = text; note.hidden = !text; };
   function noteFor() {
-    const parts = [];
+    const parts = []; let none = false;
     if (loading) parts.push('Loading layouts…');
     else if (available === false) parts.push(`${lastFailure || UNAVAILABLE} You can still upload a file.`);
     else if (lastFailure) parts.push(lastFailure);
     else if (!items.length && !folders.length) parts.push('No layouts are saved in the project yet. Choose Save, then Save to project, to add one.');
-    else if (!shown.length) parts.push(`Nothing matches “${search.value.trim()}”.`);
+    else if (!shown.length) none = true;
     if (unreadable.length) parts.push(`${plural(unreadable.length, 'file')} in the folder could not be read (${unreadable.join(', ')}). A merge may have broken ${unreadable.length === 1 ? 'it' : 'them'}.`);
-    setNote(parts.join(' '));
+    const nodes = [];
+    if (none) nodes.push(h('strong', {}, 'No results'), h('p', {}, 'Try a layout, folder or author name.'));
+    if (parts.length) nodes.push(h('p', {}, parts.join(' ')));
+    note.replaceChildren(...nodes); note.hidden = !nodes.length;
   }
   const textCell = (text, className = '', range = null) => h('span', { class: `layout-cell layout-text ${className}`, dataset: { full: text, ...(range ? { range: range.join(',') } : {}) } }, text);
   const count = value => String(value ?? 0);
@@ -233,30 +268,50 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     search.setAttribute('aria-activedescendant', el.firstElementChild.id);
     if (scroll) el.scrollIntoView({ block: 'nearest' });
   }
-  // Rows chosen with Shift: only rows at the same level (in the same folder) can be chosen together.
+  // Choosing rows works as in a file explorer: Cmd (Ctrl) + click adds or removes one row, Shift + click chooses every row
+  // between the last one clicked and this one. Only rows at the same level (in the same folder) can be chosen together:
+  // a click on another level starts a new choice.
   const selection = new Set();
   let anchor = null;
   const levelOf = row => row.kind === 'folder' ? parentOf(row.path) : row.item.folder ?? '';
   function markSelection() {
-    for (const [key, li] of rowOf) li.toggleAttribute('data-selected', selection.has(key));
+    // Chosen rows that touch (next to each other in the list) are drawn as one block, as in a file explorer.
+    const rows = [...list.children];
+    rows.forEach((li, index) => {
+      const here = selection.has(li.dataset.key);
+      li.toggleAttribute('data-selected', here);
+      li.toggleAttribute('data-join-prev', here && index > 0 && selection.has(rows[index - 1].dataset.key));
+      li.toggleAttribute('data-join-next', here && index < rows.length - 1 && selection.has(rows[index + 1].dataset.key));
+    });
     drawer.toggleAttribute('data-selecting', selection.size > 0);
   }
   function clearSelection() { selection.clear(); anchor = null; markSelection(); }
-  /** Shift+click: the rows from the last one clicked to this one, among those at this row's level. */
-  function selectTo(row) {
+  const sameLevel = row => [...selection].every(key => { const other = rowAt(key); return other && levelOf(other) === levelOf(row); });
+  /** A plain click: this row alone is chosen. */
+  function chooseOnly(row) { selection.clear(); selection.add(row.key); anchor = row.key; markSelection(); }
+  /** Cmd/Ctrl+click: this row joins the choice, or leaves it. */
+  function toggleRow(row) {
+    if (!sameLevel(row)) selection.clear();
+    if (selection.has(row.key)) selection.delete(row.key); else selection.add(row.key);
+    anchor = row.key;
+    markSelection();
+  }
+  /** Shift+click: every row from the last one clicked to this one, among those at this row's level. `add` keeps the rest of the choice. */
+  function selectTo(row, add = false) {
     const first = rowAt(anchor);
     if (!first || levelOf(first) !== levelOf(row)) { selection.clear(); selection.add(row.key); anchor = row.key; }
     else {
       const siblings = shown.filter(other => levelOf(other) === levelOf(row)).map(other => other.key);
       const [a, b] = [siblings.indexOf(anchor), siblings.indexOf(row.key)].sort((x, y) => x - y);
-      selection.clear(); for (const key of siblings.slice(a, b + 1)) selection.add(key);
+      if (!add) selection.clear();
+      for (const key of siblings.slice(a, b + 1)) selection.add(key);
     }
     markSelection();
   }
   const selectedRows = () => shown.filter(row => selection.has(row.key));
   function render() {
     closeMenu();
-    shown = listRows({ items, folders, open, query: search.value });
+    shown = listRows({ items, folders, open, query: search.value, order, sort: view.sort });
     const byKey = new Map(shown.map(row => [row.key, row]));
     list.replaceChildren(...shown.map(rowEl));
     rowOf = new Map([...list.children].map(el => [el.dataset.key, el]));
@@ -265,6 +320,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     if (!selection.size) anchor = null;
     markSelection();
     noteFor();
+    showSort();
     highlight(drawer.hasAttribute('data-keys') && rowOf.has(activeKey) ? activeKey : null);
     fitAll();
   }
@@ -298,7 +354,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     const row = rowAt(li.dataset.key);
     if (!row) return;
     // On a row that is part of a group of chosen rows the menu is for the group; anywhere else it is for that row alone.
-    if (!selection.has(row.key)) clearSelection();
+    if (!selection.has(row.key)) chooseOnly(row);
     const group = selection.size > 1 ? selectedRows() : [row];
     target = { li, row, group };
     for (const chosen of group) rowOf.get(chosen.key)?.setAttribute('data-menu', '');
@@ -379,6 +435,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
   const folderUrl = path => `${BASE}/folders/${encodeURIComponent(path)}`;
   async function refresh() { loading = !items.length && !folders.length; render(); await fetchList(); loading = false; render(); }
   async function loadFromProject(item) {
+    returnTo = () => rowOf.get(item.id)?.firstElementChild;
     try {
       const layout = await call('GET', `${BASE}/${item.id}`);
       const result = parseLayoutFile(JSON.stringify({ format: 'tio-canvas-layout', state: layout.state }));
@@ -415,6 +472,8 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     const label = group.length === 1 ? `“${group[0].kind === 'folder' ? group[0].name : group[0].item.name}”` : `${group.length} rows`;
     try {
       const wholes = await Promise.all(layoutsUnder(group).map(item => call('GET', `${BASE}/${item.id}`)));
+      // The custom order of the folders this touches, to put back with them.
+      const lists = Object.entries(order).filter(([where]) => group.some(row => where === levelOf(row) || (row.kind === 'folder' && (where === row.path || where.startsWith(`${row.path}/`)))));
       for (const row of group) await call('DELETE', row.kind === 'folder' ? folderUrl(row.path) : `${BASE}/${row.item.id}`);
       await fetchList();
       for (const path of paths) open.delete(path);
@@ -424,6 +483,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
           // Folders first, outermost first, then each layout back in its own folder.
           for (const path of paths) await call('POST', `${BASE}/folders`, { parent: parentOf(path), name: nameOf(path), exact: true });
           for (const whole of wholes) await call('PUT', `${BASE}/${whole.id}`, whole);
+          for (const [where, keys] of lists) await call('PUT', `${BASE}/order`, { folder: where, keys });
           await fetchList(); say(`Restored ${label}.`);
         } catch (error) { failed(error); say(lastFailure); }
         render();
@@ -477,18 +537,27 @@ export function createLayouts({ getState, hasContent, apply, status }) {
       render();
     } else loadFromProject(row.item);
   }
-  // A click loads a layout or folds a folder. Shift+click chooses rows instead (see selectTo); while rows are chosen, a
-  // plain click only lets them go.
+  // As in a file explorer, a click chooses a row and a double click opens it: a layout is loaded, a folder is unfolded or folded.
+  // The arrow at the left of a folder folds it with one click. Cmd+click and Shift+click choose several rows (see toggleRow,
+  // selectTo). A click on empty space lets go of the choice.
   list.addEventListener('click', event => {
     const li = event.target.closest('.layout-row');
     if (!li || event.target.closest('.layout-rename')) return;
     if (justDragged) { event.preventDefault(); return; }
     const row = rowAt(li.dataset.key);
     if (!row) return;
-    if (event.shiftKey) { selectTo(row); return; }
-    if (selection.size) { clearSelection(); return; }
-    activate(row);
+    if (event.shiftKey) { selectTo(row, event.metaKey || event.ctrlKey); return; }
+    if (event.metaKey || event.ctrlKey) { toggleRow(row); return; }
+    if (row.kind === 'folder' && event.target.closest('.layout-chevron')) { activate(row); return; }
+    chooseOnly(row);
   });
+  list.addEventListener('dblclick', event => {
+    const li = event.target.closest('.layout-row');
+    if (!li || event.target.closest('.layout-rename') || event.shiftKey || event.metaKey || event.ctrlKey || event.target.closest('.layout-chevron')) return;
+    const row = rowAt(li.dataset.key);
+    if (row) activate(row);
+  });
+  bodyEl.addEventListener('click', event => { if (event.target === bodyEl || event.target === table || event.target === list) clearSelection(); });
   // The pointer takes the highlight back from the keyboard when it really moves. Scrolling the list under a resting
   // pointer makes the browser fire pointermove too; that must not undo the arrow keys.
   let pointerX = -1, pointerY = -1;
@@ -504,40 +573,99 @@ export function createLayouts({ getState, hasContent, apply, status }) {
   // A row dropped on a folder, or on any row inside one, goes into that folder; dropped on the top level, it goes there.
   let drag = null, scrollFrame = 0;
   const FLIP = { duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
-  function dropTarget(x, y) {
+  // Where a drop lands. With the custom order (and no search typed) it works like the Layers panel: over the middle of a folder's
+  // row it goes into that folder, outlined; anywhere else it goes into the gap nearest the pointer, shown as a line that starts
+  // where a row at the chosen level starts, and the pointer's sideways position picks the level. With a column sort there is no
+  // place among the rows to give, so a drop only picks the folder, outlined together with what is shown inside it (the whole
+  // list for the top level). A drop that would change nothing shows nothing. The gaps between rows belong to the row above.
+  const drop = $('#layouts-drop'), line = $('#layouts-drop-line');
+  const reorderable = () => view.sort.key === CUSTOM && !search.value.trim();
+  const nest = () => parseFloat(getComputedStyle(drawer).getPropertyValue('--canvas-layer-nest')) || 16;
+  const levelStart = row => { const box = rowOf.get(row.key).querySelector('.layout-name'); return box.getBoundingClientRect().left + parseFloat(getComputedStyle(box).paddingLeft) - row.depth * nest(); };
+  const inGoing = (row, moving) => moving.some(m => m.key === row.key || (m.kind === 'folder' && (levelOf(row) === m.path || levelOf(row).startsWith(`${m.path}/`))));
+  function dropTarget(x, y, moving) {
     const area = bodyEl.getBoundingClientRect(), top = head.getBoundingClientRect().bottom;
     if (x < area.left || x > area.right || y < top || y > area.bottom) return null;
-    for (const [key, li] of rowOf) {
-      const box = li.getBoundingClientRect();
-      if (y < box.top || y >= box.bottom) continue;
-      const row = rowAt(key);
-      return row.kind === 'folder' ? row.path : row.item.folder ?? '';
+    if (!reorderable()) {
+      for (const [key, li] of rowOf) {
+        if (y >= li.getBoundingClientRect().bottom + 2) continue;
+        const row = rowAt(key);
+        return { folder: row.kind === 'folder' ? row.path : row.item.folder ?? '' };
+      }
+      return { folder: '' };
     }
-    return '';
+    const visible = shown.filter(row => !inGoing(row, moving));
+    if (!visible.length) return { folder: '', before: null };
+    let gap = visible.length;
+    for (const [index, row] of visible.entries()) {
+      const box = rowOf.get(row.key).getBoundingClientRect();
+      if (y >= box.bottom + 1) continue;
+      if (row.kind === 'folder' && y > box.top + box.height / 4 && y < box.bottom - box.height / 4) return { folder: row.path, before: null, into: row.key };
+      gap = y < box.top + box.height / 2 ? index : index + 1;
+      break;
+    }
+    const above = visible[gap - 1] ?? null, below = visible[gap] ?? null;
+    const opensEmpty = above?.kind === 'folder' && above.open && (!below || below.depth <= above.depth);
+    const min = below ? below.depth : 0, max = Math.max(min, above ? above.depth + (opensEmpty ? 1 : 0) : 0);
+    const depth = Math.min(max, Math.max(min, Math.floor((x - levelStart(visible[0])) / nest())));
+    const folder = depth === 0 ? '' : visible.slice(0, gap).reverse().find(row => row.kind === 'folder' && row.depth === depth - 1)?.path ?? '';
+    // The next row at this level after the gap is what the moved rows go in front of; none means the end of the folder.
+    let before = null;
+    for (const row of visible.slice(gap)) { if (row.depth < depth) break; if (row.depth === depth) { before = orderKey(row); break; } }
+    return { folder, before, gap, depth, above, below };
   }
-  function outline(folder) {
-    if (folder === null) { drop.hidden = true; return; }
+  /** What dropping `rows` there does: null when it cannot or would change nothing, else the folder and (with a custom order) the folder's new order. */
+  function planDrop(found, rows) {
+    if (found === null) return null;
+    const asDragged = row => row.kind === 'folder' ? { kind: 'folder', path: row.path } : { kind: 'layout', folder: row.item.folder ?? '' };
+    const problems = rows.map(row => dropProblem(asDragged(row), found.folder));
+    if (problems.includes('inside')) return null;
+    const movesFolder = problems.includes(null);
+    if (!reorderable()) return movesFolder ? { folder: found.folder, found } : null;
+    const existing = customKids({ items, folders, order }, found.folder).map(orderKey);
+    const moving = rows.map(orderKey), rest = existing.filter(key => !moving.includes(key));
+    const at = found.before === null || found.before === undefined ? rest.length : Math.max(0, rest.indexOf(found.before));
+    const keys = [...rest.slice(0, at), ...moving, ...rest.slice(at)];
+    if (!movesFolder && keys.join('\n') === existing.join('\n')) return null;
+    return { folder: found.folder, keys, found };
+  }
+  function showDrop(plan) {
+    const found = plan?.found;
+    for (const li of list.querySelectorAll('[data-drop-into]')) li.removeAttribute('data-drop-into');
+    if (!plan) { drop.hidden = true; line.hidden = true; return; }
     const base = table.getBoundingClientRect();
-    if (folder === '') {
-      const box = list.getBoundingClientRect();
-      Object.assign(drop.style, { top: `${box.top - base.top}px`, height: `${Math.max(box.height, 40)}px` });
-      drop.hidden = false;
+    if (found.into) { rowOf.get(found.into)?.setAttribute('data-drop-into', ''); drop.hidden = true; line.hidden = true; return; }
+    if (reorderable()) {
+      drop.hidden = true;
+      if (!found.above && !found.below) { line.hidden = true; return; }
+      const edge = found.below ? rowOf.get(found.below.key).getBoundingClientRect().top - 1 : rowOf.get(found.above.key).getBoundingClientRect().bottom + 1;
+      const left = levelStart(found.below ?? found.above) + found.depth * nest() - base.left, right = list.getBoundingClientRect().right - base.left;
+      const first = line.hidden;
+      if (first) { line.style.transition = 'none'; line.hidden = false; }
+      Object.assign(line.style, { left: `${left}px`, width: `${Math.max(0, right - left)}px`, transform: `translateY(${edge - base.top - 1}px)` });
+      if (first) { line.offsetWidth; line.style.transition = ''; }
       return;
     }
-    const li = rowOf.get(`folder:${folder}`), depth = rowAt(`folder:${folder}`).depth;
-    let last = li;
-    for (let next = li.nextElementSibling; next && rowAt(next.dataset.key).depth > depth; next = next.nextElementSibling) last = next;
-    const a = li.getBoundingClientRect(), b = last.getBoundingClientRect();
-    Object.assign(drop.style, { top: `${a.top - base.top}px`, height: `${b.bottom - a.top}px` });
-    drop.hidden = false;
+    line.hidden = true;
+    let top, height;
+    if (found.folder === '') {
+      const box = list.getBoundingClientRect();
+      top = box.top - base.top; height = Math.max(box.height, 40);
+    } else {
+      const li = rowOf.get(`folder:${found.folder}`), depth = rowAt(`folder:${found.folder}`).depth;
+      let last = li;
+      for (let next = li.nextElementSibling; next && rowAt(next.dataset.key).depth > depth; next = next.nextElementSibling) last = next;
+      const a = li.getBoundingClientRect(), b = last.getBoundingClientRect();
+      top = a.top - base.top; height = b.bottom - a.top;
+    }
+    // Appearing, it is placed first and shown after; moving between places, it slides.
+    if (drop.hidden) { drop.style.transition = 'none'; Object.assign(drop.style, { top: `${top}px`, height: `${height}px` }); drop.hidden = false; drop.offsetWidth; drop.style.transition = ''; }
+    else Object.assign(drop.style, { top: `${top}px`, height: `${height}px` });
   }
   function preview() {
     if (!drag?.moved) return;
-    const found = dropTarget(drag.x, drag.y);
-    // Every row being moved must be allowed in; the drop does nothing when all of them are there already.
-    const problems = found === null ? [] : drag.rows.map(row => dropProblem(row.kind === 'folder' ? { kind: 'folder', path: row.path } : { kind: 'layout', folder: row.item.folder ?? '' }, found));
-    drag.target = found !== null && !problems.includes('inside') && problems.includes(null) ? found : null;
-    outline(drag.target);
+    drag.plan = planDrop(dropTarget(drag.x, drag.y, drag.rows), drag.rows);
+    showDrop(drag.plan);
     const box = drawer.getBoundingClientRect();
     ghost.style.transform = `translate(${drag.x - box.left - drag.offsetX}px, ${drag.y - box.top - drag.offsetY}px)`;
   }
@@ -552,7 +680,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
   function cancelDrag() {
     const old = drag; drag = null;
     cancelAnimationFrame(scrollFrame); scrollFrame = 0;
-    drop.hidden = true; ghost.hidden = true; delete document.body.dataset.layoutDrag;
+    showDrop(null); ghost.hidden = true; delete document.body.dataset.layoutDrag;
     for (const li of list.querySelectorAll('[data-dragging]')) li.removeAttribute('data-dragging');
     if (old && drawer.hasPointerCapture(old.id)) drawer.releasePointerCapture(old.id);
   }
@@ -591,14 +719,14 @@ export function createLayouts({ getState, hasContent, apply, status }) {
     const old = drag; cancelDrag();
     if (!old.moved) return;
     justDragged = true; setTimeout(() => { justDragged = false; });
-    if (old.target !== null) dropOn(old.rows, old.target);
+    if (old.plan) dropOn(old.rows, old.plan);
   });
   drawer.addEventListener('pointercancel', cancelDrag);
   drawer.addEventListener('lostpointercapture', () => { if (drag?.moved) cancelDrag(); });
   window.addEventListener('blur', cancelDrag);
   document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDrag(); });
   window.addEventListener('keydown', event => { if (event.key === 'Escape' && drag?.moved) { event.preventDefault(); event.stopImmediatePropagation(); cancelDrag(); } }, true);
-  async function dropOn(rows, folder) {
+  async function dropOn(rows, { folder, keys }) {
     const tops = new Map([...rowOf].map(([key, li]) => [key, li.getBoundingClientRect().top]));
     try {
       for (const row of rows) {
@@ -611,6 +739,8 @@ export function createLayouts({ getState, hasContent, apply, status }) {
       }
       clearSelection();
       if (folder) unfold(folder); else { view.open = [...open]; saveView(); }
+      // The new order of the folder it went into is kept on the server (and so in git), the moves having been made first.
+      if (keys) await call('PUT', `${BASE}/order`, { folder, keys });
       await fetchList();
     } catch (error) { failed(error); await fetchList().catch(() => {}); }
     render();
@@ -649,7 +779,7 @@ export function createLayouts({ getState, hasContent, apply, status }) {
       const row = rowAt(activeKey);
       if (row?.kind === 'folder' && open.has(row.path) !== (key === 'ArrowRight')) { event.preventDefault(); activate(row); }
     }
-    else if (key === 'Enter') { event.preventDefault(); const row = rowAt(activeKey); if (row) activate(row); }
+    else if (key === 'Enter') { event.preventDefault(); const row = rowAt(activeKey) ?? (selection.size === 1 ? rowAt([...selection][0]) : null); if (row) activate(row); }
     else if (key === 'ContextMenu' || (key === 'F10' && event.shiftKey)) {
       const li = rowOf.get(activeKey);
       if (li) { event.preventDefault(); const box = li.getBoundingClientRect(); openMenu(li, box.left + 24, box.bottom); }

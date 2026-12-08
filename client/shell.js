@@ -82,7 +82,7 @@ function layersDrawer() {
       Button({ id: 'layers-toggle', icon: 'sidebar-close', label: 'Close sidebar', 'aria-controls': 'layers-list', 'aria-expanded': 'true' })),
     // Saved layouts: a row of its own between the title bar and the layers.
     h('div', { class: 'layers-layouts' },
-      Button({ id: 'layouts-open', variant: 'ghost', icon: 'folder-open', className: 'layers-layouts-button', tooltip: 'Open saved layouts', 'aria-haspopup': 'dialog', 'aria-controls': 'layouts-drawer' }, 'Layouts')),
+      Button({ id: 'layouts-open', variant: 'ghost', icon: 'tree', className: 'layers-layouts-button', tooltip: 'Open saved layouts', 'aria-haspopup': 'dialog', 'aria-controls': 'layouts-drawer' }, 'Layouts')),
     h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }),
     h('div', { class: 'layers-grip', 'aria-hidden': 'true' }));
 }
@@ -119,16 +119,18 @@ function dialogs() {
       headerEnd: [Button({ id: 'layouts-expand', icon: 'fullscreen', label: 'Full screen', tooltip: true, pressed: false })] },
       h('div', { class: 'layouts-bar' },
         Input({ id: 'layouts-search', icon: 'search', type: 'search', placeholder: 'Search layouts and folders', 'aria-label': 'Search layouts and folders', autocomplete: 'off', spellcheck: false }),
-        Button({ id: 'layouts-new-folder', icon: 'folder', tooltip: 'Make a folder in the layouts folder' }, 'New folder'),
+        Button({ id: 'layouts-new-folder', icon: 'folder-plus', label: 'New folder', tooltip: 'New folder' }),
         Button({ id: 'layouts-upload', icon: 'upload' }, 'Upload file'),
         h('input', { id: 'load-layout-file', type: 'file', accept: '.json,application/json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' })),
       DialogBody({ className: 'layouts-body', tabIndex: -1 },
         // The header row and the rows share one grid, so the columns line up and scroll sideways together.
         h('div', { id: 'layouts-table', class: 'layouts-table' },
+          h('div', { id: 'layouts-sort-bg', class: 'layouts-sort-bg', hidden: true, 'aria-hidden': 'true' }),
           h('div', { id: 'layouts-head', class: 'layouts-head' }),
           h('ul', { id: 'layouts-list', class: 'layouts-list', 'aria-label': 'Saved layouts and folders' }),
-          h('div', { id: 'layouts-drop', class: 'layouts-drop', hidden: true, 'aria-hidden': 'true' })),
-        h('p', { id: 'layouts-note', class: 'layouts-note', role: 'status' })),
+          h('div', { id: 'layouts-drop', class: 'layouts-drop', hidden: true, 'aria-hidden': 'true' }),
+          h('div', { id: 'layouts-drop-line', class: 'layouts-drop-line', hidden: true, 'aria-hidden': 'true' })),
+        h('div', { id: 'layouts-note', class: 'layouts-note', role: 'status' })),
       // The right edge takes a drag to resize the drawer; the glow shows while it does.
       h('div', { id: 'layouts-grip', class: 'layouts-grip', 'aria-hidden': 'true' }),
       h('div', { class: 'layouts-glow', 'aria-hidden': 'true' }),
@@ -149,7 +151,7 @@ function dialogs() {
         h('div', { class: 'layout-confirm-actions' },
           Button({ id: 'layout-confirm-keep', size: 'sm' }, 'Keep'),
           Button({ id: 'layout-confirm-delete', size: 'sm', variant: 'primary', tone: 'danger' }, 'Delete')))),
-    Dialog({ id: 'load-layout-dialog', title: 'Load layout', size: 'fit', returnFocus: () => document.getElementById('layouts-drawer').open ? document.getElementById('layouts-search') : document.getElementById('layouts-open') },
+    Dialog({ id: 'load-layout-dialog', title: 'Load layout', size: 'fit', returnFocus: () => document.getElementById('layouts-drawer').open ? null : document.getElementById('layouts-open') },
       DialogBody({ padded: true, className: 'load-body', 'aria-live': 'polite' }, h('p', { id: 'load-layout-text' })),
       DialogFooter({},
         Button({ id: 'load-layout-cancel' }, 'Cancel'),

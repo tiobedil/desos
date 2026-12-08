@@ -10,6 +10,9 @@ export class LayoutError extends Error {
 }
 
 const FILE = /^(lay-[0-9a-f]{8})\.json$/;
+// The custom order of what is in each folder, kept in the layouts folder so it is in the repository too.
+const ORDER_FILE = ".order.json";
+const MAX_ORDER_KEYS = 2000;
 // How many folders deep layouts may sit. Past it the tree is left alone, so a runaway tree cannot stall the list.
 export const MAX_FOLDER_DEPTH = 6;
 const MAX_FOLDER_NAME = 60;
@@ -116,6 +119,53 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
   const parentOf = folder => folder.includes("/") ? folder.slice(0, folder.lastIndexOf("/")) : "";
   const exists = async target => Boolean(await lstat(target).catch(() => null));
 
+  // ---- The custom order ----
+  // { "<folder path>": ["<id>", "<folder name>/", ...] }: the layouts (by id) and folders (by name, with a "/") of each
+  // folder in the order people put them in. Anything not listed comes after, in the default order, and an entry for
+  // something that is gone is ignored, so a merge or a hand edit cannot break the list.
+  const orderKey = key => typeof key === "string" && (LAYOUT_ID.test(key) || (key.endsWith("/") && key.length > 1 && tidyFolderName(key.slice(0, -1)) === key.slice(0, -1)));
+  function cleanOrder(value) {
+    const out = {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+    for (const [folder, keys] of Object.entries(value)) {
+      try { segmentsOf(folder); } catch { continue; }
+      if (!Array.isArray(keys)) continue;
+      const kept = [...new Set(keys.filter(orderKey))].slice(0, MAX_ORDER_KEYS);
+      if (kept.length) out[folder] = kept;
+    }
+    return out;
+  }
+  async function readOrder() {
+    try { return cleanOrder(JSON.parse(await readFile(path.join(dir, ORDER_FILE), "utf8")).order); } catch { return {}; }
+  }
+  async function writeOrder(order) {
+    const file = path.join(dir, ORDER_FILE);
+    const keys = Object.keys(order).sort();
+    if (!keys.length) { await rm(file, { force: true }); return; }
+    await mkdir(dir, { recursive: true });
+    const temporary = path.join(dir, `.order.${randomBytes(4).toString("hex")}.tmp`);
+    const sorted = Object.fromEntries(keys.map(key => [key, order[key]]));
+    try { await writeFile(temporary, `${JSON.stringify({ version: 1, order: sorted }, null, 2)}\n`); await rename(temporary, file); }
+    finally { await rm(temporary, { force: true }); }
+  }
+  /** Change the order with `change(order)` (which edits it in place) and keep it, when it changed. */
+  async function editOrder(change) {
+    const order = await readOrder(), before = JSON.stringify(order);
+    change(order);
+    for (const key of Object.keys(order)) if (!order[key].length) delete order[key];
+    if (JSON.stringify(order) !== before) await writeOrder(order);
+  }
+  const without = (order, wanted) => { for (const key of Object.keys(order)) order[key] = order[key].filter(entry => !wanted(entry)); };
+  /** A folder path after `from` became `to`, for the order's keys: the folder itself and what is in it. */
+  const renamedKey = (key, from, to) => key === from ? to : key.startsWith(`${from}/`) ? to + key.slice(from.length) : key;
+  const retarget = (order, from, to) => {
+    for (const key of Object.keys(order)) {
+      const next = renamedKey(key, from, to);
+      if (next !== key) { order[next] = order[key]; delete order[key]; }
+    }
+  };
+  const dropFolderOrder = (order, folder) => { for (const key of Object.keys(order)) if (key === folder || key.startsWith(`${folder}/`)) delete order[key]; };
+
   return {
     /** Every readable layout, newest first, every folder, and the files in the tree that could not be read. */
     async list() {
@@ -125,7 +175,14 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
         try { layouts.push(summary(await readAt(file.id, file.relative), file.folder)); } catch { broken.push(file.relative); }
       }
       layouts.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || a.id.localeCompare(b.id));
-      return { layouts, folders: folders.sort((a, b) => a.localeCompare(b)), unreadable: broken.sort() };
+      return { layouts, folders: folders.sort((a, b) => a.localeCompare(b)), unreadable: broken.sort(), order: await readOrder() };
+    },
+    /** Put the things of one folder in this order: ids for layouts, names with a "/" for folders. An empty list goes back to the default. */
+    async setOrder(folder, keys) {
+      await existingFolder(folder);
+      if (!Array.isArray(keys) || keys.length > MAX_ORDER_KEYS || !keys.every(orderKey)) throw new LayoutError(400, "That is not an order.");
+      await editOrder(order => { order[folder] = [...new Set(keys)]; });
+      return readOrder();
     },
     async read(id) {
       const file = await locate(id);
@@ -174,12 +231,16 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
       const file = await locate(id);
       const target = await existingFolder(folder);
       const layout = await readAt(id, file.relative);
-      if (folder !== file.folder) await rename(path.join(dir, ...file.relative.split("/")), path.join(target, `${id}.json`));
+      if (folder !== file.folder) {
+        await rename(path.join(dir, ...file.relative.split("/")), path.join(target, `${id}.json`));
+        await editOrder(order => without(order, entry => entry === id));
+      }
       return summary(layout, folder);
     },
     async remove(id) {
       const file = await locate(id);
       await rm(path.join(dir, ...file.relative.split("/")));
+      await editOrder(order => without(order, entry => entry === id));
     },
 
     /**
@@ -208,7 +269,11 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
       const to = path.join(path.dirname(from), next);
       // "a" to "A" is the same folder on a file system that ignores case: only a different folder in the way refuses.
       if (next !== folder.split("/").pop() && next.toLowerCase() !== folder.split("/").pop().toLowerCase() && await exists(to)) throw new LayoutError(409, "A folder with that name is already there.");
-      if (next !== folder.split("/").pop()) await rename(from, to);
+      if (next !== folder.split("/").pop()) {
+        await rename(from, to);
+        const leaf = folder.split("/").pop();
+        await editOrder(order => { if (order[parent]) order[parent] = order[parent].map(entry => entry === `${leaf}/` ? `${next}/` : entry); retarget(order, folder, joined(parent, next)); });
+      }
       return { path: joined(parent, next) };
     },
     /** Move a folder, with all it holds, into another folder ("" is the top). */
@@ -225,12 +290,14 @@ export function createLayoutStore({ dir, root, author = () => gitUser(root) }) {
       const to = path.join(into, leaf);
       if (await exists(to)) throw new LayoutError(409, "A folder with that name is already there.");
       await rename(from, to);
+      await editOrder(order => { if (order[parentOf(folder)]) order[parentOf(folder)] = order[parentOf(folder)].filter(entry => entry !== `${leaf}/`); retarget(order, folder, joined(parent, leaf)); });
       return { path: joined(parent, leaf) };
     },
     /** Delete a folder and every layout and folder in it. */
     async removeFolder(folder) {
       if (folder === "") throw new LayoutError(400, "That is not a folder.");
       await rm(await existingFolder(folder), { recursive: true });
+      await editOrder(order => { const leaf = folder.split("/").pop(), parent = parentOf(folder); if (order[parent]) order[parent] = order[parent].filter(entry => entry !== `${leaf}/`); dropFolderOrder(order, folder); });
     },
   };
 }

@@ -189,7 +189,7 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 .layers-drawer li { position: relative; }
 .layers-drawer li ~ li { margin-top: var(--canvas-layer-gap); }
 .layer-row span[contenteditable] { min-width: 0; flex: 1; cursor: text; text-overflow: clip; user-select: text; touch-action: auto; }
-.layers-drawer .layer-row, .layer-ghost .layer-row { justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); cursor: grab; }
+.layers-drawer .layer-row, .layer-ghost .layer-row { justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); cursor: default; }
 .layer-row span, .layer-ghost span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .layers-drawer li[data-dragging] { opacity: .4; }
 .layer-drop-line { position: absolute; top: 0; left: var(--canvas-padding); right: var(--canvas-padding); height: 2px; border-radius: 1px; background: var(--canvas-accent); pointer-events: none; transition: transform 140ms var(--canvas-snap-ease); }
@@ -198,10 +198,10 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 .layer-ghost { position: fixed; top: 0; left: 0; display: flex; flex-direction: column; gap: var(--canvas-layer-gap); color: var(--canvas-text); pointer-events: none; z-index: calc(var(--canvas-layer-z) + 1); }
 .layer-ghost .layer-row { background: var(--canvas-panel); box-shadow: var(--canvas-shadow); }
 .layer-ghost[hidden] { display: none; }
-body[data-layer-drag] { cursor: grabbing; user-select: none; }
+body[data-layer-drag] { cursor: default; user-select: none; }
 body[data-layer-drag] iframe { pointer-events: none; }
 .layer-row { user-select: none; touch-action: none; }
-body[data-layer-drag] .layer-row { cursor: grabbing; }
+body[data-layer-drag] .layer-row { cursor: default; }
 /* A pointer selecting a layer draws no focus ring; the keyboard still does. */
 .layers-drawer[data-pointer] :is(.layer-row,.layer-row span):focus-visible { outline: none; }
 
@@ -300,7 +300,7 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#c
 .arrow-segment[data-axis="v"]::before { width: 6px; height: 16px; }
 .arrow-segment[data-axis="h"] { cursor: ns-resize; }
 .arrow-segment[data-axis="v"] { cursor: ew-resize; }
-.arrow-segment:hover::before, .arrow-segment:focus-visible::before { background: var(--canvas-smart-ink); }
+.arrow-segment:hover::before, html[data-tabbing] .arrow-segment:focus-visible::before { background: var(--canvas-smart-ink); }
 .arrow-segment:focus-visible { outline: none; }
 .arrow-bend::before { border-radius: 2px; }
 /* The colour an arrow is seen in (its ink at the arrow fade, over the board), and the text that reads on it.
@@ -395,16 +395,26 @@ body[data-drawer-resize], body[data-drawer-resize] * { cursor: ew-resize !import
 .layouts-bar .ui-button { flex: none; }
 /* The list scrolls both ways; the header row sticks to the top and scrolls sideways with the rows, so the columns stay lined up. */
 .layouts-body { display: flex; flex-direction: column; padding: 0; border-radius: 0 0 calc(var(--canvas-panel-radius) - var(--canvas-border)) calc(var(--canvas-panel-radius) - var(--canvas-border)); }
-.layouts-table { --layout-columns: minmax(100px, 2fr) minmax(70px, 1fr) minmax(110px, 1.5fr) minmax(76px, .75fr) minmax(76px, .75fr); position: relative; flex: none; box-sizing: border-box; width: 100%; padding: 0 var(--canvas-padding) var(--canvas-padding); }
+.layouts-table { --layout-columns: minmax(100px, 2fr) minmax(70px, 1fr) minmax(110px, 1.5fr) minmax(76px, .75fr) minmax(76px, .75fr); position: relative; flex: none; box-sizing: border-box; width: 100%; min-height: 100%; padding: 0 var(--canvas-padding) var(--canvas-padding); }
 .layouts-head { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: var(--layout-columns); align-items: center; height: 32px; margin-inline: calc(-1 * var(--canvas-padding)); padding-inline: var(--canvas-padding); background: var(--canvas-panel); border-bottom: var(--canvas-hairline) solid var(--canvas-line); }
-.layouts-th { position: relative; min-width: 0; padding-inline: var(--canvas-padding); color: var(--canvas-muted); font-size: var(--canvas-guide-label); font-weight: 500; white-space: nowrap; }
-.layouts-th > span:first-child { display: block; overflow: hidden; text-overflow: ellipsis; }
-.layouts-note { margin: 0; padding: var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); color: var(--canvas-muted); }
+.layouts-th { position: relative; display: flex; align-items: center; gap: 4px; align-self: stretch; min-width: 0; margin: 0; padding: 0 var(--canvas-padding); border: 0; border-radius: 0; background: transparent; color: var(--canvas-muted); font: inherit; font-size: var(--canvas-guide-label); font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; }
+.layouts-th > span:first-child { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.layouts-th:hover { color: var(--canvas-text); }
+.layouts-sort-icon { display: none; flex: none; width: 14px; height: 14px; }
+/* A column the list is sorted by, other than Name ascending (where it starts): its whole column is tinted, header to bottom, and its title shows the way it runs. */
+.layouts-drawer { --layout-sort-bg: color-mix(in oklch, var(--canvas-text) 4%, var(--canvas-panel)); }
+.layouts-th[data-sorted] { background: var(--layout-sort-bg); color: var(--canvas-text); }
+.layouts-th[data-sorted] .layouts-sort-icon { display: block; }
+.layouts-sort-bg { position: absolute; top: 0; bottom: 0; z-index: 0; background: var(--layout-sort-bg); pointer-events: none; }
+.layouts-sort-bg[hidden] { display: none; }
+.layouts-note { display: flex; flex-direction: column; gap: var(--canvas-padding); margin: 0; padding: var(--canvas-padding) calc(var(--canvas-layers-heading-inset) - var(--canvas-padding)); color: var(--canvas-muted); }
 .layouts-note[hidden] { display: none; }
+.layouts-note p { margin: 0; }
+.layouts-note strong { color: var(--canvas-text); }
 /* With no layout to list, the note is the whole content: centred both ways in a narrow column. */
 .layouts-body:has(.layouts-list:empty) { align-items: center; justify-content: center; }
 .layouts-body:has(.layouts-list:empty) .layouts-table { display: none; }
-.layouts-body:has(.layouts-list:empty) .layouts-note { max-width: 360px; padding: 0; text-align: center; text-wrap: balance; }
+.layouts-body:has(.layouts-list:empty) .layouts-note { align-items: center; max-width: 360px; padding: 0; text-align: center; text-wrap: balance; }
 /* The drawer's own toast: bottom centre of the drawer, above the list. */
 .layouts-toast { position: absolute; bottom: var(--canvas-layers-heading-inset); left: 50%; translate: -50% 0; z-index: 2; display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); padding-left: calc(2 * var(--canvas-padding)); max-width: calc(100% - 2 * var(--canvas-layers-heading-inset)); box-sizing: border-box; background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); }
 .layouts-toast[hidden] { display: none; }
@@ -415,13 +425,18 @@ body[data-drawer-resize], body[data-drawer-resize] * { cursor: ew-resize !import
 .layouts-list { list-style: none; margin: 0; padding: var(--canvas-menu-gap) 0 0; }
 .layout-row { position: relative; border-radius: var(--canvas-radius); }
 .layout-row + .layout-row { margin-top: 2px; }
-.layout-row[data-active], .layout-row[data-menu] { background: var(--canvas-button-hover); }
+/* Hover and chosen rows are a faded tint of the accent colour, so they read apart from a sorted column's grey band. */
+.layouts-drawer { --layout-hover: color-mix(in oklab, var(--canvas-accent) 7%, transparent); --layout-chosen: color-mix(in oklab, var(--canvas-accent) 13%, transparent); }
+.layout-row[data-active], .layout-row[data-menu] { background: var(--layout-hover); }
 /* A pointer's highlight is :hover, so it goes with the pointer. With the keyboard in charge (data-keys) it is the highlighted row alone. */
-.layouts-drawer:not([data-keys]) .layout-row:hover { background: var(--canvas-button-hover); }
-.layouts-drawer .layout-row[data-selected] { background: var(--canvas-selected); }
+.layouts-drawer .layout-row[data-selected] { background: var(--layout-chosen); }
+/* Chosen rows that touch are one block: the gap between them is filled and the corners between them are square. */
+.layout-row[data-join-prev] { border-top-left-radius: 0; border-top-right-radius: 0; }
+.layout-row[data-join-next] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.layout-row[data-join-prev]::before { content: ''; position: absolute; inset: -2px 0 auto; height: 2px; background: var(--layout-chosen); pointer-events: none; }
 .layouts-body:focus { outline: 0; }
 .layout-row[data-dragging] { opacity: .4; }
-.layout-open { display: grid; grid-template-columns: var(--layout-columns); align-items: center; width: 100%; height: var(--canvas-layer-height); margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; color: var(--canvas-text); font: inherit; text-align: left; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
+.layout-open { display: grid; grid-template-columns: var(--layout-columns); align-items: center; width: 100%; height: var(--canvas-layer-height); margin: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; color: var(--canvas-text); font: inherit; text-align: left; cursor: default; user-select: none; -webkit-user-select: none; touch-action: none; }
 .layout-open:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: calc(-1 * var(--canvas-ring)); }
 .layout-cell { min-width: 0; padding-inline: var(--canvas-padding); }
 .layout-text { display: block; overflow: hidden; white-space: nowrap; }
@@ -435,16 +450,23 @@ body[data-drawer-resize], body[data-drawer-resize] * { cursor: ew-resize !import
 .layout-icon { flex: none; width: 18px; height: 18px; color: var(--canvas-muted); }
 .layout-row[data-kind="folder"] .layout-icon { color: var(--canvas-text); }
 .layouts-list mark { padding: 0; background: none; color: var(--canvas-accent); }
-/* Where a dragged row will land: the folder, and what is shown inside it, outlined in the accent colour. */
-.layouts-drop { position: absolute; left: calc(var(--canvas-padding) - 2px); right: calc(var(--canvas-padding) - 2px); box-sizing: border-box; border: var(--canvas-border) solid var(--canvas-accent); border-radius: var(--canvas-radius); pointer-events: none; }
+/* Where a dragged row will land: the folder, and what is shown inside it, outlined in the accent colour. It slides between folders. */
+.layouts-drop { position: absolute; left: calc(var(--canvas-padding) - 2px); right: calc(var(--canvas-padding) - 2px); box-sizing: border-box; border: var(--canvas-border) solid var(--canvas-accent); border-radius: var(--canvas-radius); pointer-events: none; transition: top 140ms var(--canvas-snap-ease), height 140ms var(--canvas-snap-ease); }
 .layouts-drop[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .layouts-drop { transition: none; } }
+/* With the custom order, a line shows the gap a dragged row will take, starting where a row at the chosen level starts, with a dot, like the Layers panel; a folder's row is outlined to go into it. */
+.layouts-drop-line { position: absolute; top: 0; left: 0; z-index: 3; height: 2px; border-radius: 1px; background: var(--canvas-accent); pointer-events: none; transition: transform 140ms var(--canvas-snap-ease); }
+.layouts-drop-line::before { content: ''; position: absolute; left: -6px; top: 50%; width: 6px; height: 6px; translate: 0 -50%; border: 2px solid var(--canvas-accent); border-radius: 50%; background: var(--canvas-panel); box-sizing: border-box; }
+.layouts-drop-line[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .layouts-drop-line { transition: none; } }
+.layout-row[data-drop-into] { box-shadow: inset 0 0 0 var(--canvas-border) var(--canvas-accent); }
 .layout-ghost { position: absolute; top: 0; left: 0; z-index: 5; display: flex; align-items: center; height: var(--canvas-layer-height); overflow: hidden; border-radius: var(--canvas-radius); background: var(--canvas-panel); box-shadow: var(--canvas-shadow); color: var(--canvas-text); pointer-events: none; }
 .layout-ghost { flex-direction: column; align-items: stretch; height: auto; gap: var(--canvas-layer-gap); overflow: visible; background: none; box-shadow: none; }
 .layout-ghost-card { display: flex; align-items: center; height: var(--canvas-layer-height); overflow: hidden; border-radius: var(--canvas-radius); background: var(--canvas-panel); box-shadow: var(--canvas-shadow); }
 .layout-ghost-more { padding-inline: var(--canvas-padding); color: var(--canvas-muted); }
 .layout-ghost .layout-name { flex: 1; min-width: 0; padding-left: var(--canvas-menu-gap); }
 .layout-ghost[hidden] { display: none; }
-body[data-layout-drag], body[data-layout-drag] * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+body[data-layout-drag], body[data-layout-drag] * { cursor: default !important; user-select: none; -webkit-user-select: none; }
 #layout-confirm { width: var(--layout-menu-width); min-width: 0; flex-direction: column; align-items: stretch; gap: var(--canvas-padding); padding: calc(1.5 * var(--canvas-padding)); }
 #layout-confirm p { margin: 0; }
 .layout-confirm-actions { display: flex; gap: var(--canvas-padding); }

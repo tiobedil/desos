@@ -185,7 +185,7 @@ export function createCanvasHost(options = {}) {
 
     /**
      * The saved layouts, over HTTP. Pass every request to it before the rest:
-     *   GET /canvas/api/layouts          { layouts, folders, unreadable, folder }
+     *   GET /canvas/api/layouts          { layouts, folders, unreadable, order, folder }
      *   GET /canvas/api/layouts/<id>     one layout with its state
      *   POST /canvas/api/layouts         { name, state, folder? }  keeps a new layout (in a folder)
      *   PATCH /canvas/api/layouts/<id>   { name?, folder? }        renames it, moves it, or both
@@ -194,6 +194,8 @@ export function createCanvasHost(options = {}) {
      *   POST /canvas/api/layouts/folders              { parent?, name, exact? }  makes a folder
      *   PATCH /canvas/api/layouts/folders/<path>      { name?, parent? }         renames or moves it, with all it holds
      *   DELETE /canvas/api/layouts/folders/<path>     deletes it and all it holds
+     *   PUT /canvas/api/layouts/order                 { folder, keys }           keeps the custom order of one folder
+     * The order lives in `.order.json` in the layouts folder (ids for layouts, "name/" for folders), in git with the layouts.
      * A folder's path is its names joined by "/", percent-encoded as one piece.
      * Resolves false for any other path, so the host goes on to serve the file.
      */
@@ -216,6 +218,11 @@ export function createCanvasHost(options = {}) {
             reply(response, 200, result);
           } else if (folder !== null && request.method === "DELETE") { await layouts.removeFolder(folder); reply(response, 204); }
           else throw new LayoutError(405, "That is not something layouts can do.");
+          return true;
+        }
+        if (rest === "order" && request.method === "PUT") {
+          const body = await readJson(request) ?? {};
+          reply(response, 200, { order: await layouts.setOrder(typeof body.folder === "string" ? body.folder : "", body.keys) });
           return true;
         }
         const id = rest === null ? null : decodeURIComponent(rest);
