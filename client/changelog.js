@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '0.7.1',
+    date: '2026-12-08T11:51:32.250Z',
     summary: 'Sections now behave like the other things on the canvas: Fit to screen, the gap field and Option/Alt alignment for a group, the arrow keys, Option/Alt copying and arrows that attach to them all work with them, and their measurements and snapping start at the top of the header. Letting go of Option/Alt while dragging now cancels the copy, for screens and sections alike. The canvas is twice as wide and tall again. Shift+S wraps a selection in a section, there is a Settings dialog, and the onboarding tour is removed. There are new Tips in the More menu, and the Layers panel moves a row when you drag anywhere on it. Arrow snap dots sit in the middle of each side and only show when you point at that side, the reorder dot sits in the middle of its screen, and the Layers panel closes and opens with sidebar icons. Saved layouts have their own Layouts button in the top left panel and open in a wider, resizable file-explorer style drawer with folders, drag to move, right-click actions, a search that works like the Add panel, Shift-click to choose several rows, and a true full screen. A section\'s header keeps its bottom edge in place and grows upward, and hugging, wrapping and measuring count from the bottom of a header, and hugging from the top leaves 400 px. Everything on the canvas can now also be done by an AI agent, from the command line or over MCP, because the canvas lives in a file in the project.',
     items: [
       { type: 'fixed', text: 'Dragging a screen or section no longer pulls a decision or arrow bend that sits next to other screens far away from it: they stay put unless a screen near them moves.' },
