@@ -206,6 +206,9 @@ body[data-layers-split], body[data-layers-split] * { cursor: ns-resize !importan
 .layer-heading-row .layer-chevron { transition: rotate 160ms var(--canvas-snap-ease); }
 .layer-heading-row[aria-expanded="false"] .layer-chevron { rotate: -90deg; }
 @media (prefers-reduced-motion: reduce) { .layer-heading-row .layer-chevron { transition: none; } }
+/* The buttons at the end of a heading sit in one box, so the gaps between them are not the heading's. */
+.layer-actions { display: inline-flex; align-items: center; flex: none; gap: var(--canvas-layer-indent); }
+.layer-actions[hidden] { display: none; }
 /* The buttons at the end of a heading: Layers folds every section at once; Pages adds a page or a folder. */
 .layer-heading-row .layer-label { flex: 1 1 auto; min-width: 0; text-align: left; }
 .layer-action { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; cursor: pointer; color: var(--canvas-muted); }

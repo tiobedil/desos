@@ -316,7 +316,7 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     const section=id===ARROWS_HEAD?ARROWS_OPEN:id===LAYERS_HEAD?LAYERS_CLOSED:id===PAGES_HEAD?PAGE_CLOSED:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();},
   // The buttons at the end of a heading: fold every section at once (when any is open they all close, and when all are closed they all open), or add a page or a folder.
   onAction(name){
-    if(name==='new-page'||name==='new-folder'){pagesUi.action(name);return;}
+    if(name==='new-page'||name==='new-folder'||name==='fold-folders'){pagesUi.action(name);return;}
     const ids=foldableSections();if(ids.some(id=>!layerFolds.has(id)))for(const id of ids)layerFolds.add(id);else for(const id of ids)layerFolds.delete(id);syncLayers(true);persist();
   }
 });

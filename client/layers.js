@@ -124,14 +124,19 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       if(item.children){fold.setAttribute('aria-expanded',String(!item.folded));fold.setAttribute('aria-label',`${item.folded?'Show':'Hide'} what is in ${title}`);fold.dataset.tooltip=item.folded?'Show contents':'Hide contents';}
       button.toggleAttribute('data-folded',!!item.folded);
       if(itemKind==='heading'){
+        // The buttons sit in one box that carries an empty tooltip, so pointing at the gaps between them shows nothing (not the heading's own).
+        let box=button.querySelector('.layer-actions');
+        if(!box){box=h('span',{class:'layer-actions'});box.dataset.tooltip='';button.append(box);}
         const wanted=new Set((item.actions??[]).map(action=>action.name));
-        for(const old of button.querySelectorAll('.layer-action'))if(!wanted.has(old.dataset.action))old.remove();
+        for(const old of box.querySelectorAll('.layer-action'))if(!wanted.has(old.dataset.action))old.remove();
         for(const {name,icon,label} of item.actions??[]){
-          let action=button.querySelector(`.layer-action[data-action="${name}"]`);
-          if(!action){action=h('span',{class:'layer-action',dataset:{action:name},role:'button',tabindex:'0'},Icon(icon));action.dataset.icon=icon;button.append(action);}
+          let action=box.querySelector(`.layer-action[data-action="${name}"]`);
+          if(!action){action=h('span',{class:'layer-action',dataset:{action:name},role:'button',tabindex:'0'},Icon(icon));action.dataset.icon=icon;}
           if(action.dataset.icon!==icon){setIcon(action.querySelector('svg'),icon);action.dataset.icon=icon;}
           action.setAttribute('aria-label',label);action.dataset.tooltip=label;
+          box.append(action);
         }
+        box.hidden=!wanted.size;
         button.setAttribute('aria-expanded',String(!item.folded));
       }
       else if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
@@ -219,11 +224,12 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   const pageSelection=createRangeSelection({items:()=>[...current].filter(isPageRow).reverse(),selected:()=>[...selected],onChange:ids=>pages.select?.(ids),toggleModifiers:true});
   // The chevron on a section row folds its contents away; it never selects or drags the row.
   sections.addEventListener('pointerdown',event=>{
+    if(event.target.matches?.('.layer-actions')){event.preventDefault();event.stopPropagation();return;}
     const fold=event.target.closest?.('[data-fold],[data-action]');if(!fold)return;
     event.preventDefault();event.stopPropagation();
     folding=true;if(fold.dataset.action)onAction?.(fold.dataset.action);else onFold?.(fold.closest('[data-layer-id]').dataset.layerId);folding=false;
   },true);
-  sections.addEventListener('click',event=>{if(event.target.closest?.('[data-fold],[data-action]')){event.preventDefault();event.stopPropagation();}},true);
+  sections.addEventListener('click',event=>{if(event.target.matches?.('.layer-actions')||event.target.closest?.('[data-fold],[data-action]')){event.preventDefault();event.stopPropagation();}},true);
   // A button at the end of a heading is a span with a role, so Enter and Space press it here.
   sections.addEventListener('keydown',event=>{
     const action=event.target.closest?.('[data-action]');if(!action||event.target!==action||(event.key!=='Enter'&&event.key!==' '))return;

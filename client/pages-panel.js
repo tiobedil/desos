@@ -47,8 +47,11 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     const rows = folded ? [] : listRows({ items: model.items, folders: model.folders, open, order: model.order }).map(row => row.kind === 'folder'
       ? { id: `${FOLDER}${row.path}`, kind: 'folder', title: row.name, depth: row.depth, parent: parentOf(row.path) ? `${FOLDER}${parentOf(row.path)}` : null, children: kids(row.path), folded: !row.open }
       : { id: `${PAGE}${row.item.id}`, kind: 'page', title: row.item.name, depth: row.depth, parent: row.item.folder ? `${FOLDER}${row.item.folder}` : null });
-    return [...rows.reverse(), { id: 'group:pages', kind: 'heading', title: 'Pages', depth: 0, parent: null, folded, actions: [
-      { name: 'new-page', icon: 'plus', label: 'New page' }, { name: 'new-folder', icon: 'folder-plus', label: 'New folder' }] }];
+    // The buttons, left to right: fold or unfold every folder (only when there are folders), a new folder, a new page.
+    const anyOpen = every.some(path => open.has(path));
+    const actions = [...(every.length && !folded ? [{ name: 'fold-folders', icon: anyOpen ? 'collapse-all' : 'expand-all', label: anyOpen ? 'Collapse all folders' : 'Expand all folders' }] : []),
+      { name: 'new-folder', icon: 'folder-plus', label: 'New folder' }, { name: 'new-page', icon: 'plus', label: 'New page' }];
+    return [...rows.reverse(), { id: 'group:pages', kind: 'heading', title: 'Pages', depth: 0, parent: null, folded, actions }];
   }
   // A file in the canvas folder that could not be read (a merge may have broken it) is said once, not hidden.
   let warned = '';
@@ -103,7 +106,13 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
       if (label) { label.scrollIntoView({ block: 'nearest' }); rename(`${FOLDER}${made.path}`, label); }
     } catch (error) { failed(error); }
   }
-  const action = name => { if (name === 'new-page') newPage(); else if (name === 'new-folder') newFolder(); };
+  // Folds every folder when any is unfolded, and unfolds them all when none is.
+  function foldFolders() {
+    const every = allFolders(model.items, model.folders);
+    if (every.some(path => open.has(path))) open.clear(); else for (const path of every) open.add(path);
+    saveOpen(open); changed();
+  }
+  const action = name => { if (name === 'new-page') newPage(); else if (name === 'new-folder') newFolder(); else if (name === 'fold-folders') foldFolders(); };
 
   // ---- Renaming: the name in the row is edited in place ----
   function rename(id, label) {
