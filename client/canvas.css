@@ -184,9 +184,8 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 .layers-pages-body { padding: 0 var(--canvas-section-padding) var(--canvas-section-padding); }
 .layers-pages[hidden] { display: none; }
 /* A heading row (Page, Arrows, Layers) opens and closes its section. It runs edge to edge with square corners and is shorter than
-   a layer row. Its arrow sits where a layer's icon does, so the heading's name lines up with the names under it; closed, the
-   arrow points right. */
-.layers-drawer .layer-row.layer-heading-row { width: 100%; height: auto; padding-block: var(--canvas-section-padding); border-radius: 0; padding-inline: calc(var(--canvas-section-padding) + var(--canvas-layer-indent)); color: var(--canvas-muted); }
+   a layer row. It has --canvas-section-padding (10px) of room on every side; closed, its arrow points right. */
+.layers-drawer .layer-row.layer-heading-row { width: 100%; height: auto; padding: var(--canvas-section-padding); border-radius: 0; color: var(--canvas-muted); }
 .layer-heading-row:hover, .layer-heading-row:focus-visible { color: var(--canvas-text); }
 .layer-heading-row .layer-chevron { transition: rotate 160ms var(--canvas-snap-ease); }
 .layer-heading-row[aria-expanded="false"] .layer-chevron { rotate: -90deg; }
