@@ -113,7 +113,7 @@ export const parity = {
   "Place them where you want": by("frame.add"),
   "Component dials": by("frame.set"),
   "Select and reorder layers": by("layer.order", "layer.move"),
-  "Sections of the panel": view("it is about how a person folds the panel"),
+  "Sections of the panel": view("it is about how a person folds and sizes the panel"),
   "Layers and sections": by("layer.move"),
   "Resize or close the panel": personal,
   "Draw a section": by("section.create"),

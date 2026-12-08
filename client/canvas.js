@@ -260,11 +260,12 @@ if(Array.isArray(saved.order)){
   const order=new Map(saved.order.filter(id=>typeof id==='string').map((id,index)=>[id,index]));
   entries.sort((a,b)=>(order.get(a.model.id)??Infinity)-(order.get(b.model.id)??Infinity));
 }
-let layersCollapsed=saved.layersCollapsed===true,layersWidth=Number.isFinite(saved.layersWidth)?saved.layersWidth:0;
+let layersCollapsed=saved.layersCollapsed===true,layersWidth=Number.isFinite(saved.layersWidth)?saved.layersWidth:0,layersSplit=saved.layersSplit&&typeof saved.layersSplit==='object'?saved.layersSplit:null;
 // Sections folded in the Layers drawer (their section ids): only how this person views the list.
 const layerFolds=new Set(Array.isArray(saved.layerFolds)?saved.layerFolds.filter(id=>typeof id==='string').slice(0,200):[]);
-const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollapsed,width:layersWidth,
+const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollapsed,width:layersWidth,split:layersSplit,
   onResize(value){layersWidth=value;cachedWorkArea=null;schedule();persist();},
+  onSplit(value){layersSplit=value;persist();},
   onSelect(id,shift){
     // An arrow or a decision is chosen from the panel the same way, and stays where it is.
     if(isArrowLayer(id)||isDecisionLayer(id)){selectLayers(shift?[...currentLayerSelection(),id]:[id]);return;}
@@ -524,7 +525,7 @@ function beginSectionRename(id,label){
 }
 function pageState() {
     syncObjectOrder();
-    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined,layerFolds:[...layerFolds].filter(id=>id.startsWith('group:')||sectionTool?.find(id)), removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
+    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined,layersSplit:layersSplit??undefined,layerFolds:[...layerFolds].filter(id=>id.startsWith('group:')||sectionTool?.find(id)), removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
 }
 function save() {
     if (discardSaves) return;
@@ -1470,7 +1471,7 @@ const pageHeading=$('#pages-section'),pageBody=$('#pages-section-body');
 // panel never jumps when the room under the row goes.
 let pageMotion;
 function syncPageSection(animate){
-  const closed=layerFolds.has(PAGE_CLOSED);pageHeading.setAttribute('aria-expanded',String(!closed));
+  const closed=layerFolds.has(PAGE_CLOSED);pageHeading.setAttribute('aria-expanded',String(!closed));pageHeading.closest('.layers-section').toggleAttribute('data-folded',closed);
   pageMotion?.cancel();pageMotion=null;
   if(!animate||matchMedia('(prefers-reduced-motion: reduce)').matches){pageBody.hidden=closed;return;}
   const open={height:`${(pageBody.hidden=false,pageBody.offsetHeight)}px`,paddingBottom:getComputedStyle(pageBody).paddingBottom,opacity:1},shut={height:'0px',paddingBottom:'0px',opacity:0};
@@ -1551,13 +1552,13 @@ moreMenu.addEventListener('beforetoggle',event=>{
 moreMenu.addEventListener('toggle',event=>{if(event.newState==='open')moreMenu.focus({preventScroll:true});moreButton.setAttribute('aria-expanded',String(event.newState==='open'));});
 moreMenu.addEventListener('click',event=>{if(event.target.closest('#export-canvas,#home-menu-open,#shortcuts-open,#settings-open,#tips-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
 menuKeys(moreMenu);
-// The zoom menu opens upward from the bottom-left zoom toolbar and closes after a choice.
+// The zoom menu opens upward from the bottom right zoom toolbar and closes after a choice.
 const zoomMenu=$('#zoom-menu'),zoomMore=$('#zoom-more');
 zoomMenu.addEventListener('beforetoggle',event=>{
   if(event.newState!=='open')return;
   closeContext();stop();clearContact();
   const bar=$('#zoom-tools').getBoundingClientRect(),gap=parseFloat(getComputedStyle(zoomMenu).getPropertyValue('--canvas-menu-offset'));
-  zoomMenu.style.top='auto';zoomMenu.style.bottom=`${innerHeight-bar.top+gap}px`;zoomMenu.style.left=`${bar.left}px`;
+  zoomMenu.style.top='auto';zoomMenu.style.bottom=`${innerHeight-bar.top+gap}px`;zoomMenu.style.left='auto';zoomMenu.style.right=`${innerWidth-bar.right}px`;
 });
 zoomMenu.addEventListener('toggle',event=>{if(event.newState==='open')zoomMenu.focus({preventScroll:true});zoomMore.setAttribute('aria-expanded',String(event.newState==='open'));});
 zoomMenu.addEventListener('click',event=>{if(event.target.closest('.ui-menu-item'))zoomMenu.hidePopover();});

@@ -1,0 +1,86 @@
+import { h } from './ui/index.js';
+
+// The sections of the top left panel (Page, Arrows, Layers) share its height. By default CSS shares it: each open section gets an
+// equal part, and a section whose content is shorter than its part takes only what it needs (the rest goes to the others).
+// A line between two open sections can be dragged. From then on every open section keeps the height it has (`sizes`, in px)
+// until the line is double clicked, which hands the sharing back to CSS. A closed section is just its heading either way.
+const ORDER = ['page', 'arrows', 'layers'];
+const MIN_BODY = 46;
+const STEP = 16;
+
+export function createSectionSplit({ root, sizes = null, onChange }) {
+  const els = Object.fromEntries(ORDER.map(name => [name, root.querySelector(`[data-section="${name}"]`)]));
+  const valid = value => Number.isFinite(value) && value > 0 && value < 10000;
+  let manual = sizes && typeof sizes === 'object' && ORDER.some(name => valid(sizes[name])) ? Object.fromEntries(ORDER.filter(name => valid(sizes[name])).map(name => [name, sizes[name]])) : null;
+  const isOpen = name => !els[name].hidden && !els[name].hasAttribute('data-folded');
+  const above = name => ORDER.slice(0, ORDER.indexOf(name)).reverse().find(isOpen);
+  const headHeight = name => (els[name].querySelector('.layer-heading-row')?.offsetHeight ?? 0) + 1;
+  const handles = {};
+
+  function apply() {
+    root.toggleAttribute('data-manual', !!manual);
+    for (const name of ORDER) {
+      const el = els[name];
+      if (!manual) { el.style.flex = ''; el.style.maxHeight = ''; continue; }
+      if (!isOpen(name)) { el.style.flex = '0 0 auto'; el.style.maxHeight = ''; }
+      else if (valid(manual[name])) { el.style.flex = `0 1 ${manual[name]}px`; el.style.maxHeight = 'none'; }
+      else { el.style.flex = ''; el.style.maxHeight = ''; }
+    }
+  }
+  function refresh() {
+    for (const name of ORDER.slice(1)) { const hide = !(isOpen(name) && above(name)); if (handles[name].hidden !== hide) handles[name].hidden = hide; }
+    apply();
+  }
+
+  // Start a resize between `name` and the open section above it: every open section is fixed at its height now, so only these two move.
+  function begin(name) {
+    const upper = above(name);
+    if (!upper || !isOpen(name)) return null;
+    manual = { ...(manual ?? {}) };
+    for (const n of ORDER) if (isOpen(n)) manual[n] = els[n].getBoundingClientRect().height;
+    apply();
+    const top = manual[upper], bottom = manual[name];
+    return { upper, name, top, bottom, low: headHeight(upper) + MIN_BODY - top, high: bottom - headHeight(name) - MIN_BODY };
+  }
+  const move = (job, delta) => {
+    const d = Math.min(Math.max(delta, job.low), Math.max(job.low, job.high));
+    manual[job.upper] = job.top + d; manual[job.name] = job.bottom - d; apply();
+  };
+  const commit = () => onChange?.(manual ? { ...manual } : null);
+  const reset = () => { manual = null; apply(); commit(); };
+
+  for (const name of ORDER.slice(1)) {
+    const handle = handles[name] = h('div', { class: 'layers-split', role: 'separator', 'aria-orientation': 'horizontal', 'aria-label': 'Resize sections', tabindex: '0', hidden: true });
+    els[name].prepend(handle);
+    handle.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || event.detail > 1) return;
+      const job = begin(name);
+      if (!job) return;
+      event.preventDefault(); event.stopPropagation();
+      handle.setPointerCapture(event.pointerId);
+      handle.dataset.resizing = ''; document.body.dataset.layersSplit = '';
+      const y0 = event.clientY;
+      const onMove = e => move(job, e.clientY - y0);
+      const done = () => {
+        handle.removeEventListener('pointermove', onMove);
+        delete handle.dataset.resizing; delete document.body.dataset.layersSplit; commit();
+      };
+      handle.addEventListener('pointermove', onMove);
+      handle.addEventListener('lostpointercapture', done, { once: true });
+    });
+    handle.addEventListener('dblclick', event => { event.preventDefault(); reset(); });
+    handle.addEventListener('keydown', event => {
+      const sign = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+      if (event.key === 'Escape' || event.key === 'Home') { if (manual) { event.preventDefault(); reset(); } return; }
+      if (!sign) return;
+      event.preventDefault();
+      const job = begin(name);
+      if (job) { move(job, sign * STEP); commit(); }
+    });
+  }
+
+  // Sections open, close, appear and go away from several places: look at the attributes instead of being told.
+  new MutationObserver(records => { if (records.some(record => record.target.classList?.contains('layers-section'))) refresh(); }).observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden', 'data-folded'] });
+  refresh();
+  return { refresh, reset };
+}

@@ -21,7 +21,7 @@ import { extent } from "../client/extent.js";
 
 const LIMIT_MS = 90_000;
 // What gets in the way of seeing the canvas itself: the panels and tool bars around it.
-const CHROME = "#layers,.layers-grip,#edit-tools,#history-tools,#zoom-tools,#arrow-inspector,#text-inspector,#inspector,#group-inspector,#canvas-contact,#measure";
+const CHROME = "#layers,.layers-grip,#edit-tools,#corner-tools,#history-tools,#zoom-tools,#arrow-inspector,#text-inspector,#inspector,#group-inspector,#canvas-contact,#measure";
 
 const freePort = () => new Promise((resolve, reject) => { const server = createServer(); server.once("error", reject); server.listen(0, "127.0.0.1", () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
 

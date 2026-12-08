@@ -102,7 +102,7 @@ export function createModel(state, project) {
   return model;
 }
 
-const KNOWN = new Set(["version", "camera", "objectOrder", "arrows", "decisions", "texts", "sections", "sectionParents", "order", "layersCollapsed", "layersWidth", "layerFolds", "removedSources", "instances", "screens"]);
+const KNOWN = new Set(["version", "camera", "objectOrder", "arrows", "decisions", "texts", "sections", "sectionParents", "order", "layersCollapsed", "layersWidth", "layerFolds", "layersSplit", "removedSources", "instances", "screens"]);
 
 /** The layer key of every object: "frame:<id>", "text:<id>", "section:<id>", "arrow:<id>". */
 export const keysOf = model => [...model.frames.map(s => `frame:${s.id}`), ...model.arrows.map(a => `arrow:${a.id}`), ...model.texts.map(t => `text:${t.id}`), ...model.sections.map(s => `section:${s.id}`)];

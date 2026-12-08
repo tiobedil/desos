@@ -64,6 +64,8 @@ function tools() {
       tool('tool-text', 'text', 'Text tool', 'Text', 't', false),
       Divider(),
       Button({ id: 'add', variant: 'primary', icon: 'plus', label: 'Add frames and components', tooltip: true, shortcut: 'mod+k', iconOnly: true }, Badge({ hidden: true }))),
+    // Undo and Redo sit just left of the zoom controls, in the bottom right corner.
+    h('div', { id: 'corner-tools' },
     Toolbar({ as: 'nav', id: 'history-tools', label: 'History controls' },
       Button({ id: 'undo', icon: 'undo', label: 'Undo', tooltip: true, shortcut: 'mod+z', disabled: true }),
       Button({ id: 'redo', icon: 'redo', label: 'Redo', tooltip: true, shortcut: 'shift+mod+z', disabled: true })),
@@ -71,7 +73,7 @@ function tools() {
       Button({ id: 'zoom-out', icon: 'zoom-out', label: 'Zoom out', tooltip: true }),
       Field({ className: 'zoom-field' }, Input({ id: 'zoom', inputmode: 'decimal', 'aria-label': 'Zoom percentage', value: '80%' })),
       Button({ id: 'zoom-in', icon: 'zoom-in', label: 'Zoom in', tooltip: true }),
-      Button({ id: 'zoom-more', icon: 'dots-row', iconOnly: true, label: 'More zoom options', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'zoom-menu', popovertarget: 'zoom-menu' })),
+      Button({ id: 'zoom-more', icon: 'dots-row', iconOnly: true, label: 'More zoom options', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'zoom-menu', popovertarget: 'zoom-menu' }))),
   ];
 }
 
@@ -82,12 +84,18 @@ function layersDrawer() {
     Header({ title: [h('span', { id: 'canvas-name', class: 'layers-name' }), h('span', { id: 'frames-count', hidden: true }, '0')], titleId: 'layers-title' },
       Button({ id: 'layers-more', icon: 'menu', iconOnly: true, label: 'More', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'layers-menu', popovertarget: 'layers-menu' }, Badge({ hidden: true })),
       Button({ id: 'layers-toggle', icon: 'sidebar-close', label: 'Close sidebar', 'aria-controls': 'layers-list', 'aria-expanded': 'true' })),
-    h('div', { class: 'layers-pages' },
-      h('button', { id: 'pages-section', type: 'button', class: 'layer-row layer-heading-row ui-row', 'aria-expanded': 'true', 'aria-controls': 'pages-section-body', dataset: { kind: 'heading' } },
-        Icon('chevron-down', { className: 'layer-chevron' }), h('span', { class: 'layer-label' }, 'Page')),
-      h('div', { id: 'pages-section-body', class: 'layers-pages-body' },
-        Button({ id: 'pages-open', variant: 'ghost', icon: 'tree', className: 'layers-pages-button', tooltip: 'Pages of this canvas', 'aria-haspopup': 'dialog', 'aria-controls': 'pages-drawer' }, h('span', { id: 'page-current' }, 'Page')))),
-    h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }),
+    // Three sections fill the panel's height. Each scrolls on its own, and layers-split.js lets a person drag the line between two
+    // of them. Page is always there; the heading of Arrows and Layers is put in by layers.js, and the section hides without one.
+    h('div', { class: 'layers-sections' },
+      h('section', { class: 'layers-section', dataset: { section: 'page' } },
+        h('button', { id: 'pages-section', type: 'button', class: 'layer-row layer-heading-row ui-row', 'aria-expanded': 'true', 'aria-controls': 'pages-section-body', dataset: { kind: 'heading' } },
+          Icon('chevron-down', { className: 'layer-chevron' }), h('span', { class: 'layer-label' }, 'Page')),
+        h('div', { id: 'pages-section-body', class: 'layers-pages-body' },
+          Button({ id: 'pages-open', variant: 'ghost', icon: 'tree', className: 'layers-pages-button', tooltip: 'Pages of this canvas', 'aria-haspopup': 'dialog', 'aria-controls': 'pages-drawer' }, h('span', { id: 'page-current' }, 'Page')))),
+      h('section', { class: 'layers-section', dataset: { section: 'arrows' }, hidden: true },
+        h('ol', { id: 'arrows-list', 'aria-label': 'Arrows and decisions' })),
+      h('section', { class: 'layers-section', dataset: { section: 'layers' }, hidden: true },
+        h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }))),
     h('div', { class: 'layers-grip', 'aria-hidden': 'true' }));
 }
 

@@ -57,7 +57,7 @@ export function goHome(note) {
 }
 
 const readLocal = () => { try { const value = JSON.parse(localStorage.getItem(pageKey)); return value?.version === 1 ? value : null; } catch { return null; } };
-const personal = local => Object.fromEntries(['camera', 'layersWidth', 'layersCollapsed', 'layerFolds'].filter(name => local?.[name] !== undefined).map(name => [name, local[name]]));
+const personal = local => Object.fromEntries(['camera', 'layersWidth', 'layersCollapsed', 'layerFolds', 'layersSplit'].filter(name => local?.[name] !== undefined).map(name => [name, local[name]]));
 const store = (state, local) => { try { localStorage.setItem(pageKey, JSON.stringify({ ...state, ...personal(local) })); } catch { /* no room: the file still has it */ } };
 const getStatic = async url => { try { const response = await fetch(url, { cache: 'no-store' }); return response.ok && /json/.test(response.headers.get('content-type') ?? '') ? await response.json() : null; } catch { return null; } };
 

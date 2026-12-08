@@ -16,7 +16,7 @@ export const PAGE_ID = /^(?:pg|lay)-[0-9a-f]{8}$/;
 export const CANVAS_ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 // Where the camera is and how wide the Layers panel is belong to one person, not to a
 // page: a file shared in the project leaves them out so nobody moves anyone else's view.
-const PERSONAL = ['camera', 'layersWidth', 'layersCollapsed', 'layerFolds'];
+const PERSONAL = ['camera', 'layersWidth', 'layersCollapsed', 'layerFolds', 'layersSplit'];
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 

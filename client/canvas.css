@@ -34,17 +34,18 @@ body[data-gesture] #group-grab { cursor: grabbing; }
 /* Toolbars sit under the selection frame or beside the board. */
 :is(#inspector,#group-inspector) { position: absolute; top: calc(100% + var(--canvas-gap) + var(--canvas-border)); left: 50%; transform: translateX(-50%); pointer-events: auto; white-space: nowrap; }
 nav { position: fixed; bottom: var(--canvas-toolbar-bottom); left: 50%; transform: translateX(-50%); white-space: nowrap; }
-#zoom-tools { left: var(--canvas-panel-inset); right: auto; transform: none; }
-#history-tools { right: var(--canvas-panel-inset); left: auto; transform: none; }
-@media (max-width: 1100px) {
-  #edit-tools { bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: var(--canvas-panel-inset); right: auto; transform: none; }
+/* Undo and Redo sit just left of the zoom controls, in the bottom right corner. */
+#corner-tools { position: fixed; right: var(--canvas-panel-inset); bottom: var(--canvas-toolbar-bottom); display: flex; align-items: flex-end; gap: var(--canvas-panel-inset); }
+#corner-tools nav { position: static; transform: none; }
+@media (max-width: 1000px) {
+  #edit-tools { bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: auto; right: var(--canvas-panel-inset); transform: none; }
 }
 /* The small caret beside the Arrow tool that opens the arrow types. */
 .tool-kind.ui-button { width: 20px; padding: 0; }
 .tool-kind .ui-icon { width: 12px; height: 12px; }
 #arrow-kind-menu .menu-key { margin-left: auto; padding-left: var(--canvas-gap); font: inherit; color: var(--canvas-muted); }
 #arrow-inspector, #text-inspector { position: fixed; translate: -50% 0; white-space: nowrap; }
-body:not([data-ready]) :is(#layers,.layers-grip,#edit-tools,#history-tools,#zoom-tools,#arrow-inspector,#text-inspector,#selection) { visibility: hidden; }
+body:not([data-ready]) :is(#layers,.layers-grip,#edit-tools,#corner-tools,#arrow-inspector,#text-inspector,#selection) { visibility: hidden; }
 #canvas-toast { position: fixed; bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); padding-left: calc(2 * var(--canvas-padding)); max-width: calc(100vw - 2 * var(--canvas-toolbar-bottom)); box-sizing: border-box; background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); z-index: var(--canvas-contact-layer); }
 #canvas-toast[hidden] { display: none; }
 #canvas-status { margin: 0; min-width: 0; }
@@ -107,14 +108,14 @@ body[data-gesture] .ui-dial-panel, body[data-space] .ui-dial-panel { pointer-eve
 
 /* The Layers drawer: a panel with a title bar and a scrolling list of rows. */
 .layers-drawer {
-  position: fixed; inset: var(--canvas-panel-inset) auto auto var(--canvas-panel-inset);
-  max-height: calc(100dvh - 3 * var(--canvas-panel-inset) - var(--canvas-control) - 2 * var(--canvas-padding) - 2 * var(--canvas-border));
+  /* Expanded, the panel always fills the height of the window (inset on every side); collapsed, it is only its title bar. */
+  position: fixed; inset: var(--canvas-panel-inset) auto var(--canvas-panel-inset) var(--canvas-panel-inset);
   width: min(var(--layers-width, var(--canvas-layers-default-width)), calc(100vw - 2 * var(--canvas-panel-inset)));
   padding: 0; gap: 0;
   display: flex; flex-direction: column; align-items: stretch;
   overflow: hidden;
 }
-.layers-drawer[data-collapsed] { inset: var(--canvas-panel-inset) auto auto var(--canvas-panel-inset); margin: 0; }
+.layers-drawer[data-collapsed] { bottom: auto; margin: 0; }
 /* Collapsed, the panel is a bar of one fixed width. Expanded, it is the width dragged on its right edge, between
    --canvas-layers-width and -max-width; it opens at --canvas-layers-default-width. */
 .layers-drawer[data-collapsed] { width: var(--canvas-layers-collapsed-width); }
@@ -179,10 +180,25 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 #layers-more { position: relative; }
 #add { position: relative; }
 #add .ui-badge, #layers-more .ui-badge { position: absolute; top: 0; right: 0; translate: 50% -50%; box-shadow: 0 0 0 2px var(--canvas-panel); }
-.layers-pages { flex: none; border-top: var(--canvas-hairline) solid var(--canvas-line); }
+/* The three sections share the panel's height. Each is a heading and a body that scrolls by itself. Open sections get an equal
+   part (flex-basis 0, grow 1); one whose content is shorter than its part stops at its content (max-height: max-content) and the
+   rest goes to the others, so a short section hugs its content. A closed section has an empty body, so it is only its heading.
+   Once a line between two sections has been dragged, layers-split.js gives each open section a fixed height instead. */
+.layers-sections { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.layers-sections[hidden] { display: none; }
+.layers-section { position: relative; box-sizing: border-box; flex: 1 1 0; min-height: 0; max-height: max-content; display: flex; flex-direction: column; border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.layers-section[hidden] { display: none; }
+/* The line between two open sections takes a drag (or the arrow keys) to resize them, and a double click to share the height equally again. */
+.layers-split { position: absolute; top: -4px; left: 0; right: 0; height: 8px; z-index: 2; cursor: ns-resize; touch-action: none; }
+.layers-split[hidden] { display: none; }
+.layers-split::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; height: 2px; background: var(--canvas-accent); opacity: 0; transition: opacity 120ms; pointer-events: none; }
+.layers-split:hover::after, .layers-split:focus-visible::after, .layers-split[data-resizing]::after { opacity: 1; }
+.layers-split:focus-visible { outline: none; }
+body[data-layers-split], body[data-layers-split] * { cursor: ns-resize !important; user-select: none; -webkit-user-select: none; }
 /* A section's room (--canvas-section-padding) is around what it holds: a closed section is its heading and nothing more. */
-.layers-pages-body { padding: 0 var(--canvas-section-padding) var(--canvas-section-padding); }
-.layers-pages[hidden] { display: none; }
+.layers-pages-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 var(--canvas-section-padding) var(--canvas-section-padding); }
+.layers-pages-body[hidden] { display: none; }
+.layers-head { flex: none; }
 /* A heading row (Page, Arrows, Layers) opens and closes its section. It runs edge to edge with square corners and is shorter than
    a layer row. It has --canvas-section-padding (10px) of room on every side; closed, its arrow points right. */
 .layers-drawer .layer-row.layer-heading-row { width: 100%; height: auto; padding: var(--canvas-section-padding); border-radius: 0; color: var(--canvas-muted); }
@@ -195,21 +211,12 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 .layer-action[hidden] { display: none; }
 .layer-action .ui-icon { width: 16px; height: 16px; }
 .layer-heading-row .layer-fold { display: none; }
-/* Each heading after the first starts a section: a hairline across the whole panel, the heading right under it. */
-.layers-drawer li:has(> .layer-heading-row) { margin-inline: calc(-1 * var(--canvas-section-padding)); }
-.layers-drawer li:has(> .layer-heading-row):not(:first-child) { margin-top: var(--canvas-section-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
-.layers-pages-body[hidden] { display: none; }
-/* A heading right under a closed section's heading has nothing to be spaced from, and a list that ends on a heading has no room below
-   it. layers.js sets data-stacked and data-ends-closed (it ignores rows still closing up), and both change with the same 180ms
-   as the rows, so the panel's edge never jumps. */
-.layers-drawer li[data-stacked]:has(> .layer-heading-row):not(:first-child) { margin-top: 0; }
-.layers-drawer ol[data-ends-closed] { padding-bottom: 0; }
-.layers-drawer ol { transition: padding-bottom 180ms var(--canvas-snap-ease); }
-.layers-drawer li:has(> .layer-heading-row) { transition: margin-top 180ms var(--canvas-snap-ease); }
-@media (prefers-reduced-motion: reduce) { .layers-drawer ol, .layers-drawer li:has(> .layer-heading-row) { transition: none; } }
 .layers-pages-button { width: 100%; justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); }
-.layers-drawer ol { position: relative; margin: 0; padding: 0 var(--canvas-section-padding) var(--canvas-section-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); list-style: none; overflow: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
-.layers-drawer ol[hidden], .layers-drawer[data-empty] ol { display: none; }
+/* A list scrolls by itself and keeps the scroll to itself. With no rows left it has no room under it: layers.js sets data-closed
+   (rows still closing up do not count), and the room closes with the same 180ms as the rows, so nothing jumps. */
+.layers-drawer ol { position: relative; margin: 0; padding: 0 var(--canvas-section-padding) var(--canvas-section-padding); list-style: none; overflow: auto; min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; transition: padding-bottom 180ms var(--canvas-snap-ease); }
+.layers-drawer ol[data-closed] { padding-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .layers-drawer ol { transition: none; } }
 .layers-drawer li { position: relative; }
 .layers-drawer li ~ li { margin-top: var(--canvas-layer-gap); }
 .layer-row span[contenteditable] { min-width: 0; flex: 1; cursor: text; text-overflow: clip; user-select: text; touch-action: auto; }
@@ -236,13 +243,13 @@ body[data-layer-drag] .layer-row { cursor: default; }
 
 /* The More menu and the screen menu take their width and origin from where they open. */
 #layers-menu { width: var(--canvas-preview-menu); transform-origin: top center; }
-#zoom-menu { transform-origin: bottom left; }
+#zoom-menu { transform-origin: bottom right; }
 #version-label { color: var(--canvas-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Preview is host-viewport fullscreen, not a second document or browser window. */
 body[data-fullscreen] #viewport { background: var(--canvas-surface); }
 body[data-fullscreen] #world { position: fixed; inset: 0; transform: none !important; will-change: auto; }
-body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#canvas-contact,#canvas-toast),body[data-fullscreen] .screen:not([data-fullscreen]),.screen[data-fullscreen] :is(.screen-header,.screen-title,.screen-action) { display: none; }
+body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#corner-tools,#canvas-contact,#canvas-toast),body[data-fullscreen] .screen:not([data-fullscreen]),.screen[data-fullscreen] :is(.screen-header,.screen-title,.screen-action) { display: none; }
 .screen[data-fullscreen] { position: absolute; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; outline: none; }
 .screen[data-fullscreen] iframe { box-shadow: none; }
 /* The floating menu button matches Interface Kit's minimised button: a 44px circle,

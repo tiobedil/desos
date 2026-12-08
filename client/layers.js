@@ -2,17 +2,19 @@ import { createRangeSelection } from './range-selection.js';
 import { h, Icon, setIcon } from './ui/index.js';
 import { rubberBand } from './text-format.js';
 import { BOUNCE, spring } from './bounce.js';
+import { createSectionSplit } from './layers-split.js';
 export function deviceKind(preset,presets){return presets[preset]?.device??'custom';}
 // Arrows and decisions are always drawn over everything else, so they sit in their own section at the top of the list: their
 // rows can be chosen but not dragged or dropped between. A heading row (Arrows, Layers) only opens and closes its section.
 const FIXED=new Set(['arrow','decision','heading']);
-export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany,onFold,onFoldAll}){
-  const list=root.querySelector('ol'),layouts=root.querySelector('.layers-pages'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#frames-count');
+export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany,onFold,onFoldAll,split=null,onSplit}){
+  // Layers and Arrows are two lists in two sections of their own, each scrolling by itself; `sections` holds all three.
+  const list=root.querySelector('#layers-list'),arrowList=root.querySelector('#arrows-list'),sections=root.querySelector('.layers-sections'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#frames-count');
   const rows=new Map(),ghost=document.createElement('div');ghost.className='layer-ghost';ghost.hidden=true;ghost.setAttribute('aria-hidden','true');ghost.inert=true;document.body.append(ghost);
   let current=[],selected=new Set(),drag=null,scrollFrame=0,info=new Map(),folding=false;
   const FOLD_MS=180,FOLD_EASE='cubic-bezier(0.23, 1, 0.32, 1)';
   function setCollapsed(value){
-    root.toggleAttribute('data-collapsed',value);list.hidden=layouts.hidden=value;
+    root.toggleAttribute('data-collapsed',value);sections.hidden=value;
     toggle.setAttribute('aria-expanded',String(!value));toggle.setAttribute('aria-label',value?'Open sidebar':'Close sidebar');toggle.title=value?'Open sidebar':'Close sidebar';
     setIcon(toggle.querySelector('svg'),value?'sidebar-open':'sidebar-close');
   }
@@ -26,13 +28,15 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     const to=root.getBoundingClientRect();
     if(from.width===to.width&&from.height===to.height)return;
-    if(value)list.hidden=layouts.hidden=false;
+    if(value)sections.hidden=false;
     const motion=collapseMotion=root.animate([{width:`${from.width}px`,height:`${from.height}px`},{width:`${to.width}px`,height:`${to.height}px`}],{duration:160,easing:'cubic-bezier(0.23, 1, 0.32, 1)'});
-    motion.onfinish=()=>{if(collapseMotion===motion){collapseMotion=null;list.hidden=layouts.hidden=root.hasAttribute('data-collapsed');}};
-    motion.oncancel=()=>{if(collapseMotion===motion){collapseMotion=null;list.hidden=layouts.hidden=root.hasAttribute('data-collapsed');}};
+    motion.onfinish=()=>{if(collapseMotion===motion){collapseMotion=null;sections.hidden=root.hasAttribute('data-collapsed');}};
+    motion.oncancel=()=>{if(collapseMotion===motion){collapseMotion=null;sections.hidden=root.hasAttribute('data-collapsed');}};
   }
   toggle.addEventListener('click',()=>{cancel();const value=!root.hasAttribute('data-collapsed');animateCollapse(value);onCollapse(value);});
   setCollapsed(collapsed);
+  const headSection=new Map([['group:arrows',sections.querySelector('[data-section="arrows"]')],['group:layers',sections.querySelector('[data-section="layers"]')]]);
+  const sectionSplit=createSectionSplit({root:sections,sizes:split,onChange:onSplit});
   // The right edge drags the expanded width. Past the min or max it gives less and
   // less (the text box curve), then springs back with the shared bounce.
   const grip=root.querySelector('.layers-grip'),px=name=>parseFloat(getComputedStyle(root).getPropertyValue(name));
@@ -95,13 +99,13 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     // Rows a fold hides close up and fade; rows it shows open and fade in (FOLD_MS).
     for(const [id,row] of rows)if(!wanted.has(id)){
       rows.delete(id);
-      if(!motion){row.remove();continue;}
+      if(!motion||row.classList.contains('layers-head')){row.remove();continue;}
       row.dataset.leaving='';row.inert=true;
       // fill: forwards keeps it closed until it is removed, or it would flash back for a frame.
       row.animate([{height:`${row.offsetHeight}px`,marginTop:getComputedStyle(row).marginTop,opacity:1},{height:'0px',marginTop:'0px',opacity:0}],{duration:FOLD_MS,easing:FOLD_EASE,fill:'forwards'}).finished.then(()=>row.remove(),()=>row.remove());
     }
     const fresh=new Set();
-    let previous=null;
+    const lastIn=new Map();
     for(const item of [...items].reverse()){
       const {id,title,preset,kind:itemKind}=item;let row=rows.get(id);
       if(!row){
@@ -113,7 +117,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
           h('span',{class:'layer-label'}),
           h('span',{class:'layer-fold',dataset:{fold:''},role:'button','aria-label':'Fold','aria-expanded':'true',hidden:true},Icon('chevron-down')),
           ...(heading?[h('span',{class:'layer-action',dataset:{foldAll:''},role:'button',hidden:true},Icon('collapse-all'))]:[]));
-        row=h('li',{},button);rows.set(id,row);fresh.add(row);
+        row=h(heading?'div':'li',heading?{class:'layers-head'}:{},button);rows.set(id,row);if(!heading)fresh.add(row);
       }
       const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':itemKind==='arrow'?(item.arrowKind==='elbow'?'elbow':'arrow'):itemKind==='decision'?'decision':itemKind==='heading'?'chevron-down':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
       button.style.setProperty('--layer-depth',String(item.depth??0));
@@ -132,20 +136,18 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       else if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
       if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip=itemKind==='heading'?(item.folded?`Show ${title}`:`Hide ${title}`):FIXED.has(itemKind)?'Drawn over everything else':'Drag to reorder';
       button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='heading'?'Heading':item.component?'Component':presets[preset]?.label??'Custom'}`);if(itemKind==='heading')button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(selected.has(id)));
-      let next=previous?previous.nextElementSibling:list.firstElementChild;while(next?.hasAttribute('data-leaving'))next=next.nextElementSibling;
-      if(next!==row)list.insertBefore(row,next);previous=row;
+      // A heading goes first in its section; every other row goes in its list, in order. Arrows and decisions have a list of their own.
+      if(itemKind==='heading'){const section=headSection.get(id);if(row.parentNode!==section)section.insertBefore(row,section.querySelector('ol'));continue;}
+      const target=itemKind==='arrow'||itemKind==='decision'?arrowList:list,previous=lastIn.get(target);
+      let next=previous?previous.nextElementSibling:target.firstElementChild;while(next?.hasAttribute('data-leaving'))next=next.nextElementSibling;
+      if(next!==row)target.insertBefore(row,next);lastIn.set(target,row);
     }
     // The gap between rows is each row's top margin, so it closes and opens with the row.
     if(motion)for(const row of fresh){const height=row.offsetHeight,margin=getComputedStyle(row).marginTop;row.animate([{height:'0px',marginTop:'0px',opacity:0},{height:`${height}px`,marginTop:margin,opacity:1}],{duration:FOLD_MS,easing:FOLD_EASE});}
-    // Room around the sections lives in CSS and moves with the rows. A heading right under another heading has no room above it, and a
-    // list that ends on a heading has none below. Rows that are leaving do not count: they are still in the list until they have closed up.
-    let before=null;
-    for(const row of list.children){
-      if(row.tagName!=='LI'||row.hasAttribute('data-leaving'))continue;
-      const heading=row.firstElementChild.classList.contains('layer-heading-row');
-      row.toggleAttribute('data-stacked',heading&&before===true);before=heading;
-    }
-    list.toggleAttribute('data-ends-closed',before===true);
+    // A section shows only while its heading is there, and is closed when its heading says so. A list with no rows left (rows that are
+    // closing up do not count) has no room under it, which closes up with the same 180ms as the rows.
+    for(const [headId,section] of headSection){section.hidden=!rows.has(headId);section.toggleAttribute('data-folded',!!info.get(headId)?.folded);}
+    for(const ol of [arrowList,list])ol.toggleAttribute('data-closed',![...ol.children].some(row=>row.tagName==='LI'&&!row.hasAttribute('data-leaving')));
     if(focused && rows.has(focused) && document.activeElement?.dataset.layerId!==focused)rows.get(focused).firstElementChild.focus({preventScroll:true});
   }
   // The drop position is one line between two rows. It slides from gap to gap, and
@@ -208,20 +210,20 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     for(const row of rows.values())delete row.dataset.dragging;
     if(old && root.hasPointerCapture(old.pointer))root.releasePointerCapture(old.pointer);
   }
-  const rangeSelection=createRangeSelection({root:list,items:()=>[...current].filter(id=>info.get(id)?.kind!=='heading').reverse(),selected:()=>[...selected],onChange:ids=>{const group=ids.find(id=>info.get(id)?.kind==='heading');if(group){folding=true;onFold?.(group);folding=false;}else onSelectMany(ids);},toggleModifiers:true});
+  const rangeSelection=createRangeSelection({root:sections,items:()=>[...current].filter(id=>info.get(id)?.kind!=='heading').reverse(),selected:()=>[...selected],onChange:ids=>{const group=ids.find(id=>info.get(id)?.kind==='heading');if(group){folding=true;onFold?.(group);folding=false;}else onSelectMany(ids);},toggleModifiers:true});
   // The chevron on a section row folds its contents away; it never selects or drags the row.
-  list.addEventListener('pointerdown',event=>{
+  sections.addEventListener('pointerdown',event=>{
     const fold=event.target.closest?.('[data-fold],[data-fold-all]');if(!fold)return;
     event.preventDefault();event.stopPropagation();
     folding=true;if(fold.hasAttribute('data-fold-all'))onFoldAll?.();else onFold?.(fold.closest('[data-layer-id]').dataset.layerId);folding=false;
   },true);
-  list.addEventListener('click',event=>{if(event.target.closest?.('[data-fold],[data-fold-all]')){event.preventDefault();event.stopPropagation();}},true);
-  list.addEventListener('dblclick',event=>{
+  sections.addEventListener('click',event=>{if(event.target.closest?.('[data-fold],[data-fold-all]')){event.preventDefault();event.stopPropagation();}},true);
+  sections.addEventListener('dblclick',event=>{
     const label=event.target.closest('.layer-label');
     if(!label || label.isContentEditable || label.closest('[data-kind="text"],[data-kind="arrow"],[data-kind="decision"],[data-kind="heading"]'))return;
     event.preventDefault();cancel();onRename(label.closest('[data-layer-id]').dataset.layerId,label);
   });
-  list.addEventListener('pointerdown',event=>{
+  sections.addEventListener('pointerdown',event=>{
     if(event.target.isContentEditable)return;
     const button=event.target.closest('[data-layer-id]');if(event.button!==0 || !button)return;
     const rect=button.getBoundingClientRect();drag={id:button.dataset.layerId,pointer:event.pointerId,x:event.clientX,pointerX:event.clientX,startY:event.clientY,y:event.clientY,left:rect.left,offsetX:event.clientX-rect.left,offset:event.clientY-rect.top,moved:false,fixed:FIXED.has(info.get(button.dataset.layerId)?.kind),shiftKey:event.shiftKey,metaKey:event.metaKey,ctrlKey:event.ctrlKey};
@@ -273,5 +275,5 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   root.addEventListener('pointercancel',cancel);root.addEventListener('lostpointercapture',()=>{if(drag)cancel();});window.addEventListener('blur',cancel);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
   window.addEventListener('keydown',event=>{if(event.key==='Escape' && drag){event.preventDefault();event.stopImmediatePropagation();cancel();}},true);
-  return {update,setCollapsed};
+  return {update,setCollapsed,sections:sectionSplit};
 }
