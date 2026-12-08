@@ -21,6 +21,7 @@ export const entries = [
       { type: 'improved', text: 'Deleting the page you are on takes you to the page right above it in the list, or the one below it when there is none above.' },
       { type: 'fixed', text: 'Renaming the page you are on no longer reloads it, so the edits you made on it can still be undone.' },
       { type: 'new', text: 'The top left panel is redesigned in three sections, each folded smoothly by the arrow at the start of its heading: Pages, Arrows (every arrow and decision, closed to start with) and Layers, whose heading has a button that opens or closes every section in the list at once.' },
+      { type: 'fixed', text: 'With Arrows closed, the line that resizes the sections above and below it sits on the top edge of Arrows instead of below it.' },
       { type: 'improved', text: 'The top left panel now always fills the height of the window. Each of its sections scrolls on its own and shares the height equally, and a short one takes only what it needs. Drag the line between two sections, which glows while you do, to resize them, and double click it to share the height equally again.' },
       { type: 'improved', text: 'The zoom controls moved to the bottom right, with Undo and Redo just left of them, and the More zoom options button is now the first one.' },
       { type: 'improved', text: 'The top left panel shows the name of the canvas instead of the logo, cut in the middle when it is long, and its collapse button is always there, even on an empty page. Collapsed, the panel is a 200 px bar.' },

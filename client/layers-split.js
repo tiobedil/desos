@@ -32,7 +32,13 @@ export function createSectionSplit({ root, sizes = null, onChange }) {
     }
   }
   function refresh() {
-    for (const name of ORDER.slice(1)) { const hide = !(isOpen(name) && above(name)); if (handles[name].hidden !== hide) handles[name].hidden = hide; }
+    for (const name of ORDER.slice(1)) {
+      const upper = above(name), hide = !(isOpen(name) && upper);
+      if (handles[name].hidden !== hide) handles[name].hidden = hide;
+      // The line sits where the open section above ends: with a closed section between the two, that is the top of the closed one (just its heading), not below it.
+      const host = upper ? els[ORDER.slice(ORDER.indexOf(upper) + 1).find(other => !els[other].hidden)] : els[name];
+      if (host && handles[name].parentElement !== host) host.prepend(handles[name]);
+    }
     apply();
   }
 
