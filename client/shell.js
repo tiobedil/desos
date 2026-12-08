@@ -75,6 +75,12 @@ function tools() {
   ];
 }
 
+// The control that opened the Layouts drawer: its row in the panel, or the More menu entry while the row is hidden.
+function layoutsOpener() {
+  const row = document.getElementById('layouts-open');
+  return row.offsetParent ? row : document.getElementById('layers-more');
+}
+
 function layersDrawer() {
   return Panel({ as: 'aside', id: 'layers', className: 'layers-drawer', 'aria-label': 'Screens' },
     Header({ title: [h('span', { class: 'layers-logo', role: 'img', 'aria-label': 'Tio' }), h('span', { id: 'screens-count', hidden: true }, '0')], titleId: 'layers-title' },
@@ -134,7 +140,7 @@ function dialogs() {
       DialogFooter({},
         Button({ id: 'replace-layout-cancel' }, 'Keep the old one'),
         Button({ id: 'replace-layout-confirm', variant: 'primary', tone: 'danger', dataset: { align: 'end' } }, 'Replace layout'))),
-    Drawer({ id: 'layouts-drawer', className: 'layouts-drawer', title: 'Layouts', returnFocus: () => document.getElementById('layouts-open'),
+    Drawer({ id: 'layouts-drawer', className: 'layouts-drawer', title: 'Layouts', returnFocus: layoutsOpener,
       headerEnd: [Button({ id: 'layouts-expand', icon: 'fullscreen', label: 'Full screen', tooltip: true, pressed: false })] },
       h('div', { class: 'layouts-bar' },
         Input({ id: 'layouts-search', icon: 'search', type: 'search', placeholder: 'Search layouts and folders', 'aria-label': 'Search layouts and folders', autocomplete: 'off', spellcheck: false }),
@@ -170,7 +176,7 @@ function dialogs() {
         h('div', { class: 'layout-confirm-actions' },
           Button({ id: 'layout-confirm-keep', size: 'sm' }, 'Keep'),
           Button({ id: 'layout-confirm-delete', size: 'sm', variant: 'primary', tone: 'danger' }, 'Delete')))),
-    Dialog({ id: 'load-layout-dialog', title: 'Load layout', size: 'fit', returnFocus: () => document.getElementById('layouts-drawer').open ? null : document.getElementById('layouts-open') },
+    Dialog({ id: 'load-layout-dialog', title: 'Load layout', size: 'fit', returnFocus: () => document.getElementById('layouts-drawer').open ? null : layoutsOpener() },
       DialogBody({ padded: true, className: 'load-body', 'aria-live': 'polite' }, h('p', { id: 'load-layout-text' })),
       DialogFooter({},
         Button({ id: 'load-layout-cancel' }, 'Cancel'),
@@ -204,7 +210,9 @@ function menus() {
       MenuItem({ id: 'fit', icon: 'fit-all', tooltip: 'See everything on the canvas at once', shortcut: 'shift+1', 'aria-keyshortcuts': 'Shift+1', 'data-tooltip-disabled': 'Add something to the canvas to use this.' }, 'Fit all'),
       MenuItem({ id: 'fit-screen', icon: 'fit-selection', tooltip: 'Fill the window with what you selected', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', 'data-tooltip-disabled': 'Select something to use this.' }, 'Fit to screen')),
     Menu({ id: 'layers-menu', label: 'More' },
-      // Save is always listed; it is disabled, with a hint, while there is nothing to save.
+      // With nothing on the canvas there is nothing to save: Layouts takes the place of Save here, and
+      // its row in the top left panel is hidden (canvas.js, syncSaveButton).
+      MenuItem({ id: 'layouts-menu-open', icon: 'tree', hidden: true, tooltip: 'Open saved layouts', 'aria-haspopup': 'dialog', 'aria-controls': 'layouts-drawer' }, 'Layouts'),
       MenuItem({ id: 'save-layout', icon: 'save', tooltip: 'Save the layout into the project or as a file', shortcut: 'mod+s', 'aria-keyshortcuts': 'Control+S Meta+S', 'data-tooltip-disabled': 'Add something to the canvas to save a layout.' }, 'Save layout'),
       Divider({ orientation: 'horizontal' }),
       MenuItem({ id: 'theme', icon: 'theme' }, h('span', { id: 'theme-label' }, 'Dark mode')),

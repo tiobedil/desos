@@ -182,7 +182,7 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 #add { position: relative; }
 #add .ui-badge, #layers-more .ui-badge { position: absolute; top: 0; right: 0; translate: 50% -50%; box-shadow: 0 0 0 2px var(--canvas-panel); }
 .layers-layouts { flex: none; padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
-.layers-layouts[hidden] { display: none; }
+.layers-layouts[hidden], .layers-drawer[data-bare] .layers-layouts { display: none; }
 .layers-layouts-button { width: 100%; justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); }
 .layers-drawer ol { position: relative; margin: 0; padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); list-style: none; overflow: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
 .layers-drawer ol[hidden],.layers-drawer[data-empty] :is(ol,#layers-toggle) { display: none; }

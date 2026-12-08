@@ -13,8 +13,10 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'With nothing on the canvas, the top left panel shrinks to its title bar and Layouts moves into the More menu, in the place of Save layout.',
+    items: [
+      { type: 'improved', text: 'With nothing on the canvas, the Layouts button leaves the top left panel and appears in the More menu instead of Save layout, which has nothing to save yet.' },
+    ],
   },
   {
     version: '0.7.1',

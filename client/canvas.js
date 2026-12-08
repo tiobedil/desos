@@ -1410,7 +1410,13 @@ $('#redo').onclick=()=>runHistory('redo');
 // canvas starts from and reloads the page, so it comes up exactly as a saved canvas does.
 // Anything not saved first is replaced.
 function hasContent(){return entries.length>0||(textTool?.count()??0)>0||(arrowTool?.count()??0)>0||(sectionTool?.count()??0)>0;}
-function syncSaveButton(){const button=$('#save-layout'),off=!hasContent();if(button.disabled!==off)button.disabled=off;}
+// With nothing on the canvas there is nothing to save: the Layouts row leaves the panel and Layouts
+// takes Save layout's place in the More menu.
+function syncSaveButton(){
+  const empty=!hasContent(),button=$('#save-layout');
+  if(button.disabled!==empty)button.disabled=empty;
+  button.hidden=empty;$('#layouts-menu-open').hidden=!empty;$('#layers').toggleAttribute('data-bare',empty);
+}
 const fitAfterLoadKey=`${key}:fit-after-load`;
 function applyLayout(state){
   // A layout kept in the project has no camera and no panel width: those stay as this person has them.
@@ -1434,7 +1440,7 @@ function applyLayout(state){
 watchToast();
 const layouts=createLayouts({getState:layoutState,hasContent,apply:applyLayout,status:text=>{$('#canvas-status').textContent=text;}});
 $('#save-layout').onclick=()=>layouts.openSave();
-$('#layouts-open').onclick=()=>layouts.openLoad();
+$('#layouts-open').onclick=$('#layouts-menu-open').onclick=()=>layouts.openLoad();
 // Cmd+S (Ctrl+S on Windows) saves the layout, also from a field or a screen's own page. The browser's own
 // "save page" never opens; with a dialog open, or nothing on the canvas, the key just does nothing.
 const saveShortcut=event=>(event.metaKey||event.ctrlKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='s';
@@ -1491,7 +1497,7 @@ moreMenu.addEventListener('beforetoggle',event=>{
   moreMenu.style.left=`${Math.max(inset,Math.min(anchor.left+(anchor.width-width)/2,innerWidth-width-inset))}px`;
 });
 moreMenu.addEventListener('toggle',event=>{if(event.newState==='open')moreMenu.focus({preventScroll:true});moreButton.setAttribute('aria-expanded',String(event.newState==='open'));});
-moreMenu.addEventListener('click',event=>{if(event.target.closest('#save-layout,#shortcuts-open,#settings-open,#tips-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
+moreMenu.addEventListener('click',event=>{if(event.target.closest('#save-layout,#layouts-menu-open,#shortcuts-open,#settings-open,#tips-open,#changelog-open,#install-open'))moreMenu.hidePopover();});
 menuKeys(moreMenu);
 // The zoom menu opens upward from the bottom-left zoom toolbar and closes after a choice.
 const zoomMenu=$('#zoom-menu'),zoomMore=$('#zoom-more');
