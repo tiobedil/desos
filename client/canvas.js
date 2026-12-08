@@ -265,6 +265,8 @@ const layerFolds=new Set(Array.isArray(saved.layerFolds)?saved.layerFolds.filter
 const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollapsed,width:layersWidth,
   onResize(value){layersWidth=value;cachedWorkArea=null;schedule();persist();},
   onSelect(id,shift){
+    // An arrow or a decision is chosen from the panel the same way, and stays where it is.
+    if(isArrowLayer(id)||isDecisionLayer(id)){selectLayers(shift?[...currentLayerSelection(),id]:[id]);return;}
     if(isSectionLayer(id)){
       const model=sectionTool?.find(id.slice(8));if(!model)return;
       selectLayers(shift?[...currentLayerSelection(),id]:[id]);
@@ -313,15 +315,16 @@ function syncObjectOrder(){
   const arrow=id=>id.startsWith('arrow:');
   objectRanks=new Map([...drawn.filter(id=>!arrow(id)),...drawn.filter(arrow)].map((id,index)=>[id,index+1]));
 }
-// The Layers drawer lists sections, frames and texts. A frame's layer id is its model id; a text's
+// The Layers drawer lists sections, frames, texts, arrows and decisions. A frame's layer id is its model id; an arrow's is "arrow:" and its id, a decision's "decision:" and its id; a text's
 // is "text:" and its id, a section's "section:" and its id.
 const isTextLayer=id=>id.startsWith('text:'),textLayerId=id=>id.slice(5),isSectionLayer=id=>id.startsWith('section:');
-const layerKey=id=>isTextLayer(id)||isSectionLayer(id)?id:`screen:${id}`;
-const currentLayerSelection=()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)];
+const isArrowLayer=id=>id.startsWith('arrow:'),isDecisionLayer=id=>id.startsWith('decision:');
+const layerKey=id=>isTextLayer(id)||isSectionLayer(id)||isArrowLayer(id)||isDecisionLayer(id)?id:`screen:${id}`;
+const currentLayerSelection=()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`),...(arrowTool?.selectedIds??[]).map(id=>`arrow:${id}`),...(arrowTool?.selectedDecisionIds??[]).map(id=>`decision:${id}`)];
 function selectLayers(ids){
   const wanted=new Set(ids);
   selectedEntries.clear();for(const entry of entries)if(wanted.has(entry.model.id))selectedEntries.add(entry);
-  arrowTool?.clearSelection();
+  arrowTool?.select(ids.filter(isArrowLayer).map(id=>id.slice(6)),ids.filter(isDecisionLayer).map(id=>id.slice(9)));
   textTool?.selectRect(null,ids.filter(isTextLayer).map(textLayerId));
   sectionTool?.select(ids.filter(isSectionLayer).map(id=>id.slice(8)));
   updateSelection(true);
@@ -359,6 +362,23 @@ function syncLayers(force=false){
     else if(byText.has(key))items.push({id:key,kind:'text',title:textTitle(byText.get(key).html),depth,parent});
     else if(isSectionLayer(key)&&sectionTool?.find(key.slice(8))){const id=key.slice(8);items.push({id:key,kind:'section',title:sectionTool.titleOf(id),depth,parent,children:children.get(id)??0,folded:layerFolds.has(id)});}
   }
+  // Arrows and decisions are drawn over everything else, so they are the top rows: arrows in their own order, decisions above them.
+  const drawn=arrowTool?.layers()??{arrows:[],decisions:[]},arrowInfo=new Map(drawn.arrows.map(arrow=>[arrow.id,arrow])),decisionInfo=new Map(drawn.decisions.map(decision=>[decision.id,decision]));
+  const decisionTitle=decision=>decision.text.replace(/\s+/g,' ').trim().slice(0,200)||'Decision';
+  const nameOf=id=>{
+    if(!id)return '';
+    const frame=byScreen.get(`screen:${id}`);if(frame)return frame.title;
+    if(byText.has(`text:${id}`))return textTitle(byText.get(`text:${id}`).html);
+    if(sectionTool?.find(id))return sectionTool.titleOf(id);
+    return decisionInfo.has(id)?decisionTitle(decisionInfo.get(id)):'';
+  };
+  const arrowTitle=arrow=>{
+    const label=arrow.label.replace(/\s+/g,' ').trim();if(label)return label.slice(0,200);
+    const from=nameOf(arrow.from),to=nameOf(arrow.to);
+    return from&&to?`${from} → ${to}`:from?`${from} →`:to?`→ ${to}`:'Arrow';
+  };
+  for(const id of objectOrder)if(id.startsWith('arrow:')&&arrowInfo.has(id.slice(6))){const arrow=arrowInfo.get(id.slice(6));items.push({id,kind:'arrow',arrowKind:arrow.kind,title:arrowTitle(arrow),depth:0,parent:null});}
+  for(const decision of drawn.decisions)items.push({id:`decision:${decision.id}`,kind:'decision',title:decisionTitle(decision),depth:0,parent:null});
   const signature=JSON.stringify([items,selection]);
   if(!force && signature===layerSignature)return;
   layerSignature=signature;drawer.update(items,selection);

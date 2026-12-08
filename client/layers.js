@@ -3,6 +3,8 @@ import { h, Icon, setIcon } from './ui/index.js';
 import { rubberBand } from './text-format.js';
 import { BOUNCE, spring } from './bounce.js';
 export function deviceKind(preset,presets){return presets[preset]?.device??'custom';}
+// Arrows and decisions are always drawn over everything else, so their rows can be chosen but not dragged or dropped between.
+const FIXED=new Set(['arrow','decision']);
 export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany,onFold}){
   const list=root.querySelector('ol'),layouts=root.querySelector('.layers-pages'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#frames-count');
   const rows=new Map(),ghost=document.createElement('div');ghost.className='layer-ghost';ghost.hidden=true;ghost.setAttribute('aria-hidden','true');ghost.inert=true;document.body.append(ghost);
@@ -79,7 +81,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     grip.addEventListener('pointermove',move);
     grip.addEventListener('lostpointercapture',up,{once:true});
   });
-  // Items run bottom to top: { id, kind: 'screen' | 'text' | 'section', title, preset, component, depth, parent, children, folded }.
+  // Items run bottom to top: { id, kind: 'screen' | 'text' | 'section' | 'arrow' | 'decision', title, preset, component, depth, parent, children, folded }.
   // `depth` is how many sections the item is inside; its row is indented by that much, and `parent` is the
   // layer id of the section it is in. A section with `children` has a chevron that folds its rows away
   // (`folded`: they are left out of `items`). A component frame has its own icon. A text layer is named by
@@ -108,14 +110,14 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
           h('span',{class:'layer-fold',dataset:{fold:''},role:'button','aria-label':'Fold','aria-expanded':'true',hidden:true},Icon('chevron-down')));
         row=h('li',{},button);rows.set(id,row);fresh.add(row);
       }
-      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
+      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':itemKind==='arrow'?(item.arrowKind==='elbow'?'elbow':'arrow'):itemKind==='decision'?'decision':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
       button.style.setProperty('--layer-depth',String(item.depth??0));
       const fold=button.querySelector('.layer-fold');fold.hidden=!item.children;
       if(item.children){fold.setAttribute('aria-expanded',String(!item.folded));fold.setAttribute('aria-label',`${item.folded?'Show':'Hide'} what is in ${title}`);fold.dataset.tooltip=item.folded?'Show contents':'Hide contents';}
       button.toggleAttribute('data-folded',!!item.folded);
       if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
-      if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip='Drag to reorder';
-      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':item.component?'Component':presets[preset]?.label??'Custom'}`);button.setAttribute('aria-pressed',String(selected.has(id)));
+      if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip=FIXED.has(itemKind)?'Drawn over everything else':'Drag to reorder';
+      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':item.component?'Component':presets[preset]?.label??'Custom'}`);button.setAttribute('aria-pressed',String(selected.has(id)));
       let next=previous?previous.nextElementSibling:list.firstElementChild;while(next?.hasAttribute('data-leaving'))next=next.nextElementSibling;
       if(next!==row)list.insertBefore(row,next);previous=row;
     }
@@ -135,7 +137,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   const depthOf=id=>info.get(id)?.depth??0;
   function targetAt(x,y){
     const moving=id=>{for(let at=id;at;at=info.get(at)?.parent)if(drag.ids.includes(at))return true;return false;};
-    const visible=[...list.children].filter(row=>row!==line&&!row.hasAttribute('data-leaving')).map(row=>row.firstElementChild.dataset.layerId).filter(id=>!moving(id));
+    const visible=[...list.children].filter(row=>row!==line&&!row.hasAttribute('data-leaving')).map(row=>row.firstElementChild.dataset.layerId).filter(id=>!moving(id)&&!FIXED.has(info.get(id)?.kind));
     if(!visible.length)return null;
     let gap=visible.length;
     for(const [index,id] of visible.entries()){
@@ -193,23 +195,23 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   list.addEventListener('click',event=>{if(event.target.closest?.('[data-fold]')){event.preventDefault();event.stopPropagation();}},true);
   list.addEventListener('dblclick',event=>{
     const label=event.target.closest('.layer-label');
-    if(!label || label.isContentEditable || label.closest('[data-kind="text"]'))return;
+    if(!label || label.isContentEditable || label.closest('[data-kind="text"],[data-kind="arrow"],[data-kind="decision"]'))return;
     event.preventDefault();cancel();onRename(label.closest('[data-layer-id]').dataset.layerId,label);
   });
   list.addEventListener('pointerdown',event=>{
     if(event.target.isContentEditable)return;
     const button=event.target.closest('[data-layer-id]');if(event.button!==0 || !button)return;
-    const rect=button.getBoundingClientRect();drag={id:button.dataset.layerId,pointer:event.pointerId,x:event.clientX,pointerX:event.clientX,startY:event.clientY,y:event.clientY,left:rect.left,offsetX:event.clientX-rect.left,offset:event.clientY-rect.top,moved:false,shiftKey:event.shiftKey,metaKey:event.metaKey,ctrlKey:event.ctrlKey};
+    const rect=button.getBoundingClientRect();drag={id:button.dataset.layerId,pointer:event.pointerId,x:event.clientX,pointerX:event.clientX,startY:event.clientY,y:event.clientY,left:rect.left,offsetX:event.clientX-rect.left,offset:event.clientY-rect.top,moved:false,fixed:FIXED.has(info.get(button.dataset.layerId)?.kind),shiftKey:event.shiftKey,metaKey:event.metaKey,ctrlKey:event.ctrlKey};
 
   });
   root.addEventListener('pointermove',event=>{
-    if(!drag || event.pointerId!==drag.pointer)return;drag.y=event.clientY;drag.pointerX=event.clientX;
+    if(!drag || event.pointerId!==drag.pointer || drag.fixed)return;drag.y=event.clientY;drag.pointerX=event.clientX;
     if(!drag.moved && Math.hypot(event.clientX-drag.x,event.clientY-drag.startY)<4)return;
     event.preventDefault();
     if(!drag.moved){
       root.setPointerCapture(event.pointerId);
       drag.moved=true;if(!selected.has(drag.id))onSelect(drag.id,false);
-      drag.ids=current.filter(id=>selected.has(id));
+      drag.ids=current.filter(id=>selected.has(id)&&!FIXED.has(info.get(id)?.kind));
       document.body.dataset.layerDrag='';
       const button=rows.get(drag.id).firstElementChild;
       const width=button.offsetWidth;

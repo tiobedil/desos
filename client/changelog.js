@@ -13,8 +13,9 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: 'A project can now hold several canvases, and each canvas holds pages, like a design file. Every page saves itself in its own file, so you can open one canvas in two browser tabs, put each tab on a different page, and both stay in step. What you put on the canvas, formerly called a screen, is now a frame. This release changes where canvases are stored and how agents name them, so it is a major version: your old canvas and saved layouts move into a canvas called Main on first start.',
+    summary: 'A project can now hold several canvases, and each canvas holds pages, like a design file. Every page saves itself in its own file, so you can open one canvas in two browser tabs, put each tab on a different page, and both stay in step. What you put on the canvas, formerly called a screen, is now a frame, and the Layers panel now lists arrows and decisions too. This release changes where canvases are stored and how agents name them, so it is a major version: your old canvas and saved layouts move into a canvas called Main on first start.',
     items: [
+      { type: 'new', text: 'The Layers panel now lists every arrow and decision, at the top because they are drawn over everything else; click one to select it on the canvas.' },
       { type: 'new', text: 'A home page at /canvas/ lists every canvas of the project: open one, make a new one, or rename, copy, export, import or delete it from its menu.' },
       { type: 'new', text: 'A canvas now holds pages, and each page is its own board in its own file. Open the same canvas in two tabs, put each tab on a different page, and both stay in step with the files.' },
       { type: 'new', text: 'Pages open at once from the Pages list, in this tab or in a new tab, and New page adds one and goes to it. There is nothing to save or load any more: a page keeps itself.' },

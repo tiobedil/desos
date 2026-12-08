@@ -805,6 +805,18 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     restore(value, ids, savedDecisions) { rebase = true;following = null;carried.clear();cancel();arrows = readArrows(value);decisions = readDecisions(savedDecisions);chosen.clear();chosenDecisions.clear();for (const id of Array.isArray(ids) ? ids : [ids]) if (arrows.some(a => a.id === id)) chosen.add(id);schedule(); },
     get ids() { return arrows.map(a => a.id); },
     get selectedIds() { return [...chosen]; },
+    /** What the Layers panel lists: each arrow (its text, its kind and the objects at its ends) and each decision (its text). */
+    layers: () => ({
+      arrows: arrows.map(a => ({ id: a.id, kind: a.kind === 'elbow' ? 'elbow' : 'straight', label: a.label?.text ?? '', from: a.start.binding?.objectId ?? null, to: a.end.binding?.objectId ?? null })),
+      decisions: decisions.map(d => ({ id: d.id, text: d.text })),
+    }),
+    /** Chooses exactly these arrows and decisions (ids that do not exist are ignored). */
+    select(arrowIds = [], decisionIds = []) {
+      chosen.clear();chosenDecisions.clear();
+      for (const id of arrowIds) if (arrows.some(a => a.id === id)) chosen.add(id);
+      for (const id of decisionIds) if (decisions.some(d => d.id === id)) chosenDecisions.add(id);
+      schedule();
+    },
     clearSelection() { choose(null); },
     selectRect(box, initial = []) {
       chosenDecisions.clear();

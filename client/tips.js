@@ -46,6 +46,7 @@ const groups = [
   ]],
   ['Layers', [
     ['Select and reorder layers', 'Click a layer to select it, Shift+click for a range, Command+click to add or remove one. Press and drag a row to reorder it; a line in the accent colour shows where it will land. Command+[ and ] move the selection one step, and add Shift to send it to the back or front.'],
+    ['Arrows and decisions in Layers', 'Every arrow and decision is a row at the top of the list, because they are always drawn over everything else: decisions first, then arrows. An arrow is named by its text, or by the two things it joins. Click a row to select it on the canvas; Shift+click and Command+click add more. These rows cannot be dragged, and a layer you drag never lands above them.'],
     ['Layers and sections', 'Drop a layer onto the middle of a section row to put it inside that section, or beside a row to put it at that row\u2019s level. The arrow on a section row folds what is inside. Selecting something inside a folded section opens it.'],
     ['Resize or close the panel', 'Drag the right edge of the Layers panel to make it wider. Hold still for two seconds to see its width. The button in its header closes and opens the sidebar.'],
   ]],
