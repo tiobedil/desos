@@ -52,6 +52,8 @@ you. These are the problems this tool exists to solve:
 - **Shareable layouts.** Save a layout into the project or as a file, and load
   it again from a searchable file-explorer list. Group layouts in folders that
   are real folders in your repository.
+- **Agents can use it too.** The canvas is one file in your project, and an AI agent can read and change all of it from the
+  command line or over MCP, with nothing running. See [Letting an AI agent work on the canvas](docs/agents.md).
 - **Prototypes on the same board.** Try an idea as a screen next to the real
   pages, and compare them directly.
 - **Dark mode, per screen or for everything.**
@@ -156,7 +158,7 @@ npm install --save-dev @tio-canvas/canvas@latest
 
 ## Something more advanced?
 
-Using your own dev server, publishing the canvas with your site, page
+Letting an AI agent edit the canvas without a browser ([`docs/agents.md`](docs/agents.md)), using your own dev server, publishing the canvas with your site, page
 thumbnails, and working on the package itself are covered in
 [`docs/integration.md`](docs/integration.md).
 

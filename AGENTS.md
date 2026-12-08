@@ -76,3 +76,26 @@ Every prototype is a screen on this repository's own canvas (`pnpm dev`, then
   user to restart their dev server to see the new screen.
 - Projects that install the package follow the rules in `docs/integration.md`
   ("Prototypes"); keep that section in step with this one.
+
+## This is a package
+
+Tio Canvas is an npm package installed in many projects. Nothing may depend on this repository's folders.
+
+- New logic lives in `src/` or `bin/` (and `client/`), and is reachable from `package.json` (`exports`, `files`). No import
+  from `dev/`, `tests/` or `scripts/` in shipped code.
+- The location of the canvas file, the layouts folder and the thumbnails is configurable per project, with a default.
+- Stored formats carry a version and migrate on their own (`src/document/format.js`).
+- A headless browser is never a hard dependency: use one if present, and say clearly what to install when it is not.
+- New API routes go through `layoutsApi`, so a host needs no change. Update `README.md`, `docs/integration.md`, `docs/agents.md`
+  and the rules block in `docs/integration.md` when the setup changes.
+- Check a release with `npm pack` into a temporary project before trusting it.
+
+## Agents must be able to do everything
+
+A person can do nothing on the canvas that an agent cannot do from `tio-canvas do` / MCP, without a browser.
+
+- A feature that changes the canvas is added as a command in `src/document/commands/` (pure code: no DOM), with a `summary`
+  and a `ui` line saying how a person does the same. The page and the command share the same pure helpers; do not copy logic.
+- Every row of the Guide (`client/shortcuts.js`) and Tips (`client/tips.js`) has an entry in `src/document/parity.js`: the command
+  that does it, or a reason it needs none (view only, personal). `tests/unit/document-parity.mjs` fails otherwise.
+- Say in the final message which commands were added or why none.

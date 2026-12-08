@@ -33,6 +33,62 @@ export async function findChrome() {
 }
 
 /**
+ * Starts one headless Chromium and returns a way to drive it: `send(method, params)` speaks the DevTools protocol,
+ * `stop()` closes it and removes its profile. Throws when there is no Chromium on this computer.
+ */
+export async function launchChrome(binary) {
+  const exe = binary ?? await findChrome();
+  if (!exe) throw new Error("No Chromium found. Install one or set CHROME_BIN.");
+  const profile = await mkdtemp(`${tmpdir()}/canvas-thumbnails-`);
+  const chrome = spawn(exe, ["--headless", "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  let socket;
+  const stop = async () => {
+    socket?.close();
+    const exited = new Promise(resolve => chrome.once("exit", resolve));
+    chrome.kill();
+    await exited;
+    await rm(profile, { recursive: true, force: true });
+  };
+  try {
+    const endpoint = await new Promise((resolve, reject) => {
+      const wait = setTimeout(() => reject(new Error("Chromium startup timed out.")), 10000);
+      let output = "";
+      chrome.stderr.on("data", chunk => {
+        output += chunk;
+        const match = output.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (match) { clearTimeout(wait); resolve(new URL(match[1]).origin.replace("ws:", "http:")); }
+      });
+      chrome.once("error", error => { clearTimeout(wait); reject(error); });
+    });
+    const page = (await (await fetch(`${endpoint}/json/list`)).json()).find(item => item.type === "page");
+    socket = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+    let id = 0;
+    const pending = new Map();
+    socket.onmessage = event => {
+      const message = JSON.parse(event.data);
+      const request = pending.get(message.id);
+      if (!request) return;
+      pending.delete(message.id); clearTimeout(request.timer);
+      if (message.error) request.reject(new Error(message.error.message));
+      else request.resolve(message.result);
+    };
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const key = ++id;
+      const wait = setTimeout(() => { pending.delete(key); reject(new Error(`${method} timed out.`)); }, 15000);
+      pending.set(key, { resolve, reject, timer: wait });
+      socket.send(JSON.stringify({ id: key, method, params }));
+    });
+    await send("Page.enable");
+    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    return { send, stop };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+/**
  * One headless Chromium, started on the first snapshot and stopped after `idle`
  * milliseconds without one, so it costs nothing while you work.
  *   const shots = createCapturer({ binary, idle: 4000 })
@@ -42,57 +98,7 @@ export async function findChrome() {
 export function createCapturer({ binary, idle = 4000 } = {}) {
   let session, timer, queue = Promise.resolve();
 
-  async function start() {
-    const exe = binary ?? await findChrome();
-    if (!exe) throw new Error("No Chromium found. Install one or set CHROME_BIN.");
-    const profile = await mkdtemp(`${tmpdir()}/canvas-thumbnails-`);
-    const chrome = spawn(exe, ["--headless", "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
-    let socket;
-    const stop = async () => {
-      socket?.close();
-      const exited = new Promise(resolve => chrome.once("exit", resolve));
-      chrome.kill();
-      await exited;
-      await rm(profile, { recursive: true, force: true });
-    };
-    try {
-      const endpoint = await new Promise((resolve, reject) => {
-        const wait = setTimeout(() => reject(new Error("Chromium startup timed out.")), 10000);
-        let output = "";
-        chrome.stderr.on("data", chunk => {
-          output += chunk;
-          const match = output.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-          if (match) { clearTimeout(wait); resolve(new URL(match[1]).origin.replace("ws:", "http:")); }
-        });
-        chrome.once("error", error => { clearTimeout(wait); reject(error); });
-      });
-      const page = (await (await fetch(`${endpoint}/json/list`)).json()).find(item => item.type === "page");
-      socket = new WebSocket(page.webSocketDebuggerUrl);
-      await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
-      let id = 0;
-      const pending = new Map();
-      socket.onmessage = event => {
-        const message = JSON.parse(event.data);
-        const request = pending.get(message.id);
-        if (!request) return;
-        pending.delete(message.id); clearTimeout(request.timer);
-        if (message.error) request.reject(new Error(message.error.message));
-        else request.resolve(message.result);
-      };
-      const send = (method, params = {}) => new Promise((resolve, reject) => {
-        const key = ++id;
-        const wait = setTimeout(() => { pending.delete(key); reject(new Error(`${method} timed out.`)); }, 15000);
-        pending.set(key, { resolve, reject, timer: wait });
-        socket.send(JSON.stringify({ id: key, method, params }));
-      });
-      await send("Page.enable");
-      await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-      return { send, stop };
-    } catch (error) {
-      await stop();
-      throw error;
-    }
-  }
+  const start = () => launchChrome(binary);
 
   async function take(source, base) {
     session ??= start();

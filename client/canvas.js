@@ -1,4 +1,5 @@
 import './boot.js';
+import { push as pushDocument, pushNow as pushDocumentNow } from './document-sync.js';
 import './tooltip.js';
 import './shortcuts.js';
 import { settings } from './settings.js';
@@ -484,7 +485,7 @@ function layoutState() {
 }
 function save() {
     if (discardSaves) return;
-    try { localStorage.setItem(key, JSON.stringify(layoutState())); } catch {}
+    try { const state = layoutState(); localStorage.setItem(key, JSON.stringify(state)); pushDocument(state); } catch {}
 }
 function persist() {
   syncSaveButton();
@@ -1422,7 +1423,13 @@ function applyLayout(state){
     localStorage.setItem(key,JSON.stringify(next));
     if(!state.camera)sessionStorage.setItem(fitAfterLoadKey,'1');
   }catch{discardSaves=false;throw new Error('This browser has no room to keep the layout, so it was not loaded.');}
-  location.reload();
+  // The canvas file takes the layout first, so the page that loads next does not read the old canvas back.
+  // If the file cannot take it (it was changed by someone else a moment ago), the page does not reload over their work.
+  pushDocumentNow(next).then(kept=>{
+    if(kept){location.reload();return;}
+    discardSaves=false;
+    $('#canvas-status').textContent='The canvas file changed while this layout was loading, so nothing was replaced. Load it again.';
+  },()=>location.reload());
 }
 watchToast();
 const layouts=createLayouts({getState:layoutState,hasContent,apply:applyLayout,status:text=>{$('#canvas-status').textContent=text;}});

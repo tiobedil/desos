@@ -74,6 +74,10 @@ const groups = [
     ['Sort the list', 'Click a column title to sort by it, click it again to reverse the order, and a third time to go back to where it started. The list starts in your own order (see above); any column order tints its whole column and puts an arrow on the title.'],
     ['Resize the drawer or fill the screen', 'Drag the right edge of the Layouts drawer to make it wider (500 px up to the whole window); the columns follow. The button beside Close makes the drawer a full screen. Pointing at a name cut short with ... shows it in full. The size is remembered in this browser.'],
   ]],
+  ['AI agents', [
+    ['Let an AI agent edit the canvas', 'An agent can do everything you can do here, with nothing running: in the project it runs tio-canvas describe to read the canvas and tio-canvas do to change it (tio-canvas schema lists every command), or it connects to tio-canvas mcp. If the canvas is open you see its changes within a second. tio-canvas screenshot gives it a picture to check its work.'],
+    ['The canvas file', 'What is on the canvas is kept in a file in the project (canvas.json, beside the screens list). Commit it to share the canvas; git shows what an agent changed. Your own view, the zoom and the panel sizes, stays in your browser. When the file changes while the page is open (an agent, a git checkout), the page loads it as soon as you stop dragging or typing. What your browser kept before the file existed is saved as a layout, so nothing is lost.'],
+  ]],
 ];
 
 // ---- Search: it works like the search in the Add panel (Command+K) ------------------------------

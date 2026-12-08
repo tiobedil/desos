@@ -97,6 +97,13 @@ first in your request handler.
 - **Reloading.** The folder is inside your watched directory, so a layout being saved looks like a change to `watchTargets()`;
   skip paths under `canvas.project.layoutsDir` (and the thumbnails folder) in your watcher.
 
+### The canvas file
+
+What is on the canvas is kept in `canvas.json` beside your screens file (`createCanvasHost({ document: 'path' })` to move it).
+`canvas.layoutsApi` answers `/canvas/api/document` too, so a host needs no change. The page and the `tio-canvas` command line
+both read and write that file. Commit it, and skip it in your dev server's file watcher like `layouts/`. See
+[docs/agents.md](agents.md) for the commands, MCP and screenshots.
+
 ### 3. Publish it with your site (optional)
 
 ```js
@@ -157,6 +164,17 @@ canvas follow these rules; copy them into the project's `AGENTS.md` (or
 - Before saying it is ready, open /canvas and check the screen loads. Tell the
   user if the dev server must restart to pick up the new screen.
 - Never link a prototype from a public page or ship it in the production build.
+```
+
+When an agent should also arrange the canvas (sections, arrows, positions), add this block as well:
+
+```md
+## Canvas (tio-canvas)
+
+- Change the canvas only with `npx tio-canvas do ...` (or the MCP tools); never edit `dev/canvas/canvas.json` by hand.
+- Run `npx tio-canvas describe` first, and `npx tio-canvas schema` to see every command. A batch is all or nothing.
+- Check the result with `npx tio-canvas screenshot --out canvas.png` and look at it before saying it is done.
+- Commit `canvas.json` with the change that made it.
 ```
 
 ## Components

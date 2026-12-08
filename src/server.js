@@ -7,12 +7,15 @@ import { componentThumbnailId } from "../client/registry.js";
 import { componentWatchDirs, resolveModule } from "./component-scan.js";
 import { componentErrorModule } from "./component-bundle.js";
 import { createLayoutStore, LayoutError } from "./layouts.js";
+import { createCanvasDocument } from "./document/index.js";
+import { DocumentError } from "./document/format.js";
 
 const CLIENT = fileURLToPath(new URL("../client", import.meta.url));
 const DEFAULT_STORAGE_EXPORT = /export\s+(?:const|let|var)\s+storageKey\b|export\s*\{[^}]*\bstorageKey\b/;
 
 const THUMBNAIL_FRAME = 200;
 const LAYOUTS_PATH = "/canvas/api/layouts";
+const DOCUMENT_PATH = "/canvas/api/document";
 const MAX_BODY = 2_000_000;
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -115,6 +118,34 @@ export function createCanvasHost(options = {}) {
   }
 
   const layouts = createLayoutStore({ dir: project.layoutsDir, root: project.root });
+  const canvasDocument = async () => createCanvasDocument(project, await recent());
+
+  /**
+   * The canvas document over HTTP (see src/document): the page keeps it in step with the file, and a tool can run commands.
+   *   GET  /canvas/api/document            { exists, state?, hash }
+   *   GET  /canvas/api/document/version    { hash }    (cheap: the page asks every second)
+   *   PUT  /canvas/api/document            { state, base }  keeps the state; base is the hash the writer last saw (null: no file yet)
+   *   POST /canvas/api/document/commands   { commands, dryRun?, zoom? }  runs commands, as `tio-canvas do` does
+   *   GET  /canvas/api/document/describe | /sources | /schema
+   */
+  async function documentRoute(request, response, rest) {
+    const doc = await canvasDocument();
+    if (rest === "" && request.method === "GET") {
+      const { state, hash, exists } = await doc.read();
+      reply(response, 200, exists ? { exists, state, hash } : { exists, hash: null });
+    } else if (rest === "/version" && request.method === "GET") reply(response, 200, { hash: await doc.file.hash() });
+    else if (rest === "" && request.method === "PUT") {
+      const body = await readJson(request) ?? {};
+      try { reply(response, 200, { hash: await doc.file.write(body.state, { base: body.base ?? null }) }); }
+      catch (error) { if (error instanceof DocumentError && error.details?.conflict) { reply(response, 409, { error: error.message, hash: error.details.hash }); return; } throw error; }
+    } else if (rest === "/commands" && request.method === "POST") {
+      const body = await readJson(request) ?? {};
+      reply(response, 200, await doc.apply(body.commands, { dryRun: body.dryRun === true, zoom: body.zoom }));
+    } else if (rest === "/describe" && request.method === "GET") reply(response, 200, await doc.describe());
+    else if (rest === "/sources" && request.method === "GET") reply(response, 200, await doc.sources());
+    else if (rest === "/schema" && request.method === "GET") reply(response, 200, doc.schema());
+    else throw new LayoutError(405, "That is not something the canvas document can do.");
+  }
 
   return {
     project,
@@ -184,7 +215,7 @@ export function createCanvasHost(options = {}) {
     },
 
     /**
-     * The saved layouts, over HTTP. Pass every request to it before the rest:
+     * The saved layouts and the canvas document, over HTTP. Pass every request to it before the rest (it answers /canvas/api/layouts and /canvas/api/document):
      *   GET /canvas/api/layouts          { layouts, folders, unreadable, order, folder }
      *   GET /canvas/api/layouts/<id>     one layout with its state
      *   POST /canvas/api/layouts         { name, state, folder? }  keeps a new layout (in a folder)
@@ -201,9 +232,16 @@ export function createCanvasHost(options = {}) {
      */
     async layoutsApi(request, response) {
       const pathname = new URL(request.url, "http://x").pathname;
-      if (pathname !== LAYOUTS_PATH && !pathname.startsWith(`${LAYOUTS_PATH}/`)) return false;
+      const documentRest = pathname === DOCUMENT_PATH ? "" : pathname.startsWith(`${DOCUMENT_PATH}/`) ? pathname.slice(DOCUMENT_PATH.length) : null;
+      if (pathname !== LAYOUTS_PATH && !pathname.startsWith(`${LAYOUTS_PATH}/`) && documentRest === null) return false;
       const write = request.method !== "GET";
       try {
+        if (documentRest !== null) {
+          const problem = localProblem(request, write);
+          if (problem) throw new LayoutError(403, problem);
+          await documentRoute(request, response, documentRest);
+          return true;
+        }
         const rest = pathname === LAYOUTS_PATH ? null : pathname.slice(LAYOUTS_PATH.length + 1);
         const problem = localProblem(request, write);
         if (problem) throw new LayoutError(403, problem);
@@ -241,7 +279,8 @@ export function createCanvasHost(options = {}) {
         else if (id !== null && request.method === "DELETE") { await layouts.remove(id); reply(response, 204); }
         else throw new LayoutError(405, "That is not something layouts can do.");
       } catch (error) {
-        if (!(error instanceof LayoutError)) { console.error(error); reply(response, 500, { error: "The layout could not be kept. Check the layouts folder." }); }
+        if (error instanceof DocumentError) reply(response, 422, { error: error.message, ...(error.index !== undefined ? { index: error.index } : {}) });
+        else if (!(error instanceof LayoutError)) { console.error(error); reply(response, 500, { error: documentRest !== null ? "The canvas could not be kept. Check the canvas file." : "The layout could not be kept. Check the layouts folder." }); }
         else reply(response, error.status, { error: error.message });
       }
       return true;
