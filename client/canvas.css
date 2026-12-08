@@ -115,20 +115,19 @@ body[data-gesture] .ui-dial-panel, body[data-space] .ui-dial-panel { pointer-eve
   overflow: hidden;
 }
 .layers-drawer[data-collapsed] { inset: var(--canvas-panel-inset) auto auto var(--canvas-panel-inset); margin: 0; }
-/* Empty or collapsed, the bar is as wide as its content. Expanded, it is the
-   width dragged on its right edge, between --canvas-layers-width and -max-width; it opens at
-   --canvas-layers-default-width. */
-.layers-drawer:is([data-empty],[data-collapsed]) { width: max-content; }
-/* The logo keeps its auto right margin, so the buttons ride the right edge while
-   the width animates. The logo gap is padding; buttons keep --canvas-gap. */
+/* Collapsed, the panel is a bar of one fixed width. Expanded, it is the width dragged on its right edge, between
+   --canvas-layers-width and -max-width; it opens at --canvas-layers-default-width. */
+.layers-drawer[data-collapsed] { width: var(--canvas-layers-collapsed-width); }
+/* The canvas name takes what the buttons leave and rides the left edge, so the buttons stay on the right while the width
+   animates. The name's gap is padding; buttons keep --canvas-gap. */
 .layers-drawer .ui-header { gap: 0; }
-.layers-drawer .ui-header > h2 { padding-right: var(--canvas-layers-logo-gap); }
+.layers-drawer .ui-header > h2 { flex: 1; min-width: 0; padding-right: var(--canvas-layers-logo-gap); }
 .layers-drawer .ui-header > h2 ~ * + * { margin-left: var(--canvas-gap); }
 /* The resize grip straddles the right edge, half inside and half outside. The
    drawer clips its children, so the grip lives on <body> and layers.js keeps it
    on the edge. */
 .layers-grip { position: fixed; width: var(--canvas-layers-grip); translate: -50% 0; cursor: ew-resize; touch-action: none; z-index: calc(var(--canvas-toolbar-layer) + 1); }
-body:has(.layers-drawer:is([data-empty],[data-collapsed])) .layers-grip { display: none; }
+body:has(.layers-drawer[data-collapsed]) .layers-grip { display: none; }
 /* No resizing while the More menu is open. */
 body:has(#layers-more[aria-expanded="true"]) .layers-grip { display: none; }
 /* The resize glow on the right outline: accent in the middle, fading to transparent
@@ -172,22 +171,34 @@ body:has(#layers-more[aria-expanded="true"]) .layers-grip { display: none; }
     color-mix(in oklch, var(--canvas-accent) 0.0%, transparent) 90%,
     color-mix(in oklch, var(--canvas-accent) 0.0%, transparent) 100%); }
 body[data-layers-resize] .layers-glow { opacity: 1; transition-duration: 120ms; }
-body[data-fullscreen] .layers-glow, body:has(.layers-drawer:is([data-empty],[data-collapsed])) .layers-glow { display: none; }
+body[data-fullscreen] .layers-glow, body:has(.layers-drawer[data-collapsed]) .layers-glow { display: none; }
 body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !important; user-select: none; -webkit-user-select: none; }
-#layers-title { display: flex; align-items: center; gap: var(--canvas-gap); }
-/* A 4x raster mask, not the SVG: the browser's downscale of a bitmap draws these
-   diagonal edges smoother than its vector rasteriser does at 24px. */
-#layers-title .layers-logo { display: block; width: 24px; height: 24px; flex: none; background: currentColor; mask: url(/canvas/tio-logo.png) center / 100% 100% no-repeat; -webkit-mask: url(/canvas/tio-logo.png) center / 100% 100% no-repeat; }
-#layers-title a.layers-logo { color: inherit; border-radius: 6px; outline: none; }
-#layers-title a.layers-logo:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 2px; }
+#layers-title { display: block; }
+/* The canvas name: the size of the layer names under it, in bold. canvas.js cuts it in the middle to fit. */
+.layers-name { display: block; overflow: hidden; white-space: nowrap; font-weight: 600; }
 #layers-more { position: relative; }
 #add { position: relative; }
 #add .ui-badge, #layers-more .ui-badge { position: absolute; top: 0; right: 0; translate: 50% -50%; box-shadow: 0 0 0 2px var(--canvas-panel); }
 .layers-pages { flex: none; padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
 .layers-pages[hidden] { display: none; }
+/* A heading row (Page, Arrows, Layers) opens and closes its section. Its arrow sits where a layer's icon does, so the heading's
+   name lines up with the names under it; closed, the arrow points right. */
+.layer-heading-row { color: var(--canvas-muted); }
+.layer-heading-row:hover, .layer-heading-row:focus-visible { color: var(--canvas-text); }
+.layer-heading-row .layer-chevron { transition: rotate 160ms var(--canvas-snap-ease); }
+.layer-heading-row[aria-expanded="false"] .layer-chevron { rotate: -90deg; }
+@media (prefers-reduced-motion: reduce) { .layer-heading-row .layer-chevron { transition: none; } }
+/* The button on the Layers heading that folds every section at once. */
+.layer-action { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-inline-start: auto; border-radius: var(--canvas-radius); cursor: pointer; }
+.layer-action[hidden] { display: none; }
+.layer-action .ui-icon { width: 16px; height: 16px; }
+.layer-heading-row .layer-fold { display: none; }
+/* Each heading after the first starts a section: a hairline across the whole panel above it. */
+.layers-drawer li:has(> .layer-heading-row):not(:first-child) { margin: var(--canvas-padding) calc(-1 * var(--canvas-padding)) 0; padding: var(--canvas-padding) var(--canvas-padding) 0; border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.layers-pages-body[hidden] { display: none; }
 .layers-pages-button { width: 100%; justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); }
 .layers-drawer ol { position: relative; margin: 0; padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); list-style: none; overflow: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
-.layers-drawer ol[hidden],.layers-drawer[data-empty] :is(ol,#layers-toggle) { display: none; }
+.layers-drawer ol[hidden], .layers-drawer[data-empty] ol { display: none; }
 .layers-drawer li { position: relative; }
 .layers-drawer li ~ li { margin-top: var(--canvas-layer-gap); }
 .layer-row span[contenteditable] { min-width: 0; flex: 1; cursor: text; text-overflow: clip; user-select: text; touch-action: auto; }

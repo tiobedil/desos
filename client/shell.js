@@ -77,12 +77,16 @@ function tools() {
 
 function layersDrawer() {
   return Panel({ as: 'aside', id: 'layers', className: 'layers-drawer', 'aria-label': 'Frames' },
-    Header({ title: [h('a', { id: 'home-link', class: 'layers-logo', href: '/canvas/', 'aria-label': 'All canvases', dataset: { tooltip: 'All canvases' } }), h('span', { id: 'frames-count', hidden: true }, '0')], titleId: 'layers-title' },
+    // The title bar names the canvas (cut in the middle when it does not fit, canvas.js); the page row and the lists sit under it,
+    // each in a section with a heading that folds it.
+    Header({ title: [h('span', { id: 'canvas-name', class: 'layers-name' }), h('span', { id: 'frames-count', hidden: true }, '0')], titleId: 'layers-title' },
       Button({ id: 'layers-more', icon: 'menu', iconOnly: true, label: 'More', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'layers-menu', popovertarget: 'layers-menu' }, Badge({ hidden: true })),
       Button({ id: 'layers-toggle', icon: 'sidebar-close', label: 'Close sidebar', 'aria-controls': 'layers-list', 'aria-expanded': 'true' })),
-    // The pages of this canvas: a row of its own between the title bar and the layers, showing the page this tab is on.
     h('div', { class: 'layers-pages' },
-      Button({ id: 'pages-open', variant: 'ghost', icon: 'tree', className: 'layers-pages-button', tooltip: 'Pages of this canvas', 'aria-haspopup': 'dialog', 'aria-controls': 'pages-drawer' }, h('span', { id: 'page-current' }, 'Page'))),
+      h('button', { id: 'pages-section', type: 'button', class: 'layer-row layer-heading-row ui-row', 'aria-expanded': 'true', 'aria-controls': 'pages-section-body', dataset: { kind: 'heading' } },
+        Icon('chevron-down', { className: 'layer-chevron' }), h('span', { class: 'layer-label' }, 'Page')),
+      h('div', { id: 'pages-section-body', class: 'layers-pages-body' },
+        Button({ id: 'pages-open', variant: 'ghost', icon: 'tree', className: 'layers-pages-button', tooltip: 'Pages of this canvas', 'aria-haspopup': 'dialog', 'aria-controls': 'pages-drawer' }, h('span', { id: 'page-current' }, 'Page')))),
     h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }),
     h('div', { class: 'layers-grip', 'aria-hidden': 'true' }));
 }

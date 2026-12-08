@@ -1,7 +1,8 @@
 import './boot.js';
-import { push as pushDocument, updatedFromFile, pageKey, canvasId, pageId, pageName, pages as pagesListing, onPages, openPage, connected as serverConnected } from './document-sync.js';
+import { push as pushDocument, updatedFromFile, pageKey, canvasId, pageId, pageName, pages as pagesListing, canvas as canvasInfo, onPages, openPage, connected as serverConnected } from './document-sync.js';
 import { call as callServer, canvasUrl } from './canvas-api.js';
 import { canvasFileName } from './page-file.js';
+import { middleParts, measurer } from './middle-ellipsis.js';
 import './tooltip.js';
 import './shortcuts.js';
 import { settings } from './settings.js';
@@ -300,7 +301,9 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
   },
   onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();},
-  onFold(id){const section=isGroupLayer(id)?CONNECTORS_OPEN:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();}
+  onFold(id){const section=id===ARROWS_HEAD?ARROWS_OPEN:id===LAYERS_HEAD?LAYERS_CLOSED:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();},
+  // Folds every section at once; when any is open they all close, and when all are closed they all open.
+  onFoldAll(){const ids=foldableSections();if(ids.some(id=>!layerFolds.has(id)))for(const id of ids)layerFolds.add(id);else for(const id of ids)layerFolds.delete(id);syncLayers(true);persist();}
 });
 const ARROW_LAYER=2000;
 function syncObjectOrder(){
@@ -320,8 +323,11 @@ function syncObjectOrder(){
 const isTextLayer=id=>id.startsWith('text:'),textLayerId=id=>id.slice(5),isSectionLayer=id=>id.startsWith('section:');
 const isArrowLayer=id=>id.startsWith('arrow:'),isDecisionLayer=id=>id.startsWith('decision:');
 // The fold at the top of the list that holds every arrow and decision. Its id is also what layerFolds keeps when it is closed.
-// It starts closed: layerFolds keeps CONNECTORS_OPEN once a person has opened it.
-const CONNECTORS='group:connectors',CONNECTORS_OPEN='group:connectors-open',isGroupLayer=id=>id===CONNECTORS;
+// The panel has three sections, each opened and closed by its heading row. What a person chose is kept with the folded
+// sections in layerFolds: Arrows starts closed, so it keeps ARROWS_OPEN once opened; Page and Layers start open, so they keep
+// PAGE_CLOSED and LAYERS_CLOSED once closed.
+const ARROWS_HEAD='group:arrows',LAYERS_HEAD='group:layers',ARROWS_OPEN='group:connectors-open',LAYERS_CLOSED='group:layers-closed',PAGE_CLOSED='group:page-closed';
+const foldableSections=()=>[...new Set(Object.values(sectionTool?.parents??{}))];
 const layerKey=id=>isTextLayer(id)||isSectionLayer(id)||isArrowLayer(id)||isDecisionLayer(id)?id:`screen:${id}`;
 const currentLayerSelection=()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`),...(arrowTool?.selectedIds??[]).map(id=>`arrow:${id}`),...(arrowTool?.selectedDecisionIds??[]).map(id=>`decision:${id}`)];
 function selectLayers(ids){
@@ -365,8 +371,8 @@ function syncLayers(force=false){
     else if(byText.has(key))items.push({id:key,kind:'text',title:textTitle(byText.get(key).html),depth,parent});
     else if(isSectionLayer(key)&&sectionTool?.find(key.slice(8))){const id=key.slice(8);items.push({id:key,kind:'section',title:sectionTool.titleOf(id),depth,parent,children:children.get(id)??0,folded:layerFolds.has(id)});}
   }
-  // Arrows and decisions are drawn over everything else, so they sit in one fold at the very top: decisions first, then arrows
-  // in their own order. Folded, only the fold's own row shows.
+  // Arrows and decisions are drawn over everything else, so they sit in a section of their own above the layers: decisions
+  // first, then arrows in their own order. Each section has a heading row that folds it (the Arrows one starts closed).
   const drawn=arrowTool?.layers()??{arrows:[],decisions:[]},arrowInfo=new Map(drawn.arrows.map(arrow=>[arrow.id,arrow])),decisionInfo=new Map(drawn.decisions.map(decision=>[decision.id,decision]));
   const decisionTitle=decision=>decision.text.replace(/\s+/g,' ').trim().slice(0,200)||'Decision';
   const nameOf=id=>{
@@ -381,12 +387,18 @@ function syncLayers(force=false){
     const from=nameOf(arrow.from),to=nameOf(arrow.to);
     return from&&to?`${from} → ${to}`:from?`${from} →`:to?`→ ${to}`:'Arrow';
   };
-  const folded=!layerFolds.has(CONNECTORS_OPEN),inside=[];
-  for(const id of objectOrder)if(id.startsWith('arrow:')&&arrowInfo.has(id.slice(6))){const arrow=arrowInfo.get(id.slice(6));inside.push({id,kind:'arrow',arrowKind:arrow.kind,title:arrowTitle(arrow),depth:1,parent:CONNECTORS});}
-  for(const decision of drawn.decisions)inside.push({id:`decision:${decision.id}`,kind:'decision',title:decisionTitle(decision),depth:1,parent:CONNECTORS});
+  const layerItems=items.splice(0),layersFolded=layerFolds.has(LAYERS_CLOSED),arrowsFolded=!layerFolds.has(ARROWS_OPEN),inside=[];
+  for(const id of objectOrder)if(id.startsWith('arrow:')&&arrowInfo.has(id.slice(6))){const arrow=arrowInfo.get(id.slice(6));inside.push({id,kind:'arrow',arrowKind:arrow.kind,title:arrowTitle(arrow),depth:0,parent:null});}
+  for(const decision of drawn.decisions)inside.push({id:`decision:${decision.id}`,kind:'decision',title:decisionTitle(decision),depth:0,parent:null});
+  // Bottom first, like every list here: the layers, their heading, the arrows, their heading.
+  if(!layersFolded)items.push(...layerItems);
+  if(layerItems.length){
+    const sections=foldableSections(),action=layersFolded||!sections.length?null:sections.some(id=>!layerFolds.has(id))?'collapse':'expand';
+    items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,folded:layersFolded,action});
+  }
   if(inside.length){
-    if(!folded)items.push(...inside);
-    items.push({id:CONNECTORS,kind:'group',title:'Arrows and decisions',depth:0,parent:null,children:inside.length,folded});
+    if(!arrowsFolded)items.push(...inside);
+    items.push({id:ARROWS_HEAD,kind:'heading',title:'Arrows',depth:0,parent:null,folded:arrowsFolded});
   }
   const signature=JSON.stringify([items,selection]);
   if(!force && signature===layerSignature)return;
@@ -512,7 +524,7 @@ function beginSectionRename(id,label){
 }
 function pageState() {
     syncObjectOrder();
-    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined,layerFolds:[...layerFolds].filter(id=>id===CONNECTORS_OPEN||sectionTool?.find(id)), removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
+    return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined,layerFolds:[...layerFolds].filter(id=>id.startsWith('group:')||sectionTool?.find(id)), removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
 }
 function save() {
     if (discardSaves) return;
@@ -1443,7 +1455,21 @@ watchToast();
 const pagesUi=createPages({canvasId,currentId:pageId,listing:()=>pagesListing,openPage});
 const showPageName=()=>{const name=pageName(pageId);$('#page-current').textContent=name||'Pages';$('#pages-open').dataset.tooltip=name?`${name}: pages of this canvas`:'Pages of this canvas';};
 showPageName();
-onPages(()=>{showPageName();pagesUi.changed();});
+// The canvas name heads the panel, cut in the middle when it does not fit: the start and the end tell names apart.
+const nameBox=$('#canvas-name');
+function showCanvasName(){
+  const full=canvasInfo.name||canvasId;let shown=full;
+  if(nameBox.clientWidth>0){const parts=middleParts(full,measurer(nameBox),nameBox.clientWidth);shown=parts.ellipsis?`${parts.head}…${parts.tail}`:full;}
+  nameBox.textContent=shown;nameBox.dataset.tooltip=shown===full?'':full;nameBox.setAttribute('aria-label',full);
+  if(!nameBox.dataset.tooltip)delete nameBox.dataset.tooltip;
+}
+showCanvasName();new ResizeObserver(showCanvasName).observe(nameBox);
+// The Page section: its heading folds the row that opens the pages.
+const pageHeading=$('#pages-section'),pageBody=$('#pages-section-body');
+function syncPageSection(){const closed=layerFolds.has(PAGE_CLOSED);pageBody.hidden=closed;pageHeading.setAttribute('aria-expanded',String(!closed));}
+syncPageSection();
+pageHeading.onclick=()=>{if(layerFolds.has(PAGE_CLOSED))layerFolds.delete(PAGE_CLOSED);else layerFolds.add(PAGE_CLOSED);syncPageSection();persist();};
+onPages(()=>{showPageName();showCanvasName();pagesUi.changed();});
 $('#pages-open').onclick=()=>pagesUi.open();
 async function exportCanvas(){
   const status=$('#canvas-status');
