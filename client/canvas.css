@@ -186,13 +186,13 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 /* A heading row (Page, Arrows, Layers) opens and closes its section. It runs edge to edge with square corners and is shorter than
    a layer row. Its arrow sits where a layer's icon does, so the heading's name lines up with the names under it; closed, the
    arrow points right. */
-.layers-drawer .layer-row.layer-heading-row { width: 100%; height: var(--canvas-layer-heading-height); border-radius: 0; padding-inline: calc(var(--canvas-section-padding) + var(--canvas-layer-indent)); color: var(--canvas-muted); }
+.layers-drawer .layer-row.layer-heading-row { width: 100%; height: auto; padding-block: var(--canvas-section-padding); border-radius: 0; padding-inline: calc(var(--canvas-section-padding) + var(--canvas-layer-indent)); color: var(--canvas-muted); }
 .layer-heading-row:hover, .layer-heading-row:focus-visible { color: var(--canvas-text); }
 .layer-heading-row .layer-chevron { transition: rotate 160ms var(--canvas-snap-ease); }
 .layer-heading-row[aria-expanded="false"] .layer-chevron { rotate: -90deg; }
 @media (prefers-reduced-motion: reduce) { .layer-heading-row .layer-chevron { transition: none; } }
 /* The button on the Layers heading that folds every section at once. */
-.layer-action { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin-inline-start: auto; cursor: pointer; }
+.layer-action { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; margin-inline-start: auto; cursor: pointer; }
 .layer-action[hidden] { display: none; }
 .layer-action .ui-icon { width: 16px; height: 16px; }
 .layer-heading-row .layer-fold { display: none; }
@@ -200,9 +200,14 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 .layers-drawer li:has(> .layer-heading-row) { margin-inline: calc(-1 * var(--canvas-section-padding)); }
 .layers-drawer li:has(> .layer-heading-row):not(:first-child) { margin-top: var(--canvas-section-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }
 .layers-pages-body[hidden] { display: none; }
-/* A heading right under a closed section's heading has nothing to be spaced from. */
-.layers-drawer li:has(> .layer-heading-row) + li:has(> .layer-heading-row) { margin-top: 0; }
-.layers-drawer ol:has(> li:last-of-type > .layer-heading-row) { padding-bottom: 0; }
+/* A heading right under a closed section's heading has nothing to be spaced from, and a list that ends on a heading has no room below
+   it. layers.js sets data-stacked and data-ends-closed (it ignores rows still closing up), and both change with the same 180ms
+   as the rows, so the panel's edge never jumps. */
+.layers-drawer li[data-stacked]:has(> .layer-heading-row):not(:first-child) { margin-top: 0; }
+.layers-drawer ol[data-ends-closed] { padding-bottom: 0; }
+.layers-drawer ol { transition: padding-bottom 180ms var(--canvas-snap-ease); }
+.layers-drawer li:has(> .layer-heading-row) { transition: margin-top 180ms var(--canvas-snap-ease); }
+@media (prefers-reduced-motion: reduce) { .layers-drawer ol, .layers-drawer li:has(> .layer-heading-row) { transition: none; } }
 .layers-pages-button { width: 100%; justify-content: flex-start; gap: var(--canvas-layer-indent); height: var(--canvas-layer-height); padding-inline: var(--canvas-layer-indent); }
 .layers-drawer ol { position: relative; margin: 0; padding: 0 var(--canvas-section-padding) var(--canvas-section-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); list-style: none; overflow: auto; min-height: 0; flex: 1; overscroll-behavior: contain; }
 .layers-drawer ol[hidden], .layers-drawer[data-empty] ol { display: none; }

@@ -1466,9 +1466,21 @@ function showCanvasName(){
 showCanvasName();new ResizeObserver(showCanvasName).observe(nameBox);
 // The Page section: its heading folds the row that opens the pages.
 const pageHeading=$('#pages-section'),pageBody=$('#pages-section-body');
-function syncPageSection(){const closed=layerFolds.has(PAGE_CLOSED);pageBody.hidden=closed;pageHeading.setAttribute('aria-expanded',String(!closed));}
-syncPageSection();
-pageHeading.onclick=()=>{if(layerFolds.has(PAGE_CLOSED))layerFolds.delete(PAGE_CLOSED);else layerFolds.add(PAGE_CLOSED);syncPageSection();persist();};
+// It opens and closes like the Layers rows do: the body's height, its bottom room and its opacity run together (180ms), so the
+// panel never jumps when the room under the row goes.
+let pageMotion;
+function syncPageSection(animate){
+  const closed=layerFolds.has(PAGE_CLOSED);pageHeading.setAttribute('aria-expanded',String(!closed));
+  pageMotion?.cancel();pageMotion=null;
+  if(!animate||matchMedia('(prefers-reduced-motion: reduce)').matches){pageBody.hidden=closed;return;}
+  const open={height:`${(pageBody.hidden=false,pageBody.offsetHeight)}px`,paddingBottom:getComputedStyle(pageBody).paddingBottom,opacity:1},shut={height:'0px',paddingBottom:'0px',opacity:0};
+  pageBody.style.overflow='hidden';
+  const motion=pageMotion=pageBody.animate(closed?[open,shut]:[shut,open],{duration:180,easing:'cubic-bezier(0.23, 1, 0.32, 1)',fill:'forwards'});
+  const done=()=>{if(pageMotion!==motion)return;pageMotion=null;pageBody.style.overflow='';pageBody.hidden=closed;motion.cancel();};
+  motion.onfinish=done;motion.oncancel=()=>{if(pageMotion===motion){pageMotion=null;pageBody.style.overflow='';}};
+}
+syncPageSection(false);
+pageHeading.onclick=()=>{if(layerFolds.has(PAGE_CLOSED))layerFolds.delete(PAGE_CLOSED);else layerFolds.add(PAGE_CLOSED);syncPageSection(true);persist();};
 onPages(()=>{showPageName();showCanvasName();pagesUi.changed();});
 $('#pages-open').onclick=()=>pagesUi.open();
 async function exportCanvas(){

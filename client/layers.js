@@ -137,6 +137,15 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     }
     // The gap between rows is each row's top margin, so it closes and opens with the row.
     if(motion)for(const row of fresh){const height=row.offsetHeight,margin=getComputedStyle(row).marginTop;row.animate([{height:'0px',marginTop:'0px',opacity:0},{height:`${height}px`,marginTop:margin,opacity:1}],{duration:FOLD_MS,easing:FOLD_EASE});}
+    // Room around the sections lives in CSS and moves with the rows. A heading right under another heading has no room above it, and a
+    // list that ends on a heading has none below. Rows that are leaving do not count: they are still in the list until they have closed up.
+    let before=null;
+    for(const row of list.children){
+      if(row.tagName!=='LI'||row.hasAttribute('data-leaving'))continue;
+      const heading=row.firstElementChild.classList.contains('layer-heading-row');
+      row.toggleAttribute('data-stacked',heading&&before===true);before=heading;
+    }
+    list.toggleAttribute('data-ends-closed',before===true);
     if(focused && rows.has(focused) && document.activeElement?.dataset.layerId!==focused)rows.get(focused).firstElementChild.focus({preventScroll:true});
   }
   // The drop position is one line between two rows. It slides from gap to gap, and
