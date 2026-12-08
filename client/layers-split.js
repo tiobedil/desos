@@ -3,7 +3,8 @@ import { h } from './ui/index.js';
 // The sections of the top left panel (Page, Arrows, Layers) share its height. By default CSS shares it: each open section gets an
 // equal part, and a section whose content is shorter than its part takes only what it needs (the rest goes to the others).
 // A line between two open sections can be dragged. From then on every open section keeps the height it has (`sizes`, in px)
-// until the line is double clicked, which hands the sharing back to CSS. A closed section is just its heading either way.
+// until the line is double clicked, which hands the sharing back to CSS; the last open section is the exception, it always takes the
+// rest of the height. A closed section is just its heading either way.
 const ORDER = ['page', 'arrows', 'layers'];
 const MIN_BODY = 46;
 const STEP = 16;
@@ -19,10 +20,13 @@ export function createSectionSplit({ root, sizes = null, onChange }) {
 
   function apply() {
     root.toggleAttribute('data-manual', !!manual);
+    // The last open section takes whatever the others leave, so the panel is always full and a section that grows (rows opened) is never cut off.
+    const last = [...ORDER].reverse().find(isOpen);
     for (const name of ORDER) {
       const el = els[name];
       if (!manual) { el.style.flex = ''; el.style.maxHeight = ''; continue; }
       if (!isOpen(name)) { el.style.flex = '0 0 auto'; el.style.maxHeight = ''; }
+      else if (name === last) { el.style.flex = '1 1 0'; el.style.maxHeight = 'none'; }
       else if (valid(manual[name])) { el.style.flex = `0 1 ${manual[name]}px`; el.style.maxHeight = 'none'; }
       else { el.style.flex = ''; el.style.maxHeight = ''; }
     }
