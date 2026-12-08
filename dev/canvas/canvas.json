@@ -204,9 +204,9 @@
       {
         "id": "186ef5fc-8f67-4e15-8c65-5b534d649d89",
         "x": 28686,
-        "y": 20121,
+        "y": 19921,
         "width": 3680,
-        "height": 3901,
+        "height": 4100,
         "title": "Login & register flow",
         "description": "",
         "showTitle": true,
@@ -215,9 +215,9 @@
       {
         "id": "c0d24a00-628d-45fa-86a0-e2a24c466a1d",
         "x": 28686,
-        "y": 25157,
+        "y": 25021,
         "width": 5400,
-        "height": 1000,
+        "height": 1200,
         "title": "Components",
         "description": "",
         "showTitle": true,
@@ -306,7 +306,7 @@
     "screens": {
       "81651e88-3e8c-429d-871b-5cbef13cb992": {
         "x": 28886,
-        "y": 25357,
+        "y": 25421,
         "width": 1100,
         "height": 600,
         "preset": "custom",
@@ -324,7 +324,7 @@
       },
       "bf8fc149-527a-400e-b3c0-38b799c3df06": {
         "x": 30186,
-        "y": 25357,
+        "y": 25421,
         "width": 1100,
         "height": 600,
         "preset": "custom",
@@ -338,7 +338,7 @@
       },
       "e6b9c4d5-c9bb-4f09-aa7c-6d2085bc2e69": {
         "x": 31486,
-        "y": 25357,
+        "y": 25421,
         "width": 1100,
         "height": 600,
         "preset": "custom",
@@ -351,7 +351,7 @@
       },
       "c458419f-b7a7-476f-9e30-fb3e3acba018": {
         "x": 32786,
-        "y": 25357,
+        "y": 25421,
         "width": 1100,
         "height": 600,
         "preset": "custom",
