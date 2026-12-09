@@ -84,6 +84,10 @@ const sections = [
     ['Send to back', [['mod', 'shift', '[']]],
     ['Select a range', [['shift', click]]],
     ['Toggle individual layers', [['mod', { g: 'click' }]]],
+    ['Search layers', [['mod', 'F']]],
+    ['Move through the layer results', [['↑'], ['↓']]],
+    ['Show the highlighted layer result', [['Enter']]],
+    ['Close the layer search', [['Esc']]],
   ]],
   ['Fields and menus', [
     ['Save frame name / apply zoom', [['Enter']]],

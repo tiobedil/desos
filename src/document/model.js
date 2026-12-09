@@ -16,7 +16,8 @@ const keyOut = key => key.startsWith("frame:") ? `screen:${key.slice(6)}` : key;
 const parentsIn = parents => parents && typeof parents === "object" && !Array.isArray(parents) ? Object.fromEntries(Object.entries(parents).map(([key, value]) => [keyIn(key), value])) : parents;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const finite = (n, fallback, min, max) => Number.isFinite(n) ? clamp(n, min, max) : fallback;
-export const titleFor = (source, number) => number > 0 ? `${source.title} (${number})` : source.title;
+/** A frame is named after its page; copies keep that name (no number is added). */
+export const titleFor = source => source.title;
 
 /** The pages and components a project offers, each as a source a screen can come from. */
 export function createSources({ screens = [], components = [] }) {

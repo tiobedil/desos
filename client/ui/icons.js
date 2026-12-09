@@ -48,6 +48,11 @@ const shapes = {
   duplicate: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 7V3H3v9h4"/>',
   trash: '<path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12M8 8v6M12 8v6"/>',
   theme: '<circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14Z" data-solid/>',
+  // The theme toggle: a moon and a sun, one shown at a time (data-mode on the svg, set by the page); the change is a transition in ui.css.
+  'sun-moon': '<g class="sm-moon"><path d="M16.8 11.6A6.9 6.9 0 0 1 8.4 3.2a6.9 6.9 0 1 0 8.4 8.4Z"/></g><g class="sm-sun"><circle class="sm-core" cx="10" cy="10" r="3.4"/><g class="sm-ray" style="--i:0"><path d="M10 2.6v1.7" transform="rotate(0 10 10)"/></g><g class="sm-ray" style="--i:1"><path d="M10 2.6v1.7" transform="rotate(45 10 10)"/></g><g class="sm-ray" style="--i:2"><path d="M10 2.6v1.7" transform="rotate(90 10 10)"/></g><g class="sm-ray" style="--i:3"><path d="M10 2.6v1.7" transform="rotate(135 10 10)"/></g><g class="sm-ray" style="--i:4"><path d="M10 2.6v1.7" transform="rotate(180 10 10)"/></g><g class="sm-ray" style="--i:5"><path d="M10 2.6v1.7" transform="rotate(225 10 10)"/></g><g class="sm-ray" style="--i:6"><path d="M10 2.6v1.7" transform="rotate(270 10 10)"/></g><g class="sm-ray" style="--i:7"><path d="M10 2.6v1.7" transform="rotate(315 10 10)"/></g></g>',
+  keyboard: '<rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M5.5 8h.01M8.5 8h.01M11.5 8h.01M14.5 8h.01M5.5 11h.01M14.5 11h.01M8 12h4" stroke-width="2"/>',
+  package: '<path d="M10 2.5 16.5 6v8L10 17.5 3.5 14V6Z"/><path d="M3.5 6 10 9.5 16.5 6M10 9.5v8"/>',
+  sparkles: '<path d="M8.5 6c.4 3 1.9 4.6 5 5-3.1.4-4.6 2-5 5-.4-3-1.9-4.6-5-5 3.1-.4 4.6-2 5-5Z"/><path d="M15.5 2.5v4M13.5 4.5h4"/>',
   book: '<path d="M10 5.5C8.6 4.4 6.6 4 3.5 4v11c3.1 0 5.1.4 6.5 1.5m0-11C11.4 4.4 13.4 4 16.5 4v11c-3.1 0-5.1.4-6.5 1.5m0-11v11"/>',
   bulb: '<path d="M10 2.5a5 5 0 0 0-3 9c.6.5 1 1.1 1 1.8V15h4v-1.7c0-.7.4-1.3 1-1.8a5 5 0 0 0-3-9ZM8.5 17.5h3"/>',
   help: '<circle cx="10" cy="10" r="7"/><path d="M8.2 8a1.9 1.9 0 1 1 2.9 1.6c-.7.4-1.1.8-1.1 1.6M10 14h.01"/>',
@@ -83,6 +88,7 @@ export function Icon(name, { className = '' } = {}) {
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('class', `ui-icon${className ? ` ${className}` : ''}`);
   svg.dataset.icon = name;
+  if (name === 'sun-moon') svg.dataset.mode = 'moon';
   return draw(svg, shapes[name]);
 }
 

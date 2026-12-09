@@ -160,5 +160,5 @@
 }
 
 /* A theme change is not a hover: while the theme fades, nothing runs its own colour transition. */
-:root[data-theming] body, :root[data-theming] body *, :root[data-theming] body *::before, :root[data-theming] body *::after { transition: none !important; }
+:root[data-theming] body, :root[data-theming] body *:not(.sm-moon, .sm-sun, .sm-ray), :root[data-theming] body *::before, :root[data-theming] body *::after { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { :root { transition: none; } }

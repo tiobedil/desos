@@ -81,20 +81,30 @@ function tools() {
 
 function layersDrawer() {
   return Panel({ as: 'aside', id: 'layers', className: 'layers-drawer', 'aria-label': 'Frames' },
-    // The title bar names the canvas (cut in the middle when it does not fit, canvas.js); the page row and the lists sit under it,
-    // each in a section with a heading that folds it.
+    // The title bar names the canvas (cut in the middle when it does not fit, canvas.js). It stays in search mode too, so its buttons
+    // (the menu, and the one that collapses the panel and so ends the search) keep working.
     Header({ title: [h('span', { id: 'canvas-name', class: 'layers-name' }), h('span', { id: 'frames-count', hidden: true }, '0')], titleId: 'layers-title' },
       Button({ id: 'layers-more', icon: 'menu', iconOnly: true, label: 'More', tooltip: true, 'aria-haspopup': 'menu', 'aria-controls': 'layers-menu', popovertarget: 'layers-menu' }, Badge({ hidden: true })),
       Button({ id: 'layers-toggle', icon: 'sidebar-close', label: 'Close sidebar', 'aria-controls': 'layers-list', 'aria-expanded': 'true' })),
-    // Three sections fill the panel's height. Each scrolls on its own, and layers-split.js lets a person drag the line between two
-    // of them. The heading of each (Pages, Arrows, Layers) is put in by layers.js, and a section hides without one.
-    h('div', { class: 'layers-sections' },
-      h('section', { class: 'layers-section', dataset: { section: 'pages' }, hidden: true },
-        h('ol', { id: 'pages-list', 'aria-label': 'Pages and folders' })),
-      h('section', { class: 'layers-section', dataset: { section: 'arrows' }, hidden: true },
-        h('ol', { id: 'arrows-list', 'aria-label': 'Arrows and decisions' })),
-      h('section', { class: 'layers-section', dataset: { section: 'layers' }, hidden: true },
-        h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }))),
+    // Under the title bar sit the sections and, on top of them in search mode, the search (layers-search.js): one slides out as the other slides in.
+    h('div', { class: 'layers-body' },
+      // Three sections fill the panel's height. Each scrolls on its own, and layers-split.js lets a person drag the line between two
+      // of them. The heading of each (Pages, Arrows, Layers) is put in by layers.js, and a section hides without one.
+      h('div', { class: 'layers-sections' },
+        h('section', { class: 'layers-section', dataset: { section: 'pages' }, hidden: true },
+          h('ol', { id: 'pages-list', 'aria-label': 'Pages and folders' })),
+        h('section', { class: 'layers-section', dataset: { section: 'arrows' }, hidden: true },
+          h('ol', { id: 'arrows-list', 'aria-label': 'Arrows and decisions' })),
+        h('section', { class: 'layers-section', dataset: { section: 'layers' }, hidden: true },
+          h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }))),
+      // A field with a button that closes the search, then what the field finds.
+      h('div', { class: 'layers-search', id: 'layers-search', role: 'search', 'aria-label': 'Search layers', inert: true },
+        h('div', { class: 'layers-search-bar' },
+          Icon('search'),
+          Input({ id: 'layers-search-input', role: 'combobox', 'aria-label': 'Search layers', 'aria-controls': 'layers-search-list', 'aria-expanded': 'true', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', placeholder: 'Search layers' }),
+          Button({ id: 'layers-search-close', variant: 'ghost', icon: 'close', iconOnly: true, label: 'Close search', tooltip: true, shortcut: 'esc' })),
+        h('ol', { id: 'layers-search-list', class: 'layers-search-list', role: 'listbox', 'aria-label': 'Layers found', hidden: true }),
+        h('div', { class: 'layers-search-empty', role: 'status', hidden: true }))),
     h('div', { class: 'layers-grip', 'aria-hidden': 'true' }));
 }
 
@@ -108,10 +118,10 @@ function previewControls() {
 function dialogs() {
   const back = () => moreButton();
   return [
-    Dialog({ id: 'shortcuts', title: 'Guide & hotkeys', returnFocus: back,
+    Dialog({ id: 'shortcuts', title: 'Hotkeys', returnFocus: back,
       headerEnd: [SegmentedControl({ id: 'shortcuts-platform', label: 'Keyboard layout', options: [{ value: 'mac', label: 'macOS' }, { value: 'win', label: 'Windows' }] })] },
       DialogBody({ padded: true, className: 'shortcuts-body' })),
-    Dialog({ id: 'tips', title: 'Tips', returnFocus: back }, DialogBody({ padded: true, className: 'tips-body' })),
+    Dialog({ id: 'tips', title: 'Guide', returnFocus: back }, DialogBody({ padded: true, className: 'tips-body' })),
     Dialog({ id: 'settings', title: 'Settings', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'settings-body' })),
     Dialog({ id: 'changelog', title: 'Change log', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'changelog-body' }), ChangelogFooter()),
     Dialog({ id: 'install', title: 'Install in a project', size: 'fit', returnFocus: back }, DialogBody({ padded: true, className: 'install-body' })),
@@ -154,14 +164,14 @@ function menus() {
       MenuItem({ id: 'home-menu-open', icon: 'folder-open', as: 'a', href: '/canvas/', tooltip: 'See every canvas of the project' }, 'All canvases'),
       MenuItem({ id: 'export-canvas', icon: 'download', tooltip: 'Download this canvas, with all its pages, as one file' }, 'Export canvas file'),
       Divider({ orientation: 'horizontal' }),
-      MenuItem({ id: 'theme', icon: 'theme' }, h('span', { id: 'theme-label' }, 'Dark mode')),
+      MenuItem({ id: 'theme', icon: 'sun-moon' }, h('span', { id: 'theme-label' }, 'Dark mode')),
       MenuItem({ id: 'settings-open', icon: 'sliders' }, 'Settings'),
       Divider({ orientation: 'horizontal' }),
-      MenuItem({ id: 'shortcuts-open', icon: 'book' }, 'Guide & hotkeys'),
-      MenuItem({ id: 'tips-open', icon: 'bulb' }, 'Tips'),
+      MenuItem({ id: 'shortcuts-open', icon: 'keyboard' }, 'Hotkeys'),
+      MenuItem({ id: 'tips-open', icon: 'book' }, 'Guide'),
       Divider({ orientation: 'horizontal' }),
-      MenuItem({ id: 'changelog-open', icon: 'document' }, 'Change log'),
-      MenuItem({ id: 'install-open', icon: 'download' }, 'Install in a project'),
+      MenuItem({ id: 'changelog-open', icon: 'sparkles' }, 'Change log'),
+      MenuItem({ id: 'install-open', icon: 'package' }, 'Install in a project'),
       Divider({ orientation: 'horizontal' }),
       MenuFooter(h('span', { id: 'version-label' }), Button({ id: 'update-open', role: 'menuitem' }, 'Check for update'))),
     Menu({ id: 'screen-context', label: 'Frame actions' },

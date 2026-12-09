@@ -137,18 +137,18 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
         if(!box){box=h('span',{class:'layer-actions'});box.dataset.tooltip='';button.append(box);}
         const wanted=new Set((item.actions??[]).map(action=>action.name));
         for(const old of box.querySelectorAll('.layer-action'))if(!wanted.has(old.dataset.action))old.remove();
-        for(const {name,icon,label} of item.actions??[]){
+        for(const {name,icon,label,shortcut} of item.actions??[]){
           let action=box.querySelector(`.layer-action[data-action="${name}"]`);
           if(!action){action=h('span',{class:'layer-action',dataset:{action:name},role:'button',tabindex:'0'},Icon(icon));action.dataset.icon=icon;}
           if(action.dataset.icon!==icon){setIcon(action.querySelector('svg'),icon);action.dataset.icon=icon;}
-          action.setAttribute('aria-label',label);action.dataset.tooltip=label;
+          action.setAttribute('aria-label',label);action.dataset.tooltip=label;if(shortcut)action.dataset.shortcut=shortcut;else delete action.dataset.shortcut;
           box.append(action);
         }
         box.hidden=!wanted.size;
         button.setAttribute('aria-expanded',String(!item.folded));
       }
       else if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
-      if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;button.dataset.tooltip=itemKind==='heading'?(item.folded?`Show ${title}`:`Hide ${title}`):FIXED.has(itemKind)?'Drawn over everything else':'Drag to reorder';
+      if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;if(itemKind==='arrow'||itemKind==='decision')button.dataset.tooltip='Drawn over everything else';else delete button.dataset.tooltip;
       button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='heading'?'Heading':itemKind==='folder'?'Folder':itemKind==='page'?'Page':item.component?'Component':presets[preset]?.label??'Custom'}`);if(itemKind==='heading')button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(selected.has(id)));
       // A heading goes first in its section; every other row goes in its list, in order. Arrows and decisions have a list of their own.
       if(itemKind==='heading'){const section=headSection.get(id);if(row.parentNode!==section)section.insertBefore(row,section.querySelector('ol'));continue;}

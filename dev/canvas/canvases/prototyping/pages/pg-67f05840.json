@@ -7,13 +7,23 @@
   "createdBy": "tiobedil",
   "state": {
     "version": 1,
-    "objectOrder": [],
+    "objectOrder": [
+      "screen:47582834-db5c-438d-b243-c0709d348fd7",
+      "screen:ac666cc3-e247-4f2e-bf96-32718101f584",
+      "screen:5d12208b-1ce1-4c38-80b8-d5a191e1d86a",
+      "screen:48b0923b-0cae-4124-ad01-a1b306000ab3"
+    ],
     "arrows": [],
     "decisions": [],
     "texts": [],
     "sections": [],
     "sectionParents": {},
-    "order": [],
+    "order": [
+      "47582834-db5c-438d-b243-c0709d348fd7",
+      "ac666cc3-e247-4f2e-bf96-32718101f584",
+      "5d12208b-1ce1-4c38-80b8-d5a191e1d86a",
+      "48b0923b-0cae-4124-ad01-a1b306000ab3"
+    ],
     "removedSources": [
       "home",
       "sample",
@@ -25,7 +35,65 @@
       "toolbar-motion",
       "loading-frames"
     ],
-    "instances": [],
-    "screens": {}
+    "instances": [
+      {
+        "id": "47582834-db5c-438d-b243-c0709d348fd7",
+        "sourceId": "sample",
+        "number": 0,
+        "title": "Sample"
+      },
+      {
+        "id": "ac666cc3-e247-4f2e-bf96-32718101f584",
+        "sourceId": "update-states",
+        "number": 0,
+        "title": "Update states"
+      },
+      {
+        "id": "5d12208b-1ce1-4c38-80b8-d5a191e1d86a",
+        "sourceId": "empty-components",
+        "number": 0,
+        "title": "Empty components"
+      },
+      {
+        "id": "48b0923b-0cae-4124-ad01-a1b306000ab3",
+        "sourceId": "arrow-straighten",
+        "number": 0,
+        "title": "Arrow straighten"
+      }
+    ],
+    "screens": {
+      "47582834-db5c-438d-b243-c0709d348fd7": {
+        "x": 50250,
+        "y": 18017,
+        "width": 393,
+        "height": 852,
+        "preset": "iphone-16",
+        "title": "Sample"
+      },
+      "ac666cc3-e247-4f2e-bf96-32718101f584": {
+        "x": 50743,
+        "y": 18017,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Update states"
+      },
+      "5d12208b-1ce1-4c38-80b8-d5a191e1d86a": {
+        "x": 52283,
+        "y": 18017,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Empty components"
+      },
+      "48b0923b-0cae-4124-ad01-a1b306000ab3": {
+        "x": 53823,
+        "y": 18017,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Arrow straighten"
+      }
+    }
   }
 }

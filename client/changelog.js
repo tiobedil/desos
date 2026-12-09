@@ -13,8 +13,14 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: 'Frame titles now stay on the frame when you zoom far out: the header and its title shrink together with the canvas. Double-clicking the left panel\u2019s edge restores its default width. The toolbar can be docked in six places. The Add panel opens in the middle of the window. The Arrow tool starts as an elbow arrow. Frames glow while their page loads. Frames added together no longer overlap.',
+    summary: 'Frame titles now stay on the frame when you zoom far out: the header and its title shrink together with the canvas. Double-clicking the left panel\u2019s edge restores its default width. The toolbar can be docked in six places. The Add panel opens in the middle of the window. The Arrow tool starts as an elbow arrow. Frames glow while their page loads. Frames added together no longer overlap. Layers can be searched, and copies of a frame keep its name. The More menu has clearer names and icons.',
     items: [
+      { type: 'improved', text: 'Tooltips wait a little longer before they appear, so they stay out of the way while you move around.' },
+      { type: 'improved', text: 'The left panel no longer pops up "Show/Hide" tooltips on its section headings or "Drag to reorder" on its layers.' },
+      { type: 'new', text: 'Search layers: click the magnifier on the Layers heading or press Command+F, type a name, and click a result to select it and bring it into view. Escape closes the search.' },
+      { type: 'improved', text: 'A copy of a frame keeps the name of its page: no (1), (2) is added to the name any more.' },
+      { type: 'improved', text: 'In the More menu, Tips is now Guide and Guide & hotkeys is now Hotkeys, and Hotkeys, Guide, Change log and Install in a project have icons that fit them.' },
+      { type: 'improved', text: 'The dark mode row shows a moon, and a sun for light mode, and the icon turns into the other when you switch.' },
       { type: 'improved', text: 'The small arrow beside the Arrow tool turns over as its menu opens, like the arrows in selects and Layers.' },
       { type: 'fixed', text: 'Wrapping things with Shift+S now leaves the same room above as double-clicking a section\'s top corner, so the section\'s header has space.' },
       { type: 'fixed', text: 'Adding several frames at once no longer stacks them over each other: each one now starts after the full width of the one before it.' },

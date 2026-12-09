@@ -16,6 +16,17 @@
 /* ---- Base ------------------------------------------------------------- */
 button, select, input { font: inherit; color: inherit; }
 .ui-icon { width: var(--canvas-icon-size); height: var(--canvas-icon-size); flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+/* The theme icon turns from a moon into a sun and back. The one leaving spins away and shrinks while it fades; the one arriving
+   spins in from the other side and settles with a small overshoot, and the sun's eight rays pop out one after another. */
+.ui-icon[data-icon="sun-moon"] :is(.sm-moon, .sm-sun, .sm-ray) { transform-origin: 10px 10px; transform-box: view-box; }
+.ui-icon[data-icon="sun-moon"] :is(.sm-moon, .sm-sun) { transition: transform 460ms cubic-bezier(.34, 1.56, .64, 1), opacity 220ms var(--tactile-ease); }
+.ui-icon[data-icon="sun-moon"] .sm-ray { transition: transform 360ms cubic-bezier(.34, 1.56, .64, 1), opacity 160ms var(--tactile-ease); }
+.ui-icon[data-icon="sun-moon"][data-mode="moon"] .sm-sun { opacity: 0; transform: rotate(-120deg) scale(.3); }
+.ui-icon[data-icon="sun-moon"][data-mode="moon"] .sm-ray { transform: scale(.2); opacity: 0; }
+.ui-icon[data-icon="sun-moon"][data-mode="sun"] .sm-moon { opacity: 0; transform: rotate(120deg) scale(.3); }
+.ui-icon[data-icon="sun-moon"][data-mode="sun"] .sm-ray { transition-delay: calc(140ms + var(--i) * 22ms); }
+.ui-icon[data-icon="sun-moon"][data-mode="moon"] .sm-moon { transition-delay: 90ms; }
+@media (prefers-reduced-motion: reduce) { .ui-icon[data-icon="sun-moon"] :is(.sm-moon, .sm-sun, .sm-ray) { transition: none; } }
 .ui-icon [data-solid] { fill: currentColor; stroke: none; }
 .ui-chevron { width: var(--canvas-chevron-size); height: var(--canvas-chevron-size); flex: none; fill: none; stroke: currentColor; }
 .ui-sr-only { position: absolute; width: var(--canvas-border); height: var(--canvas-border); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

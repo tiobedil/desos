@@ -28,7 +28,8 @@ import { renderComponentIssues, issuesBanner } from './component-issues.js';
 import { createSeen, watchComponents, changesText } from './component-refresh.js';
 import { groupSpacing, spaceGroup, spacingApplies } from './spacing.js';
 import { createFullscreen } from './fullscreen.js';
-import { createLayerDrawer } from './layers.js';
+import { createLayerDrawer, deviceKind } from './layers.js';
+import { createLayerSearch } from './layers-search.js';
 import { layerShortcut, reorderLevels, dropLayers } from './layer-order.js';
 import { createScreenLoader } from './screen-loader.js';
 import { showFrameGlow } from './frame-glow.js';
@@ -205,9 +206,9 @@ function createEntry(definition, loadSaved = true) {
 // added from the picker. Saved state lives in this browser's localStorage only.
 const entries = saved.version===1 ? screens.map(definition=>createEntry(definition)) : [];
 // Restore instances only from known local sources, never a stored URL.
-// The first frame of a page carries no number; copies count up from (1). When the
-// original was removed, the lowest saved copy stands in as that first frame.
-const titleFor = (source, number) => number > 0 ? `${source.title} (${number})` : source.title;
+// Copies keep the page's title: no number is added to a name. The count stays only to order the copies; when the
+// original was removed, the lowest saved copy stands in as the first frame.
+const titleFor = source => source.title;
 const firstCopy = new Map();
 const hasFirst = new Set((saved.instances ?? []).filter(instance => instance?.number === 0).map(instance => instance.sourceId));
 if (Array.isArray(saved.instances) && Array.isArray(saved.removedSources)) for (const instance of saved.instances.slice(0, 200)) {
@@ -318,10 +319,28 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     const section=id===ARROWS_HEAD?ARROWS_OPEN:id===LAYERS_HEAD?LAYERS_CLOSED:id===PAGES_HEAD?PAGE_CLOSED:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();},
   // The buttons at the end of a heading: fold every section at once (when any is open they all close, and when all are closed they all open), or add a page or a folder.
   onAction(name){
+    if(name==='search'){layerSearch.open();return;}
     if(name==='new-page'||name==='new-folder'||name==='fold-folders'){pagesUi.action(name);return;}
     const ids=foldableSections();if(ids.some(id=>!layerFolds.has(id)))for(const id of ids)layerFolds.add(id);else for(const id of ids)layerFolds.delete(id);syncLayers(true);persist();
   }
 });
+// Search mode of this panel: a name is looked for among the frames, texts and sections (folded ones too), and choosing one selects it and fits it in the view.
+function searchableLayers(){
+  const byScreen=new Map(entries.map(entry=>[`screen:${entry.model.id}`,entry.model])),byText=new Map((textTool?.layers()??[]).map(text=>[`text:${text.id}`,text]));
+  const parents=sectionTool?.parents??{},place=key=>parents[key]?sectionTool.titleOf(parents[key]):'';
+  return layerRows(objectOrder.filter(id=>!id.startsWith('arrow:')),parents).flatMap(({key})=>{
+    const model=byScreen.get(key);
+    if(model)return [{id:model.id,title:model.title,icon:isComponent(model)?'component':deviceKind(model.preset,presets),place:place(key)}];
+    if(byText.has(key))return [{id:key,title:textTitle(byText.get(key).html),icon:'text',place:place(key)}];
+    if(isSectionLayer(key)&&sectionTool?.find(key.slice(8)))return [{id:key,title:sectionTool.titleOf(key.slice(8)),icon:'section',place:place(key)}];
+    return [];
+  });
+}
+const layerSearch=createLayerSearch({root:$('#layers'),items:searchableLayers,
+  enabled:()=>!document.body.hasAttribute('data-fullscreen')&&!document.querySelector('dialog[open]')&&!document.documentElement.hasAttribute('data-device-blocked'),
+  onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;},
+  onClose(){viewport.focus({preventScroll:true});},
+  onChoose(id){selectLayers([id]);fitEntries(fitSelected());}});
 const ARROW_LAYER=2000;
 function syncObjectOrder(){
   const ids=[...entries.map(e=>`screen:${e.model.id}`),...(arrowTool?.ids??[]).map(id=>`arrow:${id}`),...(textTool?.ids??[]).map(id=>`text:${id}`),...(sectionTool?.ids??[]).map(id=>`section:${id}`)],wanted=new Set(ids);
@@ -411,7 +430,7 @@ function syncLayers(force=false){
   if(!layersFolded)items.push(...layerItems);
   if(layerItems.length){
     const sections=foldableSections(),action=layersFolded||!sections.length?null:sections.some(id=>!layerFolds.has(id))?'collapse':'expand';
-    items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,folded:layersFolded,actions:action?[{name:'fold-all',icon:action==='collapse'?'collapse-all':'expand-all',label:action==='collapse'?'Collapse all sections':'Expand all sections'}]:[]});
+    items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,folded:layersFolded,actions:[{name:'search',icon:'search',label:'Search layers',shortcut:'mod+f'},...(action?[{name:'fold-all',icon:action==='collapse'?'collapse-all':'expand-all',label:action==='collapse'?'Collapse all sections':'Expand all sections'}]:[])]});
   }
   if(inside.length){
     if(!arrowsFolded)items.push(...inside);
@@ -420,7 +439,7 @@ function syncLayers(force=false){
   items.push(...pagesUi.items(layerFolds.has(PAGE_CLOSED)));
   const chosen=[...selection,...pagesUi.selected()],signature=JSON.stringify([items,chosen]);
   if(!force && signature===layerSignature)return;
-  layerSignature=signature;drawer.update(items,chosen);
+  layerSignature=signature;drawer.update(items,chosen);layerSearch?.refresh();
 }
 function applyLayerOrder(next){
   if(next.every((id,index)=>id===objectOrder[index]))return;
@@ -1531,7 +1550,8 @@ $('#zoom').addEventListener('keydown',event=>{
 });
 let themeTimer;
 const themeKey=`${storageKey}:theme`;
-function setThemeLabel(dark){$('#theme-label').textContent=dark?'Light mode':'Dark mode';}
+// The menu row names what it will switch to, and its icon is that: a moon for "Dark mode", a sun for "Light mode" (ui.css turns one into the other).
+function setThemeLabel(dark){$('#theme-label').textContent=dark?'Light mode':'Dark mode';$('#theme .ui-icon').dataset.mode=dark?'sun':'moon';}
 // index.html reads `canvas:theme` in <head> so a saved dark mode paints dark from the first frame.
 try{const saved=localStorage.getItem(themeKey);if(saved)localStorage.setItem('canvas:theme',saved);if(saved==='dark'){document.documentElement.setAttribute('data-dark','');setThemeLabel(true);}}catch{}
 $('#theme').onclick=()=>{

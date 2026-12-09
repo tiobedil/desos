@@ -213,6 +213,30 @@ body[data-layers-resize] .layers-glow { opacity: 1; transition-duration: 120ms; 
 body[data-fullscreen] .layers-glow, body:has(.layers-drawer[data-collapsed]) .layers-glow { display: none; }
 body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !important; user-select: none; -webkit-user-select: none; }
 #layers-title { display: block; }
+/* Under the title bar: the sections, and the search over them while it is up. */
+.layers-body { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* Search mode (layers-search.js) covers the sections, not the title bar. Hidden, it is out of sight but laid out (so it can slide in);
+   the sections are hidden instead while the search is up. The slide is a Web Animation that shows both while it runs. */
+.layers-search { position: absolute; inset: 0; display: flex; flex-direction: column; visibility: hidden; }
+.layers-drawer[data-searching] .layers-search { visibility: visible; }
+.layers-drawer[data-searching] .layers-sections { visibility: hidden; }
+/* The first section: the field and the button that closes the search, set off from the title bar by the same hairline the sections have. */
+.layers-search-bar { flex: none; display: flex; align-items: center; gap: var(--canvas-gap); padding: var(--canvas-padding); padding-left: var(--canvas-layers-heading-inset); border-top: var(--canvas-hairline) solid var(--canvas-line); border-bottom: var(--canvas-hairline) solid var(--canvas-line); color: var(--canvas-muted); }
+.layers-search-bar .ui-input { flex: 1; min-width: 0; height: var(--canvas-control); padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--canvas-text); font: inherit; text-align: left; }
+.layers-search-bar .ui-input:focus-visible { outline: 0; }
+.layers-search-bar .ui-input::placeholder { color: color-mix(in oklch, var(--canvas-muted) 65%, transparent); opacity: 1; }
+.layers-search-bar .ui-button { flex: none; }
+.layers-search-bar > .ui-icon { flex: none; }
+/* What it found: rows like the layer rows, without dragging. The highlighted one is what Enter chooses. */
+.layers-drawer .layers-search-list { flex: 1 1 auto; padding-top: var(--canvas-section-padding); }
+.layers-search-list[hidden] { display: none; }
+.layers-search-row { cursor: pointer; }
+.layers-search-row[data-active] { background: var(--canvas-button-hover); }
+.layers-search-row mark { padding: 0; background: none; color: var(--canvas-accent); }
+.layers-search-place { flex: none; margin-inline-start: auto; max-width: 45%; color: var(--canvas-muted); font-size: var(--canvas-guide-label); }
+.layers-search-empty { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--canvas-padding); padding: var(--canvas-layers-heading-inset); text-align: center; }
+.layers-search-empty[hidden] { display: none; }
+.layers-search-empty p { margin: 0; color: var(--canvas-muted); }
 /* The canvas name: the size of the layer names under it, in bold. canvas.js cuts it in the middle to fit. */
 .layers-name { display: block; overflow: hidden; white-space: nowrap; font-weight: 600; }
 #layers-more { position: relative; }

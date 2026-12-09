@@ -2,7 +2,7 @@ import { h, Section, Disclosure, Input, Icon } from './ui/index.js';
 import { matchRange } from './ui/spotlight-model.js';
 import { marked } from './ui/spotlight.js';
 
-// Tips (More menu): how to do the things the interface does not say out loud. One accordion row per
+// Guide (More menu, in the code still "tips"): how to do the things the interface does not say out loud. One accordion row per
 // feature, grouped by what it is about. Keep this current: every feature people can use without a
 // visible button or label (a shortcut, a double click, a modifier key, a hidden handle) gets a row
 // here, in the same change that adds it. Keys are written for the Mac; on Windows, Option is Alt
@@ -49,6 +49,7 @@ const groups = [
     ['Select and reorder layers', 'Click a layer to select it, Shift+click for a range, Command+click to add or remove one. Press and drag a row to reorder it; a line in the accent colour shows where it will land. Command+[ and ] move the selection one step, and add Shift to send it to the back or front.'],
     ['Sections of the panel', 'The top left panel has three sections, each opened and closed by the arrow at the start of its heading: Pages (the pages and folders of this canvas, see Switch pages), Arrows (every arrow and decision, which are always drawn over everything else, so their rows cannot be dragged) and Layers. Arrows starts closed. The button at the end of the Layers heading opens or closes every section in the list at once. Click a row to select it on the canvas; Shift+click and Command+click add more. An arrow is named by its text, or by the two things it joins. The panel fills the height of the window, and its arrow button collapses it to a bar showing only the canvas name. Each section scrolls on its own and gets an equal share of the height; a short one takes only what it needs. Drag the line between two open sections, or focus it and press Up or Down, to resize them, and double click it (or press Escape) to share the height equally again.'],
     ['Layers and sections', 'Drop a layer onto the middle of a section row to put it inside that section, or beside a row to put it at that row\u2019s level. The arrow on a section row folds what is inside. Selecting something inside a folded section opens it.'],
+    ['Search layers', 'Click the magnifier on the Layers heading, or press Command+F. The panel turns into a search: type part of a name and click a result, or press Enter on the highlighted one, to select it and bring it into view. Escape or the X goes back to the panel.'],
     ['Resize or close the panel', 'Drag the right edge of the Layers panel to make it wider. Hold still for two seconds to see its width, and double-click the edge to bring it back to the default width. The button in its header closes and opens the sidebar.'],
   ]],
   ['Sections', [
@@ -88,7 +89,7 @@ const groups = [
 // the highlight, Enter opens or closes the highlighted tip, Escape clears the query, then closes.
 const dialog = document.querySelector('#tips');
 const body = dialog.querySelector('.tips-body');
-const input = Input({ id: 'tips-search', role: 'combobox', 'aria-label': 'Search tips', 'aria-controls': 'tips-list', 'aria-expanded': 'true', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', placeholder: 'Search tips' });
+const input = Input({ id: 'tips-search', role: 'combobox', 'aria-label': 'Search the guide', 'aria-controls': 'tips-list', 'aria-expanded': 'true', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', placeholder: 'Search the guide' });
 input.setAttribute('autofocus', '');
 body.before(h('div', { class: 'ui-spotlight-search tips-search' }, Icon('search'), input));
 body.id = 'tips-list';
