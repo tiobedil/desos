@@ -9,7 +9,7 @@ import { command } from "./define.js";
 
 /** The room left around what a section is fitted to hold, in canvas pixels (the hug double click and Shift+S). */
 export const FIT_PADDING = 200;
-/** The hug double click leaves more room above than on the other sides. Shift+S keeps FIT_PADDING all round. */
+/** The room above is larger than on the other sides, for the section's header and room to breathe (the hug double click and Shift+S). */
 export const FIT_PADDING_TOP = 400;
 const DEFAULT_SIZE = { width: 800, height: 500 };
 const TEXT_MAX = 500;
@@ -43,15 +43,15 @@ export default [
   }),
   command({
     name: "section.wrap",
-    summary: "Wraps frames, texts and sections in a new section, `padding` away on every side, counted from their outer edges, not counting header strips (the padding starts at the bottom of a header).",
+    summary: "Wraps frames, texts and sections in a new section, `padding` away on the sides (200 px; 400 px at the top), counted from their outer edges, not counting header strips (the padding starts at the bottom of a header).",
     ui: "Shift+S with something selected",
-    args: { refs: { type: "refs", required: true }, padding: { type: "integer", min: 0, max: 2000, default: FIT_PADDING }, title: { type: "string", default: "Section" } },
+    args: { refs: { type: "refs", required: true }, padding: { type: "integer", min: 0, max: 2000, default: FIT_PADDING }, paddingTop: { type: "integer", min: 0, max: 2000, default: FIT_PADDING_TOP, description: "the room above" }, title: { type: "string", default: "Section" } },
     returns: "{ ref, x, y, width, height, warnings? }",
     run(ctx, args) {
       const { model } = ctx;
       if (model.sections.length >= SECTION_MAX) throw new DocumentError(`The canvas supports up to ${SECTION_MAX} sections.`);
       const keys = outermost(model, ctx.refs(args.refs, ["frame", "text", "section"])), box = bounds(keys.map(key => rectOf(model, key)));
-      const left = Math.max(0, box.x - args.padding), top = Math.max(0, box.y - args.padding);
+      const left = Math.max(0, box.x - args.padding), top = Math.max(0, box.y - args.paddingTop);
       const right = Math.min(extent.width, box.x + box.width + args.padding), bottom = Math.min(extent.height, box.y + box.height + args.padding);
       const section = { id: crypto.randomUUID(), x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top), title: args.title.slice(0, 200), description: "", showTitle: true, showDescription: false };
       const inside = withContents(model, keys);

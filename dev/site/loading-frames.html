@@ -9,21 +9,20 @@
   <link rel="stylesheet" href="/canvas/canvas.css">
   <link rel="stylesheet" href="/prototypes/loading-frames.css">
   <style>
-    body { margin: 0; min-height: 100vh; background: var(--canvas-bg, #f4f4f4); background-image: radial-gradient(var(--canvas-line) 1px, transparent 1px); background-size: 16px 16px; color: var(--canvas-text); font: 13px/1.45 system-ui, sans-serif; }
-    /* Two columns of frames, left of the dial panel. */
-    .stage { display: grid; grid-template-columns: repeat(2, 480px); gap: 40px 48px; padding: 56px 0 0 56px; --reveal-ms: 240ms; --reveal-blur: 0px; }
-    .cell { display: flex; flex-direction: column; gap: 8px; }
-    .cell h3 { margin: 0; font-size: 12px; font-weight: 500; color: var(--canvas-muted); }
-    .mock { position: relative; width: 480px; height: 300px; overflow: hidden; background: var(--canvas-panel); box-shadow: var(--canvas-shadow); }
+    body { margin: 0; min-height: 100vh; background: var(--canvas-surface, #f4f4f4); background-image: radial-gradient(var(--canvas-line) 1px, transparent 1px); background-size: 16px 16px; color: var(--canvas-text); font: 13px/1.45 system-ui, sans-serif; }
+    .stage { --reveal-ms: 700ms; --reveal-blur: 7px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 32px 0 0 56px; }
+    .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--canvas-well); }
+    .tabs button { height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--canvas-muted); font: inherit; font-weight: 500; cursor: pointer; }
+    .tabs button[aria-selected="true"] { background: var(--canvas-panel); color: var(--canvas-text); box-shadow: var(--canvas-shadow-button); }
+    .view { display: flex; flex-direction: column; gap: 10px; }
+    .status { color: var(--canvas-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
-    /* The page that has loaded. Placeholders and the page share the same boxes. */
+    /* The frame: 720 x 450. Nothing inside it is known to the loader; the loader only ever has the frame to work with. */
+    .mock { position: relative; width: 720px; height: 450px; overflow: hidden; background: var(--canvas-panel); box-shadow: var(--canvas-shadow); --ink: var(--canvas-accent); }
     .mock-content, .mock-loader { position: absolute; inset: 0; }
-    .mock i { position: absolute; display: block; box-sizing: border-box; }
-    .mock-content { transition: opacity var(--reveal-ms) ease-out, filter var(--reveal-ms) ease-out; }
-    .mock[data-content="hidden"] .mock-content { opacity: 0; filter: blur(var(--reveal-blur)); }
-    .mock[data-state="ready"] .mock-content { opacity: 1; filter: none; }
-    .mock-loader { transition: opacity var(--reveal-ms) ease-out; }
-    .mock[data-state="ready"] .mock-loader { opacity: 0; pointer-events: none; }
+    .mock-loader { pointer-events: none; isolation: isolate; }
+    .page { position: absolute; left: 0; top: 0; width: 480px; height: 300px; transform: scale(1.5); transform-origin: 0 0; }
+    .page i { position: absolute; display: block; box-sizing: border-box; }
     .pg-logo { border-radius: 50%; background: var(--canvas-accent); }
     .pg-pill { border-radius: 8px; background: var(--canvas-line); }
     .pg-title { border-radius: 6px; background: var(--canvas-text); opacity: .86; }
@@ -32,43 +31,42 @@
     .pg-image { border-radius: 12px; background: linear-gradient(135deg, color-mix(in oklab, var(--canvas-accent) 30%, var(--canvas-panel)), var(--canvas-well)); }
     .pg-card { border-radius: 10px; border: 1px solid var(--canvas-line); background: var(--canvas-well); }
 
-    /* Both sweeps are one element: a band on a layer the size of the frame, slid across with a transform (the compositor does
-       the work, the page does none). The layer is clipped by the frame. */
-    :root { --hi-color: var(--canvas-panel); }
-    :root[data-dark] { --hi-color: var(--canvas-text); }
-    .sweep { position: absolute; inset: 0; background: linear-gradient(var(--angle), transparent calc(50% - var(--band) / 2), color-mix(in oklab, var(--hi-color) var(--hi), transparent) 50%, transparent calc(50% + var(--band) / 2)); animation: var(--sweep-name) var(--dur) var(--ease) infinite; will-change: translate; }
+    /* Reveal. Going back to loading is instant; only the way to "ready" is eased. */
+    .mock-content { opacity: 0; filter: blur(var(--reveal-blur)); }
+    .mock[data-state="ready"] .mock-content { opacity: 1; filter: none; transition: opacity var(--reveal-ms) ease-out, filter var(--reveal-ms) ease-out; }
+    .mock[data-state="ready"] .mock-loader { opacity: 0; transition: opacity var(--reveal-ms) ease-out; }
 
-    /* 1. Shimmer: a flat frame with the band sweeping across it. Nothing about the page is needed. */
-    .mock-shimmer { --dur: 1600ms; --ease: ease-in-out; --angle: 100deg; --band: 40%; --hi: 60%; --base: 6%; --sweep-name: sweep-shimmer; }
-    .mock-shimmer .mock-loader { background: color-mix(in oklab, var(--canvas-text) var(--base), var(--canvas-panel)); }
+    /* Colour fields. Each is three nested boxes (x, y, breathe and turn) on periods that do not match, so the path never settles into a loop. */
+    .bl-field { position: absolute; }
+    .bl-world { position: absolute; left: var(--pad, 0px); top: var(--pad, 0px); width: 720px; height: 450px; animation: hue var(--hue-ms, 20s) ease-in-out infinite alternate; }
+    @keyframes hue { from { filter: hue-rotate(calc(var(--hd, 0deg) * -.5)) } to { filter: hue-rotate(calc(var(--hd, 0deg) * .5)) } }
+    .bl-x { position: absolute; animation: bl-x 9s ease-in-out infinite alternate; will-change: translate; }
+    .bl-y { animation: bl-y 11s ease-in-out infinite alternate; will-change: translate; }
+    .bl-s { animation: bl-s 7s ease-in-out infinite alternate; will-change: scale, rotate; }
+    @keyframes bl-x { from { translate: calc(var(--wx) * -1) 0 } to { translate: var(--wx) 0 } }
+    @keyframes bl-y { from { translate: 0 calc(var(--wy) * -1) } to { translate: 0 var(--wy) } }
+    @keyframes bl-s { from { scale: var(--s0); rotate: var(--r0) } to { scale: var(--s1); rotate: var(--r1) } }
+    .mock[data-state="ready"] .bl-field { scale: 1.25; transition: scale var(--reveal-ms) ease-out; }
+    /* Grain over every look: noise breaks up the banding a smooth gradient shows on a screen. */
+    .gr { position: absolute; inset: 0; mix-blend-mode: soft-light;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.4 -.2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
 
-    /* 2. Thumbnail: the page's small picture, blurred, with the band over it. */
-    .mock-thumbnail { --dur: 1800ms; --ease: ease-in-out; --angle: 100deg; --band: 40%; --hi: 35%; --blur: 6px; --sat: .7; --thumb-opacity: .9; --sweep-name: sweep-thumbnail; }
-    .mock-thumbnail .mock-loader { background: var(--canvas-panel); }
-    .thumb { position: absolute; inset: -12px; opacity: var(--thumb-opacity); filter: blur(var(--blur)) saturate(var(--sat)); }
-    .mock .thumb > .mock-content { inset: 12px; opacity: 1; filter: none; transition: none; }
+    /* Edge glow: a ring (the border box minus the content box, as a mask) filled by a turning colour wheel, blurred; a second, wider one bleeds inward. */
+    .eg-blur { position: absolute; inset: 0; }
+    @keyframes breathe { from { opacity: 1 } to { opacity: var(--bo, 1) } }
+    .eg-clip { position: absolute; inset: 0; box-sizing: border-box; animation: breathe 5s ease-in-out infinite alternate; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+    .eg-spin { position: absolute; left: 50%; top: 50%; animation: eg-turn 8s linear infinite; will-change: rotate; }
+    @keyframes eg-turn { to { rotate: 360deg } }
+    .mock[data-state="ready"] .eg-blur { scale: 1.12; transition: scale var(--reveal-ms) ease-out; }
 
-    /* 3. Top bar: the page shows through a veil while a segment slides along the top edge. */
-    .mock-bar { --h: 3px; --seg: 35; --dur: 1200ms; --ease: ease-in-out; --veil: .55; --blur: 1px; }
-    .mock-bar .mock-loader { background: color-mix(in oklab, var(--canvas-panel) calc(var(--veil) * 100%), transparent); backdrop-filter: blur(var(--blur)); }
-    .bar-track { position: absolute; left: 0; right: 0; top: 0; height: var(--h); overflow: hidden; }
-    .bar-seg { width: calc(var(--seg) * 1%); height: 100%; border-radius: 0 var(--h) var(--h) 0; background: var(--canvas-accent); animation: slide var(--dur) var(--ease) infinite; }
-    @keyframes slide { from { translate: -100% } to { translate: calc(100% * 100 / var(--seg)) } }
+    /* Mesh gradient: drawn a few dozen pixels wide, enlarged by the browser's own smoothing. */
+    .mgc { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-    /* 4. Spinner: a ring on a blank frame. */
-    .mock-spinner { --size: 28px; --t: 3px; --arc: 28%; --dur: 800ms; --gap: 10px; }
-    .mock-spinner .spin { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap); background: var(--canvas-panel); }
-    .ring { width: var(--size); height: var(--size); border-radius: 50%; animation: turn var(--dur) linear infinite;
-      background: conic-gradient(var(--canvas-accent) 0 var(--arc), color-mix(in oklab, var(--canvas-text) 10%, transparent) 0);
-      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--t)), #000 calc(100% - var(--t) + .5px)); mask: radial-gradient(farthest-side, transparent calc(100% - var(--t)), #000 calc(100% - var(--t) + .5px)); }
-    @keyframes turn { to { rotate: 360deg } }
-    .spin-label { color: var(--canvas-muted); font-size: 12px; }
-    .mock-spinner[data-nolabel] .spin-label { display: none; }
-    @media (prefers-reduced-motion: reduce) { .mock * { animation-duration: 8s !important; } }
+    @media (prefers-reduced-motion: reduce) { .mock * { animation-duration: 12s !important; } }
   </style>
 </head>
 <body data-ready>
-  <!-- Four ways a frame can look while its page loads, each with its own dials. Replay restarts the loading. -->
+  <!-- One look per tab. Loop loading keeps the frame loading for ever; turn it off to see the page load and be revealed. -->
   <script type="module" src="/prototypes/loading-frames.js"></script>
 </body>
 </html>

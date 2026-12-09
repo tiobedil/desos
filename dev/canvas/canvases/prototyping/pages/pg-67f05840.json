@@ -7,19 +7,13 @@
   "createdBy": "tiobedil",
   "state": {
     "version": 1,
-    "objectOrder": [
-      "screen:5aad1502-dced-4a97-8f31-af77ea51c7a1",
-      "screen:loading-frames"
-    ],
+    "objectOrder": [],
     "arrows": [],
     "decisions": [],
     "texts": [],
     "sections": [],
     "sectionParents": {},
-    "order": [
-      "5aad1502-dced-4a97-8f31-af77ea51c7a1",
-      "loading-frames"
-    ],
+    "order": [],
     "removedSources": [
       "home",
       "sample",
@@ -28,33 +22,10 @@
       "arrow-straighten",
       "layers-resize",
       "edge-glow",
-      "toolbar-motion"
+      "toolbar-motion",
+      "loading-frames"
     ],
-    "instances": [
-      {
-        "id": "5aad1502-dced-4a97-8f31-af77ea51c7a1",
-        "sourceId": "toolbar-motion",
-        "number": 0,
-        "title": "Toolbar motion"
-      }
-    ],
-    "screens": {
-      "5aad1502-dced-4a97-8f31-af77ea51c7a1": {
-        "x": 32809,
-        "y": 22050,
-        "width": 1440,
-        "height": 900,
-        "preset": "laptop",
-        "title": "Toolbar motion"
-      },
-      "loading-frames": {
-        "x": 34449,
-        "y": 22050,
-        "width": 1440,
-        "height": 900,
-        "preset": "laptop",
-        "title": "Frame loading"
-      }
-    }
+    "instances": [],
+    "screens": {}
   }
 }

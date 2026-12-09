@@ -274,14 +274,14 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     frame = requestAnimationFrame(step);
   }
   // Shift+S: the chosen screens, texts and sections (and what is chosen with them) go inside a new section, FIT_PADDING
-  // away on every side, measured from their bodies (a header strip does not count), as the hug double click does.
+  // away on every side (FIT_PADDING_TOP at the top), measured from their bodies (a header strip does not count), as the hug double click does.
   function wrapSelection() {
     const keys = [...selectedKeys(), ...roots().map(keyOf)];
     const rects = keys.map(bodyOf).filter(Boolean);
     if (!rects.length) return false;
     if (sections.length >= SECTION_MAX) { status(`The canvas supports up to ${SECTION_MAX} sections.`);return false; }
     const box = bounds(rects), before = checkpoint();
-    const left = Math.max(0, box.x - FIT_PADDING), top = Math.max(0, box.y - FIT_PADDING);
+    const left = Math.max(0, box.x - FIT_PADDING), top = Math.max(0, box.y - FIT_PADDING_TOP);
     const right = Math.min(extent.width, box.x + box.width + FIT_PADDING), bottom = Math.min(extent.height, box.y + box.height + FIT_PADDING);
     const section = { id: crypto.randomUUID(), x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top), title: 'Section', description: '', showTitle: true, showDescription: false };
     sections.push(section);settle(section);

@@ -31,10 +31,11 @@ import { createFullscreen } from './fullscreen.js';
 import { createLayerDrawer } from './layers.js';
 import { layerShortcut, reorderLevels, dropLayers } from './layer-order.js';
 import { createScreenLoader } from './screen-loader.js';
+import { showFrameGlow } from './frame-glow.js';
 import { screens, components, componentIssues as scanIssues, componentScan, presets, screenKinds, storageKey } from './screens.js';
 import { componentSourceId, componentThumbnailId, normalizeControls, componentProps } from './registry.js';
 import { createDialFloat } from './dial-float.js';
-import { bounds, intersects, snapRect, snapEdges, resizeBox, duplicateOffset, placedPagePositions, pixelRect } from './geometry.js';
+import { bounds, intersects, snapRect, snapEdges, resizeBox, duplicateOffset, placedPagePositions, frameSize, pixelRect } from './geometry.js';
 import { createHistory, historyShortcut } from './history.js';
 import { h } from './ui/index.js';
 import { createArrows } from './arrows.js';
@@ -113,11 +114,7 @@ function createEntry(definition, loadSaved = true) {
   const value = loadSaved ? saved.screens?.[definition.id] : null;
   const preset = Object.hasOwn(presets, value?.preset) ? value.preset : definition.preset;
   const model = { ...definition, preset, x: finite(value?.x, definition.x, 0, extent.width - 3840), y: finite(value?.y, definition.y, 0, extent.height - 3840), width: finite(value?.width, definition.width, 160, 3840), height: finite(value?.height, definition.height, 160, 3840) };
-  if (preset !== 'custom') {
-    const size = presets[preset];
-    const rotated = ['phone','tablet'].includes(size.device) && value?.width === size.height && value?.height === size.width;
-    Object.assign(model, { width: rotated ? size.height : size.width, height: rotated ? size.width : size.height });
-  }
+  Object.assign(model, frameSize(definition, preset, value, presets));
   Object.assign(model,pixelRect(model));
   model.x = Math.round(finite(value?.x, model.x, 0, extent.width-model.width));
   model.y = Math.round(finite(value?.y, model.y, 0, extent.height-model.height));
@@ -746,8 +743,11 @@ function notifyInput(entry,force=false) {
 function notify(entry) {
   entry.iframe?.contentWindow.postMessage({type:'tio-canvas:visibility', visible:entry.visible && !document.hidden}, location.origin);
 }
+// While a frame's page loads, a glow covers it; when the page is ready it fades away and the page fades in (frame-glow.js).
 const loader=createScreenLoader({
-  onReady(entry){if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);entry.refresh.title='Refresh';$('#canvas-status').textContent='';},
+  onLoading(entry){entry.glow?.remove();entry.glow=showFrameGlow(entry.element,{id:entry.model.id,width:entry.model.width,height:entry.model.height,dark:entry.dark??document.documentElement.hasAttribute('data-dark')});},
+  onDispose(entry){entry.glow?.remove();entry.glow=null;},
+  onReady(entry){entry.glow?.reveal(entry.iframe);entry.glow=null;if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);entry.refresh.title='Refresh';$('#canvas-status').textContent='';},
   onError(entry,message){entry.refresh.title=message;$('#canvas-status').textContent=message;}
 });
 function mount(entry,replacing=false){if(entry.model.missing)return;loader.mount(entry,replacing);}
@@ -1381,7 +1381,9 @@ const placer=createPlacer({viewport,pan:event=>start('pan',event),
   place(ids,tabId,clientX,clientY){
     const added=ids.map(id=>sources.find(source=>source.id===id)).filter(Boolean);
     if(!added.length || sourceCount()+added.length>200)return false;
-    const positions=placedPagePositions(added,{x:(clientX-camera.x)/camera.scale,y:(clientY-camera.y)/camera.scale},extent);
+    // Each frame takes the size its preset sets, which can differ from the page's own: the row is laid out with those.
+    const sized=added.map(source=>({...source,...frameSize(source,source.preset,null,presets)}));
+    const positions=placedPagePositions(sized,{x:(clientX-camera.x)/camera.scale,y:(clientY-camera.y)/camera.scale},extent);
     if(!positions)return false;
     const before=history.checkpoint(),copies=[];
     for(const [index,source] of added.entries()){

@@ -89,6 +89,18 @@ export function duplicateOffset(box, others, extent, gap=80) {
   return null;
 }
 
+// The size a frame has: its own (kept between 160 and 3840), or the one its preset sets. A phone or tablet whose saved size is the
+// preset's turned round is rotated. `presets` maps a preset name to { width, height, device }.
+export function frameSize(definition, preset, value, presets) {
+  if (preset === 'custom') {
+    const own = (n, fallback) => Number.isFinite(n) ? Math.min(3840, Math.max(160, n)) : fallback;
+    return { width: own(value?.width, definition.width), height: own(value?.height, definition.height) };
+  }
+  const size = presets[preset];
+  const rotated = ['phone', 'tablet'].includes(size.device) && value?.width === size.height && value?.height === size.width;
+  return rotated ? { width: size.height, height: size.width } : { width: size.width, height: size.height };
+}
+
 // Added pages land where the person clicks or drops: the first page's top left at `point`,
 // the rest in a row to its right with `gap` between. A row that would run past the workspace
 // is moved back inside as a whole; null when the row cannot fit at all.

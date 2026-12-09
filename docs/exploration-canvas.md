@@ -141,7 +141,7 @@ members but move with a section when they lie inside it. Moving a section moves 
 members, nested sections, and those arrows and decisions; selected sections also go
 along with a drag or nudge of frames and texts. Deleting a section deletes everything inside
 it: frames, texts, nested sections, and the arrows and decisions in its area. Shift+S wraps the
-selected frames, texts and sections in a new section, 200px (the hug padding) outside their outer
+selected frames, texts and sections in a new section, 200px (the hug padding; 400px at the top) outside their outer
 edges, not counting header strips: the padding starts at the bottom of a header (`wrapSelection`). Option/Alt+H
 or V with a single frame, text or section selected centres it across the section holding
 it, or across the visible canvas when none does (`centerSingle`); a section takes what is
@@ -392,7 +392,7 @@ resetting its internal state and scroll without refreshing the canvas or other
 screens. The previous document stays painted until the replacement stylesheet,
 fonts, and initial layout are ready. The pending frame is invisible, inert, and
 hidden from accessibility tools; promotion removes the old frame. This avoids a
-blank white navigation frame, including when refreshing a dark page. `screen-loader.js` owns creation, readiness, replacement, and cleanup. The bridge reports document/font readiness without waiting for images or weather; slow nonessential requests must not hold the refresh button locked. Native lazy loading keeps initial embedded media separate from host load completion. A 15-second refresh deadline preserves the previous document, removes the stalled replacement, unlocks retry, and reports an accessible error if readiness never arrives. The refresh
+blank white navigation frame, including when refreshing a dark page. `screen-loader.js` owns creation, readiness, replacement, and cleanup. While a frame's first page loads (not on a refresh, which keeps the old page in view) `client/frame-glow.js` covers it with a glow of drifting, blurred colour fields, one look for the light theme and one for the dark; when the page is ready the glow fades away over 700ms while the page fades in from a 7px blur. Each frame draws its own arrangement of the fields (a seed taken from its id, so it is the same every time that frame loads). The glow needs only the frame's size, so it works for any page, and it exists only while loading. Its numbers are tuned in the Mesh glow tab of the Frame loading prototype (`dev/prototypes/loading-frames.jsx`). The bridge reports document/font readiness without waiting for images or weather; slow nonessential requests must not hold the refresh button locked. Native lazy loading keeps initial embedded media separate from host load completion. A 15-second refresh deadline preserves the previous document, removes the stalled replacement, unlocks retry, and reports an accessible error if readiness never arrives. The refresh
 button is disabled while a replacement is pending, preventing stacked reloads.
 Position, dimensions, preset, name, camera, and selection stay unchanged;
 refresh is not a canvas history edit. Readiness notification restores active/touch

@@ -131,6 +131,7 @@ let flow;
   const d = r.describe(), sec = d.sections[0];
   assert.deepEqual(sec.holds.sort(), [r.by("a").ref, r.by("b").ref, r.by("t").ref].sort(), "what a section wraps is inside it");
   assert.ok(sec.x <= 800 && sec.y <= 500 && sec.x + sec.width >= 3190, "wrapped with padding");
+  assert.equal(sec.x, 1000 - 200, "a wrap leaves 200 px at the sides"); assert.equal(sec.y, 700 - 400, "and 400 px at the top, as the hug double click does");
   assert.equal(d.frames[0].section, sec.ref);
   assert.equal(d.layers[0].depth, 0, "the section is at the top level of the Layers"); assert.equal(d.layers.filter(row => row.depth === 1).length, 3);
 
@@ -248,7 +249,7 @@ let flow;
   for (const zoom of [1, 0.5]) {
     const header = await ok(r.state, [{ command: "section.wrap", refs: [r.by("a").ref] }], { zoom });
     const dh = header.describe().sections.find(item => item.ref !== r.by("big").ref);
-    assert.equal(dh.y, 1000 - 200, `wrapping counts the padding from the bottom of the header, at zoom ${zoom}`);
+    assert.equal(dh.y, 1000 - 400, `wrapping counts the top padding (400 px) from the bottom of the header, at zoom ${zoom}`);
   }
 }
 

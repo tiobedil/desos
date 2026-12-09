@@ -90,6 +90,20 @@ body[data-space] #viewport { cursor: grab; } body[data-gesture="pan"] #viewport 
 .guide.gap[data-axis="vertical"]::before,.guide.gap[data-axis="vertical"]::after { width: var(--canvas-tick); height: var(--canvas-border); top: 0; left: 50%; transform: translateX(-50%); }
 .guide.gap[data-axis="vertical"]::after { top: 100%; }
 #canvas-contact { position: fixed; left: 0; top: 0; width: calc(var(--canvas-contact-size) * var(--contact-scale,1)); height: calc(var(--canvas-contact-size) * var(--contact-scale,1)); border-radius: 50%; background: var(--canvas-contact-fill); border: var(--canvas-border) solid var(--canvas-contact-line); pointer-events: none; z-index: var(--canvas-contact-layer); }
+/* The glow over a frame while its page loads (frame-glow.js): fields of colour drifting under a blur. Each field is three nested boxes,
+   x, y, and breathing and turning, on periods that do not match, so the path never settles into a loop. */
+.frame-glow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }
+.fg-field { position: absolute; }
+.fg-world { position: absolute; }
+.fg-x { position: absolute; animation: fg-x 9s ease-in-out infinite alternate; will-change: translate; }
+.fg-y { animation: fg-y 11s ease-in-out infinite alternate; will-change: translate; }
+.fg-s { animation: fg-s 7s ease-in-out infinite alternate; will-change: scale, rotate; }
+@keyframes fg-x { from { translate: calc(var(--wx) * -1) 0 } to { translate: var(--wx) 0 } }
+@keyframes fg-y { from { translate: 0 calc(var(--wy) * -1) } to { translate: 0 var(--wy) } }
+@keyframes fg-s { from { scale: var(--s0); rotate: var(--r0) } to { scale: var(--s1); rotate: var(--r1) } }
+.fg-grain { position: absolute; inset: 0; mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.4 -.2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+@media (prefers-reduced-motion: reduce) { .frame-glow * { animation: none; } }
 .screen iframe[data-refresh-pending] { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 
 /* The small controls above a screen are bare buttons (ui/button.js) with this skin.
