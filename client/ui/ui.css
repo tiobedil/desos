@@ -335,7 +335,7 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
   width: min(var(--canvas-spotlight-width), calc(100vw - 2 * var(--canvas-panel-inset)));
   height: min(var(--canvas-spotlight-height), calc(100dvh - 2 * var(--canvas-panel-inset)));
   border: var(--canvas-border) solid transparent; border-radius: var(--canvas-panel-radius);
-  background: var(--canvas-panel); color: var(--canvas-text); box-shadow: var(--canvas-shadow-modal);
+  background: var(--canvas-panel); color: var(--canvas-text); box-shadow: var(--canvas-shadow-spotlight);
   translate: -50% -50%; transform-origin: center; opacity: 0; scale: .97;
   transition: opacity var(--tactile-out) var(--tactile-ease), scale var(--tactile-out) var(--tactile-ease),
     overlay var(--tactile-out) allow-discrete, display var(--tactile-out) allow-discrete;

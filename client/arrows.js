@@ -48,7 +48,7 @@ function decisionPath(width, height, boxed, pointed = new Set()) {
   return roundedPath([[p, p], ...side('top', [[cx - b, p], [cx, 0], [cx + b, p]]), [r, p], ...side('right', [[r, cy - b], [width, cy], [r, cy + b]]), [r, d], ...side('bottom', [[cx + b, d], [cx, height], [cx - b, d]]), [p, d], ...side('left', [[p, cy + b], [0, cy], [p, cy - b]])].map(([x, y]) => ({ x, y })), DECISION_RADIUS);
 }
 export function createArrows({ viewport, world, camera, edgePan, objects, screens, movingIds, drawGuides, moveWithScreens, saved, savedDecisions, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas }) {
-  let arrows = readArrows(saved), tool = 'cursor', drag = null, hover = null, arrowKind = 'straight';
+  let arrows = readArrows(saved), tool = 'cursor', drag = null, hover = null, arrowKind = 'elbow';
   const chosen = new Set(), chosenDecisions = new Set();
   let decisions = readDecisions(savedDecisions);
   // Sides of a decision an arrow leaves from.
@@ -102,6 +102,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     arrowButton.dataset.tooltip = elbow ? 'Elbow arrow' : 'Arrow';arrowButton.dataset.shortcut = elbow ? 'e' : 'a';
     for (const item of kindMenu.querySelectorAll('[data-arrow-kind]')) item.setAttribute('aria-checked', String(item.dataset.arrowKind === kind));
   }
+  setKind(arrowKind);
   // The button opens the menu itself (popovertarget); the menu sits above the toolbar, left-aligned with the group.
   kindMenu.addEventListener('beforetoggle', event => {
     if (event.newState !== 'open') return;

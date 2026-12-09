@@ -58,7 +58,7 @@ const groups = [
     ['Title and description', 'Double-click a section\u2019s title or description to edit it. The ... button on its header shows or hides either one without losing the words.'],
   ]],
   ['Arrows, text and decisions', [
-    ['Draw arrows', 'Press A for a straight arrow or E for an elbow arrow, then drag. Point at the edge of a frame, text, section or decision and a dot appears in the middle of that side; when it fills with colour, letting go attaches the arrow there. Attached ends follow the thing when it moves or resizes.'],
+    ['Draw arrows', 'The Arrow tool draws elbow arrows to start with; the caret beside it picks another type. Press A for a straight arrow or E for an elbow arrow, then drag. Point at the edge of a frame, text, section or decision and a dot appears in the middle of that side; when it fills with colour, letting go attaches the arrow there. Attached ends follow the thing when it moves or resizes.'],
     ['Bend and straighten', 'Drag the dot in the middle of a straight arrow to curve it. Reset to straight in the toolbar undoes it. On an elbow arrow, drag a segment to move it, double-click a segment to add a bend and double-click a bend to remove it. Reset bends starts the route again.'],
     ['Text on an arrow', 'Double-click the line, or use Add text in the toolbar. Drag the text to slide it along the arrow.'],
     ['Decisions', 'Double-click a free end of an arrow to turn it into a diamond where the flow splits. Drag out of a free corner of a selected diamond to draw a branch. Double-click it to write text, and it becomes a box.'],

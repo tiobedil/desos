@@ -8,7 +8,8 @@
   "state": {
     "version": 1,
     "objectOrder": [
-      "screen:5aad1502-dced-4a97-8f31-af77ea51c7a1"
+      "screen:5aad1502-dced-4a97-8f31-af77ea51c7a1",
+      "screen:loading-frames"
     ],
     "arrows": [],
     "decisions": [],
@@ -16,7 +17,8 @@
     "sections": [],
     "sectionParents": {},
     "order": [
-      "5aad1502-dced-4a97-8f31-af77ea51c7a1"
+      "5aad1502-dced-4a97-8f31-af77ea51c7a1",
+      "loading-frames"
     ],
     "removedSources": [
       "home",
@@ -44,6 +46,14 @@
         "height": 900,
         "preset": "laptop",
         "title": "Toolbar motion"
+      },
+      "loading-frames": {
+        "x": 34449,
+        "y": 22050,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Frame loading"
       }
     }
   }
