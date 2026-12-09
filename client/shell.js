@@ -89,14 +89,14 @@ function layersDrawer() {
     // Under the title bar sit the sections and, on top of them in search mode, the search (layers-search.js): one slides out as the other slides in.
     h('div', { class: 'layers-body' },
       // Three sections fill the panel's height. Each scrolls on its own, and layers-split.js lets a person drag the line between two
-      // of them. The heading of each (Pages, Arrows, Layers) is put in by layers.js, and a section hides without one.
+      // of them. The heading of each (Pages, Layers, Arrows) is put in by layers.js, and a section hides without one.
       h('div', { class: 'layers-sections' },
         h('section', { class: 'layers-section', dataset: { section: 'pages' }, hidden: true },
           h('ol', { id: 'pages-list', 'aria-label': 'Pages and folders' })),
-        h('section', { class: 'layers-section', dataset: { section: 'arrows' }, hidden: true },
-          h('ol', { id: 'arrows-list', 'aria-label': 'Arrows and decisions' })),
         h('section', { class: 'layers-section', dataset: { section: 'layers' }, hidden: true },
-          h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' }))),
+          h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' })),
+        h('section', { class: 'layers-section', dataset: { section: 'arrows' }, hidden: true },
+          h('ol', { id: 'arrows-list', 'aria-label': 'Arrows and decisions' }))),
       // A field with a button that closes the search, then what the field finds.
       h('div', { class: 'layers-search', id: 'layers-search', role: 'search', 'aria-label': 'Search layers', inert: true },
         h('div', { class: 'layers-search-bar' },

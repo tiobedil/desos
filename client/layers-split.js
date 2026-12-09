@@ -1,15 +1,15 @@
 import { h } from './ui/index.js';
 
-// The sections of the top left panel (Pages, Arrows, Layers) share its height. By default CSS shares it: each open section gets an
+// The sections of the top left panel (Pages, Layers, Arrows) share its height. By default CSS shares it: each open section gets an
 // equal part, and a section whose content is shorter than its part takes only what it needs (the rest goes to the others).
 // A line between two open sections can be dragged. From then on every open section keeps the height it has (`sizes`, in px)
 // until the line is double clicked, which hands the sharing back to CSS; the last open section is the exception, it always takes the
 // rest of the height. A closed section is just its heading either way.
-const ORDER = ['pages', 'arrows', 'layers'];
+const ORDER = ['pages', 'layers', 'arrows'];
 const MIN_BODY = 46;
 const STEP = 16;
 
-export function createSectionSplit({ root, sizes = null, onChange }) {
+export function createSectionSplit({ root, sizes = null, onChange, glide = change => change() }) {
   const els = Object.fromEntries(ORDER.map(name => [name, root.querySelector(`[data-section="${name}"]`)]));
   const valid = value => Number.isFinite(value) && value > 0 && value < 10000;
   let manual = sizes && typeof sizes === 'object' && ORDER.some(name => valid(sizes[name])) ? Object.fromEntries(ORDER.filter(name => valid(sizes[name])).map(name => [name, sizes[name]])) : null;
@@ -21,7 +21,8 @@ export function createSectionSplit({ root, sizes = null, onChange }) {
   function apply() {
     root.toggleAttribute('data-manual', !!manual);
     // The last open section takes whatever the others leave, so the panel is always full and a section that grows (rows opened) is never cut off.
-    const last = [...ORDER].reverse().find(isOpen);
+    // Arrows keeps its own default height (400px, in CSS) until a line next to it has been dragged, so it is not the one that takes the rest.
+    const last = [...ORDER].reverse().find(name => isOpen(name) && (name !== 'arrows' || (manual && valid(manual.arrows))));
     for (const name of ORDER) {
       const el = els[name];
       if (!manual) { el.style.flex = ''; el.style.maxHeight = ''; continue; }
@@ -57,7 +58,8 @@ export function createSectionSplit({ root, sizes = null, onChange }) {
     manual[job.upper] = job.top + d; manual[job.name] = job.bottom - d; apply();
   };
   const commit = () => onChange?.(manual ? { ...manual } : null);
-  const reset = () => { manual = null; apply(); commit(); };
+  // Back to equal shares: `glide` lets the sections move to their new heights instead of jumping.
+  const reset = () => { glide(() => { manual = null; apply(); }); commit(); };
 
   for (const name of ORDER.slice(1)) {
     const handle = handles[name] = h('div', { class: 'layers-split', role: 'separator', 'aria-orientation': 'horizontal', 'aria-label': 'Resize sections', tabindex: '0', hidden: true });

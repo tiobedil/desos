@@ -436,7 +436,7 @@ export function createTexts({ viewport, world, camera, edgePan, extent, saved, c
     }
     buttons.bold.setAttribute('aria-pressed', String(targets.every(t => covered(t, 'b'))));
     buttons.italic.setAttribute('aria-pressed', String(targets.every(t => covered(t, 'i'))));
-    placeBeside(toolbar, document.querySelector('#edit-tools').getBoundingClientRect(), parseFloat(getComputedStyle(toolbar).getPropertyValue('--canvas-panel-inset')));
+    placeBeside(toolbar, parseFloat(getComputedStyle(toolbar).getPropertyValue('--canvas-panel-inset')));
   }
   function removeSelected() {
     if (editing && chosen.has(editing.id)) { editing = null; editBefore = null; }

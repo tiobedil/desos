@@ -565,14 +565,29 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
   // the pieces drawn between frames keep their place against.
   const fresh = new Set();
   const rectsOf = list => new Map(list.map(r => [r.id, { id: r.id, x: r.x, y: r.y, width: r.width, height: r.height }]));
+  // The frames a piece of the drawing is joined to: the frames at the far ends of the arrows that reach it, going on through
+  // decisions (a flow that splits is one piece). A frame outside that is not what moves it, however close it lies.
+  function joinedFrames(seeds) {
+    const frames = new Set(), seen = new Set(), queue = seeds.filter(Boolean);
+    while (queue.length) {
+      const id = queue.pop();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (!decisions.some(d => d.id === id)) { frames.add(id);continue; }
+      for (const a of arrows) if ([a.start, a.end].some(p => p.binding?.objectId === id)) queue.push(a.start.binding?.objectId, a.end.binding?.objectId);
+    }
+    return frames;
+  }
   function pins(rects) {
     const list = [...rects.values()].filter(r => !fresh.has(r.id)), all = allObjects(), found = [];
-    const add = (set, value, cross, axis) => { const p = pin(value, cross, axis, list);if (p) found.push({ p, set }); };
+    const adder = near => (set, value, cross, axis) => { const p = pin(value, cross, axis, list, near);if (p) found.push({ p, set }); };
     for (const d of decisions) if (!carried.has(d.id)) {
+      const add = adder(joinedFrames([d.id]));
       add(v => { d.x = v; }, d.x, d.y, 'x');add(v => { d.y = v; }, d.y, d.x, 'y');
     }
     for (const a of arrows) {
       if (carried.has(a.id)) continue;
+      const add = adder(joinedFrames([a.start.binding?.objectId, a.end.binding?.objectId]));
       for (const name of ['start', 'end']) if (!a[name].binding) {
         const point = a[name];add(v => { point.x = v; }, point.x, point.y, 'x');add(v => { point.y = v; }, point.y, point.x, 'y');
       }
@@ -647,7 +662,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
         const s = camera.scale;
         for (const piece of pieces ?? [{ d: geometry.path }]) svg.append(svgElement('path', { d: piece.d, class: 'arrow-highlight', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', ...(pieces ? { 'stroke-dasharray': `${dash * s} ${gap * s}`, 'stroke-dashoffset': piece.offset * s } : {}) }));
       }
-      const hit = svgElement('path', { d: geometry.path, class: 'arrow-hit', 'data-arrow-id': arrow.id, 'stroke-width': Math.max(16 / camera.scale, arrow.width + 8), tabindex: 0, role: 'button', 'aria-label': 'Select arrow', 'aria-pressed': String(active) });
+      const hit = svgElement('path', { d: geometry.path, class: 'arrow-hit', 'data-arrow-id': arrow.id, 'stroke-width': Math.max(16 / camera.scale, arrow.width + 8), tabindex: 0, role: 'button', 'aria-label': 'Select arrow', 'data-tooltip': '', 'aria-pressed': String(active) });
       hit.addEventListener('focus', () => { if (!chosen.has(arrow.id)) choose(arrow); });
       hit.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) { event.preventDefault();choose(arrow, event.shiftKey); } });
       svg.append(hit);contents.push(svg);
@@ -717,7 +732,10 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
           button.style.left = `${p.x}px`;button.style.top = `${p.y}px`;nodes.append(button);
         });
       }
+      // The end being pulled gives its handle up while it is snapped to something, so the snap dot under it shows.
+      const pulled = drag && drag.arrow === arrow ? (drag.part === 'create' ? 'end' : drag.part) : null;
       for (const name of arrow.kind === 'elbow' ? ['start', 'end'] : ['start', 'middle', 'end']) {
+        if (name === pulled && arrow[name].binding) continue;
         const p = screenPoint(geometry[name]), button = document.createElement('button');button.type = 'button';button.className = 'smart-handle arrow-node';button.dataset.arrowNode = name;
         button.setAttribute('aria-label', name === 'middle' ? 'Bend arrow symmetrically' : `Move arrow ${name}`);
         // What a double click does here is not visible: say it. An attached end has to be pulled off before it can take a decision.
@@ -743,13 +761,21 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     for (const element of toolbar.querySelectorAll('[data-curved-only]')) element.hidden = targets.every(a => Math.abs(a.bend) < .01);
     for (const element of toolbar.querySelectorAll('[data-shaped-only]')) element.hidden = !targets.some(a => a.route);
     for (const element of toolbar.querySelectorAll('[data-label-free]')) element.hidden = targets.length !== 1 || !!targets[0].label;
-    placeBeside(toolbar, document.querySelector('#edit-tools').getBoundingClientRect(), parseFloat(getComputedStyle(toolbar).getPropertyValue('--canvas-panel-inset')));
+    placeBeside(toolbar, parseFloat(getComputedStyle(toolbar).getPropertyValue('--canvas-panel-inset')));
   }
   return {
     render,
     capture: () => structuredClone(arrows),
     captureDecisions: () => structuredClone(decisions),
     count: () => arrows.length + decisions.length,
+    // Every decision and arrow as a box in canvas units, for measuring to the one being pointed at.
+    measurable() {
+      const all = allObjects();
+      return [
+        ...decisions.map(d => ({ key: `decision:${d.id}`, x: d.x - d.width / 2, y: d.y - d.height / 2, width: d.width, height: d.height })),
+        ...arrows.map(a => ({ key: `arrow:${a.id}`, ...arrowBounds([a], all) })).filter(box => box.width !== undefined),
+      ];
+    },
     follow,
     settle,
     carry,
@@ -807,6 +833,13 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     restore(value, ids, savedDecisions) { rebase = true;following = null;carried.clear();cancel();arrows = readArrows(value);decisions = readDecisions(savedDecisions);chosen.clear();chosenDecisions.clear();for (const id of Array.isArray(ids) ? ids : [ids]) if (arrows.some(a => a.id === id)) chosen.add(id);schedule(); },
     get ids() { return arrows.map(a => a.id); },
     get selectedIds() { return [...chosen]; },
+    /** The canvas area taken up by the chosen arrows and decisions, as one box per kind, for fitting the view to them. */
+    fitTargets() {
+      const boxes = [], lines = arrowBounds(selected(), allObjects());
+      if (lines) boxes.push(lines);
+      for (const decision of decisions) if (chosenDecisions.has(decision.id)) { const { x, y, width, height } = decisionBox(decision);boxes.push({ x, y, width, height }); }
+      return boxes;
+    },
     /** What the Layers panel lists: each arrow (its text, its kind and the objects at its ends) and each decision (its text). */
     layers: () => ({
       arrows: arrows.map(a => ({ id: a.id, kind: a.kind === 'elbow' ? 'elbow' : 'straight', label: a.label?.text ?? '', from: a.start.binding?.objectId ?? null, to: a.end.binding?.objectId ?? null })),

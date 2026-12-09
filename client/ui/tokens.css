@@ -93,6 +93,8 @@
   --canvas-check-width: 5px; --canvas-check-height: 9px; --canvas-check-stroke: 2px;
   --canvas-preview-inset: var(--canvas-panel-inset); --canvas-preview-gap: var(--canvas-menu-offset); --canvas-preview-menu: 232px;
   --canvas-float-size: 44px; --canvas-float-icon: 20px;
+  /* The preview menu button: a white tab on the viewport's edge, a rounded square once it is lifted off. */
+  --canvas-float-tab-width: 28px; --canvas-float-tab-radius: 14px; --canvas-float-tab-icon-scale: .72; --canvas-float-dock-zone: 28px; --canvas-float-lift-reach: 100px; --canvas-float-tab-surface: #fff; --canvas-float-tab-ink: #242424;
   --canvas-contact-size: 24px; --canvas-tick: 6px;
   --canvas-dial-width: 280px; --canvas-dial-gap: 12px;
   --canvas-shortcut-key-size: 24px; --canvas-shortcut-key-radius: 4px;

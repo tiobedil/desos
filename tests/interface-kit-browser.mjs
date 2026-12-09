@@ -55,13 +55,15 @@ try {
   await evaluate(`document.querySelector('.screen[data-fullscreen] iframe').contentDocument.querySelector('.dialkit-panel-header .dialkit-folder-header-top').click()`); await sleep(800);
   const checkCorners = async () => {
     const state = await evaluate(`(()=>{const d=document.querySelector('.screen[data-fullscreen] iframe').contentDocument;return [document.querySelector('#fullscreen-tools').dataset.floatingCorner,d.querySelector('.dialkit-panel').dataset.floatingCorner,d.querySelector('body > [data-interface-kit]').dataset.floatingCorner]})()`);
-    if (state.some(value => !value) || new Set(state).size !== 3) throw new Error(`Floating corner collision: ${state}`);
+    // The menu tab holds a corner only while it sits at the top or bottom of its edge.
+    const held = state.filter(Boolean);
+    if (!state[1] || !state[2] || new Set(held).size !== held.length) throw new Error(`Floating corner collision: ${state}`);
     return state;
   };
   const initial = await checkCorners();
   if (initial.join(',') !== 'top-left,bottom-right,bottom-left') throw new Error(`Unexpected defaults: ${initial}`);
   await drag(38, 862, 1400, 862); await sleep(800); await checkCorners();
-  await drag(38, 38, 1400, 862); await sleep(800); await checkCorners();
+  await drag(14, 34, 1400, 862); await sleep(800); await checkCorners();
   console.log('Floating corners: passed');
 } finally {
   socket?.close(); const exited = new Promise(resolve => chrome.once('exit', resolve)); chrome.kill(); await exited; await rm(profile, { recursive: true, force: true });

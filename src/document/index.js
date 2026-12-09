@@ -93,7 +93,7 @@ export function createCanvasDocument(project, loaded) {
       const found = await target(options), { canvas, page, history } = found;
       const outcome = await runCommands(page.state, modelProject, commands, {
         zoom, history: dryRun ? undefined : history,
-        scope: { canvases, pages: canvas.pages, canvasId: canvas.id, pageId: page.id, pageFolder: page.folder, emptyState },
+        scope: { canvases, pages: canvas.pages, canvasId: canvas.id, pageId: page.id, emptyState },
       });
       const base = { ...where(found), results: outcome.results, changed: outcome.changed };
       if (!outcome.changed || dryRun) return { ...base, written: false, hash: page.hash };

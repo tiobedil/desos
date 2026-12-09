@@ -55,7 +55,8 @@ function read(el) {
   let text = '', shortcut = '';
   if (el.disabled && el.dataset.tooltipDisabled) text = el.dataset.tooltipDisabled;
   else {
-    text = el.dataset.tooltip || (!el.textContent.trim() ? el.getAttribute('aria-label') || '' : '');
+    // An empty data-tooltip means "show nothing", not "fall back to the label".
+    text = el.dataset.tooltip ?? (!el.textContent.trim() ? el.getAttribute('aria-label') || '' : '');
     shortcut = el.dataset.shortcut || '';
     if (!text) text = clippedText(el);
   }

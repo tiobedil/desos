@@ -3,8 +3,9 @@
 // measures to that thing only; otherwise each side measures to the nearest thing facing it,
 // or to the inside edge of what holds the selection (its section).
 //
-//   const measure = createMeasure({ viewport, camera, objects, selection })
+//   const measure = createMeasure({ viewport, camera, objects, shapes, selection })
 //     objects()    every frame, text and section: { key, x, y, width, height }
+//     shapes()     every decision and arrow, the same way: measured to only while pointed at (they are not what the sides measure to)
 //     selection()  the selected keys
 //   measure.render()  redraws (call it on every canvas render)
 
@@ -51,7 +52,7 @@ export function measurements(box, others, hovered = null) {
   return lines;
 }
 
-export function createMeasure({ viewport, camera, objects, selection }) {
+export function createMeasure({ viewport, camera, objects, shapes = () => [], selection }) {
   const layer = document.createElement('div');layer.id = 'measure';layer.setAttribute('aria-hidden', 'true');document.body.append(layer);
   let holding = false, pointer = null;
   const on = value => { if (holding !== value) { holding = value;render(); } };
@@ -65,10 +66,14 @@ export function createMeasure({ viewport, camera, objects, selection }) {
     // Toolbars and panels floating over the canvas are not things: look through them.
     const world = document.querySelector('#world');
     const hit = document.elementsFromPoint(pointer.x, pointer.y).find(el => world?.contains(el));
-    const key = hit?.closest('.screen') ? `screen:${hit.closest('.screen').dataset.id}`
+    // A decision or an arrow drawn over a frame is itself what is pointed at, not the frame under it.
+    const decisionId = hit?.closest('[data-decision-id]')?.dataset.decisionId;
+    const arrowId = hit?.closest('[data-arrow-id]')?.dataset.arrowId ?? hit?.closest('[data-arrow-label]')?.dataset.arrowLabel;
+    const key = decisionId ? `decision:${decisionId}` : arrowId ? `arrow:${arrowId}`
+      : hit?.closest('.screen') ? `screen:${hit.closest('.screen').dataset.id}`
       : hit?.closest('[data-text-id]') ? `text:${hit.closest('[data-text-id]').dataset.textId}`
       : hit?.closest('[data-section-id]') ? `section:${hit.closest('[data-section-id]').dataset.sectionId}` : null;
-    return key && !chosen.has(key) ? list.find(o => o.key === key) ?? null : null;
+    return key && !chosen.has(key) ? [...list, ...shapes()].find(o => o.key === key) ?? null : null;
   }
   function render() {
     layer.replaceChildren();

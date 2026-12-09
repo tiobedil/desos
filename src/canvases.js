@@ -198,11 +198,9 @@ export function createCanvasStore({ dir, root, emptyState, legacy, author }) {
       if (pages.some(page => page.id === pageId) && pages.length <= 1) throw new PageError(409, "A canvas needs at least one page.");
       await storeOf(id).remove(pageId);
     },
-    /** Deletes a folder of pages with everything in it. A canvas keeps at least one page. */
+    /** Deletes a folder of pages. Its pages and folders move up into the folder it was in (see the page store's `removeFolder`). */
     async removeFolder(id, folder) {
-      const { pages } = await (await api.open(id)).pages.list();
-      if (!pages.some(page => page.folder !== folder && !page.folder.startsWith(`${folder}/`))) throw new PageError(409, "A canvas needs at least one page.");
-      await storeOf(id).removeFolder(folder);
+      return storeOf(id).removeFolder(folder);
     },
     /** The id of the page to show when none is named: the first one in the order the list shows. */
     async firstPage(id) {

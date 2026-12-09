@@ -20,15 +20,68 @@ const stored = () => { try { const value = localStorage.getItem(KEY); return SLO
 /** True when the toolbar is docked along the top, so what opens beside it goes under it. */
 export const toolbarOnTop = () => document.body.dataset.toolbarSide === 'top';
 
+// The bars placed beside the toolbar, so they can be moved along with it while it is dragged.
+const followers = new Map();
+// True while the toolbar is being dragged.
+let holding = false;
+// When the toolbar last docked: what sits beside it glides to its new place with it.
+let dockedAt = -Infinity;
+
 /**
- * Puts a floating bar (an inspector, a menu) beside the toolbar: centred on it, above it when it is
- * at the bottom, under it when it is at the top. `bar` is `{ left, right, top, bottom }` of the toolbar.
+ * Where the toolbar is laid out, not where a glide has it for the moment, so what sits beside it never follows
+ * the glide (it would be placed beside the spot the toolbar was let go at, and stay there).
  */
-export function placeBeside(element, main, inset) {
-  const half = element.offsetWidth / 2;
-  element.style.left = `${Math.max(inset + half, Math.min(innerWidth - inset - half, main.left + main.width / 2))}px`;
-  if (toolbarOnTop()) { element.style.bottom = 'auto'; element.style.top = `${main.bottom + inset}px`; }
+export function toolbarBox(bar = document.querySelector('#edit-tools')) {
+  const left = parseFloat(bar.style.left), top = parseFloat(bar.style.top);
+  if (Number.isNaN(left) || Number.isNaN(top)) return bar.getBoundingClientRect();
+  const width = bar.offsetWidth, height = bar.offsetHeight;
+  return { left, top, width, height, right: left + width, bottom: top + height };
+}
+
+// How far a bar beside the toolbar is still to travel (its `translate`) after it jumped to a new side or edge or to the
+// toolbar's new place, and the clock that brings it to 0. The bar's own position always follows the toolbar at once.
+const states = new WeakMap();
+function carry(element, state, x, y, curve, ms) {
+  Object.assign(state, { ox: x, oy: y, x0: x, y0: y, from: performance.now(), curve, ms });
+  element.style.translate = `${x}px ${y}px`;
+  if (state.frame) return;
+  const step = now => {
+    const t = (now - state.from) / state.ms;
+    if (t >= 1) { state.ox = state.oy = 0; element.style.translate = ''; state.frame = 0; return; }
+    const left = 1 - state.curve(t);
+    state.ox = state.x0 * left;state.oy = state.y0 * left;
+    element.style.translate = `${state.ox}px ${state.oy}px`;
+    state.frame = requestAnimationFrame(step);
+  };
+  state.frame = requestAnimationFrame(step);
+}
+
+/**
+ * Puts a floating bar (an inspector) beside the toolbar: above it when it is at the bottom, under it when it is at
+ * the top. Along the toolbar it lines up with the edge the toolbar is docked to: flush with its left edge in a left
+ * place, with its right edge in a right place, and centred on it in the middle (always inside the window). The bar
+ * follows the toolbar while it is dragged; when it changes side or edge, or the toolbar docks, it glides there.
+ */
+export function placeBeside(element, inset, main = toolbarBox()) {
+  followers.set(element, inset);
+  const width = element.offsetWidth, height = element.offsetHeight, column = document.body.dataset.toolbarColumn ?? 'center', top = toolbarOnTop();
+  const wanted = column === 'left' ? main.left : column === 'right' ? main.right - width : main.left + (main.width - width) / 2;
+  const x = Math.max(inset, Math.min(innerWidth - inset - width, wanted)), y = top ? main.bottom + inset : main.top - inset - height;
+  element.style.left = `${x}px`;
+  if (top) { element.style.bottom = 'auto'; element.style.top = `${y}px`; }
   else { element.style.top = 'auto'; element.style.bottom = `${innerHeight - main.top + inset}px`; }
+  const state = states.get(element) ?? {}, now = performance.now(), key = `${top}/${column}`, docking = now - dockedAt < 100;
+  states.set(element, state);
+  // A bar that was not shown a moment ago has nothing to glide from.
+  if (state.key !== undefined && (holding || docking || now - state.at < 400) && (key !== state.key || docking) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const dx = state.nx - x, dy = state.ny - y, distance = Math.hypot(dx, dy);
+    if (distance >= 1) {
+      const x0 = (state.ox ?? 0) + dx, y0 = (state.oy ?? 0) + dy;
+      if (docking) { const { progress, seconds } = springCurve(dockMotion.snap, Math.hypot(x0, y0)); carry(element, state, x0, y0, t => progress[Math.min(progress.length - 1, Math.round(t * (progress.length - 1)))], seconds * 1000); }
+      else carry(element, state, x0, y0, t => 1 - (1 - t) ** dockMotion.follow.power, dockMotion.follow.ms);
+    }
+  }
+  Object.assign(state, { key, nx: x, ny: y, at: now });
 }
 
 /**
@@ -75,6 +128,7 @@ export function createToolbarDock({ bar = document.querySelector('#edit-tools'),
   const draw = () => Object.assign(bar.style, { left: `${cur.left}px`, top: `${cur.top}px` });
   function place(smooth = false) {
     document.body.dataset.toolbarSide = wide.matches && slot.startsWith('top') ? 'top' : 'bottom';
+    document.body.dataset.toolbarColumn = wide.matches ? slot.split('-')[1] : 'right';
     // Dragging the panel's own edge is followed at once; only opening and closing it is eased.
     const easing = smooth && cur && !reduced() && !('layersResize' in document.body.dataset);
     // While an ease is running it already heads for wherever the panel ends up.
@@ -105,6 +159,7 @@ export function createToolbarDock({ bar = document.querySelector('#edit-tools'),
   const stopGlide = () => { glide?.cancel();glide = null; };
   function dock(next, from = bar.getBoundingClientRect()) {
     stopGlide();
+    dockedAt = performance.now();
     slot = next;
     if (remember) try { localStorage.setItem(KEY, slot); } catch { /* the place is only a convenience */ }
     place();
@@ -149,18 +204,22 @@ export function createToolbarDock({ bar = document.querySelector('#edit-tools'),
     grab.setPointerCapture(event.pointerId);
     const move = e => {
       if (!moved && Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_FROM) return;
-      if (!moved) { moved = true; dragging = true; document.body.dataset.toolbarMoving = ''; showGuides(width, height); }
+      if (!moved) { moved = true; dragging = true; holding = true; document.body.dataset.toolbarMoving = ''; showGuides(width, height); }
       left = Math.max(0, Math.min(innerWidth - width, rect.left + e.clientX - startX));
       top = Math.max(0, Math.min(innerHeight - height, rect.top + e.clientY - startY));
       Object.assign(bar.style, { left: `${left}px`, top: `${top}px` });
       target = nearest(left, top);
       for (const [name, { guide }] of guides) guide.toggleAttribute('data-target', name === target);
+      // What sits beside the toolbar is carried along, and takes the side and edge of the place it would snap to.
+      document.body.dataset.toolbarSide = target.startsWith('top') ? 'top' : 'bottom';
+      document.body.dataset.toolbarColumn = target.split('-')[1];
+      for (const [element, inset] of followers) if (!element.hidden) placeBeside(element, inset);
     };
     const up = () => {
       grab.removeEventListener('pointermove', move);
       if (!moved) { place(); return; }
       const from = bar.getBoundingClientRect();
-      dragging = false;delete document.body.dataset.toolbarMoving;hideGuides();
+      dragging = false;holding = false;delete document.body.dataset.toolbarMoving;hideGuides();
       dock(target, from);
     };
     grab.addEventListener('pointermove', move);

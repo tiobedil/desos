@@ -64,12 +64,9 @@ export default [
     run: (ctx, args) => guard(() => need(ctx).moveFolder(args.path, args.parent)),
   }),
   command({
-    name: "folder.delete", summary: "Deletes a folder of pages and every page in it. A canvas keeps at least one page.", ui: "Right-click a folder, Delete",
-    args: { path: { type: "string", required: true } }, returns: "{ path }",
-    async run(ctx, args) {
-      if (ctx.pageId && ctx.pageFolder !== undefined && (ctx.pageFolder === args.path || ctx.pageFolder.startsWith(`${args.path}/`))) throw new DocumentError("This batch is running on a page in that folder, so it cannot delete it. Run the command on another page.");
-      await guard(() => ctx.canvases.removeFolder(ctx.canvasId, args.path)); return { path: args.path };
-    },
+    name: "folder.delete", summary: "Deletes a folder of pages. The pages and folders in it are kept: they move up into the folder it was in.", ui: "Right-click a folder, Delete",
+    args: { path: { type: "string", required: true } }, returns: "{ path, parent, pages, folders }",
+    run: (ctx, args) => guard(() => ctx.canvases.removeFolder(ctx.canvasId, args.path)),
   }),
   command({
     name: "page.undo", summary: "Goes back over the last batch of commands that changed the page (what a person did in the browser has its own undo). Refused when the page was edited since.", ui: "Command+Z",

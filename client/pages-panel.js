@@ -16,7 +16,7 @@ const saveOpen = open => { try { let stored = {}; try { stored = JSON.parse(loca
 
 /**
  * canvasId   the canvas this tab has open
- * currentId  the page this tab shows (its row is chosen, always)
+ * currentId  the page this tab shows (its row is always marked as the open one)
  * listing()  the pages list the editor has: { pages, folders, order }
  * refresh()  asks the server for that list again (and tells the editor when it arrives)
  * openPage(id, { newTab })   goes to a page
@@ -39,7 +39,7 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
   const open = new Set(readOpen());
   const here = model.items.find(page => page.id === currentId);
   for (let at = here?.folder ?? ''; at; at = parentOf(at)) open.add(at);
-  /** What was chosen with Shift or Command (Ctrl) besides the open page, as row ids. */
+  /** What was chosen with Shift or Command (Ctrl), as row ids. The open page is in it only when it was chosen too. */
   let chosen = new Set();
 
   // ---- Ids: a page row is "page:<id>", a folder row "folder:<path>" ----
@@ -53,14 +53,15 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
   function items(folded) {
     const every = allFolders(model.items, model.folders);
     const kids = path => every.filter(other => parentOf(other) === path).length + model.items.filter(page => (page.folder ?? '') === path).length;
+    // `chosen` marks a row picked with Shift or Command (the open page too, when it was picked); `active` is the page this tab shows.
     const rows = folded ? [] : listRows({ items: model.items, folders: model.folders, open, order: model.order }).map(row => row.kind === 'folder'
-      ? { id: `${FOLDER}${row.path}`, kind: 'folder', title: row.name, depth: row.depth, parent: parentOf(row.path) ? `${FOLDER}${parentOf(row.path)}` : null, children: kids(row.path), folded: !row.open }
-      : { id: `${PAGE}${row.item.id}`, kind: 'page', title: row.item.name, depth: row.depth, parent: row.item.folder ? `${FOLDER}${row.item.folder}` : null });
+      ? { id: `${FOLDER}${row.path}`, kind: 'folder', title: row.name, depth: row.depth, parent: parentOf(row.path) ? `${FOLDER}${parentOf(row.path)}` : null, children: kids(row.path), folded: !row.open, ...(chosen.has(`${FOLDER}${row.path}`) ? { chosen: true } : {}) }
+      : { id: `${PAGE}${row.item.id}`, kind: 'page', title: row.item.name, depth: row.depth, parent: row.item.folder ? `${FOLDER}${row.item.folder}` : null, ...(row.item.id === currentId ? { active: true } : {}), ...(chosen.has(`${PAGE}${row.item.id}`) ? { chosen: true } : {}) });
     // The buttons, left to right: fold or unfold every folder (only when there are folders), a new folder, a new page.
     const anyOpen = every.some(path => open.has(path));
     const actions = [...(every.length && !folded ? [{ name: 'fold-folders', icon: anyOpen ? 'collapse-all' : 'expand-all', label: anyOpen ? 'Collapse all folders' : 'Expand all folders' }] : []),
       { name: 'new-folder', icon: 'folder-plus', label: 'New folder' }, { name: 'new-page', icon: 'plus', label: 'New page' }];
-    return [...rows.reverse(), { id: 'group:pages', kind: 'heading', title: 'Pages', depth: 0, parent: null, folded, actions }];
+    return [...rows.reverse(), { id: 'group:pages', kind: 'heading', title: 'Pages', depth: 0, parent: null, count: kids(''), folded, actions }];
   }
   // A file in the canvas folder that could not be read (a merge may have broken it) is said once, not hidden.
   let warned = '';
@@ -98,7 +99,7 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     if (isFolder(id)) { toggle(id); return; }
     if (pageOf(id) !== currentId || newTab) openPage(pageOf(id), { newTab });
   }
-  function select(ids) { chosen = new Set(ids.filter(id => id !== `${PAGE}${currentId}`)); changed(); }
+  function select(ids) { chosen = new Set(ids); changed(); }
   /** The rows a menu or a Delete key means: the chosen ones when this row is among them, else this row alone. */
   const groupOf = id => chosen.has(id) && chosen.size > 1 ? [...chosen] : [id];
 
@@ -218,27 +219,38 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
   }
 
   // ---- Deleting: kept whole first, so Undo puts the very same files back ----
-  const pagesUnder = group => {
-    const paths = new Set(group.filter(isFolder).flatMap(id => within(model.folders, pathOf(id))));
-    const ids = new Set(group.filter(id => !isFolder(id)).map(pageOf));
-    return model.items.filter(page => ids.has(page.id) || paths.has(page.folder ?? ''));
-  };
-  const labelOf = (group, names = group.map(nameOfRow)) => group.length === 1 ? `“${names[0]}”` : plural(group.length, 'row');
-  /** What a delete takes away, kept whole: the folders (outermost first), every page in it, and the order lists of the places it leaves. */
-  async function captureDeletion(group) {
-    const paths = [...new Set(group.filter(isFolder).flatMap(folderId => within(model.folders, pathOf(folderId))))].sort((a, b) => a.split('/').length - b.split('/').length);
-    const wholes = await Promise.all(pagesUnder(group).map(page => call('GET', pagePath(page.id))));
-    const lists = Object.entries(model.order).filter(([where]) => group.some(one => where === levelOf(one) || (isFolder(one) && (where === pathOf(one) || where.startsWith(`${pathOf(one)}/`)))));
-    return { paths, wholes, lists };
+  /** The pages a delete takes away: the ones in the group itself. A folder's pages are not among them, they move up. */
+  const pagesUnder = group => { const ids = new Set(group.filter(id => !isFolder(id)).map(pageOf)); return model.items.filter(page => ids.has(page.id)); };
+  /** A canvas keeps at least one page: when a delete would take them all, the open page stays. */
+  function spareOpenPage(group) {
+    return here && pagesUnder(group).length >= model.items.length ? group.filter(id => id !== `${PAGE}${currentId}`) : group;
   }
+  const labelOf = (group, names = group.map(nameOfRow)) => group.length === 1 ? `“${names[0]}”` : plural(group.length, 'row');
+  /** What a delete takes away, kept whole: the pages in the group, the folders (outermost first) and the order lists of the places it touches. */
+  async function captureDeletion(group) {
+    const paths = group.filter(isFolder).map(pathOf).sort((a, b) => a.split('/').length - b.split('/').length);
+    const wholes = await Promise.all(pagesUnder(group).map(page => call('GET', pagePath(page.id))));
+    const lists = Object.entries(model.order).filter(([where]) => group.some(one => where === levelOf(one) || (isFolder(one) && where === pathOf(one))));
+    return { paths, wholes, lists, hoisted: [] };
+  }
+  /** Pages go first, then the folders, innermost first: what a folder held moves up, and `snap.hoisted` keeps where it went. */
   async function deleteGroup(group, snap) {
-    for (const one of group) await call('DELETE', isFolder(one) ? folderUrl(pathOf(one)) : pagePath(pageOf(one)));
+    snap.hoisted = [];
+    for (const one of group.filter(id => !isFolder(id))) await call('DELETE', pagePath(pageOf(one)));
+    for (const path of [...snap.paths].reverse()) snap.hoisted.push(await call('DELETE', folderUrl(path)));
     for (const path of snap.paths) open.delete(path);
     saveOpen(open); chosen = new Set();
   }
   async function restoreDeletion(snap) {
-    // Folders first, outermost first, then each page back in its own folder.
-    for (const path of snap.paths) await call('POST', `${BASE}/folders`, { parent: parentOf(path), name: nameOf(path), exact: true });
+    // Last folder first: it comes back, then what moved up out of it goes back in. Then the pages that were deleted, then the order.
+    for (const step of [...(snap.hoisted ?? [])].reverse()) {
+      await call('POST', `${BASE}/folders`, { parent: parentOf(step.path), name: nameOf(step.path), exact: true });
+      for (const id of step.pages) await call('PATCH', pagePath(id), { folder: step.path });
+      for (const { from, to } of step.folders) {
+        await call('PATCH', folderUrl(joinPath(step.parent, to)), { parent: step.path });
+        if (to !== from) await call('PATCH', folderUrl(joinPath(step.path, to)), { name: from });
+      }
+    }
     for (const whole of snap.wholes) await call('POST', `${BASE}/pages/restore`, whole);
     for (const [where, keys] of snap.lists) await call('PUT', `${BASE}/order`, { folder: where, keys });
   }
@@ -252,7 +264,8 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     return next ? { goto: next } : { home: 'That canvas has no pages left.' };
   }
   async function remove(id) {
-    const group = groupOf(id), label = labelOf(group);
+    const group = spareOpenPage(groupOf(id)), label = labelOf(group);
+    if (!group.length) return;
     try {
       const snap = await captureDeletion(group);
       const gone = new Set(snap.wholes.map(whole => whole.id)), leaving = gone.has(currentId);
@@ -337,9 +350,9 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
   menuKeys(menu);
   function menuAt(id, x, y) {
     const group = groupOf(id);
-    if (!chosen.has(id) && id !== `${PAGE}${currentId}`) { chosen = new Set([id]); changed(); }
     target = { id, group };
     const single = group.length === 1;
+    menu.querySelector('#page-delete').hidden = !spareOpenPage(group).length;
     menu.querySelector('#page-rename').hidden = !single;
     for (const item of ['#page-open-tab', '#page-duplicate']) menu.querySelector(item).hidden = !single || isFolder(id);
     menu.querySelector('#page-new-folder').hidden = !single || !isFolder(id);
