@@ -15,6 +15,7 @@ export const entries = [
     unreleased: true,
     summary: 'Frame titles now stay on the frame when you zoom far out: the header and its title shrink together with the canvas. Double-clicking the left panel\u2019s edge restores its default width. The toolbar can be docked in six places. The Add panel opens in the middle of the window. The Arrow tool starts as an elbow arrow. Frames glow while their page loads. Frames added together no longer overlap.',
     items: [
+      { type: 'improved', text: 'The small arrow beside the Arrow tool turns over as its menu opens, like the arrows in selects and Layers.' },
       { type: 'fixed', text: 'Wrapping things with Shift+S now leaves the same room above as double-clicking a section\'s top corner, so the section\'s header has space.' },
       { type: 'fixed', text: 'Adding several frames at once no longer stacks them over each other: each one now starts after the full width of the one before it.' },
       { type: 'improved', text: 'A frame shows a soft, moving colour glow while its page loads, then the page fades in through it.' },

@@ -115,7 +115,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
   kindMenu.addEventListener('toggle', event => {
     const open = event.newState === 'open';
     if (open) kindMenu.focus({ preventScroll: true });
-    kindButton.setAttribute('aria-expanded', String(open));setIcon(kindButton.querySelector('svg'), open ? 'chevron-down' : 'chevron-up');
+    kindButton.setAttribute('aria-expanded', String(open));
   });
   kindMenu.addEventListener('click', event => {
     const item = event.target.closest('[data-arrow-kind]');if (!item) return;

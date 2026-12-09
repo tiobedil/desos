@@ -58,6 +58,12 @@ body[data-toolbar-moving], body[data-toolbar-moving] * { cursor: grabbing !impor
 /* The small caret beside the Arrow tool that opens the arrow types. */
 .tool-kind.ui-button { width: 20px; padding: 0; }
 .tool-kind .ui-icon { width: 12px; height: 12px; }
+/* The chevron points toward where the menu opens (up above the toolbar, down below it) and turns over while it is open, as in a select. */
+.tool-kind .ui-icon { transition: rotate var(--tactile-in) var(--tactile-ease); }
+body[data-toolbar-side="top"] .tool-kind .ui-icon { rotate: 180deg; }
+.tool-kind[aria-expanded="true"] .ui-icon { rotate: 180deg; }
+body[data-toolbar-side="top"] .tool-kind[aria-expanded="true"] .ui-icon { rotate: 0deg; }
+@media (prefers-reduced-motion: reduce) { .tool-kind .ui-icon { transition: none; } }
 #arrow-kind-menu .menu-key { margin-left: auto; padding-left: var(--canvas-gap); font: inherit; color: var(--canvas-muted); }
 #arrow-inspector, #text-inspector { position: fixed; translate: -50% 0; white-space: nowrap; }
 body:not([data-ready]) :is(#layers,.layers-grip,#edit-tools,#corner-tools,#arrow-inspector,#text-inspector,#selection) { visibility: hidden; }
