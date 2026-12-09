@@ -86,6 +86,14 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     grip.addEventListener('pointermove',move);
     grip.addEventListener('lostpointercapture',up,{once:true});
   });
+  // Double click on the edge puts the width back to the default (--canvas-layers-default-width).
+  grip.addEventListener('dblclick',event=>{
+    event.preventDefault();stopSpring?.();collapseMotion?.cancel();
+    const from=root.getBoundingClientRect().width,target=px('--canvas-layers-default-width');onResize?.(target);
+    if(from===target)return;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)setWidth(target);
+    else stopSpring=spring(from,target,setWidth,BOUNCE);
+  });
   // Items run bottom to top: { id, kind: 'screen' | 'text' | 'section' | 'arrow' | 'decision' | 'page' | 'folder' | 'heading', title, preset, component, depth, parent, children, folded }.
   // `depth` is how many sections the item is inside; its row is indented by that much, and `parent` is the
   // layer id of the section it is in. A section with `children` has a chevron that folds its rows away
