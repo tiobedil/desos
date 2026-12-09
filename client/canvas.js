@@ -102,7 +102,7 @@ function renderContact(){
 }
 const HEADER_INSET=4,HEADER_HEIGHT=32;
 // Zoomed out past HEADER_FLOOR, a frame's header stops keeping its size on screen: it shrinks
-// with the canvas, empty (no title or icons). headerUnit is one header pixel in world units.
+// with the canvas and holds no icons; the title shrinks with it. headerUnit is one header pixel in world units.
 const TITLE_ROOM=40,HEADER_FLOOR=.1,headerUnit=()=>1/Math.max(camera.scale,HEADER_FLOOR);
 // A frame as arrows see it: an arrow to its top side meets the top of its header strip (a fixed
 // height on frame). Only that one side moves out: the others, and every point along a side,
@@ -629,8 +629,10 @@ function render(now) {
         b.toggleAttribute('data-fold',i>=shown);b.style.setProperty('--i',Math.max(0,i-shown));
       });
       entry.more.style.transform=`translate(${-(shown*28+HEADER_INSET)/camera.scale}px,${-HEADER_INSET/camera.scale}px) scale(${1/camera.scale})`;
-      title.style.transform = `translateX(${HEADER_INSET*2/camera.scale}px) scale(${1/camera.scale})`;
-      title.style.maxWidth = `${Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4-3*HEADER_INSET)}px`;
+      // Past HEADER_FLOOR the header shrinks with the canvas, and the title shrinks with it (one header pixel is `unit` world units).
+      const unit=headerUnit(),tiny=camera.scale<HEADER_FLOOR;
+      title.style.transform = `translateX(${HEADER_INSET*2*unit}px) scale(${unit})`;
+      title.style.maxWidth = `${tiny?Math.max(0,m.width/unit-2*HEADER_INSET):Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4-3*HEADER_INSET)}px`;
       element.style.setProperty('--screen-outline', `${1/camera.scale}px`);
       element.style.setProperty('--header-unit', `${headerUnit()}px`);element.toggleAttribute('data-tiny',camera.scale<HEADER_FLOOR);
       entry.paintScale=camera.scale;entry.paintWidth=m.width;

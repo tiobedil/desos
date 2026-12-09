@@ -175,8 +175,8 @@ and 40px of title, all of them show; otherwise all of them give way to one ... b
 Open fullscreen, and Switch orientation for phones and tablets). An arrow to a frame's
 top side meets the header's top (a negative `inset` on that side only, `withHeader`);
 every other point of a frame stays in world units, so zooming never changes an arrow. Below 10% zoom
-(`HEADER_FLOOR`) the header stops keeping its 32px on screen and shrinks with the canvas,
-empty (`data-tiny`, `--header-unit`).
+(`HEADER_FLOOR`) the header stops keeping its 32px on screen and shrinks with the canvas
+and holds no icons (`data-tiny`, `--header-unit`). The title shrinks with it, in the same place.
 
 Double-clicking a selected section's side handle moves that side to the bounds of what it
 holds plus 200px (`FIT_PADDING`; 400px on the top side, `FIT_PADDING_TOP`), counted from the bottom of the headers of the frames and sections

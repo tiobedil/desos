@@ -473,8 +473,8 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .place-ghost img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 body[data-placing], body[data-placing] * { cursor: copy !important; }
 body[data-placing] iframe { pointer-events: none; }
-/* Zoomed far out the header shrinks with the canvas and holds nothing. */
-.screen[data-tiny] :is(.screen-title, .screen-action) { display: none !important; }
+/* Zoomed far out the header shrinks with the canvas and holds no icons; the title stays at its size. */
+.screen[data-tiny] .screen-action { display: none !important; }
 /* Option/Alt held: distances from the selection, in canvas pixels. */
 :root { --canvas-measure: oklch(0.62 0.21 25); }
 /* Measurements sit over the floating toolbars and panels. */

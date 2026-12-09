@@ -13,8 +13,10 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'Frame titles now stay on the frame when you zoom far out: the header and its title shrink together with the canvas.',
+    items: [
+      { type: 'improved', text: 'Zoomed far out, a frame keeps its title: it shrinks together with the header instead of disappearing.' },
+    ],
   },
   {
     version: '1.0.0',

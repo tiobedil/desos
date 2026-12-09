@@ -36,7 +36,7 @@ const groups = [
     ['Dark mode for one frame', 'The half-moon button on a frame\u2019s header switches only that frame. With several frames selected it sets them all the same.'],
     ['Preview full screen', 'The expand button on the header shows a frame alone, at the size of the window. Press Escape, or use Back to canvas in the small menu button, to come back.'],
     ['Touch screens', 'Frames with a phone or tablet preset act like a touch device: the pointer becomes a round touch dot inside them.'],
-    ['Narrow headers', 'When a header is too narrow for all its buttons they fold into one ... button that opens a menu with them. Zoomed far out, headers shrink and lose their labels.'],
+    ['Narrow headers', 'When a header is too narrow for all its buttons they fold into one ... button that opens a menu with them. Zoomed far out, headers shrink with the canvas and lose their buttons; the title shrinks with them.'],
     ['Frames whose page went missing', 'A page you removed from the project stays as a faded frame with its place and size. It turns back into the page if the page returns.'],
   ]],
   ['Adding pages and components', [
