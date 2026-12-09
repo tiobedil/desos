@@ -116,6 +116,7 @@ export const parity = {
   "Sections of the panel": view("it is about how a person folds and sizes the panel"),
   "Layers and sections": by("layer.move"),
   "Resize or close the panel": personal,
+  "Move the toolbar": personal,
   "Draw a section": by("section.create"),
   "Wrap things in a section": by("section.wrap"),
   "Fit a section to its contents": by("section.fit"),

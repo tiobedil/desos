@@ -55,6 +55,8 @@ function tools() {
   const tool = (id, icon, label, tooltip, shortcut, pressed) => Button({ id, icon, label, tooltip, shortcut, pressed });
   return [
     Toolbar({ as: 'nav', id: 'edit-tools', label: 'Canvas controls' },
+      // The grabber moves the toolbar between its six places (toolbar-dock.js); arrow keys do the same.
+      Button({ id: 'toolbar-grab', variant: 'ghost', tone: 'muted', className: 'toolbar-grab', icon: 'grip', iconOnly: true, label: 'Move toolbar', tooltip: 'Move toolbar' }),
       tool('tool-cursor', 'cursor', 'Cursor tool', 'Cursor', 'v', true),
       tool('tool-section', 'section', 'Section tool', 'Section', 's', false),
       ButtonGroup({ label: 'Arrow' },

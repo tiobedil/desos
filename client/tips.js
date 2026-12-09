@@ -13,6 +13,7 @@ const groups = [
     ['Sideways scrolling', 'Scrolling sideways pans, like up and down. If you prefer it to zoom, turn on the switch in More → Settings. Then panning sideways needs Shift held.'],
     ['Edge scrolling', 'Drag something near the edge of the window and the canvas follows, so you can carry it a long way in one move.'],
     ['Keyboard focus', 'Press Tab to move through buttons and fields. The outline that shows where focus is appears only after you press Tab; clicking, arrow keys and Enter do not draw one.'],
+    ['Move the toolbar', 'Drag the dotted handle at the start of the toolbar to move it. Dashed outlines show the six places it can sit: left, centre and right, along the bottom or the top. It snaps to the one nearest where you let go, and the one it will take is tinted. With the handle focused, the arrow keys step between the places. Beside the Layers panel it follows the panel as it opens and closes.'],
     ['Find a selection that left the screen', 'When what you selected is out of view, a line on the nearest edge of the window shows which way it is. Shift+2 brings it back.'],
   ]],
   ['Selecting and moving', [

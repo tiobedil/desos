@@ -6,6 +6,7 @@ import { pin, place } from './arrow-follow.js';
 import { axisOf, segmentSpan, routeCorners, freeSegment, detachStart, detachEnd, pruneRoute, removeCorner, splitSegment, moveRoute } from './arrow-route.js';
 import { closeSelectMenus, setIcon, menuKeys } from './ui/index.js';
 import { extent } from './extent.js';
+import { placeBeside, toolbarOnTop } from './toolbar-dock.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svgElement = (tag, attributes = {}) => {
@@ -106,7 +107,9 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     if (event.newState !== 'open') return;
     const bar = document.querySelector('#edit-tools').getBoundingClientRect(), anchor = arrowButton.getBoundingClientRect();
     const gap = parseFloat(getComputedStyle(kindMenu).getPropertyValue('--canvas-menu-offset'));
-    kindMenu.style.top = 'auto';kindMenu.style.bottom = `${innerHeight - bar.top + gap}px`;kindMenu.style.left = `${anchor.left}px`;
+    if (toolbarOnTop()) { kindMenu.style.bottom = 'auto';kindMenu.style.top = `${bar.bottom + gap}px`; }
+    else { kindMenu.style.top = 'auto';kindMenu.style.bottom = `${innerHeight - bar.top + gap}px`; }
+    kindMenu.style.left = `${anchor.left}px`;
   });
   kindMenu.addEventListener('toggle', event => {
     const open = event.newState === 'open';
@@ -739,9 +742,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     for (const element of toolbar.querySelectorAll('[data-curved-only]')) element.hidden = targets.every(a => Math.abs(a.bend) < .01);
     for (const element of toolbar.querySelectorAll('[data-shaped-only]')) element.hidden = !targets.some(a => a.route);
     for (const element of toolbar.querySelectorAll('[data-label-free]')) element.hidden = targets.length !== 1 || !!targets[0].label;
-    const main = document.querySelector('#edit-tools').getBoundingClientRect(), inset = parseFloat(getComputedStyle(toolbar).getPropertyValue('--canvas-panel-inset'));
-    const center = Math.max(inset + toolbar.offsetWidth / 2, Math.min(innerWidth - inset - toolbar.offsetWidth / 2, main.left + main.width / 2));
-    toolbar.style.left = `${center}px`;toolbar.style.bottom = `${innerHeight - main.top + inset}px`;
+    placeBeside(toolbar, document.querySelector('#edit-tools').getBoundingClientRect(), parseFloat(getComputedStyle(toolbar).getPropertyValue('--canvas-panel-inset')));
   }
   return {
     render,

@@ -85,11 +85,10 @@
   --canvas-field-width: 64px; --canvas-select-min-width: 150px; --canvas-dial-select-min-width: 140px; --canvas-select-max-height: 350px;
   --canvas-toolbar-bottom: var(--canvas-panel-inset);
   --canvas-toolbar-height: calc(var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border));
-  --canvas-spotlight-bottom: calc(var(--canvas-toolbar-bottom) + var(--canvas-toolbar-height) + var(--canvas-menu-offset));
   --canvas-layers-width: 200px; --canvas-layers-collapsed-width: 200px; --canvas-section-padding: 10px; --canvas-layer-nest: 16px; --canvas-section-radius: 12px; --canvas-layers-default-width: 240px; --canvas-layers-max-width: 420px; --canvas-layers-pull: 48px; --canvas-layers-grip: 12px; --canvas-layers-logo-gap: 18px; --canvas-layer-height: 38px; --canvas-layer-gap: 4px;
   --canvas-layers-heading-inset: 18px; --canvas-layer-indent: 10px;
   --canvas-drawer-width: 700px; --canvas-picker-width: 500px; --canvas-picker-height: 700px;
-  --canvas-spotlight-width: 520px; --canvas-spotlight-height: 420px; --canvas-spotlight-thumb: 28px; --canvas-spotlight-row: 40px;
+  --canvas-spotlight-width: 700px; --canvas-spotlight-height: 420px; --canvas-spotlight-thumb: 28px; --canvas-spotlight-row: 40px;
   --canvas-checkbox-size: 16px; --canvas-checkbox-target: 44px; --canvas-checkbox-radius: 4px;
   --canvas-check-width: 5px; --canvas-check-height: 9px; --canvas-check-stroke: 2px;
   --canvas-preview-inset: var(--canvas-panel-inset); --canvas-preview-gap: var(--canvas-menu-offset); --canvas-preview-menu: 232px;

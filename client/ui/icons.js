@@ -25,6 +25,7 @@ const shapes = {
   'end-finish': '<path d="M3 10h14m-5-5 5 5-5 5"/>',
   // Actions
   close: '<path d="m5 5 10 10M15 5 5 15"/>',
+  grip: '<circle cx="7.5" cy="5" r="1.1" data-solid/><circle cx="12.5" cy="5" r="1.1" data-solid/><circle cx="7.5" cy="10" r="1.1" data-solid/><circle cx="12.5" cy="10" r="1.1" data-solid/><circle cx="7.5" cy="15" r="1.1" data-solid/><circle cx="12.5" cy="15" r="1.1" data-solid/>',
   dots: '<path d="M10 4.5h.01M10 10h.01M10 15.5h.01" stroke-width="2.5"/>',
   'dots-row': '<path d="M4.5 10h.01M10 10h.01M15.5 10h.01" stroke-width="2.5"/>',
   'dots-horizontal': '<circle cx="4.5" cy="10" r="1" data-solid/><circle cx="10" cy="10" r="1" data-solid/><circle cx="15.5" cy="10" r="1" data-solid/>',

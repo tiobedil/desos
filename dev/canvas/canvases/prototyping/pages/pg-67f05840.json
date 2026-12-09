@@ -1,0 +1,50 @@
+{
+  "format": "tio-canvas-page",
+  "version": 1,
+  "id": "pg-67f05840",
+  "name": "Canvas UI",
+  "createdAt": "2026-12-09T08:43:43.158Z",
+  "createdBy": "tiobedil",
+  "state": {
+    "version": 1,
+    "objectOrder": [
+      "screen:5aad1502-dced-4a97-8f31-af77ea51c7a1"
+    ],
+    "arrows": [],
+    "decisions": [],
+    "texts": [],
+    "sections": [],
+    "sectionParents": {},
+    "order": [
+      "5aad1502-dced-4a97-8f31-af77ea51c7a1"
+    ],
+    "removedSources": [
+      "home",
+      "sample",
+      "update-states",
+      "empty-components",
+      "arrow-straighten",
+      "layers-resize",
+      "edge-glow",
+      "toolbar-motion"
+    ],
+    "instances": [
+      {
+        "id": "5aad1502-dced-4a97-8f31-af77ea51c7a1",
+        "sourceId": "toolbar-motion",
+        "number": 0,
+        "title": "Toolbar motion"
+      }
+    ],
+    "screens": {
+      "5aad1502-dced-4a97-8f31-af77ea51c7a1": {
+        "x": 32809,
+        "y": 22050,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Toolbar motion"
+      }
+    }
+  }
+}

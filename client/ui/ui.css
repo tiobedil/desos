@@ -326,18 +326,17 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
 .ui-tooltip-shortcut { margin-inline-start: 8px; color: color-mix(in oklab, var(--canvas-on-primary) 60%, var(--canvas-primary)); white-space: nowrap; }
 
 /* ---- Spotlight -------------------------------------------------------------------
-   Spotlight({ id, groups, items, ... }): a search panel above the bottom toolbar, with
+   Spotlight({ id, groups, items, ... }): a search panel in the middle of the window, with
    no scrim. Search field, two optional bars and the results. It has a fixed size, so
    typing never makes it jump; rows have one fixed height, whatever the title. */
 .ui-spotlight {
-  --spotlight-bottom: var(--canvas-spotlight-bottom);
-  position: fixed; inset: auto; left: 50%; bottom: var(--spotlight-bottom); margin: 0; padding: 0;
+  position: fixed; inset: auto; left: 50%; top: 50%; margin: 0; padding: 0;
   display: flex; flex-direction: column; overflow: hidden;
   width: min(var(--canvas-spotlight-width), calc(100vw - 2 * var(--canvas-panel-inset)));
-  height: min(var(--canvas-spotlight-height), calc(100dvh - var(--spotlight-bottom) - var(--canvas-panel-inset)));
+  height: min(var(--canvas-spotlight-height), calc(100dvh - 2 * var(--canvas-panel-inset)));
   border: var(--canvas-border) solid transparent; border-radius: var(--canvas-panel-radius);
   background: var(--canvas-panel); color: var(--canvas-text); box-shadow: var(--canvas-shadow-modal);
-  translate: -50% 0; transform-origin: bottom center; opacity: 0; scale: .97;
+  translate: -50% -50%; transform-origin: center; opacity: 0; scale: .97;
   transition: opacity var(--tactile-out) var(--tactile-ease), scale var(--tactile-out) var(--tactile-ease),
     overlay var(--tactile-out) allow-discrete, display var(--tactile-out) allow-discrete;
 }
@@ -346,10 +345,6 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
 @starting-style { .ui-spotlight:popover-open { opacity: 0; scale: .97; } }
 .ui-spotlight [hidden] { display: none !important; }
 body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
-@media (max-width: 1100px) {
-  /* The toolbar rides above the zoom toolbar here, so the panel rides higher too. */
-  .ui-spotlight { --spotlight-bottom: calc(var(--canvas-spotlight-bottom) + var(--canvas-panel-inset) + var(--canvas-toolbar-height)); }
-}
 
 /* The tabs: small, under the divider below the search field. The one in view is raised; a count marks a tab that holds a selection. */
 .ui-spotlight-tabs { display: flex; align-items: center; gap: 2px; flex: none; padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }

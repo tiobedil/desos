@@ -7,13 +7,17 @@
   "createdBy": "tiobedil",
   "state": {
     "version": 1,
-    "objectOrder": [],
+    "objectOrder": [
+      "screen:toolbar-motion"
+    ],
     "arrows": [],
     "decisions": [],
     "texts": [],
     "sections": [],
     "sectionParents": {},
-    "order": [],
+    "order": [
+      "toolbar-motion"
+    ],
     "removedSources": [
       "home",
       "sample",
@@ -24,6 +28,15 @@
       "edge-glow"
     ],
     "instances": [],
-    "screens": {}
+    "screens": {
+      "toolbar-motion": {
+        "x": 6900,
+        "y": 1160,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Toolbar motion"
+      }
+    }
   }
 }

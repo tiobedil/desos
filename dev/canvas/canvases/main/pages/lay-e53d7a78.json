@@ -22,7 +22,8 @@
       "screen:bf8fc149-527a-400e-b3c0-38b799c3df06",
       "screen:e6b9c4d5-c9bb-4f09-aa7c-6d2085bc2e69",
       "screen:c458419f-b7a7-476f-9e30-fb3e3acba018",
-      "section:c0d24a00-628d-45fa-86a0-e2a24c466a1d"
+      "section:c0d24a00-628d-45fa-86a0-e2a24c466a1d",
+      "screen:toolbar-motion"
     ],
     "arrows": [
       {
@@ -246,7 +247,8 @@
       "81651e88-3e8c-429d-871b-5cbef13cb992",
       "bf8fc149-527a-400e-b3c0-38b799c3df06",
       "e6b9c4d5-c9bb-4f09-aa7c-6d2085bc2e69",
-      "c458419f-b7a7-476f-9e30-fb3e3acba018"
+      "c458419f-b7a7-476f-9e30-fb3e3acba018",
+      "toolbar-motion"
     ],
     "removedSources": [
       "home",
@@ -398,6 +400,14 @@
           "max": 100,
           "step": 1
         }
+      },
+      "toolbar-motion": {
+        "x": 6900,
+        "y": 1160,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Toolbar motion"
       }
     }
   }

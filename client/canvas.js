@@ -42,6 +42,7 @@ import { createTexts } from './text.js';
 import { extent } from './extent.js';
 import { createEdgePan } from './edge-pan.js';
 import { createSections } from './sections.js';
+import { createToolbarDock } from './toolbar-dock.js';
 import { treeOrder, layerRows, descendants } from './section-tree.js';
 
 // The onboarding tour is gone; its saved "seen" mark is of no use any more.
@@ -1541,6 +1542,8 @@ $('#theme').onclick=()=>{
   for(const entry of entries)if(entry.dials){entry.dark=dark;entry.theme.setAttribute('aria-pressed',String(dark));applyScreenTheme(entry);}
   try{localStorage.setItem(themeKey,dark?'dark':'light');localStorage.setItem('canvas:theme',dark?'dark':'light');}catch{}
 };
+// The toolbar docks in one of six places; what opens beside it follows (toolbar-dock.js).
+createToolbarDock({onChange:schedule});
 const moreMenu=$('#layers-menu'),moreButton=$('#layers-more');
 moreMenu.addEventListener('beforetoggle',event=>{
   if(event.newState!=='open')return;

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Toolbar motion</title>
+  <link rel="stylesheet" href="/canvas/ui/tokens.css">
+  <link rel="stylesheet" href="/canvas/ui/ui.css">
+  <link rel="stylesheet" href="/canvas/canvas.css">
+  <link rel="stylesheet" href="/prototypes/toolbar-motion.css">
+  <style>
+    body { margin: 0; min-height: 100vh; background: var(--canvas-bg, #f4f4f4); color: var(--canvas-text); font: 13px/1.45 system-ui, sans-serif; background-image: radial-gradient(var(--canvas-line) 1px, transparent 1px); background-size: 16px 16px; }
+    /* The numbers as the dock reads them, to copy back. */
+    .motion-readout { position: fixed; left: 50%; top: 50%; translate: -50% -50%; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--canvas-panel); box-shadow: var(--canvas-shadow); color: var(--canvas-muted); font: 12px/1.5 ui-monospace, monospace; pointer-events: none; }
+  </style>
+</head>
+<body data-ready>
+  <!-- Drag the handle of the toolbar to a place, then open and close the panel (button in its header, or the dial). -->
+  <script type="module" src="/prototypes/toolbar-motion.js"></script>
+</body>
+</html>

@@ -40,6 +40,21 @@ nav { position: fixed; bottom: var(--canvas-toolbar-bottom); left: 50%; transfor
 @media (max-width: 1000px) {
   #edit-tools { bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: auto; right: var(--canvas-panel-inset); transform: none; }
 }
+/* The toolbar docks in one of six places (toolbar-dock.js): it is placed with left and top, so it needs no centring. */
+#edit-tools[data-docked] { bottom: auto; transform: none; }
+/* The grabber at the start of the toolbar pulls it to another place. */
+.toolbar-grab.ui-button { position: relative; width: 20px; padding: 0; cursor: grab; touch-action: none; }
+/* No hover or pressed look: it is a handle, not a command. */
+.toolbar-grab.ui-button:hover:not(:disabled), .toolbar-grab.ui-button:active:not(:disabled) { background: transparent; transform: none; }
+/* The click area grows over the toolbar's padding to its left, top and bottom edges. The right side stays as it is. */
+.toolbar-grab::before { content: ""; position: absolute; inset: calc(-1 * (var(--canvas-padding) + var(--canvas-border))) 0 calc(-1 * (var(--canvas-padding) + var(--canvas-border))) calc(-1 * (var(--canvas-padding) + var(--canvas-border))); border-radius: var(--canvas-panel-radius) 0 0 var(--canvas-panel-radius); }
+.toolbar-grab .ui-icon { width: 16px; height: 16px; }
+@media (max-width: 1000px) { .toolbar-grab { display: none; } }
+body[data-toolbar-moving], body[data-toolbar-moving] * { cursor: grabbing !important; user-select: none; }
+/* While it is pulled, every place shows as a dashed outline the size of the toolbar; the one it would snap to is tinted. */
+.toolbar-guide { position: fixed; box-sizing: border-box; border: 1.5px dashed color-mix(in oklab, var(--canvas-muted) 70%, transparent); border-radius: var(--canvas-panel-radius); pointer-events: none; z-index: calc(var(--canvas-toolbar-layer) - 1); transition: background-color 120ms ease-out, border-color 120ms ease-out; }
+.toolbar-guide[data-target] { border-color: var(--canvas-accent); background: color-mix(in oklab, var(--canvas-accent) 14%, transparent); }
+@media (prefers-reduced-motion: reduce) { .toolbar-guide { transition: none; } }
 /* The small caret beside the Arrow tool that opens the arrow types. */
 .tool-kind.ui-button { width: 20px; padding: 0; }
 .tool-kind .ui-icon { width: 12px; height: 12px; }
@@ -252,7 +267,7 @@ body[data-layer-drag] .layer-row { cursor: default; }
 /* Preview is host-viewport fullscreen, not a second document or browser window. */
 body[data-fullscreen] #viewport { background: var(--canvas-surface); }
 body[data-fullscreen] #world { position: fixed; inset: 0; transform: none !important; will-change: auto; }
-body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#corner-tools,#canvas-contact,#canvas-toast),body[data-fullscreen] .screen:not([data-fullscreen]),.screen[data-fullscreen] :is(.screen-header,.screen-title,.screen-action) { display: none; }
+body[data-fullscreen] :is(#selection,#layers,.layers-grip,.toolbar-guide,nav,#corner-tools,#canvas-contact,#canvas-toast),body[data-fullscreen] .screen:not([data-fullscreen]),.screen[data-fullscreen] :is(.screen-header,.screen-title,.screen-action) { display: none; }
 .screen[data-fullscreen] { position: absolute; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; outline: none; }
 .screen[data-fullscreen] iframe { box-shadow: none; }
 /* The floating menu button matches Interface Kit's minimised button: a 44px circle,

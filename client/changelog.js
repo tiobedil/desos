@@ -13,8 +13,10 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: 'Frame titles now stay on the frame when you zoom far out: the header and its title shrink together with the canvas. Double-clicking the left panel\u2019s edge restores its default width.',
+    summary: 'Frame titles now stay on the frame when you zoom far out: the header and its title shrink together with the canvas. Double-clicking the left panel\u2019s edge restores its default width. The toolbar can be docked in six places. The Add panel opens in the middle of the window.',
     items: [
+      { type: 'improved', text: 'The Add panel (Command+K) opens in the middle of the window and is wider, 700 px.' },
+      { type: 'new', text: 'Drag the handle at the start of the toolbar to dock it bottom or top, left, centre or right. Dashed outlines show each place, and it snaps to the nearest.' },
       { type: 'new', text: 'Double-click the right edge of the left panel to bring it back to its default width.' },
       { type: 'improved', text: 'Zoomed far out, a frame keeps its title: it shrinks together with the header instead of disappearing.' },
     ],
