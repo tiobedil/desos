@@ -2,7 +2,7 @@
   "format": "tio-canvas-page",
   "version": 1,
   "id": "pg-4c65f1ba",
-  "name": "Page 4",
+  "name": "page-1",
   "createdAt": "2026-12-09T18:17:21.018Z",
   "createdBy": "tiobedil",
   "state": {
@@ -33,7 +33,7 @@
         "id": "7de2dab9-7856-4080-9dda-8a3833100992",
         "start": {
           "x": 39554,
-          "y": 19829,
+          "y": 19756,
           "binding": {
             "objectId": "79a90463-2f1a-4c43-a3b1-aba57c66e24b",
             "side": "right",
@@ -42,7 +42,7 @@
         },
         "end": {
           "x": 39704,
-          "y": 19828.699826138778,
+          "y": 19755.699826138778,
           "binding": {
             "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
             "side": "left",
@@ -60,7 +60,7 @@
         "id": "4917b945-82c7-4117-91b1-7fdccccfe9bb",
         "start": {
           "x": 39798,
-          "y": 19828.699826138778,
+          "y": 19755.699826138778,
           "binding": {
             "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
             "side": "right",
@@ -69,7 +69,7 @@
         },
         "end": {
           "x": 39938,
-          "y": 19829,
+          "y": 19756,
           "binding": {
             "objectId": "07711012-203b-46c9-b8fe-c871880ae8ff",
             "side": "left",
@@ -93,7 +93,7 @@
         "id": "2ea93d2f-142b-43a7-a19a-a5aa9aecbb0e",
         "start": {
           "x": 39746,
-          "y": 19861.699826138778,
+          "y": 19788.699826138778,
           "binding": {
             "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
             "side": "bottom",
@@ -102,7 +102,7 @@
         },
         "end": {
           "x": 39938,
-          "y": 21129,
+          "y": 21056,
           "binding": {
             "objectId": "25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1",
             "side": "left",
@@ -220,7 +220,7 @@
       {
         "id": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
         "x": 39746,
-        "y": 19828.699826138778,
+        "y": 19755.699826138778,
         "width": 88,
         "height": 50,
         "text": "All set?"
@@ -422,7 +422,7 @@
       },
       "79a90463-2f1a-4c43-a3b1-aba57c66e24b": {
         "x": 38106,
-        "y": 19379,
+        "y": 19306,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
@@ -431,7 +431,7 @@
       },
       "07711012-203b-46c9-b8fe-c871880ae8ff": {
         "x": 39946,
-        "y": 19379,
+        "y": 19306,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
@@ -440,7 +440,7 @@
       },
       "25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1": {
         "x": 39946,
-        "y": 20679,
+        "y": 20606,
         "width": 1440,
         "height": 900,
         "preset": "laptop",

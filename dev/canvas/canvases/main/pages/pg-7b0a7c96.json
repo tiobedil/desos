@@ -1,0 +1,52 @@
+{
+  "format": "tio-canvas-page",
+  "version": 1,
+  "id": "pg-7b0a7c96",
+  "name": "Page 2",
+  "createdAt": "2026-12-10T16:31:20.392Z",
+  "createdBy": "tiobedil",
+  "state": {
+    "version": 1,
+    "objectOrder": [
+      "screen:f25ea40b-194a-4f0e-ad9a-ad921700bca5"
+    ],
+    "arrows": [],
+    "decisions": [],
+    "texts": [],
+    "sections": [],
+    "sectionParents": {},
+    "order": [
+      "f25ea40b-194a-4f0e-ad9a-ad921700bca5"
+    ],
+    "removedSources": [
+      "home",
+      "login",
+      "sample",
+      "update-states",
+      "empty-components",
+      "arrow-straighten",
+      "layers-resize",
+      "edge-glow",
+      "toolbar-motion",
+      "loading-frames"
+    ],
+    "instances": [
+      {
+        "id": "f25ea40b-194a-4f0e-ad9a-ad921700bca5",
+        "sourceId": "home",
+        "number": 0,
+        "title": "Home"
+      }
+    ],
+    "screens": {
+      "f25ea40b-194a-4f0e-ad9a-ad921700bca5": {
+        "x": 666,
+        "y": 383,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Home"
+      }
+    }
+  }
+}
