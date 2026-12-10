@@ -63,7 +63,8 @@ async function waitFor(find, what) {
 }
 
 function setValue(element, value) {
-  element.focus();
+  // Never scroll: in a frame, scrolling into view also scrolls the canvas around the frame.
+  element.focus({ preventScroll: true });
   if (element.isContentEditable) { element.textContent = value; element.dispatchEvent(new InputEvent('input', { bubbles: true })); return; }
   const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   // The prototype's setter, so frameworks that watch the value (React) see the change.
@@ -72,11 +73,10 @@ function setValue(element, value) {
   element.dispatchEvent(new Event('change', { bubbles: true }));
 }
 function press(element) {
-  element.scrollIntoView?.({ block: 'center' });
   const box = element.getBoundingClientRect(), at = { bubbles: true, cancelable: true, composed: true, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2, button: 0 };
   element.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerType: 'mouse', isPrimary: true }));
   element.dispatchEvent(new MouseEvent('mousedown', at));
-  element.focus?.();
+  element.focus?.({ preventScroll: true });
   element.dispatchEvent(new PointerEvent('pointerup', { ...at, pointerType: 'mouse', isPrimary: true }));
   element.dispatchEvent(new MouseEvent('mouseup', at));
   element.click();

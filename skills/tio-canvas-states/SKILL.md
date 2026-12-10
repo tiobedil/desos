@@ -80,6 +80,7 @@ Use them; never write the canvas page files by hand. Every command prints JSON; 
    - While the steps run, password and sign-in fields are hidden from password managers (made plain text fields
      with autocomplete off, then put back), so a recipe that signs in never makes Apple Passwords, the browser or
      1Password offer to save or fill. Do not add anything to the page or recipe for that.
+   - Steps never scroll: they focus and click without scrolling into view, so the canvas around the frame stays put.
    - Signed in: set the session cookie the app reads, and mock the requests that check it (`/api/me`). Signed out:
      no cookies; every frame starts with none.
 5. **Make the server side answer too.** Mocks reach the browser always. They reach the dev server's own requests

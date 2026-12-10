@@ -86,6 +86,10 @@ const selectedEntries = new Set();
 const groupGrab = document.createElement('div');groupGrab.id='group-grab';groupGrab.hidden=true;selection.prepend(groupGrab);
 const marquee = document.createElement('div');marquee.id='marquee';marquee.hidden=true;viewport.append(marquee);
 const guides = document.createElement('div');guides.id='guides';viewport.append(guides);
+// The viewport never scrolls: the camera moves the canvas. A page in a frame can still scroll it (scrollIntoView or
+// focus() inside a frame scroll the frame's scrolling ancestors too), which would shift everything drawn over the
+// canvas (the marquee, guides, handles) away from the pointer. Put it straight back.
+viewport.addEventListener('scroll',()=>{if(viewport.scrollTop||viewport.scrollLeft){viewport.scrollTop=0;viewport.scrollLeft=0;}},{passive:true});
 const smartHandles=createSmartHandles({selection,viewport,onDrag:startReorder});
 // A host overlay paints above every iframe layer, including native popovers.
 const contact=document.createElement('div');contact.id='canvas-contact';contact.hidden=true;contact.setAttribute('aria-hidden','true');document.body.append(contact);
