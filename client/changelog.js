@@ -23,6 +23,8 @@ export const entries = [
       { type: 'improved', text: 'Dragging a selection box over a section now takes the section only when the box touches its header or an empty part of it. When it touches the frames or texts inside, those are selected and the section is not.' },
       { type: 'improved', text: 'Something dragged over a section it sits below now shows in front of that section after half a second, so you can see where it lands. The Layers panel keeps its order until you let go, and then it joins the section.' },
       { type: 'improved', text: 'A folder in the Pages list opens and closes only from its arrow, like a section in Layers. Pages and folders are chosen only with Shift or Command (Ctrl) + click, even when the pointer moves a little during the click.' },
+      { type: 'new', text: 'Right-clicking a frame or section in the Layers list offers Rename.' },
+      { type: 'fixed', text: 'Typing a space while renaming a page, folder, frame or section in the panel only types the space: the row no longer looks pressed, opens the page or opens and closes the folder.' },
       { type: 'improved', text: 'Shift+S wraps the selection in a section even while you are typing in a Gap field; the gap you typed is applied first.' },
       { type: 'improved', text: 'Open in new tab in the menu of a page shows a box-with-arrow icon, the usual sign for opening elsewhere.' },
       { type: 'improved', text: 'In the Pages list, a folder row no longer lights up on hover or press, and the page or folder you right-click stays highlighted while its menu is open (the open page a shade darker).' },

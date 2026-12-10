@@ -179,6 +179,8 @@ function menus() {
       MenuFooter(h('span', { id: 'version-label' }), Button({ id: 'update-open', role: 'menuitem' }, 'Check for update'))),
     Menu({ id: 'screen-context', label: 'Frame actions' },
       MenuItem({ icon: 'duplicate', dataset: { action: 'duplicate' } }, 'Duplicate'),
+      // Only for a frame or section row right-clicked in the Layers section of the panel (canvas.js shows it).
+      MenuItem({ icon: 'edit', dataset: { action: 'rename' }, hidden: true }, 'Rename'),
       MenuItem({ icon: 'trash', danger: true, dataset: { action: 'delete' } }, 'Delete')),
   ];
 }

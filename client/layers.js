@@ -297,6 +297,12 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     folding=true;if(fold.dataset.action)onAction?.(fold.dataset.action);else onFold?.(fold.closest('[data-layer-id]').dataset.layerId);folding=false;
   },true);
   sections.addEventListener('click',event=>{if(event.target.matches?.('.layer-actions')||event.target.closest?.('[data-fold],[data-action]')){event.preventDefault();event.stopPropagation();}},true);
+  // A name being renamed sits inside its row's button: a Space typed into it would also press the button (its pressed
+  // look, and in some browsers a click that opens the page or folds the folder). The space is typed here instead.
+  for(const type of ['keydown','keyup'])sections.addEventListener(type,event=>{
+    if(event.key!==' '||!event.target.isContentEditable||!event.target.closest('[data-layer-id]'))return;
+    event.preventDefault();if(type==='keydown')document.execCommand('insertText',false,' ');
+  },true);
   // A button at the end of a heading is a span with a role, so Enter and Space press it here.
   sections.addEventListener('keydown',event=>{
     const action=event.target.closest?.('[data-action]');if(!action||event.target!==action||(event.key!=='Enter'&&event.key!==' '))return;
@@ -305,7 +311,8 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   // Enter or Space on a focused page or folder; the menu, Delete, F2 and a middle click are for pages and folders too.
   const pageButton=event=>{const button=event.target.closest?.('[data-layer-id]');return button&&isPageRow(button.dataset.layerId)?button:null;};
   sections.addEventListener('click',event=>{
-    const button=event.detail===0?pageButton(event):null;if(!button)return;
+    // A space typed into a name being renamed also reaches its row as a keyboard click: it is part of the name, not a press.
+    const button=event.detail===0?pageButton(event):null;if(!button||button.querySelector('[contenteditable]'))return;
     const id=button.dataset.layerId;if(info.get(id).kind==='page')pages.open?.(id);else{folding=true;onFold?.(id);folding=false;}
   });
   sections.addEventListener('auxclick',event=>{const button=event.button===1?pageButton(event):null;if(!button||info.get(button.dataset.layerId).kind!=='page')return;event.preventDefault();pages.open?.(button.dataset.layerId,{newTab:true});});

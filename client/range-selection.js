@@ -18,7 +18,7 @@ export function createRangeSelection({items,selected,onChange,toggleClick=false,
   }
   // Enter and Space on a focused row arrive as a click with no pointer (detail 0).
   root?.addEventListener('click',event=>{
-    const row=event.target.closest('[data-range-id]');if(!row || event.detail!==0 || (startTarget&&!event.target.closest(startTarget)))return;
+    const row=event.target.closest('[data-range-id]');if(!row || event.detail!==0 || row.querySelector('[contenteditable]') || (startTarget&&!event.target.closest(startTarget)))return;
     select(row.dataset.rangeId,event);
   });
   return {select,reset(){anchor=null;}};

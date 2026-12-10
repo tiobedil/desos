@@ -333,11 +333,7 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     entries.sort((a,b)=>objectRanks.get(`screen:${a.model.id}`)-objectRanks.get(`screen:${b.model.id}`));
     syncLayers(true);schedule();commitEdit(before_);
   },
-  onRename(id,label){
-    if(id.startsWith('page:')||id.startsWith('folder:')){pagesUi.rename(id,label);return;}
-    if(isSectionLayer(id)){beginSectionRename(id.slice(8),label);return;}
-    const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
-  },
+  onRename:renameLayer,
   onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();},
   onFold(id){
     if(id.startsWith('folder:')){pagesUi.toggle(id);return;}
@@ -611,6 +607,12 @@ function beginRename(entry, title=entry.title) {
     }
     syncTitle(entry);syncLayers(true);if(!cancelled)commitEdit(before);
   },{once:true});
+}
+// Renaming a row of the panel: a page or folder, a section (its title) or a frame.
+function renameLayer(id,label){
+  if(id.startsWith('page:')||id.startsWith('folder:')){pagesUi.rename(id,label);return;}
+  if(isSectionLayer(id)){beginSectionRename(id.slice(8),label);return;}
+  const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
 }
 // A section's layer name is its title: renaming one renames the other.
 function beginSectionRename(id,label){
@@ -1582,8 +1584,12 @@ menuKeys(screenActions,{onEscape:()=>screenActions.hidePopover()});
 const context=$('#screen-context');
 let contextTrigger=null;
 function closeContext(){if(context.matches(':popover-open'))context.hidePopover();}
-function openContext(entry,x,y){
+// The Layers row a right-click came from, when it can be renamed (a frame or a section): the menu then offers Rename.
+let contextRow=null;
+function openContext(entry,x,y,row=null){
   if(preview.entry || document.querySelector('dialog[open]'))return;
+  contextRow=row?.closest('#layers-list')&&row.querySelector('.layer-label')?row:null;
+  context.querySelector('[data-action="rename"]').hidden=!contextRow;
   stop();if(entry && !selectedEntries.has(entry))select(entry);
   if(!selectedEntries.size && !textTool?.selectedIds.length && !sectionTool?.selectedIds.length)return;
   contextTrigger=entry?.title??document.activeElement;
@@ -1597,7 +1603,9 @@ function openContext(entry,x,y){
 }
 context.addEventListener('click',event=>{
   const action=event.target.closest('[data-action]')?.dataset.action;if(!action)return;
-  closeContext();if(action==='duplicate')duplicateSelection();else deleteSelection();viewport.focus();
+  closeContext();
+  if(action==='rename'&&contextRow?.isConnected){const row=contextRow;row.focus({preventScroll:true});renameLayer(row.dataset.layerId,row.querySelector('.layer-label'));return;}
+  if(action==='duplicate')duplicateSelection();else if(action==='delete')deleteSelection();viewport.focus();
 });
 menuKeys(context,{onEscape:()=>{closeContext();if(contextTrigger?.isConnected)contextTrigger.focus();else viewport.focus();}});
 document.addEventListener('contextmenu',event=>{
@@ -1610,12 +1618,12 @@ document.addEventListener('contextmenu',event=>{
   if(sectionId && sectionTool?.find(sectionId)){
     event.preventDefault();stop();
     if(!sectionTool.selectedIds.includes(sectionId)){selectedEntries.clear();arrowTool?.clearSelection();textTool?.clearSelection();sectionTool.select([sectionId]);updateSelection(true);}
-    openContext(null,event.clientX,event.clientY);return;
+    openContext(null,event.clientX,event.clientY,sectionRow);return;
   }
   const screen=event.target.closest('.screen'),row=event.target.closest('[data-layer-id]');
   const entry=entries.find(item=>item.element===screen || item.model.id===row?.dataset.layerId);
   if(!entry && event.target!==groupGrab && event.target!==viewport && event.target!==world)return;
-  event.preventDefault();openContext(entry,event.clientX,event.clientY);
+  event.preventDefault();openContext(entry,event.clientX,event.clientY,row);
 });
 // Opening a dialog hands the canvas back its keys: stop any gesture, hide the touch contact.
 // Frames of a missing component can also be let go, from the same dialog.
