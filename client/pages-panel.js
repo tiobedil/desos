@@ -376,11 +376,17 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     menu.querySelector('#page-new-folder').hidden = !single || !isFolder(id);
     menu.setAttribute('aria-label', !single ? 'Actions for the chosen rows' : isFolder(id) ? 'Folder actions' : 'Page actions');
     menu.showPopover();
+    // The row the menu is for keeps a highlight while it is open (the pointer has left it for the menu).
+    for (const button of document.querySelectorAll('#pages-list [data-menu-for]')) button.removeAttribute('data-menu-for');
+    [...document.querySelectorAll('#pages-list [data-layer-id]')].find(button => button.dataset.layerId === id)?.setAttribute('data-menu-for', '');
     const width = menu.offsetWidth, height = menu.offsetHeight, inset = 8;
     menu.style.left = `${Math.max(inset, Math.min(x, innerWidth - width - inset))}px`;
     menu.style.top = `${y + height > innerHeight - inset ? Math.max(inset, y - height) : y}px`;
     menu.focus({ preventScroll: true });
   }
+  menu.addEventListener('toggle', event => {
+    if (event.newState === 'closed') for (const button of document.querySelectorAll('#pages-list [data-menu-for]')) button.removeAttribute('data-menu-for');
+  });
   menu.addEventListener('click', event => {
     const choice = event.target.closest('#page-open-tab,#page-duplicate,#page-rename,#page-delete,#page-new-folder');
     if (!choice || !target) return;

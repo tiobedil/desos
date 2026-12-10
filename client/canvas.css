@@ -327,6 +327,11 @@ body[data-layer-drag] iframe { pointer-events: none; }
 .layers-drawer .layer-row[data-chosen-here] { background: color-mix(in oklab, var(--canvas-accent) 30%, var(--canvas-panel)); }
 .layers-drawer .layer-row[data-chosen]:active { background-color: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-panel)); }
 .layers-drawer .layer-row[data-chosen-here]:active { background-color: color-mix(in oklab, var(--canvas-accent) 30%, var(--canvas-panel)); }
+/* A folder row has no hover or pressed look: a press on it does nothing (its arrow folds it, Shift or Command chooses it). */
+.layers-drawer .layer-row[data-kind="folder"]:not([data-chosen], [data-chosen-here], [data-menu-for]):is(:hover, :active) { background: none; }
+/* The page or folder a right-click menu is open for wears the hover color; the open page, a shade darker than its own. */
+.layers-drawer .layer-row[data-menu-for]:not([data-chosen], [data-chosen-here]) { background: var(--canvas-button-hover); }
+.layers-drawer .layer-row[data-menu-for][aria-pressed="true"]:not([data-chosen], [data-chosen-here]) { background: color-mix(in oklab, var(--canvas-selected) 97%, black); }
 .layer-fold:hover svg { opacity: 1; }
 body[data-layer-drag] .layer-row { cursor: default; }
 /* A pointer selecting a layer draws no focus ring; the keyboard still does. */
