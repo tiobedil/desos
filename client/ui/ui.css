@@ -408,6 +408,8 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
 .ui-spotlight-thumb { flex: none; width: var(--canvas-spotlight-thumb); aspect-ratio: 1; overflow: hidden; border: var(--canvas-border) solid transparent; border-radius: var(--canvas-checkbox-radius); background: var(--canvas-button); box-shadow: var(--canvas-shadow-button); pointer-events: none; }
 .ui-spotlight-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .ui-spotlight-label { flex: 1; min-width: 0; }
+/* How many of a row are on the canvas: the number alone, accent on a faded accent. */
+.ui-spotlight-count { min-width: 20px; text-align: center; font-variant-numeric: tabular-nums; color: var(--canvas-accent); background: color-mix(in oklab, var(--canvas-accent) 14%, transparent); box-shadow: none; }
 /* A nested row (a frame's state) sits one step in, under its parent. */
 .ui-spotlight-row[data-depth="1"] { padding-inline-start: calc(var(--canvas-padding) + var(--canvas-spotlight-indent, 24px)); }
 .ui-spotlight-nested { display: inline-flex; align-items: center; gap: 2px; border: 0; font: inherit; cursor: pointer; padding-inline-end: calc(var(--canvas-padding) / 2); }

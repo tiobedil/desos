@@ -98,7 +98,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     const image = url ? h('img', { src: url, alt: '', loading: 'lazy', decoding: 'async', draggable: false }) : null;
     image?.addEventListener('error', () => image.remove(), { once: true });
     const row = {
-      item, title: h('span', { class: 'ui-spotlight-title' }), pill: Pill({ hidden: true }), fresh: Pill({ hidden: true }, 'New'),
+      item, title: h('span', { class: 'ui-spotlight-title' }), pill: Pill({ hidden: true, className: 'ui-spotlight-count' }), fresh: Pill({ hidden: true }, 'New'),
       check: Checkbox({ label: `Select ${item.title}`, tabIndex: -1, 'aria-hidden': 'true' }),
     };
     // A row with nested items: a pill that counts them and folds them in and out (it never takes focus, like the tabs).
@@ -145,7 +145,9 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
       const number = count(row.item.id);
       row.fresh.hidden = !current.isNew?.(row.item.id);
       row.pill.hidden = !number;
-      row.pill.textContent = number ? `${number} on canvas` : '';
+      // Just the number, in the accent colour; the words are for screen readers and the tooltip.
+      row.pill.textContent = number ? String(number) : '';
+      if (number) { row.pill.setAttribute('aria-label', `${number} on canvas`); row.pill.dataset.tooltip = `${number} on canvas`; }
       row.el.toggleAttribute('data-disabled', full);
       row.el.setAttribute('aria-disabled', String(full));
     }

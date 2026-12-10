@@ -47,6 +47,9 @@ function selection() {
       size('width', 'W', 'Select Custom in Preset to edit the width'),
       size('height', 'H', 'Select Custom in Preset to edit the height')),
     Toolbar({ as: 'form', id: 'group-inspector', hidden: true, enter: true, centered: true },
+      // Several frames at once: one preset for all of them ("Mixed" while they differ).
+      Field({ label: 'Preset', id: 'group-preset-field', hidden: true }, SelectField({ id: 'group-preset', label: 'Preset of the selected frames', mixed: true })),
+      Divider({ id: 'group-preset-divider', hidden: true }),
       Field({ label: h('span', { id: 'gap-label' }, 'Gap X') }, Input({ id: 'gap', type: 'number', min: 0, step: 1, required: true, 'aria-label': 'Gap between selected objects' })),
       Field({ hidden: true, label: h('span', {}, 'Gap Y') }, Input({ id: 'gap-y', type: 'number', min: 0, step: 1, required: true, 'aria-label': 'Vertical gap between selected objects' }))));
 }

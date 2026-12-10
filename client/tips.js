@@ -32,7 +32,7 @@ const groups = [
     ['Reorder a row, column or grid', 'Select frames that sit in a neat row, column or grid and a dot appears in the middle of each. Drag one onto another frame\u2019s place and the others shift to make room.'],
   ]],
   ['Frames', [
-    ['Resize a frame', 'Pick Custom in the preset menu to drag the handles or type a width and height. Shift keeps the shape, and Option resizes from the middle. Device presets keep their size; phones and tablets get a button to turn them sideways.'],
+    ['Resize a frame', 'Pick Custom in the preset menu to drag the handles or type a width and height. Shift keeps the shape, and Option resizes from the middle. Device presets keep their size; phones and tablets get a button to turn them sideways. With several frames selected, the Preset menu under them sets them all at once.'],
     ['Rename a frame', 'Double-click its title, or its name in the Layers panel. Enter saves and Escape cancels.'],
     ['Dark mode for one frame', 'The half-moon button on a frame\u2019s header switches only that frame. With several frames selected it sets them all the same.'],
     ['Preview full screen', 'The expand button on the header shows a frame alone, at the size of the window. Press Escape, or use Back to canvas in the small menu tab on the edge, to come back. Drag the tab to any height on the left or right edge. Near the edge it only slides along it; pull it further away and it lifts off, then snaps to the nearest edge when you let go.'],

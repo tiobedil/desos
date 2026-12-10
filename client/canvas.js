@@ -858,6 +858,11 @@ function syncGroupUi(){
   groupGrab.hidden=total<2||!selectedEntries.size;
   $('#inspector').hidden=!selected||texts>0||sections>0;
   $('#group-inspector').hidden=total<2;
+  // Two or more frames and nothing else (no component, text or section): one preset sets them all.
+  const presetFrames=[...selectedEntries];
+  const groupPreset=presetFrames.length>1&&!texts&&!sections&&presetFrames.every(entry=>!isComponent(entry.model)&&!entry.model.missing);
+  $('#group-preset-field').hidden=$('#group-preset-divider').hidden=!groupPreset;
+  if(groupPreset){const shared=new Set(presetFrames.map(entry=>entry.model.preset));$('#group-preset').value=shared.size===1?[...shared][0]:'';groupPresetField.sync();}
   selection.toggleAttribute('data-locked',!selected||selected.model.preset!=='custom'||texts>0||sections>0);
 }
 function updateSelection(preserveArrows=false) {
@@ -912,25 +917,38 @@ function deleteSelection() {
   }
   arrowTool?.removeSelected();textTool?.removeSelected();sectionTool?.removeSelected();updateSelection();commitEdit(before);
 }
-let presetGroup;
-for (const [id,preset] of Object.entries(presets)) {
-  if (preset.group && preset.group !== presetGroup) {
-    presetGroup = preset.group;
-    const group = document.createElement('optgroup'); group.label = preset.group; $('#preset').append(group);
+function fillPresets(select){
+  let presetGroup;
+  for (const [id,preset] of Object.entries(presets)) {
+    if (preset.group && preset.group !== presetGroup) {
+      presetGroup = preset.group;
+      const group = document.createElement('optgroup'); group.label = preset.group; select.append(group);
+    }
+    const option = document.createElement('option'); option.value=id; option.textContent=preset.label;
+    (preset.group ? select.lastElementChild : select).append(option);
   }
-  const option = document.createElement('option'); option.value=id; option.textContent=preset.label;
-  (preset.group ? $('#preset').lastElementChild : $('#preset')).append(option);
 }
-const presetField = $('#preset').closest('.ui-select-field');
-presetField.sync();
-$('#preset').addEventListener('change', event => {
-  if (!selected) return; const before=history.checkpoint();selected.model.preset = event.target.value;
-  if (event.target.value !== 'custom') {
-    Object.assign(selected.model,{width:presets[event.target.value].width,height:presets[event.target.value].height});
-    selected.model.x=clamp(selected.model.x,0,extent.width-selected.model.width);
-    selected.model.y=clamp(selected.model.y,topLimit(),extent.height-selected.model.height);
+fillPresets($('#preset'));fillPresets($('#group-preset'));
+const presetField = $('#preset').closest('.ui-select-field'), groupPresetField = $('#group-preset').closest('.ui-select-field');
+presetField.sync();groupPresetField.sync();
+// A device preset sets the frame's size (custom keeps it), and the frame stays inside the canvas.
+function setPreset(model,preset){
+  model.preset=preset;
+  if (preset !== 'custom') {
+    Object.assign(model,{width:presets[preset].width,height:presets[preset].height});
+    model.x=clamp(model.x,0,extent.width-model.width);
+    model.y=clamp(model.y,topLimit(),extent.height-model.height);
   }
+}
+$('#preset').addEventListener('change', event => {
+  if (!selected) return; const before=history.checkpoint();setPreset(selected.model,event.target.value);
   select(selected); commitEdit(before);
+});
+$('#group-preset').addEventListener('change', event => {
+  if (selectedEntries.size<2 || !event.target.value) return;
+  const before=history.checkpoint();
+  for(const entry of selectedEntries)if(!isComponent(entry.model))setPreset(entry.model,event.target.value);
+  updateSelection(true); commitEdit(before);
 });
 for (const axis of ['width','height']) $(`#${axis}`).addEventListener('change', event => {
   if (!selected || selected.model.preset !== 'custom') return;
@@ -945,6 +963,8 @@ function updateGap() {
   // side have a Gap X and no Gap Y, however differently their tops line up.
   const across=horizontal&&spacingApplies(models,horizontal),down=vertical&&spacingApplies(models,vertical);
   const primary=across?horizontal:down?vertical:horizontal??vertical;
+  // The divider after the group preset only stands between it and a gap field.
+  $('#group-preset-divider').hidden=$('#group-preset-field').hidden||!(horizontal||vertical);
   for(const [input,spacing] of [[$('#gap'),primary],[$('#gap-y'),across&&down?vertical:null]]){
     input.parentElement.hidden=!spacing;
     if(!spacing)continue;
