@@ -21,7 +21,7 @@ export const entries = [
       { type: 'fixed', text: 'Moving a selection that holds sections no longer shows a guide line, or jumps, as if the frames inside those sections were something to line up with: they move along, so they are left out.' },
       { type: 'improved', text: 'While you move or resize frames, texts, sections or decisions, they snap only to objects that show on screen, even just a sliver: edges, centres and equal gaps alike. Something off screen no longer pulls them into line.' },
       { type: 'improved', text: 'Dragging a selection box over a section now takes the section only when the box touches its header or an empty part of it. When it touches the frames or texts inside, those are selected and the section is not.' },
-      { type: 'fixed', text: 'A frame or text you drag stays in front of its neighbours while it moves, instead of slipping behind them; it goes back to its place in Layers when you let go.' },
+      { type: 'fixed', text: 'Dragging something no longer makes the frames and sections around it flash: the canvas is redrawn only after the view itself moves.' },
       { type: 'improved', text: 'Something dragged over a section it sits below now shows in front of that section after half a second, so you can see where it lands. The Layers panel keeps its order until you let go, and then it joins the section.' },
       { type: 'improved', text: 'A folder in the Pages list opens and closes only from its arrow, like a section in Layers. Pages and folders are chosen only with Shift or Command (Ctrl) + click, even when the pointer moves a little during the click.' },
       { type: 'new', text: 'Right-clicking a frame or section in the Layers list offers Rename.' },
