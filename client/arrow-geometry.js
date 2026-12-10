@@ -2,6 +2,8 @@ import { normalizeRoute, routePoints, readRoute } from './arrow-route.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export const LABEL_MAX = 500;
+// A decision's text may run over many lines (Enter starts a new one); it is cut short only by this length.
+export const DECISION_TEXT_MAX = 5000;
 export const SIDES = ['top', 'right', 'bottom', 'left'];
 export const ARROW_GAP = 8;
 

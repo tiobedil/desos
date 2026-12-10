@@ -1,5 +1,5 @@
 import { BOUNCE, springConstants } from './bounce.js';
-import { SIDES, LABEL_MAX, ARROW_GAP, SNAP_DOT, SNAP_SIDE, boundPoint, sidePoint, resolvePoint, snapArrow, arrowGeometry, readArrows, pointAlong, nearestAlong, lineLength, dashPieces, placeLabel, labelT } from './arrow-geometry.js';
+import { SIDES, LABEL_MAX, DECISION_TEXT_MAX, ARROW_GAP, SNAP_DOT, SNAP_SIDE, boundPoint, sidePoint, resolvePoint, snapArrow, arrowGeometry, readArrows, pointAlong, nearestAlong, lineLength, dashPieces, placeLabel, labelT } from './arrow-geometry.js';
 import { arrowBounds, arrowIntersects, resizeArrows } from './arrow-selection.js';
 import { snapRect } from './geometry.js';
 import { pin, place } from './arrow-follow.js';
@@ -23,7 +23,7 @@ function readDecisions(value) {
   const ids = new Set(), number = n => Number.isFinite(n) && Math.abs(n) <= 160000;
   return value.slice(0, DECISION_MAX).filter(d => d && typeof d.id === 'string' && d.id.length <= 100 && !ids.has(d.id) && ids.add(d.id) && number(d.x) && number(d.y)
     && Number.isFinite(d.width) && d.width >= 8 && d.width <= 2000 && Number.isFinite(d.height) && d.height >= 8 && d.height <= 2000 && (d.text === undefined || typeof d.text === 'string'))
-    .map(d => ({ id: d.id, x: d.x, y: d.y, width: d.width, height: d.height, text: (d.text ?? '').slice(0, LABEL_MAX) }));
+    .map(d => ({ id: d.id, x: d.x, y: d.y, width: d.width, height: d.height, text: (d.text ?? '').slice(0, DECISION_TEXT_MAX) }));
 }
 // The decision's outline in its own box: a diamond, or a box with a point on each side.
 // The corners are rounded: each is cut back along both of its edges (never more than half
@@ -518,20 +518,21 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
     const shape = svgElement('svg', { class: 'decision-shape' });shape.append(svgElement('path', { class: 'decision-fill' }));
     const text = document.createElement('div');text.className = 'decision-text';
     text.addEventListener('input', () => {
-      if (text.innerText.length > LABEL_MAX) text.textContent = text.innerText.slice(0, LABEL_MAX);
+      if (text.innerText.length > DECISION_TEXT_MAX) text.textContent = text.innerText.slice(0, DECISION_TEXT_MAX);
       const target = decisions.find(d => d.id === element.dataset.decisionId);if (target) target.text = text.innerText;
       schedule();
     });
     text.addEventListener('keydown', event => {
       event.stopPropagation();
-      if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Escape') { event.preventDefault();text.blur();viewport.focus({ preventScroll: true }); }
+      // Enter starts a new line, as many as wanted; Escape or Command (Ctrl)+Enter finishes, like a click elsewhere.
+      if ((event.key === 'Enter' && (event.metaKey || event.ctrlKey)) || event.key === 'Escape') { event.preventDefault();text.blur();viewport.focus({ preventScroll: true }); }
     });
     text.addEventListener('blur', () => {
       text.contentEditable = 'false';delete text.dataset.editing;
       if (editingDecision !== element.dataset.decisionId) return;
       editingDecision = null;
       const target = decisions.find(d => d.id === element.dataset.decisionId);
-      if (target) target.text = text.innerText.replace(/\s+$/, '').slice(0, LABEL_MAX).trim() ? text.innerText.replace(/\s+$/, '').slice(0, LABEL_MAX) : '';
+      if (target) target.text = text.innerText.replace(/\s+$/, '').slice(0, DECISION_TEXT_MAX).trim() ? text.innerText.replace(/\s+$/, '').slice(0, DECISION_TEXT_MAX) : '';
       commit(decisionBefore);decisionBefore = null;schedule();
     });
     element.append(shape, text);decisionLayer.append(element);decisionElements.set(decision.id, element);
@@ -544,13 +545,14 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
       if (!editing && text.textContent !== decision.text) text.textContent = decision.text;
       const boxed = boxedDecision(decision);
       element.toggleAttribute('data-boxed', boxed);
+      // Chosen before measuring: a decision not chosen shows three lines of its text (canvas.css), a chosen one all of it.
+      element.toggleAttribute('data-selected', chosenDecisions.has(decision.id));
       const width = boxed ? Math.max(DECISION_SIZE, text.offsetWidth + 2 * DECISION_POINT) : DECISION_SIZE;
       const height = boxed ? Math.max(40, text.offsetHeight + 2 * DECISION_POINT) : DECISION_SIZE;
       decision.width = width;decision.height = height;
       Object.assign(element.style, { left: `${decision.x - width / 2}px`, top: `${decision.y - height / 2}px`, width: `${width}px`, height: `${height}px`, zIndex: rank(decision.id) });
       const shape = element.firstChild;shape.setAttribute('viewBox', `0 0 ${width} ${height}`);shape.setAttribute('width', width);shape.setAttribute('height', height);
       shape.firstChild.setAttribute('d', decisionPath(width, height, boxed, outgoing(decision.id)));
-      element.toggleAttribute('data-selected', chosenDecisions.has(decision.id));
     }
     for (const [id, element] of decisionElements) if (!decisions.some(d => d.id === id)) { if (editingDecision === id) editingDecision = null;element.remove();decisionElements.delete(id); }
   }

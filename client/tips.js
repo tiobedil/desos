@@ -63,7 +63,7 @@ const groups = [
     ['Draw arrows', 'The Arrow tool draws elbow arrows to start with; the caret beside it picks another type. Press A for a straight arrow or E for an elbow arrow, then drag. Point at the edge of a frame, text, section or decision and a dot appears in the middle of that side; when it fills with colour, letting go attaches the arrow there. Attached ends follow the thing when it moves or resizes.'],
     ['Bend and straighten', 'Drag the dot in the middle of a straight arrow to curve it. Reset to straight in the toolbar undoes it. On an elbow arrow, drag a segment to move it, double-click a segment to add a bend and double-click a bend to remove it. Reset bends starts the route again.'],
     ['Text on an arrow', 'Double-click the line, or use Add text in the toolbar. Drag the text to slide it along the arrow.'],
-    ['Decisions', 'Double-click a free end of an arrow to turn it into a diamond where the flow splits. Drag out of a free corner of a selected diamond to draw a branch. Double-click it to write text, and it becomes a box.'],
+    ['Decisions', 'Double-click a free end of an arrow to turn it into a diamond where the flow splits. Drag out of a free corner of a selected diamond to draw a branch. Double-click it to write text, and it becomes a box. Enter starts a new line, as many as you like; Escape, Command (Ctrl)+Enter or a click elsewhere finishes. A decision that is not selected shows its first three lines; select it to see all of them.'],
     ['Write text', 'Press T, then click, or drag to set the width. Double-click a text or press Enter to edit it. Command+B and Command+I make the selected words, or the whole text, bold or italic.'],
   ]],
   ['Pages and canvases', [

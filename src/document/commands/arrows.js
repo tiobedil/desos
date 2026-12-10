@@ -1,5 +1,5 @@
 // Arrows and decisions: the lines that show how frames connect, and the diamonds where a flow splits.
-import { SIDES, LABEL_MAX, ARROW_GAP, boundPoint, arrowGeometry } from "../../../client/arrow-geometry.js";
+import { SIDES, LABEL_MAX, DECISION_TEXT_MAX, ARROW_GAP, boundPoint, arrowGeometry } from "../../../client/arrow-geometry.js";
 import { freeSegment, pruneRoute, removeCorner, splitSegment, readRoute } from "../../../client/arrow-route.js";
 import { extent } from "../../../client/extent.js";
 import { DocumentError } from "../format.js";
@@ -8,6 +8,15 @@ import { DECISION_SIZE, DECISION_MAX } from "../read.js";
 import { warningsFor } from "../placement.js";
 import { command } from "./define.js";
 
+// The box a decision's words take, estimated as the canvas draws it: up to 300 px wide, and as tall as its lines,
+// three at most (the canvas shows three lines of a decision that is not selected). The page measures the real box.
+function decisionBox(text) {
+  if (!text.trim()) return { width: DECISION_SIZE, height: DECISION_SIZE };
+  const lines = text.split("\n"), longest = Math.max(...lines.map(line => line.length));
+  const width = Math.min(300, Math.max(DECISION_SIZE, Math.ceil(longest * 9 + 28)));
+  const rows = Math.min(3, lines.reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * 9) / 264)), 0));
+  return { width, height: Math.max(width > 100 || rows > 1 ? 50 : DECISION_SIZE, Math.ceil(rows * 21.6 + 8 + 20)) };
+}
 const ENDS = ["frame", "text", "section", "decision"];
 const WIDTHS = [2, 4, 6, 8, 10];
 const GLUE = { description: "where the arrow ends: { ref, side?, t? } to attach to an object's side (side top, right, bottom or left, by default the one facing the other end; t 0 to 1 along it, by default the middle), or { x, y } for a free end" };
@@ -156,24 +165,23 @@ export default [
         model.decisions.push(decision);
       }
       if (args.text) {
-        decision.text = args.text.slice(0, LABEL_MAX);
+        decision.text = args.text.slice(0, DECISION_TEXT_MAX);
         // An estimate from the length of the words, as in decision.set; the page measures the real box.
-        decision.width = Math.min(300, Math.max(DECISION_SIZE, Math.ceil(decision.text.length * 9 + 28))); decision.height = decision.width > 100 ? 50 : DECISION_SIZE;
+        Object.assign(decision, decisionBox(decision.text));
       }
       return { ref: keyOf("decision", decision.id), x: decision.x, y: decision.y, ...(warnings.length ? { warnings } : {}) };
     },
   }),
   command({
     name: "decision.set",
-    summary: "Changes a decision's text. With words it is drawn as a box as wide as the text needs (up to 300 px); empty, it is a diamond again. To move it use object.move.",
+    summary: "Changes a decision's text (\\n starts a new line, any number of them; the canvas shows three lines until it is selected). With words it is drawn as a box as wide as the text needs (up to 300 px); empty, it is a diamond again. To move it use object.move.",
     ui: "Double-click a decision to write on it",
     args: { ref: { type: "ref", required: true }, text: { type: "string", required: true } },
     returns: "{ ref, width, height }",
     run(ctx, args) {
       const key = ctx.ref(args.ref, ["decision"]), decision = find(ctx.model, key);
-      decision.text = args.text.slice(0, LABEL_MAX);
-      if (decision.text.trim()) { decision.width = Math.min(300, Math.max(DECISION_SIZE, Math.ceil(decision.text.length * 9 + 28))); decision.height = decision.width > 100 ? 50 : DECISION_SIZE; }
-      else { decision.width = DECISION_SIZE; decision.height = DECISION_SIZE; }
+      decision.text = args.text.slice(0, DECISION_TEXT_MAX);
+      Object.assign(decision, decisionBox(decision.text));
       return { ref: key, width: decision.width, height: decision.height };
     },
   }),
