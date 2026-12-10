@@ -1285,7 +1285,9 @@ function keyboard(event) {
   if(event.type==='keydown' && !typing && arrangeAction && groupItems().length>1){event.preventDefault();if(!event.repeat)arrangeSelection(arrangeAction);return;}
   if(event.type==='keydown' && !typing && ['horizontal-center','vertical-center'].includes(arrangeAction) && selectedEntries.size+(textTool?.selectedIds.length??0)+(sectionTool?.selectedIds.length??0)===1){event.preventDefault();if(!event.repeat)centerSingle(arrangeAction);return;}
   // Shift+S: wrap what is selected in a new section.
-  if(event.type==='keydown' && !typing && event.shiftKey && event.code==='KeyS' && !event.metaKey && !event.ctrlKey && !event.altKey && (selectedEntries.size || textTool?.selectedIds.length || sectionTool?.selectedIds.length)){event.preventDefault();if(!event.repeat){stop();sectionTool.wrapSelection();}return;}
+  // Also from the Gap fields (numbers only, so S types nothing there): leaving the field first applies a gap typed into it.
+  const inGap=event.target?.matches?.('#gap,#gap-y');
+  if(event.type==='keydown' && (!typing||inGap) && event.shiftKey && event.code==='KeyS' && !event.metaKey && !event.ctrlKey && !event.altKey && (selectedEntries.size || textTool?.selectedIds.length || sectionTool?.selectedIds.length)){event.preventDefault();if(!event.repeat){if(inGap){event.target.blur();viewport.focus({preventScroll:true});}stop();sectionTool.wrapSelection();}return;}
   const layerAction=layerShortcut(event);
   if(event.type==='keydown' && !typing && event.shiftKey && ['Digit1','Digit2'].includes(event.code) && !event.metaKey && !event.ctrlKey && !event.altKey){event.preventDefault();if(!event.repeat)(event.code==='Digit1'?fitEntries(fitAll()):fitEntries(fitSelected(),{fullViewport:true}));}
   if(event.type==='keydown' && !typing && layerAction){event.preventDefault();moveLayers(layerAction);}
