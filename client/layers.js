@@ -329,7 +329,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   sections.addEventListener('pointerdown',event=>{
     if(event.target.isContentEditable)return;
     const button=event.target.closest('[data-layer-id]');if(event.button!==0 || !button)return;
-    const rect=button.getBoundingClientRect();drag={id:button.dataset.layerId,pointer:event.pointerId,x:event.clientX,pointerX:event.clientX,startY:event.clientY,y:event.clientY,left:rect.left,offsetX:event.clientX-rect.left,offset:event.clientY-rect.top,moved:false,list:button.closest('ol')??list,fixed:FIXED.has(info.get(button.dataset.layerId)?.kind),shiftKey:event.shiftKey,metaKey:event.metaKey,ctrlKey:event.ctrlKey};
+    const rect=button.getBoundingClientRect();drag={id:button.dataset.layerId,pointer:event.pointerId,x:event.clientX,pointerX:event.clientX,startY:event.clientY,y:event.clientY,left:rect.left,offsetX:event.clientX-rect.left,offset:event.clientY-rect.top,top:rect.top,bottom:rect.bottom,moved:false,list:button.closest('ol')??list,fixed:FIXED.has(info.get(button.dataset.layerId)?.kind),shiftKey:event.shiftKey,metaKey:event.metaKey,ctrlKey:event.ctrlKey};
 
   });
   root.addEventListener('pointermove',event=>{
@@ -368,6 +368,9 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   root.addEventListener('pointerup',event=>{
     if(!drag || event.pointerId!==drag.pointer)return;
     const old=drag;cancel();
+    // A page or folder let go over its own row, without going sideways (which picks a folder level), was a click
+    // that wobbled: it would go back where it was, so it opens or chooses the row instead.
+    if(old.moved&&isPageRow(old.id)&&old.y>=old.top&&old.y<=old.bottom&&Math.abs(old.pointerX-old.x)<12)old.moved=false;
     if(old.moved){
       if(old.target){
         const tops=new Map([...rows].map(([id,row])=>[id,row.getBoundingClientRect().top]));
