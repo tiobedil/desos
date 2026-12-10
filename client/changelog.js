@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '1.1.0',
+    date: '2026-12-10T17:52:57.019Z',
     summary: 'A frame can now have states: the same real page shown empty, filled, with an error, signed in or out, each in a frame of its own beside the others. Your coding agent sets them up with realistic data, and every change to the page shows in all of its states at once. Several selected frames can also take one device preset together, and moving things lines up only with what is on screen. Sections and arrows can now take a soft colour: blue, indigo, rose, orange, amber, lime or teal.',
     items: [
       { type: 'new', text: 'A section can take a colour: the ... button on its header now starts with a row of discs, each split into the colour of the header (top) and of the section (bottom). Choose blue, indigo, rose, orange, amber, lime, teal, or neutral, the grey it had before.' },
