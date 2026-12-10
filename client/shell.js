@@ -137,7 +137,7 @@ function menus() {
   return [
     // Right-click a page or folder in the panel (or press the Menu key on it). One menu serves every row; pages-panel.js hides what does not fit it.
     Menu({ id: 'page-menu', label: 'Page actions' },
-      MenuItem({ id: 'page-open-tab', icon: 'fullscreen' }, 'Open in new tab'),
+      MenuItem({ id: 'page-open-tab', icon: 'external-link' }, 'Open in new tab'),
       MenuItem({ id: 'page-duplicate', icon: 'duplicate' }, 'Duplicate'),
       MenuItem({ id: 'page-new-folder', icon: 'folder' }, 'New folder'),
       MenuItem({ id: 'page-rename', icon: 'edit' }, 'Rename'),
