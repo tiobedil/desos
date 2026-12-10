@@ -30,7 +30,8 @@ export function matchRange(text, query) {
  * its label (then every item of the group shows). Even one letter matches.
  *   groups  [{ id, label }] in display order      items  [{ id, group, title, parent? }]
  * An item with a `parent` (the id of another item of its group) is nested under it: it shows, one level in, only while
- * its parent is in `unfolded`, or when the query finds it (then its parent shows too, unfolded, to say whose it is).
+ * its parent is in `unfolded`, or when the query finds it (then its parent shows too, unfolded, to say whose it is,
+ * and only the nested items the query finds show under it).
  * Returns [{ group, range, items: [{ item, range, depth, children?, open? }] }], empty groups left out. A parent's
  * entry says how many `children` it has and whether it is `open`. A blank query returns everything (children folded).
  */
@@ -51,7 +52,8 @@ export function searchGroups(groups, items, query, unfolded = new Set()) {
       if (!(blank || range || itemRange || childFound)) continue;
       const open = children.length > 0 && (unfolded.has(item.id) || childFound);
       found.push({ item, range: itemRange, depth: 0, ...(children.length ? { children: children.length, open } : {}) });
-      if (open) found.push(...hits.filter(hit => unfolded.has(item.id) || hit.range));
+      // A query that finds some of them shows only those; otherwise an unfolded parent shows them all.
+      if (open) found.push(...(childFound ? hits.filter(hit => hit.range) : hits));
     }
     if (found.length) results.push({ group, range, items: found });
   }

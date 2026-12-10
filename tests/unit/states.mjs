@@ -52,11 +52,12 @@ assert.equal(parseStateId("login/error"), null);
 // ---- Nested rows in the Add frames panel ----
 {
   const groups = [{ id: "production", label: "Production" }];
-  const items = [{ id: "login", group: "production", title: "Sign in" }, { id: "state:login/error", group: "production", title: "Wrong password", parent: "login" }, { id: "home", group: "production", title: "Home" }];
+  const items = [{ id: "login", group: "production", title: "Sign in" }, { id: "state:login/error", group: "production", title: "Wrong password", parent: "login" }, { id: "state:login/empty", group: "production", title: "Empty", parent: "login" }, { id: "home", group: "production", title: "Home" }];
   const rows = (query, open) => searchGroups(groups, items, query, open).flatMap(group => group.items.map(entry => `${entry.item.id}:${entry.depth}${entry.children ? (entry.open ? "+" : "-") : ""}`));
   assert.deepEqual(rows(""), ["login:0-", "home:0"], "states start folded");
-  assert.deepEqual(rows("", new Set(["login"])), ["login:0+", "state:login/error:1", "home:0"]);
+  assert.deepEqual(rows("", new Set(["login"])), ["login:0+", "state:login/error:1", "state:login/empty:1", "home:0"]);
   assert.deepEqual(rows("wrong"), ["login:0+", "state:login/error:1"], "a found state shows under its frame");
+  assert.deepEqual(rows("wrong", new Set(["login"])), ["login:0+", "state:login/error:1"], "an unfolded frame shows only the states a search finds");
 }
 
 // ---- A project with states ----
