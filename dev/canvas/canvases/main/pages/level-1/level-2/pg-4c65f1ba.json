@@ -32,8 +32,8 @@
       {
         "id": "7de2dab9-7856-4080-9dda-8a3833100992",
         "start": {
-          "x": 32878,
-          "y": 17728,
+          "x": 39554,
+          "y": 19829,
           "binding": {
             "objectId": "79a90463-2f1a-4c43-a3b1-aba57c66e24b",
             "side": "right",
@@ -41,8 +41,8 @@
           }
         },
         "end": {
-          "x": 33028,
-          "y": 17727.699826138778,
+          "x": 39704,
+          "y": 19828.699826138778,
           "binding": {
             "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
             "side": "left",
@@ -59,8 +59,8 @@
       {
         "id": "4917b945-82c7-4117-91b1-7fdccccfe9bb",
         "start": {
-          "x": 33122,
-          "y": 17727.699826138778,
+          "x": 39798,
+          "y": 19828.699826138778,
           "binding": {
             "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
             "side": "right",
@@ -68,8 +68,8 @@
           }
         },
         "end": {
-          "x": 33262,
-          "y": 17728,
+          "x": 39938,
+          "y": 19829,
           "binding": {
             "objectId": "07711012-203b-46c9-b8fe-c871880ae8ff",
             "side": "left",
@@ -92,8 +92,8 @@
       {
         "id": "2ea93d2f-142b-43a7-a19a-a5aa9aecbb0e",
         "start": {
-          "x": 33070,
-          "y": 17760.699826138778,
+          "x": 39746,
+          "y": 19861.699826138778,
           "binding": {
             "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
             "side": "bottom",
@@ -101,8 +101,8 @@
           }
         },
         "end": {
-          "x": 33262,
-          "y": 19028,
+          "x": 39938,
+          "y": 21129,
           "binding": {
             "objectId": "25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1",
             "side": "left",
@@ -125,8 +125,8 @@
       {
         "id": "acba8e24-b5d9-4fb8-b0f8-5eb0c418da64",
         "start": {
-          "x": 28798,
-          "y": 17728,
+          "x": 35474,
+          "y": 19756,
           "binding": {
             "objectId": "f403df9e-4928-41e2-9a39-a1d36ac2dbb6",
             "side": "right",
@@ -134,8 +134,8 @@
           }
         },
         "end": {
-          "x": 28940.5,
-          "y": 17727.62745098039,
+          "x": 35616.5,
+          "y": 19755.62745098039,
           "binding": {
             "objectId": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
             "side": "left",
@@ -152,8 +152,8 @@
       {
         "id": "2bf44270-8378-4765-9e51-063981183c49",
         "start": {
-          "x": 29049.5,
-          "y": 17727.62745098039,
+          "x": 35725.5,
+          "y": 19755.62745098039,
           "binding": {
             "objectId": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
             "side": "right",
@@ -161,8 +161,8 @@
           }
         },
         "end": {
-          "x": 29182,
-          "y": 17728,
+          "x": 35858,
+          "y": 19756,
           "binding": {
             "objectId": "3ddb062e-a5a9-4547-a991-ce70fb78e58a",
             "side": "left",
@@ -185,8 +185,8 @@
       {
         "id": "9fbe81f1-b60b-4fae-b49b-10d95d6f46d5",
         "start": {
-          "x": 28990,
-          "y": 17760.62745098039,
+          "x": 35666,
+          "y": 19788.62745098039,
           "binding": {
             "objectId": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
             "side": "bottom",
@@ -194,8 +194,8 @@
           }
         },
         "end": {
-          "x": 29182,
-          "y": 19028,
+          "x": 35858,
+          "y": 21056,
           "binding": {
             "objectId": "9acbe429-82d6-46e1-8530-b3aa31c8b6d1",
             "side": "left",
@@ -219,16 +219,16 @@
     "decisions": [
       {
         "id": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
-        "x": 33070,
-        "y": 17727.699826138778,
+        "x": 39746,
+        "y": 19828.699826138778,
         "width": 88,
         "height": 50,
         "text": "All set?"
       },
       {
         "id": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
-        "x": 28990,
-        "y": 17727.62745098039,
+        "x": 35666,
+        "y": 19755.62745098039,
         "width": 103,
         "height": 50,
         "text": "All good?"
@@ -238,8 +238,8 @@
     "sections": [
       {
         "id": "0fab5c86-49fd-430a-85e5-c21391b12caa",
-        "x": 31230,
-        "y": 16877.62745098039,
+        "x": 37906,
+        "y": 18905.62745098039,
         "width": 3680,
         "height": 2800,
         "title": "Breakdown",
@@ -249,8 +249,8 @@
       },
       {
         "id": "3764bf4a-bf61-403e-ac13-72a95de9b00f",
-        "x": 27150,
-        "y": 16877.62745098039,
+        "x": 33826,
+        "y": 18905.62745098039,
         "width": 3680,
         "height": 2800,
         "title": "Flow",
@@ -260,12 +260,12 @@
       }
     ],
     "sectionParents": {
-      "screen:79a90463-2f1a-4c43-a3b1-aba57c66e24b": "0fab5c86-49fd-430a-85e5-c21391b12caa",
-      "screen:07711012-203b-46c9-b8fe-c871880ae8ff": "0fab5c86-49fd-430a-85e5-c21391b12caa",
-      "screen:25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1": "0fab5c86-49fd-430a-85e5-c21391b12caa",
       "screen:f403df9e-4928-41e2-9a39-a1d36ac2dbb6": "3764bf4a-bf61-403e-ac13-72a95de9b00f",
       "screen:3ddb062e-a5a9-4547-a991-ce70fb78e58a": "3764bf4a-bf61-403e-ac13-72a95de9b00f",
-      "screen:9acbe429-82d6-46e1-8530-b3aa31c8b6d1": "3764bf4a-bf61-403e-ac13-72a95de9b00f"
+      "screen:9acbe429-82d6-46e1-8530-b3aa31c8b6d1": "3764bf4a-bf61-403e-ac13-72a95de9b00f",
+      "screen:79a90463-2f1a-4c43-a3b1-aba57c66e24b": "0fab5c86-49fd-430a-85e5-c21391b12caa",
+      "screen:07711012-203b-46c9-b8fe-c871880ae8ff": "0fab5c86-49fd-430a-85e5-c21391b12caa",
+      "screen:25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1": "0fab5c86-49fd-430a-85e5-c21391b12caa"
     },
     "order": [
       "login",
@@ -355,48 +355,48 @@
     ],
     "screens": {
       "login": {
-        "x": 27150,
-        "y": 20592,
+        "x": 33826,
+        "y": 22620,
         "width": 1920,
         "height": 1080,
         "preset": "desktop",
         "title": "Sign in"
       },
       "9f878d67-b4aa-4e88-8d46-3d385d037ff6": {
-        "x": 29270,
-        "y": 20592,
+        "x": 35946,
+        "y": 22620,
         "width": 1920,
         "height": 1080,
         "preset": "desktop",
         "title": "Empty"
       },
       "c38ad3e2-a5f3-49f6-bb92-25428b4c6725": {
-        "x": 31390,
-        "y": 20592,
+        "x": 38066,
+        "y": 22620,
         "width": 1920,
         "height": 1080,
         "preset": "desktop",
         "title": "Filled"
       },
       "7daa06f8-4dfe-4dfe-a398-65e2bec45553": {
-        "x": 33510,
-        "y": 20592,
+        "x": 40186,
+        "y": 22620,
         "width": 1920,
         "height": 1080,
         "preset": "desktop",
         "title": "Signed in"
       },
       "3f0d7a50-2a48-4209-ac0a-98421b6e2d48": {
-        "x": 35630,
-        "y": 20592,
+        "x": 42306,
+        "y": 22620,
         "width": 1920,
         "height": 1080,
         "preset": "desktop",
         "title": "Wrong password"
       },
       "f403df9e-4928-41e2-9a39-a1d36ac2dbb6": {
-        "x": 27350,
-        "y": 17278,
+        "x": 34026,
+        "y": 19306,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
@@ -404,8 +404,8 @@
         "title": "SIgn up"
       },
       "3ddb062e-a5a9-4547-a991-ce70fb78e58a": {
-        "x": 29190,
-        "y": 17278,
+        "x": 35866,
+        "y": 19306,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
@@ -413,16 +413,16 @@
         "title": "Login"
       },
       "9acbe429-82d6-46e1-8530-b3aa31c8b6d1": {
-        "x": 29190,
-        "y": 18578,
+        "x": 35866,
+        "y": 20606,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
         "title": "Home"
       },
       "79a90463-2f1a-4c43-a3b1-aba57c66e24b": {
-        "x": 31430,
-        "y": 17278,
+        "x": 38106,
+        "y": 19379,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
@@ -430,8 +430,8 @@
         "title": "SIgn up"
       },
       "07711012-203b-46c9-b8fe-c871880ae8ff": {
-        "x": 33270,
-        "y": 17278,
+        "x": 39946,
+        "y": 19379,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
@@ -439,8 +439,8 @@
         "title": "Login"
       },
       "25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1": {
-        "x": 33270,
-        "y": 18578,
+        "x": 39946,
+        "y": 20679,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
