@@ -379,11 +379,11 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       }
     }
     else if(isPageRow(old.id)){
-      // Pressing a page opens it, as in a design tool, and pressing a folder folds or unfolds it. Shift or Command (Ctrl) chooses the row with the others instead.
+      // Pressing a page opens it, as in a design tool, and pressing a folder chooses it: like a section, a folder folds only by its arrow.
+      // Shift or Command (Ctrl) chooses the row with the others instead.
       const modified=old.shiftKey||old.metaKey||old.ctrlKey;
-      if(modified)pageSelection.select(old.id,old);
-      else if(info.get(old.id).kind==='page')pages.open?.(old.id);
-      else{folding=true;onFold?.(old.id);folding=false;}
+      if(modified||info.get(old.id).kind==='folder')pageSelection.select(old.id,old);
+      else pages.open?.(old.id);
     }
     else rangeSelection.select(old.id,old);
     rows.get(old.id)?.firstElementChild.focus({preventScroll:true});
