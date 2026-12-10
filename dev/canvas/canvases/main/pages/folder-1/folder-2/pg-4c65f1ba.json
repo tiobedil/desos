@@ -210,12 +210,12 @@
       {
         "id": "ec8f40d7-a701-4189-ab22-8e653ea848e3",
         "start": {
-          "x": 34571.07396964933,
-          "y": 23410
+          "x": 34327.7117907851,
+          "y": 23320
         },
         "end": {
-          "x": 35731,
-          "y": 23410,
+          "x": 35251,
+          "y": 23320,
           "binding": {
             "objectId": "c38ad3e2-a5f3-49f6-bb92-25428b4c6725",
             "side": "left",
@@ -232,11 +232,11 @@
       {
         "id": "46e98cf9-346b-4ddd-9440-92c3382006be",
         "start": {
-          "x": 36884.41501683889,
-          "y": 23507.80261179596
+          "x": 36161.92555060226,
+          "y": 23417.961570119358
         },
         "end": {
-          "x": 37823,
+          "x": 36863,
           "y": 23507.80261179596,
           "binding": {
             "objectId": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
@@ -253,16 +253,16 @@
         "route": {
           "axis": "h",
           "coords": [
-            23507.80261179596,
-            37745,
-            23410
+            23417.961570119358,
+            36785,
+            23507.80261179596
           ]
         }
       },
       {
         "id": "d7744630-dadb-416d-847b-b7bd58d42a7b",
         "start": {
-          "x": 37859,
+          "x": 36899,
           "y": 23471.80261179596,
           "binding": {
             "objectId": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
@@ -271,8 +271,8 @@
           }
         },
         "end": {
-          "x": 38051,
-          "y": 23410,
+          "x": 37091,
+          "y": 23320,
           "binding": {
             "objectId": "7daa06f8-4dfe-4dfe-a398-65e2bec45553",
             "side": "left",
@@ -289,7 +289,7 @@
       {
         "id": "18019bb5-ea3d-4052-81cb-9b3dc0d7494a",
         "start": {
-          "x": 37859,
+          "x": 36899,
           "y": 23543.80261179596,
           "binding": {
             "objectId": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
@@ -298,8 +298,8 @@
           }
         },
         "end": {
-          "x": 38051,
-          "y": 24890,
+          "x": 37091,
+          "y": 24620,
           "binding": {
             "objectId": "3f0d7a50-2a48-4209-ac0a-98421b6e2d48",
             "side": "left",
@@ -334,7 +334,7 @@
       },
       {
         "id": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
-        "x": 37859,
+        "x": 36899,
         "y": 23507.80261179596,
         "width": 56,
         "height": 56,
@@ -370,8 +370,8 @@
         "id": "6b21c8bd-83e3-4e07-adc7-926ab0a659b6",
         "x": 33219,
         "y": 22470,
-        "width": 6960,
-        "height": 3160,
+        "width": 5520,
+        "height": 2800,
         "title": "Sign in flow",
         "description": "",
         "showTitle": true,
@@ -481,33 +481,33 @@
       "9f878d67-b4aa-4e88-8d46-3d385d037ff6": {
         "x": 33419,
         "y": 22870,
-        "width": 1920,
-        "height": 1080,
-        "preset": "desktop",
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
         "title": "Sign in - Empty"
       },
       "c38ad3e2-a5f3-49f6-bb92-25428b4c6725": {
-        "x": 35739,
+        "x": 35259,
         "y": 22870,
-        "width": 1920,
-        "height": 1080,
-        "preset": "desktop",
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
         "title": "Sign in - Filled"
       },
       "7daa06f8-4dfe-4dfe-a398-65e2bec45553": {
-        "x": 38059,
+        "x": 37099,
         "y": 22870,
-        "width": 1920,
-        "height": 1080,
-        "preset": "desktop",
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
         "title": "Sign in - Signed in"
       },
       "3f0d7a50-2a48-4209-ac0a-98421b6e2d48": {
-        "x": 38059,
-        "y": 24350,
-        "width": 1920,
-        "height": 1080,
-        "preset": "desktop",
+        "x": 37099,
+        "y": 24170,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
         "title": "Sign in - Wrong password"
       },
       "f403df9e-4928-41e2-9a39-a1d36ac2dbb6": {
