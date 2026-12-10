@@ -54,7 +54,7 @@ const groups = [
     ['Resize or close the panel', 'Drag the right edge of the Layers panel to make it wider. Hold still for two seconds to see its width, and double-click the edge to bring it back to the default width. The button in its header closes and opens the sidebar.'],
   ]],
   ['Sections', [
-    ['Draw a section', 'Press S, then drag a box, or click once for a default one. A section holds frames, texts, arrows and other sections, and moves them with it. Grab it by its header; dragging inside it draws a box that selects what it holds.'],
+    ['Draw a section', 'Press S, then drag a box, or click once for a default one. A section holds frames, texts, arrows and other sections, and moves them with it. Grab it by its header; dragging inside it draws a box that selects what it holds. A selection box from outside takes the section when it touches its header, or an empty part of it; when it touches only what the section holds, it takes those instead.'],
     ['Wrap things in a section', 'Select anything and press Shift+S to wrap it in a new section with comfortable padding.'],
     ['Fit a section to its contents', 'Double-click a side or corner of a selected section to pull just that side (or both sides of the corner) in to what it holds, with padding counted from the bottom of any header (400 px above, 200 px on the other sides). Hold Option while double-clicking to fit every side.'],
     ['Title and description', 'Double-click a section\u2019s title or description to edit it. The ... button on its header shows or hides either one without losing the words.'],

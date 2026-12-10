@@ -573,14 +573,19 @@ export function createSections({ snapView = () => undefined, viewport, world, ca
     clearSelection() { if (chosen.size) { chosen.clear();schedule(); } },
     select(ids) { chosen.clear();for (const id of ids) if (find(id)) chosen.add(id);schedule(); },
     selectAll() { for (const s of sections) chosen.add(s.id);schedule(); },
-    // A marquee takes every section it touches (header included), like screens, except the
-    // sections it started in: a marquee drawn inside a section picks what that section holds.
+    // A marquee takes a section when it touches its header, or its body without touching anything the section holds.
+    // Touching what it holds (a frame, a text, a section inside) picks those instead, until the header is touched too.
+    // A section the marquee started in is never taken: a marquee drawn inside a section picks what that section holds.
     selectRect(box, initial = [], start = null) {
       chosen.clear();for (const id of initial) if (find(id)) chosen.add(id);
+      const touches = r => r && box.x <= r.x + r.width && box.x + box.width >= r.x && box.y <= r.y + r.height && box.y + box.height >= r.y;
       if (box) for (const s of sections) {
         const top = s.y - (elements.get(s.id)?.lift ?? HEADER) / camera.scale;
         if (start && start.x >= s.x && start.x <= s.x + s.width && start.y >= top && start.y <= s.y + s.height) continue;
-        if (box.x <= s.x + s.width && box.x + box.width >= s.x && box.y <= s.y + s.height && box.y + box.height >= top) chosen.add(s.id);
+        if (touches({ x: s.x, y: top, width: s.width, height: s.y - top })) { chosen.add(s.id); continue; }
+        if (!touches(s)) continue;
+        const holds = descendants(s.id, parents).some(key => touches(key.startsWith('section:') ? withHeaders(key) : bodyOf(key)));
+        if (!holds) chosen.add(s.id);
       }
       schedule();
     },
