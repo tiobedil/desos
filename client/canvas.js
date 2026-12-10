@@ -33,8 +33,10 @@ import { createLayerSearch } from './layers-search.js';
 import { layerShortcut, reorderLevels, dropLayers } from './layer-order.js';
 import { createScreenLoader } from './screen-loader.js';
 import { showFrameGlow } from './frame-glow.js';
-import { screens, components, componentIssues as scanIssues, componentScan, presets, screenKinds, storageKey } from './screens.js';
-import { componentSourceId, componentThumbnailId, normalizeControls, componentProps } from './registry.js';
+import { screens, components, componentIssues as scanIssues, componentScan, states, presets, screenKinds, storageKey } from './screens.js';
+import { componentSourceId, componentThumbnailId, normalizeControls, componentProps, stateSource, stateThumbnailId } from './registry.js';
+import { bootUrl, isStateOrigin } from './state/names.js';
+import { Icon } from './ui/icons.js';
 import { createDialFloat } from './dial-float.js';
 import { bounds, intersects, snapRect, snapEdges, resizeBox, duplicateOffset, placedPagePositions, frameSize, pixelRect } from './geometry.js';
 import { createHistory, historyShortcut } from './history.js';
@@ -62,8 +64,15 @@ const finite = (n, fallback, min, max) => Number.isFinite(n) ? clamp(n, min, max
 const componentSources = components.map(component => ({ id: componentSourceId(component.id), kind: 'component', title: component.title, group: component.group ?? 'Components',
   src: `/canvas/component.html?component=${encodeURIComponent(component.id)}`, x: 0, y: 0, width: component.width ?? 1100, height: component.height ?? 600, preset: 'custom' }));
 const componentControls = new Map(components.map(component => [componentSourceId(component.id), normalizeControls(component.controls)]));
-const sources = [...screens, ...componentSources];
+// The states of the frames (src/states), nested under their frame in the Add frames panel. A state frame shows its frame's
+// page on a host of its own (s-….canvas.localhost), put into the state by its recipe; see client/state/.
+const stateSources = states.filter(state => screens.some(screen => screen.id === state.frame)).map(state => stateSource(state, screens.find(screen => screen.id === state.frame)));
+const sources = [...screens, ...componentSources, ...stateSources];
 const isComponent = model => model.kind === 'component';
+const isState = model => model.kind === 'state';
+const thumbnailOf = id => `/canvas/thumbnails/${encodeURIComponent(id.startsWith('component:') ? componentThumbnailId(id.slice('component:'.length)) : id.startsWith('state:') ? stateThumbnailId(id) : id)}.webp`;
+// Where the canvas talks to a frame's page: its own origin for a state frame, this one for every other frame.
+const frameOrigin = entry => entry.stateOrigin ?? location.origin;
 const rootToken = name => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
 let saved = {};
 try { const raw = localStorage.getItem(key); if (raw?.length < 1000000) { const value = JSON.parse(raw); if (value.version === 1) saved = value; } } catch {}
@@ -77,6 +86,10 @@ const selectedEntries = new Set();
 const groupGrab = document.createElement('div');groupGrab.id='group-grab';groupGrab.hidden=true;selection.prepend(groupGrab);
 const marquee = document.createElement('div');marquee.id='marquee';marquee.hidden=true;viewport.append(marquee);
 const guides = document.createElement('div');guides.id='guides';viewport.append(guides);
+// The viewport never scrolls: the camera moves the canvas. A page in a frame can still scroll it (scrollIntoView or
+// focus() inside a frame scroll the frame's scrolling ancestors too), which would shift everything drawn over the
+// canvas (the marquee, guides, handles) away from the pointer. Put it straight back.
+viewport.addEventListener('scroll',()=>{if(viewport.scrollTop||viewport.scrollLeft){viewport.scrollTop=0;viewport.scrollLeft=0;}},{passive:true});
 const smartHandles=createSmartHandles({selection,viewport,onDrag:startReorder});
 // A host overlay paints above every iframe layer, including native popovers.
 const contact=document.createElement('div');contact.id='canvas-contact';contact.hidden=true;contact.setAttribute('aria-hidden','true');document.body.append(contact);
@@ -88,7 +101,7 @@ function applyScreenTheme(entry){
   entry.element.toggleAttribute('data-theme-switch',true);requestAnimationFrame(()=>requestAnimationFrame(()=>entry.element.removeAttribute('data-theme-switch')));
   if(entry.iframe)entry.iframe.style.colorScheme=entry.dark?'dark':'light';if(entry.dials){entry.dials.dataset.theme=entry.dark?'dark':'light';postComponent(entry);}}
 // What a component frame draws: its props and its theme. The frame asks for them when it is ready (component-ready).
-function postComponent(entry,target=entry.iframe?.contentWindow){target?.postMessage({type:'tio-canvas:component',props:entry.model.props,dark:entry.dark===true,reserve:dialReserve(entry)},location.origin);}
+function postComponent(entry,target=entry.iframe?.contentWindow){target?.postMessage({type:'tio-canvas:component',props:entry.model.props,dark:entry.dark===true,reserve:dialReserve(entry)},frameOrigin(entry));}
 // The open dials cover the right of the frame. The component is centred in what is left: the frame page keeps this much room free on its right.
 function dialReserve(entry){return entry.model.dialsMinimized?0:rootToken('--canvas-dial-width')+rootToken('--canvas-dial-gap');}
 function syncComponent(entry){
@@ -103,7 +116,7 @@ function renderContact(){
   contact.hidden=false;contact.style.setProperty('--contact-scale',camera.scale);
   contact.style.transform=`translate(${camera.x+(entry.model.x+state.x)*camera.scale}px,${camera.y+(entry.model.y+state.y)*camera.scale}px) translate(-50%,-50%)`;
 }
-const HEADER_INSET=4,HEADER_HEIGHT=32;
+const HEADER_INSET=4,HEADER_HEIGHT=32,STATE_MARK=20;
 // Zoomed out past HEADER_FLOOR, a frame's header stops keeping its size on screen: it shrinks
 // with the canvas and holds no icons; the title shrinks with it. headerUnit is one header pixel in world units.
 const TITLE_ROOM=40,HEADER_FLOOR=.1,headerUnit=()=>1/Math.max(camera.scale,HEADER_FLOOR);
@@ -126,6 +139,16 @@ function createEntry(definition, loadSaved = true) {
   if (controls) { model.props = componentProps(controls, value?.props ?? definition.props); model.dialsMinimized = (value?.dialsMinimized ?? definition.dialsMinimized) === true; }
   const element = document.createElement('section'); element.className = 'screen'; element.dataset.id = model.id;
   if (controls) element.dataset.kind = 'component';
+  // A state frame loads its state's boot page on a host named after the frame, so every copy is a browser of its own.
+  let stateMark = null, stateOrigin;
+  if (isState(model)) {
+    element.dataset.kind = 'state';
+    model.frameSrc = bootUrl({ protocol: location.protocol, port: location.port, instance: model.id, state: model.sourceId, canvasOrigin: location.origin });
+    stateOrigin = new URL(model.frameSrc).origin;
+    // Left of the name: which frame this is a state of.
+    stateMark = h('span', { class: 'screen-state', 'data-tooltip': `State of ${model.parentTitle}`, 'aria-label': `State of ${model.parentTitle}` }, Icon('state'));
+    element.style.setProperty('--state-thumbnail', `url("${thumbnailOf(model.sourceId)}")`);
+  }
   // The header strip above a frame holds its title and icons. Pressing anywhere on it selects
   // and moves the frame, like the title; it is darker than a section so it shows inside one.
   const header = document.createElement('div'); header.className = 'screen-header'; header.setAttribute('aria-hidden', 'true');
@@ -137,7 +160,7 @@ function createEntry(definition, loadSaved = true) {
   const more=action('more','dots-horizontal',`More actions for ${model.title}`,'More actions');
   const fullscreen=action('fullscreen','fullscreen',`Open ${model.title} fullscreen`,'Open fullscreen');
   const orientation=action('orientation','portrait');
-  element.append(header,title,orientation,theme,refresh,fullscreen,more); world.append(element);
+  element.append(header,...(stateMark?[stateMark]:[]),title,orientation,theme,refresh,fullscreen,more); world.append(element);
   // A page the project no longer has: no page to show, only a note in its place.
   if (model.missing) {
     element.dataset.missing = '';
@@ -145,7 +168,7 @@ function createEntry(definition, loadSaved = true) {
       h('p', { class: 'screen-missing-title' }, 'This frame was removed from the project'),
       h('p', { class: 'screen-missing-hint' }, 'Its place is kept in case the page comes back.')));
   }
-  const entry = { model, element, title, orientation, theme, more, refresh, fullscreen, iframe: null, visible: false };
+  const entry = { model, element, title, orientation, theme, more, refresh, fullscreen, iframe: null, visible: false, stateMark, stateOrigin };
   // With several frames selected, a frame's theme or orientation button sets every selected frame to the same result.
   const targets=()=>selectedEntries.size>1&&selectedEntries.has(entry)?[...selectedEntries]:[entry];
   orientation.addEventListener('click',()=>{
@@ -179,7 +202,7 @@ function createEntry(definition, loadSaved = true) {
     else if (!event.shiftKey && !selectedEntries.has(entry)) select(entry);
     if (selectedEntries.has(entry)){start('move', event, entry);if(toggleAfterClick)gesture.shiftToggle=entry;}
   };
-  title.addEventListener('pointerdown', grab);header.addEventListener('pointerdown', grab);
+  title.addEventListener('pointerdown', grab);header.addEventListener('pointerdown', grab);stateMark?.addEventListener('pointerdown', grab);
   header.addEventListener('dblclick', event => { event.preventDefault(); beginRename(entry); });
   title.addEventListener('click', event => { if (!title.isContentEditable && event.detail === 0) select(entry, event.shiftKey); });
   title.addEventListener('dblclick',event=>{event.preventDefault();beginRename(entry);});
@@ -310,11 +333,7 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     entries.sort((a,b)=>objectRanks.get(`screen:${a.model.id}`)-objectRanks.get(`screen:${b.model.id}`));
     syncLayers(true);schedule();commitEdit(before_);
   },
-  onRename(id,label){
-    if(id.startsWith('page:')||id.startsWith('folder:')){pagesUi.rename(id,label);return;}
-    if(isSectionLayer(id)){beginSectionRename(id.slice(8),label);return;}
-    const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
-  },
+  onRename:renameLayer,
   onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();},
   onFold(id){
     if(id.startsWith('folder:')){pagesUi.toggle(id);return;}
@@ -352,10 +371,31 @@ function syncObjectOrder(){
   // Drawn in the Layers order: each section right below what is inside it (section-tree.js), so a
   // section higher in the list covers a lower section and all inside it. Arrows go over all of it.
   sectionTool?.prune();
-  const drawn=treeOrder(objectOrder,sectionTool?.parents??{});
-  const arrow=id=>id.startsWith('arrow:');
-  objectRanks=new Map([...drawn.filter(id=>!arrow(id)),...drawn.filter(arrow)].map((id,index)=>[id,index+1]));
+  objectRanks=ranksFor(sectionTool?.parents??{});
 }
+function ranksFor(parents){
+  const drawn=treeOrder(objectOrder,parents);
+  const arrow=id=>id.startsWith('arrow:');
+  return new Map([...drawn.filter(id=>!arrow(id)),...drawn.filter(arrow)].map((id,index)=>[id,index+1]));
+}
+// While a drag holds things over a section they do not belong to yet, they stay drawn where their layers are (often
+// behind that section) for 500 ms, then are drawn as if they were inside it. The Layers drawer keeps the real order,
+// and they only join the section on release (adopt). `previewRanks` replaces objectRanks for drawing only.
+let previewRanks=null;
+const paintRank=key=>(previewRanks??objectRanks).get(key);
+const DROP_PREVIEW_MS=500;
+function previewDrop(g){
+  if(!sectionTool)return;
+  const keys=[...g.models.map(item=>`screen:${item.entry.model.id}`),...g.texts.map(t=>`text:${t.model.id}`),...sectionTool.selectedIds.map(id=>`section:${id}`)];
+  const now=sectionTool.parents,next=sectionTool.parentsAfter(keys);
+  const entering=keys.filter(key=>next[key]&&next[key]!==now[key]);
+  const signature=entering.map(key=>`${key}>${next[key]}`).join('|');
+  if(signature===g.dropSignature)return;
+  g.dropSignature=signature;clearTimeout(g.dropTimer);
+  if(previewRanks){previewRanks=null;schedule();}
+  if(entering.length)g.dropTimer=setTimeout(()=>{if(gesture!==g)return;previewRanks=ranksFor(sectionTool.parentsAfter(keys));schedule();},DROP_PREVIEW_MS);
+}
+function endDropPreview(g){clearTimeout(g?.dropTimer);if(previewRanks){previewRanks=null;schedule();}}
 // The Layers drawer lists sections, frames, texts, arrows and decisions. A frame's layer id is its model id; an arrow's is "arrow:" and its id, a decision's "decision:" and its id; a text's
 // is "text:" and its id, a section's "section:" and its id.
 const isTextLayer=id=>id.startsWith('text:'),textLayerId=id=>id.slice(5),isSectionLayer=id=>id.startsWith('section:');
@@ -405,7 +445,7 @@ function syncLayers(force=false){
     if(hidden(key))continue;
     const parent=parents[key]?`section:${parents[key]}`:null;
     const model=byScreen.get(key);
-    if(model)items.push({id:model.id,kind:'screen',title:model.title,preset:model.preset,component:isComponent(model),depth,parent});
+    if(model)items.push({id:model.id,kind:'screen',title:model.title,preset:model.preset,component:isComponent(model),...(isState(model)?{state:true,stateOf:model.parentTitle}:{}),depth,parent});
     else if(byText.has(key))items.push({id:key,kind:'text',title:textTitle(byText.get(key).html),depth,parent});
     else if(isSectionLayer(key)&&sectionTool?.find(key.slice(8))){const id=key.slice(8);items.push({id:key,kind:'section',title:sectionTool.titleOf(id),depth,parent,children:children.get(id)??0,folded:layerFolds.has(id)});}
   }
@@ -515,7 +555,7 @@ function restoreDocument(snapshot) {
   const wanted = new Set(snapshot.models.map(model=>model.id));
   // A newly registered source is outside the history of older edits.
   for (const entry of [...entries]) if((snapshot.sources.includes(sourceOf(entry))||entry.model.missing) && !wanted.has(entry.model.id)) {
-    loader.dispose(entry);entry.element.remove();entries.splice(entries.indexOf(entry),1);
+    loader.dispose(entry);mountedStates.forget(entry);entry.element.remove();entries.splice(entries.indexOf(entry),1);
   }
   for (const model of snapshot.models) {
     let entry=entries.find(item=>item.model.id===model.id);
@@ -568,6 +608,12 @@ function beginRename(entry, title=entry.title) {
     syncTitle(entry);syncLayers(true);if(!cancelled)commitEdit(before);
   },{once:true});
 }
+// Renaming a row of the panel: a page or folder, a section (its title) or a frame.
+function renameLayer(id,label){
+  if(id.startsWith('page:')||id.startsWith('folder:')){pagesUi.rename(id,label);return;}
+  if(isSectionLayer(id)){beginSectionRename(id.slice(8),label);return;}
+  const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
+}
 // A section's layer name is its title: renaming one renames the other.
 function beginSectionRename(id,label){
   if(label.isContentEditable)return;
@@ -597,6 +643,8 @@ function persist() {
 // A change made in the last 150ms would be lost if the tab closed now.
 addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);saveTimer=0;save();}});
 function schedule() { if (!frameRequest) frameRequest = requestAnimationFrame(render); }
+// The part of the canvas on screen (right of the left panel), in canvas units: moving things align only to what shows here.
+function snapView(){const left=workArea().left;return{x:(left-camera.x)/camera.scale,y:-camera.y/camera.scale,width:(innerWidth-left)/camera.scale,height:innerHeight/camera.scale};}
 function workArea(){
   if(cachedWorkArea)return cachedWorkArea;
   const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--canvas-panel-inset'));
@@ -611,6 +659,7 @@ function flushMove() {
 // cheap but soft. Once it has been still for a moment, drop the layer hint for one frame
 // so the text is drawn again at the final scale, then restore it. Costs nothing while moving.
 let sharpenTimer = 0;
+let paintedTransform='';
 function sharpenWorldSoon() {
   clearTimeout(sharpenTimer);
   sharpenTimer = setTimeout(() => {
@@ -638,11 +687,14 @@ function render(now) {
   viewport.style.backgroundPosition=`${camera.x}px ${camera.y}px`;
   syncObjectOrder();
   syncLayers();
+  // Compared with what was last written, not with style.transform: the browser reads it back rounded and spaced, so it
+  // would never match, and every frame (even a drag with a still camera) would re-rasterize the whole canvas a moment
+  // later, a flash of everything on it.
   const worldTransform = `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})`;
-  if (world.style.transform !== worldTransform) { world.style.transform = worldTransform; sharpenWorldSoon(); }
+  if (paintedTransform !== worldTransform) { paintedTransform = worldTransform; world.style.transform = worldTransform; sharpenWorldSoon(); }
   for (const entry of entries) {
     const {model:m,element,title} = entry;
-    const order=objectRanks.get(`screen:${m.id}`);
+    const order=paintRank(`screen:${m.id}`);
     if(entry.paintOrder!==order){element.style.zIndex=String(order);entry.paintOrder=order;}
     const geometry=`${m.x}:${m.y}:${m.width}:${m.height}`;
     if(entry.paintGeometry!==geometry){
@@ -650,12 +702,17 @@ function render(now) {
       entry.paintGeometry=geometry;
     }
     const canRotate=['phone','tablet'].includes(presets[m.preset].device);
-    entry.orientation.hidden=!canRotate;
     const landscape=m.width>m.height;
-    entry.orientation.setAttribute('aria-label',`Switch ${m.title} to ${landscape?'portrait':'landscape'}`);
-    entry.orientation.title=`Switch to ${landscape?'portrait':'landscape'}`;
-    entry.orientation.setAttribute('aria-pressed',String(landscape));
-    entry.orientation.querySelector('svg').style.rotate=landscape?'0deg':'90deg';
+    // The rotate button is written only when what it says changes, not on every frame.
+    const turn=`${canRotate}|${landscape}|${m.title}`;
+    if(entry.paintTurn!==turn){
+      entry.paintTurn=turn;
+      entry.orientation.hidden=!canRotate;
+      entry.orientation.setAttribute('aria-label',`Switch ${m.title} to ${landscape?'portrait':'landscape'}`);
+      entry.orientation.title=`Switch to ${landscape?'portrait':'landscape'}`;
+      entry.orientation.setAttribute('aria-pressed',String(landscape));
+      entry.orientation.querySelector('svg').style.rotate=landscape?'0deg':'90deg';
+    }
     // Every icon while the header has room for them and some of the title; otherwise only a ... button that opens a menu of them.
     const row=m.missing?[]:[entry.fullscreen,entry.refresh,entry.theme,...(canRotate?[entry.orientation]:[])];
     const roomy=m.width*camera.scale>=row.length*28+3*HEADER_INSET+TITLE_ROOM,folded=roomy?0:row.length,shown=row.length-folded;
@@ -670,17 +727,20 @@ function render(now) {
       entry.more.style.transform=`translate(${-(shown*28+HEADER_INSET)/camera.scale}px,${-HEADER_INSET/camera.scale}px) scale(${1/camera.scale})`;
       // Past HEADER_FLOOR the header shrinks with the canvas, and the title shrinks with it (one header pixel is `unit` world units).
       const unit=headerUnit(),tiny=camera.scale<HEADER_FLOOR;
-      title.style.transform = `translateX(${HEADER_INSET*2*unit}px) scale(${unit})`;
-      title.style.maxWidth = `${tiny?Math.max(0,m.width/unit-2*HEADER_INSET):Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4-3*HEADER_INSET)}px`;
+      // A state frame's mark sits before the title and takes STATE_MARK header pixels of it.
+      const mark=entry.stateMark&&!tiny?STATE_MARK:0;
+      if(entry.stateMark)entry.stateMark.style.transform=`translateX(${HEADER_INSET*2*unit}px) scale(${unit})`;
+      title.style.transform = `translateX(${(HEADER_INSET*2+mark)*unit}px) scale(${unit})`;
+      title.style.maxWidth = `${tiny?Math.max(0,m.width/unit-2*HEADER_INSET-mark):Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4-3*HEADER_INSET-mark)}px`;
       element.style.setProperty('--screen-outline', `${1/camera.scale}px`);
       element.style.setProperty('--header-unit', `${headerUnit()}px`);element.toggleAttribute('data-tiny',camera.scale<HEADER_FLOOR);
       entry.paintScale=camera.scale;entry.paintWidth=m.width;
     }
     const x = camera.x+m.x*camera.scale, y = camera.y+m.y*camera.scale;
     const visible = preview.entry ? preview.entry===entry : x+m.width*camera.scale > 0 && y+m.height*camera.scale > 0 && x < innerWidth && y < innerHeight;
-    if (visible && !entry.iframe) mount(entry);
+    if (visible && !entry.iframe && (!isState(m) || preview.entry===entry || (m.width*camera.scale>=STATE_MIN_PIXELS && stillForStates()))) mount(entry);
     notifyInput(entry);
-    if (entry.visible !== visible) { entry.visible = visible; notify(entry); }
+    if (entry.visible !== visible) { entry.visible = visible; notify(entry); if(visible && entry.iframe)mountedStates.touch(entry); }
 
   }
   syncGroupUi();
@@ -726,10 +786,13 @@ function syncViewMenu(){
 // frame, they stop at the viewport edge, and beside the fixed panels (layers and
 // the bottom toolbars) instead of behind them, all with the panels' inset.
 function keepInspectorsInView(){
-  const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--canvas-panel-inset'))||0;
+  const bars=[$('#inspector'),$('#group-inspector')];
+  if(bars.every(bar=>bar.hidden)){for(const bar of bars)bar.style.translate='';return;}
+  // The inset is a fixed token (read once at start): reading it here forced a style pass on every frame.
+  const inset=initialInset||0;
   // Fixed bars: the layers, the bottom toolbars, and the arrow and text toolbars above them.
   const panels=[$('#layers'),...document.querySelectorAll('nav'),...[$('#arrow-inspector'),$('#text-inspector')].filter(el=>!el.hidden)].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
-  for(const bar of [$('#inspector'),$('#group-inspector')]){
+  for(const bar of bars){
     bar.style.translate='';
     if(bar.hidden)continue;
     const r=bar.getBoundingClientRect(),w=r.width,h=r.height;
@@ -780,19 +843,51 @@ function notifyInput(entry,force=false) {
   const fullscreen=preview.entry===entry;
   const canArrange=selectedEntries.size>1;
   const state=`${active}:${touch}:${fullscreen}:${canArrange}`;if(!force && entry.inputState===state)return;
-  entry.inputState=state;entry.iframe.contentWindow.postMessage({type:'tio-canvas:input',active,touch,fullscreen,canArrange},location.origin);
+  entry.inputState=state;entry.iframe.contentWindow.postMessage({type:'tio-canvas:input',active,touch,fullscreen,canArrange},frameOrigin(entry));
 }
 function notify(entry) {
-  entry.iframe?.contentWindow.postMessage({type:'tio-canvas:visibility', visible:entry.visible && !document.hidden}, location.origin);
+  entry.iframe?.contentWindow.postMessage({type:'tio-canvas:visibility', visible:entry.visible && !document.hidden}, frameOrigin(entry));
 }
 // While a frame's page loads, a glow covers it; when the page is ready it fades away and the page fades in (frame-glow.js).
 const loader=createScreenLoader({
   onLoading(entry){entry.glow?.remove();entry.glow=showFrameGlow(entry.element,{id:entry.model.id,width:entry.model.width,height:entry.model.height,dark:entry.dark??document.documentElement.hasAttribute('data-dark')});},
   onDispose(entry){entry.glow?.remove();entry.glow=null;},
-  onReady(entry){entry.glow?.reveal(entry.iframe);entry.glow=null;if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);entry.refresh.title='Refresh';$('#canvas-status').textContent='';},
+  onReady(entry){entry.glow?.reveal(entry.iframe);entry.glow=null;if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);
+    entry.refresh.title=entry.stateError?'Refresh to try the state again':'Refresh';$('#canvas-status').textContent=entry.stateError?`${entry.model.title}: ${entry.stateError}`:'';},
   onError(entry,message){entry.refresh.title=message;$('#canvas-status').textContent=message;}
 });
-function mount(entry,replacing=false){if(entry.model.missing)return;loader.mount(entry,replacing);}
+function mount(entry,replacing=false){if(entry.model.missing)return;if(isState(entry.model)){entry.stateError=null;entry.element.removeAttribute('data-state-error');}loader.mount(entry,replacing);mountedStates.touch(entry);}
+// Light with many states: a state frame runs its page only while it is big enough on screen to see (smaller, it shows
+// its picture), and at most MAX_LIVE_STATES keep a live page; past that, the one out of view longest goes back to its picture.
+const MAX_LIVE_STATES=12,STATE_MIN_PIXELS=180,STATE_SETTLE=250;
+// A state frame starts its page only once the view has held still for STATE_SETTLE ms, so a pan or a zoom never
+// stutters while one loads and runs its steps; its picture stands in until then.
+let stateCamera='',stateCameraAt=0,stateWake=0;
+function stillForStates(){
+  const key=`${camera.x},${camera.y},${camera.scale}`,now=performance.now();
+  if(key!==stateCamera){stateCamera=key;stateCameraAt=now;}
+  if(now-stateCameraAt>=STATE_SETTLE)return true;
+  clearTimeout(stateWake);stateWake=setTimeout(schedule,STATE_SETTLE-(now-stateCameraAt)+20);
+  return false;
+}
+const mountedStates=(()=>{
+  const live=[];
+  const unmount=entry=>{loader.dispose(entry);entry.iframe?.remove();entry.iframe=null;entry.inputState=null;};
+  return{
+    touch(entry){
+      if(!isState(entry.model))return;
+      const at=live.indexOf(entry);if(at>=0)live.splice(at,1);live.push(entry);
+      while(live.length>MAX_LIVE_STATES){const old=live.find(item=>!item.visible&&item!==preview.entry);if(!old)break;live.splice(live.indexOf(old),1);unmount(old);}
+    },
+    forget(entry){const at=live.indexOf(entry);if(at>=0)live.splice(at,1);},
+  };
+})();
+// What a state frame's recipe did. A step that failed leaves the page where it got to, marks the frame and says why.
+function stateResult(entry,data){
+  if(data.again)return;
+  entry.stateError=data.ok===true?null:String(data.error??'The state could not be reached.').slice(0,400);
+  entry.element.toggleAttribute('data-state-error',Boolean(entry.stateError));
+}
 // Frames and texts share one selection box, one set of gap fields and one group drag.
 // A section counts from the bottom of its header, like a frame, and moves together with what is inside it.
 const groupItems=()=>[...[...selectedEntries].map(entry=>({rect:entry.model,model:entry.model})),...(textTool?.selectedModels()??[]).map(model=>({rect:model,model})),
@@ -804,6 +899,11 @@ function syncGroupUi(){
   groupGrab.hidden=total<2||!selectedEntries.size;
   $('#inspector').hidden=!selected||texts>0||sections>0;
   $('#group-inspector').hidden=total<2;
+  // Two or more frames and nothing else (no component, text or section): one preset sets them all.
+  const presetFrames=[...selectedEntries];
+  const groupPreset=presetFrames.length>1&&!texts&&!sections&&presetFrames.every(entry=>!isComponent(entry.model)&&!entry.model.missing);
+  $('#group-preset-field').hidden=$('#group-preset-divider').hidden=!groupPreset;
+  if(groupPreset){const shared=new Set(presetFrames.map(entry=>entry.model.preset));$('#group-preset').value=shared.size===1?[...shared][0]:'';groupPresetField.sync();}
   selection.toggleAttribute('data-locked',!selected||selected.model.preset!=='custom'||texts>0||sections>0);
 }
 function updateSelection(preserveArrows=false) {
@@ -854,29 +954,42 @@ function deleteSelection() {
     arrowTool?.selectInside(boxes);
   }
   for (const entry of deletableEntries()) {
-    selectedEntries.delete(entry);loader.dispose(entry);entry.element.remove();entries.splice(entries.indexOf(entry),1);
+    selectedEntries.delete(entry);loader.dispose(entry);mountedStates.forget(entry);entry.element.remove();entries.splice(entries.indexOf(entry),1);
   }
   arrowTool?.removeSelected();textTool?.removeSelected();sectionTool?.removeSelected();updateSelection();commitEdit(before);
 }
-let presetGroup;
-for (const [id,preset] of Object.entries(presets)) {
-  if (preset.group && preset.group !== presetGroup) {
-    presetGroup = preset.group;
-    const group = document.createElement('optgroup'); group.label = preset.group; $('#preset').append(group);
+function fillPresets(select){
+  let presetGroup;
+  for (const [id,preset] of Object.entries(presets)) {
+    if (preset.group && preset.group !== presetGroup) {
+      presetGroup = preset.group;
+      const group = document.createElement('optgroup'); group.label = preset.group; select.append(group);
+    }
+    const option = document.createElement('option'); option.value=id; option.textContent=preset.label;
+    (preset.group ? select.lastElementChild : select).append(option);
   }
-  const option = document.createElement('option'); option.value=id; option.textContent=preset.label;
-  (preset.group ? $('#preset').lastElementChild : $('#preset')).append(option);
 }
-const presetField = $('#preset').closest('.ui-select-field');
-presetField.sync();
-$('#preset').addEventListener('change', event => {
-  if (!selected) return; const before=history.checkpoint();selected.model.preset = event.target.value;
-  if (event.target.value !== 'custom') {
-    Object.assign(selected.model,{width:presets[event.target.value].width,height:presets[event.target.value].height});
-    selected.model.x=clamp(selected.model.x,0,extent.width-selected.model.width);
-    selected.model.y=clamp(selected.model.y,topLimit(),extent.height-selected.model.height);
+fillPresets($('#preset'));fillPresets($('#group-preset'));
+const presetField = $('#preset').closest('.ui-select-field'), groupPresetField = $('#group-preset').closest('.ui-select-field');
+presetField.sync();groupPresetField.sync();
+// A device preset sets the frame's size (custom keeps it), and the frame stays inside the canvas.
+function setPreset(model,preset){
+  model.preset=preset;
+  if (preset !== 'custom') {
+    Object.assign(model,{width:presets[preset].width,height:presets[preset].height});
+    model.x=clamp(model.x,0,extent.width-model.width);
+    model.y=clamp(model.y,topLimit(),extent.height-model.height);
   }
+}
+$('#preset').addEventListener('change', event => {
+  if (!selected) return; const before=history.checkpoint();setPreset(selected.model,event.target.value);
   select(selected); commitEdit(before);
+});
+$('#group-preset').addEventListener('change', event => {
+  if (selectedEntries.size<2 || !event.target.value) return;
+  const before=history.checkpoint();
+  for(const entry of selectedEntries)if(!isComponent(entry.model))setPreset(entry.model,event.target.value);
+  updateSelection(true); commitEdit(before);
 });
 for (const axis of ['width','height']) $(`#${axis}`).addEventListener('change', event => {
   if (!selected || selected.model.preset !== 'custom') return;
@@ -891,6 +1004,8 @@ function updateGap() {
   // side have a Gap X and no Gap Y, however differently their tops line up.
   const across=horizontal&&spacingApplies(models,horizontal),down=vertical&&spacingApplies(models,vertical);
   const primary=across?horizontal:down?vertical:horizontal??vertical;
+  // The divider after the group preset only stands between it and a gap field.
+  $('#group-preset-divider').hidden=$('#group-preset-field').hidden||!(horizontal||vertical);
   for(const [input,spacing] of [[$('#gap'),primary],[$('#gap-y'),across&&down?vertical:null]]){
     input.parentElement.hidden=!spacing;
     if(!spacing)continue;
@@ -1044,7 +1159,9 @@ function applyMove(event) {
     // Re-evaluate the dominant direction from the drag origin while Shift is held.
     g.axis=event.shiftKey?(Math.abs(dx)>=Math.abs(dy)?'x':'y'):null;
     const proposal={...original,x:original.x+(g.axis==='y'?0:dx/camera.scale),y:original.y+(g.axis==='x'?0:dy/camera.scale)};
-    const snap=snapRect(proposal,[...entries.filter(entry=>!selectedEntries.has(entry)).map(entry=>entry.model),...(textTool?.objects()??[]).filter(o=>!g.texts.some(t=>t.model.id===o.id)),...(sectionTool?.headedStill()??[])],6/camera.scale);
+    // What moves along with the drag (frames and texts inside chosen sections) is never something to snap to: it would always line up.
+    const carried=sectionTool?.carriedKeys()??new Set();
+    const snap=snapRect(proposal,[...entries.filter(entry=>!selectedEntries.has(entry)&&!carried.has(`screen:${entry.model.id}`)).map(entry=>entry.model),...(textTool?.objects()??[]).filter(o=>!g.texts.some(t=>t.model.id===o.id)&&!carried.has(`text:${o.id}`)),...(sectionTool?.headedStill()??[])],6/camera.scale,{view:snapView()});
     sectionTool?.centerSnap(snap,proposal,6/camera.scale);
     if(g.axis==='x')snap.y=original.y;if(g.axis==='y')snap.x=original.x;
     // The frames among them keep their headers on the canvas; texts and sections (measured from the top of their headers) need no more than the edge.
@@ -1057,6 +1174,7 @@ function applyMove(event) {
     const lines=g.axis?snap.guides.filter(line=>line.kind==='gap'?line.axis!==g.axis:line.axis===g.axis):snap.guides;
     if(g.axis){const horizontal=g.axis==='x';lines.push({axis:horizontal?'y':'x',value:original[horizontal?'y':'x']+original[horizontal?'height':'width']/2,from:Math.min(original[g.axis],original[g.axis]+(horizontal?x:y)),to:Math.max(original[g.axis]+original[horizontal?'width':'height'],original[g.axis]+(horizontal?x:y)+original[horizontal?'width':'height']),kind:'axis'});}
     drawGuides(lines);
+    previewDrop(g);
   } else {
     const m=g.entry.model, base=g.model, x=dx/camera.scale,y=dy/camera.scale;
     // Shift keeps the aspect ratio, Option/Alt resizes around the middle; both can be held.
@@ -1066,7 +1184,7 @@ function applyMove(event) {
     // Same magnetic edges as moving: a dragged edge lines up with other objects' edges and centres.
     // Not while Shift or Option/Alt shape the box: snapping one edge would break the ratio or the mirror.
     const others=event.shiftKey||event.altKey?[]:[...entries.filter(entry=>entry!==g.entry).map(entry=>entry.model),...(textTool?.objects()??[])];
-    const snap=snapEdges(m,{x:g.kind.includes('w')?'min':g.kind.includes('e')?'max':null,y:g.kind.includes('n')?'min':g.kind.includes('s')?'max':null},others,6/camera.scale);
+    const snap=snapEdges(m,{x:g.kind.includes('w')?'min':g.kind.includes('e')?'max':null,y:g.kind.includes('n')?'min':g.kind.includes('s')?'max':null},others,6/camera.scale,{view:snapView()});
     const lines=[];
     for(const [axis,size] of [['x','width'],['y','height']]){
       const length=Math.round(snap[size]),far=m[axis]+m[size];
@@ -1098,7 +1216,7 @@ function startReorder(entry,event){
   document.body.dataset.gesture='reorder';schedule();
 }
 function stop() {
-  edgePan.stop();flushMove();const previous=gesture;gesture=null;
+  edgePan.stop();flushMove();const previous=gesture;gesture=null;endDropPreview(previous);
   if(previous?.kind==='reorder'){
     previous.entry.element.removeAttribute('data-reordering');
     previous.models.forEach((item,index)=>Object.assign(item.entry.model,previous.plan?.[index]??item.model));
@@ -1117,7 +1235,7 @@ function stop() {
 }
 function cancelReorder(){
   if(gesture?.kind!=='reorder')return false;
-  edgePan.stop();pendingMove=null;const previous=gesture;gesture=null;
+  edgePan.stop();pendingMove=null;const previous=gesture;gesture=null;endDropPreview(previous);
   previous.entry.element.removeAttribute('data-reordering');
   previous.models.forEach(item=>Object.assign(item.entry.model,item.model));
   delete document.body.dataset.gesture;updateSelection();return true;
@@ -1181,7 +1299,9 @@ function keyboard(event) {
   if(event.type==='keydown' && !typing && arrangeAction && groupItems().length>1){event.preventDefault();if(!event.repeat)arrangeSelection(arrangeAction);return;}
   if(event.type==='keydown' && !typing && ['horizontal-center','vertical-center'].includes(arrangeAction) && selectedEntries.size+(textTool?.selectedIds.length??0)+(sectionTool?.selectedIds.length??0)===1){event.preventDefault();if(!event.repeat)centerSingle(arrangeAction);return;}
   // Shift+S: wrap what is selected in a new section.
-  if(event.type==='keydown' && !typing && event.shiftKey && event.code==='KeyS' && !event.metaKey && !event.ctrlKey && !event.altKey && (selectedEntries.size || textTool?.selectedIds.length || sectionTool?.selectedIds.length)){event.preventDefault();if(!event.repeat){stop();sectionTool.wrapSelection();}return;}
+  // Also from the Gap fields (numbers only, so S types nothing there): leaving the field first applies a gap typed into it.
+  const inGap=event.target?.matches?.('#gap,#gap-y');
+  if(event.type==='keydown' && (!typing||inGap) && event.shiftKey && event.code==='KeyS' && !event.metaKey && !event.ctrlKey && !event.altKey && (selectedEntries.size || textTool?.selectedIds.length || sectionTool?.selectedIds.length)){event.preventDefault();if(!event.repeat){if(inGap){event.target.blur();viewport.focus({preventScroll:true});}stop();sectionTool.wrapSelection();}return;}
   const layerAction=layerShortcut(event);
   if(event.type==='keydown' && !typing && event.shiftKey && ['Digit1','Digit2'].includes(event.code) && !event.metaKey && !event.ctrlKey && !event.altKey){event.preventDefault();if(!event.repeat)(event.code==='Digit1'?fitEntries(fitAll()):fitEntries(fitSelected(),{fullViewport:true}));}
   if(event.type==='keydown' && !typing && layerAction){event.preventDefault();moveLayers(layerAction);}
@@ -1244,7 +1364,12 @@ viewport.addEventListener('wheel',event=>{
   else wheelScroll(event.deltaX,event.deltaY,event.deltaMode,event.shiftKey,event.clientX,event.clientY);
 },{passive:false});
 window.addEventListener('message',event=>{
-  if(event.origin!==location.origin) return;
+  // A state frame's page is on its own host; it may speak only for the frame that shows that host.
+  if(event.origin!==location.origin){
+    const owner=isStateOrigin(event.origin,location.origin)&&entries.find(item=>item.stateOrigin===event.origin&&(item.iframe?.contentWindow===event.source||item.pending?.contentWindow===event.source));
+    if(!owner)return;
+    if(event.data?.type==='tio-canvas:state'){stateResult(owner,event.data);if(event.data.ok!==true)loader.ready(event.source);return;}
+  }
   if(event.data?.type==='tio-canvas:ready'){loader.ready(event.source);return;}
   // A component frame asks for its props as soon as its script runs, which is before a refreshed frame takes over.
   if(event.data?.type==='tio-canvas:component-error' || event.data?.type==='tio-canvas:component-drawn'){
@@ -1355,7 +1480,7 @@ function duplicateScreensInPlace() {
   return copies.map(copy=>copy.model);
 }
 function discardScreens(copies,sources) {
-  for(const entry of [...entries])if(copies.includes(entry.model)){selectedEntries.delete(entry);loader.dispose(entry);entry.element.remove();entries.splice(entries.indexOf(entry),1);}
+  for(const entry of [...entries])if(copies.includes(entry.model)){selectedEntries.delete(entry);loader.dispose(entry);mountedStates.forget(entry);entry.element.remove();entries.splice(entries.indexOf(entry),1);}
   for(const entry of entries)if(sources.includes(entry.model))selectedEntries.add(entry);
   updateSelection(true);
 }
@@ -1398,8 +1523,11 @@ const addPanel=Spotlight({id:'add-pages',label:'Add frames and components',place
   tabs:[
     {id:'pages',label:'Frames',noun:['frame','frames'],
       groups:Object.entries(screenKinds).map(([id,label])=>({id,label})),
-      items:screens.map(source=>({id:source.id,group:source.kind,title:source.title})),
-      thumbnail:item=>`/canvas/thumbnails/${encodeURIComponent(item.id)}.webp`,
+      // A frame's states follow it, nested and folded: the frame's row says how many it has and unfolds them.
+      items:screens.flatMap(source=>[{id:source.id,group:source.kind,title:source.title},
+        ...stateSources.filter(state=>state.parent===source.id).map(state=>({id:state.id,group:source.kind,title:state.stateTitle,parent:source.id}))]),
+      nested:['state','states'],
+      thumbnail:item=>thumbnailOf(item.id),
       count:id=>entries.filter(entry=>sourceOf(entry)===id).length,
       empty:emptyPages()},
     {id:'components',label:'Components',noun:['component','components'],
@@ -1422,7 +1550,7 @@ const addPanel=Spotlight({id:'add-pages',label:'Add frames and components',place
   onDrag(ids,tabId,event){if(sourceCount()+ids.length>200)return false;placer.begin(ids,tabId,{x:event.clientX,y:event.clientY},true);return true;}
 });
 const placer=createPlacer({viewport,pan:event=>start('pan',event),
-  thumbnail:id=>id.startsWith('component:')?`/canvas/thumbnails/${encodeURIComponent(componentThumbnailId(id.slice('component:'.length)))}.webp`:`/canvas/thumbnails/${encodeURIComponent(id)}.webp`,
+  thumbnail:thumbnailOf,
   place(ids,tabId,clientX,clientY){
     const added=ids.map(id=>sources.find(source=>source.id===id)).filter(Boolean);
     if(!added.length || sourceCount()+added.length>200)return false;
@@ -1468,8 +1596,12 @@ menuKeys(screenActions,{onEscape:()=>screenActions.hidePopover()});
 const context=$('#screen-context');
 let contextTrigger=null;
 function closeContext(){if(context.matches(':popover-open'))context.hidePopover();}
-function openContext(entry,x,y){
+// The Layers row a right-click came from, when it can be renamed (a frame or a section): the menu then offers Rename.
+let contextRow=null;
+function openContext(entry,x,y,row=null){
   if(preview.entry || document.querySelector('dialog[open]'))return;
+  contextRow=row?.closest('#layers-list')&&row.querySelector('.layer-label')?row:null;
+  context.querySelector('[data-action="rename"]').hidden=!contextRow;
   stop();if(entry && !selectedEntries.has(entry))select(entry);
   if(!selectedEntries.size && !textTool?.selectedIds.length && !sectionTool?.selectedIds.length)return;
   contextTrigger=entry?.title??document.activeElement;
@@ -1483,7 +1615,9 @@ function openContext(entry,x,y){
 }
 context.addEventListener('click',event=>{
   const action=event.target.closest('[data-action]')?.dataset.action;if(!action)return;
-  closeContext();if(action==='duplicate')duplicateSelection();else deleteSelection();viewport.focus();
+  closeContext();
+  if(action==='rename'&&contextRow?.isConnected){const row=contextRow;row.focus({preventScroll:true});renameLayer(row.dataset.layerId,row.querySelector('.layer-label'));return;}
+  if(action==='duplicate')duplicateSelection();else if(action==='delete')deleteSelection();viewport.focus();
 });
 menuKeys(context,{onEscape:()=>{closeContext();if(contextTrigger?.isConnected)contextTrigger.focus();else viewport.focus();}});
 document.addEventListener('contextmenu',event=>{
@@ -1496,12 +1630,12 @@ document.addEventListener('contextmenu',event=>{
   if(sectionId && sectionTool?.find(sectionId)){
     event.preventDefault();stop();
     if(!sectionTool.selectedIds.includes(sectionId)){selectedEntries.clear();arrowTool?.clearSelection();textTool?.clearSelection();sectionTool.select([sectionId]);updateSelection(true);}
-    openContext(null,event.clientX,event.clientY);return;
+    openContext(null,event.clientX,event.clientY,sectionRow);return;
   }
   const screen=event.target.closest('.screen'),row=event.target.closest('[data-layer-id]');
   const entry=entries.find(item=>item.element===screen || item.model.id===row?.dataset.layerId);
   if(!entry && event.target!==groupGrab && event.target!==viewport && event.target!==world)return;
-  event.preventDefault();openContext(entry,event.clientX,event.clientY);
+  event.preventDefault();openContext(entry,event.clientX,event.clientY,row);
 });
 // Opening a dialog hands the canvas back its keys: stop any gesture, hide the touch contact.
 // Frames of a missing component can also be let go, from the same dialog.
@@ -1662,21 +1796,21 @@ const preview=createFullscreen({
   onEnter(entry){cameraMotion=null;stop();clearContact();delete document.body.dataset.space;select(entry);if(!entry.iframe)mount(entry);entry.dialFloat?.setActive(true);schedule();},
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
-textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.headed()??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
-arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]),...(sectionTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every frame, text and section, even one being
+textTool=createTexts({snapView,viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>paintRank(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>{const carried=sectionTool?.carriedKeys()??new Set();return[...entries.filter(entry=>!carried.has(`screen:${entry.model.id}`)).map(entry=>entry.model),...textTool.objects().filter(o=>!carried.has(`text:${o.id}`)),...(sectionTool?.headedStill()??[])];},drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
+arrowTool=createArrows({snapView,viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]),...(sectionTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every frame, text and section, even one being
   // reordered (--canvas-smart-drag-layer is 1000).
   rank:id=>objectRanks.has(`arrow:${id}`)?ARROW_LAYER+objectRanks.get(`arrow:${id}`):ARROW_LAYER+objectRanks.size+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects(),...(sectionTool?.headed()??[])],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
 measure=createMeasure({viewport,camera,shapes:()=>arrowTool?.measurable()??[],
   objects:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,x:t.x,y:t.y,width:t.width,height:t.height})),...(sectionTool?.headed()??[]).map(s=>({key:s.key,x:s.x,y:s.y+s.lift,width:s.width,height:s.height-s.lift}))],
   selection:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)]});
 enableScrub();
-sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sections,savedParents:saved.sectionParents,
+sectionTool=createSections({snapView,viewport,world,camera,edgePan,extent,saved:saved.sections,savedParents:saved.sectionParents,
   keys:()=>[...entries.map(entry=>`screen:${entry.model.id}`),...textTool.ids.map(id=>`text:${id}`)],
   targets:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,...t}))],
   objectOf:key=>key.startsWith('text:')?textTool.model(key.slice(5)):entries.find(entry=>`screen:${entry.model.id}`===key)?.model,
   gather:box=>arrowTool.gather(box),checkpoint:()=>history.checkpoint(),commit:commitEdit,schedule,stopCanvas:()=>{cameraMotion=null;stop();},
   clearOthers:()=>{selectedEntries.clear();arrowTool?.clearSelection();textTool?.clearSelection();updateSelection(true);},
-  rank:key=>objectRanks.get(key)??1,drawGuides,setTool:value=>arrowTool.setTool(value),moveWithOthers:event=>start('move',event),
+  rank:key=>paintRank(key)??1,drawGuides,setTool:value=>arrowTool.setTool(value),moveWithOthers:event=>start('move',event),
   selectedKeys:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...textTool.selectedIds.map(id=>`text:${id}`)],
   restoreDocument:snapshot=>{restoreDocument(snapshot);},headerHeight:()=>HEADER_HEIGHT*headerUnit(),
   // Option/Alt+drag of a section: copies of its frames, texts, arrows and decisions, in place.

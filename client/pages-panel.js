@@ -347,6 +347,21 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     try { return await runOp(op, direction) ?? {}; } catch (error) { failed(error); return { failed: true }; } finally { await settle(); }
   }
 
+  // Chosen pages and folders are let go by a press on anything else: the canvas, an empty part of the panel, another
+  // row without Shift or Command (Ctrl). What acts on them keeps them: their menu, a dialog, the Pages heading's buttons,
+  // and a press on a chosen row (it may drag them; a plain click on it lets go when it is released, in layers.js).
+  document.addEventListener('pointerdown', event => {
+    if (!chosen.size) return;
+    const target = event.target;
+    if (target.closest?.('#page-menu, dialog, [popover]')) return;
+    if (target.closest?.('[data-action]') && target.closest('[data-layer-id]')?.dataset.layerId === 'group:pages') return;
+    const row = target.closest?.('[data-layer-id]'), id = row?.dataset.layerId;
+    if (id && (id.startsWith(PAGE) || isFolder(id))) {
+      if (event.shiftKey || event.metaKey || event.ctrlKey || event.button === 2) return;
+      if (chosen.has(id) && !target.closest('[data-fold]')) return;
+    }
+    select([]);
+  }, true);
   // ---- The menu: right-click a row (or the Menu key on a focused one) ----
   const menu = document.querySelector('#page-menu');
   let target = null;
@@ -361,11 +376,17 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     menu.querySelector('#page-new-folder').hidden = !single || !isFolder(id);
     menu.setAttribute('aria-label', !single ? 'Actions for the chosen rows' : isFolder(id) ? 'Folder actions' : 'Page actions');
     menu.showPopover();
+    // The row the menu is for keeps a highlight while it is open (the pointer has left it for the menu).
+    for (const button of document.querySelectorAll('#pages-list [data-menu-for]')) button.removeAttribute('data-menu-for');
+    [...document.querySelectorAll('#pages-list [data-layer-id]')].find(button => button.dataset.layerId === id)?.setAttribute('data-menu-for', '');
     const width = menu.offsetWidth, height = menu.offsetHeight, inset = 8;
     menu.style.left = `${Math.max(inset, Math.min(x, innerWidth - width - inset))}px`;
     menu.style.top = `${y + height > innerHeight - inset ? Math.max(inset, y - height) : y}px`;
     menu.focus({ preventScroll: true });
   }
+  menu.addEventListener('toggle', event => {
+    if (event.newState === 'closed') for (const button of document.querySelectorAll('#pages-list [data-menu-for]')) button.removeAttribute('data-menu-for');
+  });
   menu.addEventListener('click', event => {
     const choice = event.target.closest('#page-open-tab,#page-duplicate,#page-rename,#page-delete,#page-new-folder');
     if (!choice || !target) return;

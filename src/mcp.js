@@ -7,6 +7,8 @@ import { openCanvas, DocumentError, documentCommands } from "./document/index.js
 import { describeCommand } from "./document/commands/define.js";
 import { createInterface } from "node:readline";
 import { readFile } from "node:fs/promises";
+import { stateActions, runStateAction } from "./states/commands.js";
+import { SKILLS } from "./states/cli.js";
 
 const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const text = value => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
@@ -71,6 +73,20 @@ export function createTools(options) {
       image: true,
       run: async args => { const { renderCanvas } = await import("./render.js"); return renderCanvas(options, args); },
     },
+    // States of frames (src/states): only agents make them, following the skill, which state_skill prints.
+    {
+      name: "state_skill",
+      description: "Prints the skill for the states of frames (a frame shown on the canvas in one state: empty, filled, an error, signed in or out). Mandatory: read it and follow it before any other state_ tool, and before changing a page that has states.",
+      inputSchema: { type: "object", properties: {} },
+      run: async () => readFile(SKILLS.states, "utf8"),
+    },
+    ...stateActions.map(action => ({
+      name: `state_${action.name}`,
+      description: `${action.summary} Follow the skill (state_skill).`,
+      inputSchema: { type: "object", required: Object.entries(action.args).filter(([, rule]) => rule.required).map(([name]) => name),
+        properties: Object.fromEntries(Object.entries(action.args).map(([name, rule]) => [name, { type: rule.type, description: rule.description }])) },
+      run: args => runStateAction(action.name, options, args),
+    })),
   ];
 }
 

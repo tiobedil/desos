@@ -176,7 +176,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
           h('span',{class:'layer-fold',dataset:{fold:''},role:'button','aria-label':'Fold','aria-expanded':'true',hidden:true},Icon('chevron-down')));
         row=h(heading?'div':'li',heading?{class:'layers-head'}:{},button);rows.set(id,row);if(!heading)fresh.add(row);
       }
-      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':itemKind==='arrow'?(item.arrowKind==='elbow'?'elbow':'arrow'):itemKind==='decision'?'decision':itemKind==='heading'?'chevron-down':itemKind==='folder'?(item.folded?'folder':'folder-open'):itemKind==='page'?'document':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
+      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':itemKind==='arrow'?(item.arrowKind==='elbow'?'elbow':'arrow'):itemKind==='decision'?'decision':itemKind==='heading'?'chevron-down':itemKind==='folder'?(item.folded?'folder':'folder-open'):itemKind==='page'?'document':item.component?'component':item.state?'state':deviceKind(preset,presets);button.dataset.kind=itemKind;
       button.style.setProperty('--layer-depth',String(item.depth??0));
       const fold=button.querySelector('.layer-fold');fold.hidden=!item.children;
       if(item.children){fold.setAttribute('aria-expanded',String(!item.folded));fold.setAttribute('aria-label',`${item.folded?'Show':'Hide'} what is in ${title}`);fold.dataset.tooltip=item.folded?'Show contents':'Hide contents';}
@@ -203,7 +203,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       }
       else if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
       if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;delete button.dataset.tooltip;
-      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='heading'?'Heading':itemKind==='folder'?(item.holdsOpenPage&&item.folded?'Folder, holds the open page':'Folder'):itemKind==='page'?'Page':item.component?'Component':presets[preset]?.label??'Custom'}`);if(itemKind==='heading')button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(selected.has(id)));
+      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='heading'?'Heading':itemKind==='folder'?(item.holdsOpenPage&&item.folded?'Folder, holds the open page':'Folder'):itemKind==='page'?'Page':item.component?'Component':item.state?`State of ${item.stateOf}`:presets[preset]?.label??'Custom'}`);if(itemKind==='heading')button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(selected.has(id)));
       // A page or folder picked with Shift or Command shows a faded accent; the open page shows a deeper one, but only when it was picked too.
       const picked=(itemKind==='page'||itemKind==='folder')&&!!item.chosen;
       button.toggleAttribute('data-chosen',picked&&!item.active);button.toggleAttribute('data-chosen-here',picked&&!!item.active);
@@ -297,6 +297,12 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     folding=true;if(fold.dataset.action)onAction?.(fold.dataset.action);else onFold?.(fold.closest('[data-layer-id]').dataset.layerId);folding=false;
   },true);
   sections.addEventListener('click',event=>{if(event.target.matches?.('.layer-actions')||event.target.closest?.('[data-fold],[data-action]')){event.preventDefault();event.stopPropagation();}},true);
+  // A name being renamed sits inside its row's button: a Space typed into it would also press the button (its pressed
+  // look, and in some browsers a click that opens the page or folds the folder). The space is typed here instead.
+  for(const type of ['keydown','keyup'])sections.addEventListener(type,event=>{
+    if(event.key!==' '||!event.target.isContentEditable||!event.target.closest('[data-layer-id]'))return;
+    event.preventDefault();if(type==='keydown')document.execCommand('insertText',false,' ');
+  },true);
   // A button at the end of a heading is a span with a role, so Enter and Space press it here.
   sections.addEventListener('keydown',event=>{
     const action=event.target.closest?.('[data-action]');if(!action||event.target!==action||(event.key!=='Enter'&&event.key!==' '))return;
@@ -305,7 +311,8 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   // Enter or Space on a focused page or folder; the menu, Delete, F2 and a middle click are for pages and folders too.
   const pageButton=event=>{const button=event.target.closest?.('[data-layer-id]');return button&&isPageRow(button.dataset.layerId)?button:null;};
   sections.addEventListener('click',event=>{
-    const button=event.detail===0?pageButton(event):null;if(!button)return;
+    // A space typed into a name being renamed also reaches its row as a keyboard click: it is part of the name, not a press.
+    const button=event.detail===0?pageButton(event):null;if(!button||button.querySelector('[contenteditable]'))return;
     const id=button.dataset.layerId;if(info.get(id).kind==='page')pages.open?.(id);else{folding=true;onFold?.(id);folding=false;}
   });
   sections.addEventListener('auxclick',event=>{const button=event.button===1?pageButton(event):null;if(!button||info.get(button.dataset.layerId).kind!=='page')return;event.preventDefault();pages.open?.(button.dataset.layerId,{newTab:true});});
@@ -329,7 +336,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   sections.addEventListener('pointerdown',event=>{
     if(event.target.isContentEditable)return;
     const button=event.target.closest('[data-layer-id]');if(event.button!==0 || !button)return;
-    const rect=button.getBoundingClientRect();drag={id:button.dataset.layerId,pointer:event.pointerId,x:event.clientX,pointerX:event.clientX,startY:event.clientY,y:event.clientY,left:rect.left,offsetX:event.clientX-rect.left,offset:event.clientY-rect.top,moved:false,list:button.closest('ol')??list,fixed:FIXED.has(info.get(button.dataset.layerId)?.kind),shiftKey:event.shiftKey,metaKey:event.metaKey,ctrlKey:event.ctrlKey};
+    const rect=button.getBoundingClientRect();drag={id:button.dataset.layerId,pointer:event.pointerId,x:event.clientX,pointerX:event.clientX,startY:event.clientY,y:event.clientY,left:rect.left,offsetX:event.clientX-rect.left,offset:event.clientY-rect.top,top:rect.top,bottom:rect.bottom,moved:false,list:button.closest('ol')??list,fixed:FIXED.has(info.get(button.dataset.layerId)?.kind),shiftKey:event.shiftKey,metaKey:event.metaKey,ctrlKey:event.ctrlKey};
 
   });
   root.addEventListener('pointermove',event=>{
@@ -368,6 +375,9 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   root.addEventListener('pointerup',event=>{
     if(!drag || event.pointerId!==drag.pointer)return;
     const old=drag;cancel();
+    // A page or folder let go over its own row, without going sideways (which picks a folder level), was a click
+    // that wobbled: it would go back where it was, so it opens or chooses the row instead.
+    if(old.moved&&isPageRow(old.id)&&old.y>=old.top&&old.y<=old.bottom&&Math.abs(old.pointerX-old.x)<12)old.moved=false;
     if(old.moved){
       if(old.target){
         const tops=new Map([...rows].map(([id,row])=>[id,row.getBoundingClientRect().top]));
@@ -379,11 +389,11 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       }
     }
     else if(isPageRow(old.id)){
-      // Pressing a page opens it, as in a design tool, and pressing a folder folds or unfolds it. Shift or Command (Ctrl) chooses the row with the others instead.
+      // Only Shift or Command (Ctrl) chooses a page or folder. A plain press lets go of the chosen rows, and opens a page;
+      // on a folder it does nothing else (a folder folds only by its arrow, like a section).
       const modified=old.shiftKey||old.metaKey||old.ctrlKey;
       if(modified)pageSelection.select(old.id,old);
-      else if(info.get(old.id).kind==='page')pages.open?.(old.id);
-      else{folding=true;onFold?.(old.id);folding=false;}
+      else{pages.select?.([]);if(info.get(old.id).kind==='page')pages.open?.(old.id);}
     }
     else rangeSelection.select(old.id,old);
     rows.get(old.id)?.firstElementChild.focus({preventScroll:true});

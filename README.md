@@ -56,6 +56,11 @@ you. These are the problems this tool exists to solve:
   command line or over MCP, with nothing running. See [Letting an AI agent work on the canvas](docs/agents.md).
 - **Prototypes on the same board.** Try an idea as a frame next to the real
   pages, and compare them directly.
+- **Every state of a page at once.** Show a page empty, filled, with an error,
+  signed in and signed out, each in its own frame beside the others. Each one
+  is the real page driven into that state with realistic mock data, so a change
+  to the page shows in all of them. Your AI agent sets them up. See
+  [States of frames](docs/integration.md#6-states-of-frames).
 - **Dark mode, per frame or for everything.**
 - **Built-in guide.** More → Guide explains every shortcut and hidden gesture, and
   More → Hotkeys lists them all.

@@ -327,6 +327,11 @@ body[data-layer-drag] iframe { pointer-events: none; }
 .layers-drawer .layer-row[data-chosen-here] { background: color-mix(in oklab, var(--canvas-accent) 30%, var(--canvas-panel)); }
 .layers-drawer .layer-row[data-chosen]:active { background-color: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-panel)); }
 .layers-drawer .layer-row[data-chosen-here]:active { background-color: color-mix(in oklab, var(--canvas-accent) 30%, var(--canvas-panel)); }
+/* A folder row has no hover or pressed look: a press on it does nothing (its arrow folds it, Shift or Command chooses it). */
+.layers-drawer .layer-row[data-kind="folder"]:not([data-chosen], [data-chosen-here], [data-menu-for]):is(:hover, :active) { background: none; }
+/* The page or folder a right-click menu is open for wears the hover color; the open page, a shade darker than its own. */
+.layers-drawer .layer-row[data-menu-for]:not([data-chosen], [data-chosen-here]) { background: var(--canvas-button-hover); }
+.layers-drawer .layer-row[data-menu-for][aria-pressed="true"]:not([data-chosen], [data-chosen-here]) { background: color-mix(in oklab, var(--canvas-selected) 97%, black); }
 .layer-fold:hover svg { opacity: 1; }
 body[data-layer-drag] .layer-row { cursor: default; }
 /* A pointer selecting a layer draws no focus ring; the keyboard still does. */
@@ -420,7 +425,7 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,.toolbar-guide,nav,#co
 #arrow-layer { display: contents; }
 .arrow-object { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 #arrow-snaps,#arrow-nodes { position: absolute; inset: 0; pointer-events: none; z-index: var(--canvas-node-layer); }
-.arrow-line { fill: none; stroke: var(--canvas-arrow-ink); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.arrow-line { fill: none; stroke: var(--tint-ink, var(--canvas-arrow-ink)); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 /* A dashed arrow's full path keeps only its arrowheads: an empty dash draws nothing. */
 .arrow-line[data-dashed] { stroke-dasharray: 0 1000000; stroke-linecap: butt; }
 .arrow-highlight { fill: none; stroke: var(--canvas-accent); stroke-linecap: round; pointer-events: none; }
@@ -443,7 +448,7 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,.toolbar-guide,nav,#co
 /* Text on an arrow: a box filled with the arrow's colour, so the line runs into it.
    300px wide at most (in canvas pixels); longer text wraps. */
 #arrow-labels { display: contents; }
-.arrow-label { position: absolute; translate: -50% -50%; box-sizing: border-box; width: max-content; max-width: 300px; min-width: 16px; min-height: calc(1.35em + 8px); padding: 4px 8px; border-radius: 6px; background: var(--canvas-arrow-ink); color: var(--canvas-arrow-on-ink); font-size: 16px; line-height: 1.35; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: auto; cursor: move; user-select: none; -webkit-user-select: none; outline: none; }
+.arrow-label { position: absolute; translate: -50% -50%; box-sizing: border-box; width: max-content; max-width: 300px; min-width: 16px; min-height: calc(1.35em + 8px); padding: 4px 8px; border-radius: 6px; background: var(--tint-ink, var(--canvas-arrow-ink)); color: var(--canvas-arrow-on-ink); font-size: 16px; line-height: 1.35; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: auto; cursor: move; user-select: none; -webkit-user-select: none; outline: none; }
 .arrow-label[data-selected] { box-shadow: 0 0 0 2px var(--canvas-accent); }
 .arrow-label[data-editing] { cursor: text; user-select: text; -webkit-user-select: text; box-shadow: 0 0 0 2px var(--canvas-accent); }
 /* Decisions: a diamond in the arrow's colour; with text, a box with a point on each side. */
@@ -454,6 +459,7 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,.toolbar-guide,nav,#co
 .decision[data-selected] .decision-fill { stroke: var(--canvas-accent); stroke-width: 2; }
 .decision-text { position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: border-box; width: max-content; max-width: 280px; min-width: 16px; padding: 4px 8px; color: var(--canvas-arrow-on-ink); font-size: 16px; line-height: 1.35; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: auto; cursor: move; user-select: none; -webkit-user-select: none; outline: none; }
 .decision:not([data-boxed]) .decision-text { visibility: hidden; }
+.decision:not([data-selected]) .decision-text:not([data-editing]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .decision-text[data-editing] { min-height: 1.35em; cursor: text; user-select: text; -webkit-user-select: text; }
 .arrow-group-box { position: absolute; border: var(--canvas-border) solid var(--canvas-accent); pointer-events: none; }
 .arrow-snap { position: absolute; translate: -50% -50%; box-sizing: border-box; width: var(--canvas-snap-dot); height: var(--canvas-snap-dot); border-radius: 50%; border: var(--canvas-border) solid var(--canvas-accent); background: var(--canvas-panel); transition: background-color var(--tactile-press) var(--tactile-ease); }
@@ -516,15 +522,16 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 :root { --canvas-section: color-mix(in oklab, var(--canvas-surface), #000 2.5%); --canvas-section-line: var(--canvas-line); }
 :root[data-dark] { --canvas-section-line: oklch(0.32 0.006 265); }
 #section-layer { display: contents; }
-.section { position: absolute; box-sizing: border-box; background: var(--canvas-section); border-radius: 0 0 calc(var(--canvas-section-radius) / var(--canvas-zoom, 1)) calc(var(--canvas-section-radius) / var(--canvas-zoom, 1)); }
+.section { position: absolute; box-sizing: border-box; background: var(--tint-area, var(--canvas-section)); border-radius: 0 0 calc(var(--canvas-section-radius) / var(--canvas-zoom, 1)) calc(var(--canvas-section-radius) / var(--canvas-zoom, 1)); }
 /* The outline is one box around the header and the body, drawn at screen size (the section itself is scaled with
    the canvas), so no seam shows where the two meet. The script sets its size in screen pixels. */
-.section::after { content: ""; position: absolute; left: 0; top: calc(-1 * var(--outline-lift, 0px) / var(--canvas-zoom, 1)); width: var(--outline-w, 0px); height: var(--outline-h, 0px); box-sizing: border-box; border: 1px solid var(--canvas-section-line); border-radius: 8px 8px var(--canvas-section-radius) var(--canvas-section-radius); transform: scale(calc(1 / var(--canvas-zoom, 1))); transform-origin: 0 0; pointer-events: none; }
+.section::after { content: ""; position: absolute; left: 0; top: calc(-1 * var(--outline-lift, 0px) / var(--canvas-zoom, 1)); width: var(--outline-w, 0px); height: var(--outline-h, 0px); box-sizing: border-box; border: 1px solid var(--tint-line, var(--canvas-section-line)); border-radius: 8px 8px var(--canvas-section-radius) var(--canvas-section-radius); transform: scale(calc(1 / var(--canvas-zoom, 1))); transform-origin: 0 0; pointer-events: none; }
 .section[data-selected]::after { border-color: var(--canvas-accent); }
 /* A section's header: the same strip as a screen's, holding the title, the description and a ... button.
    It is the handle that moves the section. */
-.section-card { position: absolute; bottom: 100%; transform-origin: 0 100%; display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-height: 32px; padding: 6px 4px 6px 8px; border-radius: 8px 8px 0 0; background: var(--canvas-frame-header); pointer-events: auto; cursor: move; overflow: hidden; }
-.section-card[data-selected] { background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-surface)); }
+.section-card { position: absolute; bottom: 100%; transform-origin: 0 100%; display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-height: 32px; padding: 6px 4px 6px 8px; border-radius: 8px 8px 0 0; background: var(--tint-header, var(--canvas-frame-header)); pointer-events: auto; cursor: move; overflow: hidden; }
+/* Selected: the faded accent lies over the section's own header colour. */
+.section-card[data-selected] { background: color-mix(in oklab, var(--canvas-accent) 14%, var(--tint-base, var(--canvas-surface))); }
 .section-words { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
 /* An empty description's prompt sits beside the title, so selecting a section never makes its header taller. */
 .section-words:has(> .section-description[data-inline]:not([hidden])) { flex-direction: row; align-items: baseline; gap: 8px; }
@@ -556,6 +563,8 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 #section-menu .section-menu-row[aria-checked] { background: transparent; color: var(--canvas-text); box-shadow: none; }
 #section-menu .section-menu-row[aria-checked]:hover { background: var(--canvas-button-hover); }
 #section-menu .section-menu-row .ui-switch { pointer-events: none; }
+/* The colours sit in one row at the top of the menu, spread across its width. */
+#section-menu .section-colors { display: flex; justify-content: space-between; gap: 0; }
 /* Selected: the header takes a faded accent and its title and icons the accent. */
 /* The header carries the screen's shadow along its top and sides; cut at its bottom edge so none falls on the page. */
 .screen-header { box-shadow: var(--canvas-shadow); clip-path: inset(-16px -16px 0 -16px); }
@@ -601,3 +610,12 @@ body[data-scrubbing], body[data-scrubbing] * { cursor: ns-resize !important; }
    section, at its end" and "below the section" read apart. */
 .layers-drawer .layer-drop-line { left: calc(var(--canvas-padding) + var(--canvas-layer-indent) + var(--drop-depth, 0) * var(--canvas-layer-nest)); }
 .layers-drawer .layer-drop-line::before { content: ''; position: absolute; left: -6px; top: 50%; width: 6px; height: 6px; translate: 0 -50%; border: 2px solid currentColor; border-radius: 50%; background: var(--canvas-panel); box-sizing: border-box; color: var(--canvas-accent); }
+
+/* A state frame (src/states): a mark left of its title says which frame it is a state of; until its page runs it shows its picture. */
+.screen-state { position: absolute; bottom: 100%; left: 0; height: 32px; display: flex; align-items: center; color: var(--canvas-muted); transform-origin: left bottom; cursor: move; }
+.screen-state svg { width: 16px; height: 16px; fill: currentColor; }
+.screen[data-selected] .screen-state { color: var(--canvas-accent); }
+.screen[data-state-error] .screen-state { color: var(--canvas-danger); }
+.screen[data-tiny] .screen-state { display: none; }
+.screen[data-kind="state"] { background: var(--state-thumbnail) top / cover no-repeat, var(--canvas-frame-header); }
+body[data-fullscreen] .screen[data-fullscreen] .screen-state { display: none; }

@@ -2,7 +2,7 @@
 // for the command line, which has neither. They keep what the page keeps and drop what it drops,
 // so a document written here loads in the canvas whole.
 import { TEXT_SIZES, TEXT_MAX_HTML, TEXT_LINE_HEIGHT, TEXT_DEFAULT_WIDTH } from "../../client/text-format.js";
-import { LABEL_MAX } from "../../client/arrow-geometry.js";
+import { DECISION_TEXT_MAX } from "../../client/arrow-geometry.js";
 
 export { TEXT_SIZES, TEXT_LINE_HEIGHT, TEXT_DEFAULT_WIDTH };
 export const DECISION_SIZE = 56, DECISION_MAX = 500, TEXT_MAX = 500;
@@ -60,7 +60,7 @@ export function readDecisions(value) {
   const ids = new Set(), number = n => Number.isFinite(n) && Math.abs(n) <= 160000;
   return value.slice(0, DECISION_MAX).filter(d => d && typeof d.id === "string" && d.id.length <= 100 && !ids.has(d.id) && ids.add(d.id) && number(d.x) && number(d.y)
     && Number.isFinite(d.width) && d.width >= 8 && d.width <= 2000 && Number.isFinite(d.height) && d.height >= 8 && d.height <= 2000 && (d.text === undefined || typeof d.text === "string"))
-    .map(d => ({ id: d.id, x: d.x, y: d.y, width: d.width, height: d.height, text: (d.text ?? "").slice(0, LABEL_MAX) }));
+    .map(d => ({ id: d.id, x: d.x, y: d.y, width: d.width, height: d.height, text: (d.text ?? "").slice(0, DECISION_TEXT_MAX) }));
 }
 
 /**

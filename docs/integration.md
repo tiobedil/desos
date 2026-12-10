@@ -86,7 +86,7 @@ write the same files.
 - **A canvas keeps at least one page.** Deleting the last page is refused; deleting a canvas deletes its folder (only git can bring it back).
 - **Export and import.** `GET .../canvases/<id>/export` is the whole canvas as one file; `POST /canvas/api/canvases` with `{ file }` imports one.
 - **Commit the folder.** The canvas never runs git. Do not put `canvases/` in `.gitignore`.
-- **Only on this computer.** The API accepts only a connection from this machine, opened as `localhost`, and refuses a change
+- **Only on this computer.** The API accepts only a connection from this machine, opened as `localhost` (or `canvas.localhost`), and refuses a change
   that does not come from the canvas page. A production copy (`copyCanvas`) has no API: it shows the committed canvases, read only.
 - **Not personal view.** The camera and the Layers panel width are left out of a page, so opening one never moves anyone's view.
 - **A file a merge broke** is named in a message when the canvas opens instead of being hidden.
@@ -169,6 +169,54 @@ When an agent should also arrange the canvas (sections, arrows, positions), add 
 - Leave `x` and `y` out so things land beside the others (the middle of an empty canvas); read the `warnings` in a result when you do give them. Never scatter things or push them to the edges.
 - Check the result before saying it is done: open `/canvas/` on the running dev server with your browser tool (Playwright or similar) and take a screenshot, or run `npx tio-canvas screenshot --out canvas.png` (add `--base <dev server address>` to draw the real pages) and look at it.
 - Commit the changed page files with the change that made them.
+```
+
+### 6. States of frames
+
+A page has states that never show at the same time: a sign-in page is empty, filled, shows an error, or signs you in.
+A **state frame** shows one of them, next to the page's own frame, so all of them are on the canvas at once.
+
+- **No code of its own.** A state frame loads the real page, then a **recipe** puts it in the state: where to start,
+  the cookies and storage the browser has first (signed in or out), what the servers answer (mocks, with realistic data)
+  and what to do on the page (fill, click, wait, over several pages if needed). A change to the page shows in all of its
+  states, and a change made for one state is a change real users meet in that case. The app's code never changes for a state.
+- **Files.** `dev/canvas/states/<frame>/<state>.mjs`, one recipe each, and `dev/canvas/states/_shared/` for fixtures
+  several recipes import (pass `states: 'some/folder'` to `createCanvasHost` to put them elsewhere). Commit them.
+- **Only agents attach states**, with `tio-canvas state ...` or MCP, following the skill (`npx tio-canvas skill states`).
+  A person unfolds a frame's states in the Add frames panel and places them like any frame. Prototypes can have states too;
+  `tio-canvas state promote` moves them to production once the prototype's code is merged.
+- **Each frame is a browser of its own.** With states, the canvas opens on `http://canvas.localhost:<port>/canvas/` (it moves
+  there by itself) and each state frame on `http://s-<id>.canvas.localhost:<port>/`: its cookies, storage and service worker
+  are its own, and the same state can be placed many times. Browsers send `*.localhost` to this computer by themselves. Your dev
+  server must accept those host names: Vite, Next.js and Nuxt do; for webpack-dev-server or another server with an allowed-hosts
+  list, add `.localhost`.
+- **Refresh starts it again.** The refresh button on a state frame clears its cookies (HttpOnly ones too) and storage and runs
+  the recipe again. In between, the page is yours to use.
+- **Light with many.** A state frame starts its page only once the view holds still and the frame is big enough to see, and
+  only a dozen keep a live page at a time; the rest show a picture of their state (made like the other thumbnails).
+
+`canvas.layoutsApi` answers `/canvas/api/state/...` (the boot page and the service worker), so a host needs no change for
+the browser side. Mocks reach the page's own requests in the browser always. For the dev server's own requests (Next.js
+server components, Nuxt/Nitro, SvelteKit or Remix loaders, Astro pages), start it with the preload, in development only:
+
+```bash
+NODE_OPTIONS="--import @tio-canvas/canvas/state-preload" next dev     # or nuxt dev, astro dev, vite, ...
+```
+
+It answers a server-side `fetch` from the recipe only while the server handles a request of a state frame (it carries the
+cookie `tio-canvas-state`); every other request goes out as usual. It covers servers on Node that use `fetch`. Another HTTP
+client, a backend that is not Node, a direct database read or a data cache shared between requests needs a dev-only
+adapter in the project; the skill tells the agent to build it and prove it with `tio-canvas state check --base`.
+
+Copy this into the project's `AGENTS.md` (or `CLAUDE.md`) so every agent follows the skill:
+
+```md
+## States of frames (tio-canvas)
+
+- Before any work on the states of canvas frames (adding, changing, checking, removing or promoting a state), and before
+  changing a page that has states, run `npx tio-canvas skill states` and follow it step by step. It is mandatory.
+- Never change app code to reach a state: recipes in `dev/canvas/states/` drive the real page with realistic mock data.
+- Every state passes `npx tio-canvas state check --base <dev server>` before you say it is done.
 ```
 
 ## Components

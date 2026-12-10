@@ -10,7 +10,7 @@ function injectBridge(frame) {
 }
 // onLoading(entry) runs when a first frame starts loading (not on a refresh, which keeps the old frame in view) and onDispose(entry)
 // when the frame goes away before it is ready.
-export function createScreenLoader({onReady,onError,onLoading,onDispose,timeout=15000}) {
+export function createScreenLoader({onReady,onError,onLoading,onDispose,timeout=15000,stateTimeout=20000}) {
   const documents=new WeakMap();
   function forget(frame) { if(frame?.contentWindow)documents.delete(frame.contentWindow); }
   function cancel(entry) {
@@ -22,7 +22,7 @@ export function createScreenLoader({onReady,onError,onLoading,onDispose,timeout=
   async function finish(record) {
     const {entry,frame}=record;
     if(record.settling || !frame.isConnected)return;
-    record.settling=true;
+    record.settling=true;clearTimeout(record.timer);
     try {
       // Layout requests the fonts actually used by this document. Unlike load,
       // fonts.ready does not wait for an image or an unrelated fetch to finish.
@@ -43,9 +43,10 @@ export function createScreenLoader({onReady,onError,onLoading,onDispose,timeout=
   }
   function mount(entry,replacing=false) {
     if(entry.pending)return;
-    const frame=document.createElement('iframe'),url=new URL(entry.model.src,location.origin);
-    if(url.origin!==location.origin)throw new Error('Canvas frames must use local pages.');
-    url.searchParams.set('canvasScreen','1');frame.title=entry.model.title;
+    // A state frame (entry.stateOrigin) opens its boot page on its own host; every other frame is a page of this origin.
+    const frame=document.createElement('iframe'),state=Boolean(entry.stateOrigin),url=new URL(entry.model.frameSrc??entry.model.src,location.origin);
+    if(url.origin!==(state?entry.stateOrigin:location.origin))throw new Error('Canvas frames must use local pages.');
+    if(!state)url.searchParams.set('canvasScreen','1');frame.title=entry.model.title;
     // Native lazy loading keeps host loading independent from embedded media.
     // An invisible refresh replacement must load eagerly, not wait to be seen.
     frame.loading=replacing?'eager':'lazy';
@@ -60,7 +61,10 @@ export function createScreenLoader({onReady,onError,onLoading,onDispose,timeout=
     const record={entry,frame,settling:false};
     // Fallback for a document that cannot run the bridge. A working bridge
     // signals readiness earlier, at DOMContentLoaded plus font readiness.
-    frame.addEventListener('load',()=>{injectBridge(frame);void finish(record);});
+    // A state frame is ready when its steps are done (its runner loads the bridge then), not when a page loads: it
+    // goes through its boot page and maybe several pages first. Past `stateTimeout` it is shown as it is.
+    if(state)record.timer=setTimeout(()=>{if(!frame.isConnected)return;onError(entry,'The state took too long to reach. Refresh to try again.');void finish(record);},stateTimeout);
+    else frame.addEventListener('load',()=>{injectBridge(frame);void finish(record);});
     frame.src=url.href;entry.element.append(frame);
     if(!replacing)onLoading?.(entry);
     documents.set(frame.contentWindow,record);

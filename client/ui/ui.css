@@ -163,6 +163,23 @@ html:not([data-tabbing]) :focus-visible { outline: none !important; }
 .ui-menu[data-variant="options"] > * { flex: none; }
 .ui-menu[data-variant="icons"] { flex-direction: row; align-items: center; min-width: 0; gap: var(--canvas-chevron-gap); }
 .ui-menu[data-variant="options"]:has(.ui-menu-label) .ui-menu-item { padding-left: calc(var(--canvas-padding) + var(--canvas-icon-size) + var(--canvas-chevron-gap)); }
+/* ---- Swatch ------------------------------------------------------------------
+   A colour of the palette as a disc (Swatch, ColorSelect). The disc is --tint-ink, or, split, the header's colour over the area's.
+   Hover rings it faintly, the chosen one (aria-checked) has a solid ring, a press shrinks it. */
+.ui-swatch {
+  flex: none; display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 26px; padding: 2px;
+  border: 2px solid transparent; border-radius: 50%; background: transparent; cursor: pointer;
+  transition: transform var(--tactile-press) var(--tactile-ease), border-color var(--tactile-press) var(--tactile-ease);
+}
+.ui-swatch-dot { display: block; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--tint-ink); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--canvas-text) 16%, transparent); }
+.ui-swatch[data-split] .ui-swatch-dot { background: linear-gradient(to bottom, var(--tint-header) 50%, var(--tint-area) 50%); }
+.ui-swatch:hover { border-color: color-mix(in oklab, var(--canvas-text) 22%, transparent); }
+.ui-swatch:active { transform: scale(.88); }
+.ui-swatch[aria-checked="true"] { border-color: var(--canvas-text); }
+.ui-swatch:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 1px; }
+.ui-color-select .ui-swatch-dot { box-sizing: border-box; }
+/* Arrows of different colours selected: an empty dashed disc, as the other selects say Mixed. */
+.ui-color-select[data-mixed="true"] .ui-swatch-dot { background: transparent; border: 1.5px dashed var(--canvas-muted); box-shadow: none; }
 /* Text that would spill out of its control ends in an ellipsis; the tooltip shows it in full (tooltip.js). */
 .ui-truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-menu-item { justify-content: flex-start; gap: var(--canvas-padding); width: 100%; text-align: left; }
@@ -408,6 +425,16 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
 .ui-spotlight-thumb { flex: none; width: var(--canvas-spotlight-thumb); aspect-ratio: 1; overflow: hidden; border: var(--canvas-border) solid transparent; border-radius: var(--canvas-checkbox-radius); background: var(--canvas-button); box-shadow: var(--canvas-shadow-button); pointer-events: none; }
 .ui-spotlight-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .ui-spotlight-label { flex: 1; min-width: 0; }
+/* How many of a row are on the canvas: the number alone, accent on a faded accent. */
+.ui-spotlight-count[hidden] { display: none; }
+.ui-spotlight-count { box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-variant-numeric: tabular-nums; color: var(--canvas-accent); background: color-mix(in oklab, var(--canvas-accent) 14%, transparent); box-shadow: none; }
+/* A nested row (a frame's state) sits one step in, under its parent. */
+.ui-spotlight-row[data-depth="1"] { padding-inline-start: calc(var(--canvas-padding) + var(--canvas-spotlight-indent, 24px)); }
+.ui-spotlight-nested[hidden] { display: none; }
+.ui-spotlight-nested { display: inline-flex; align-items: center; gap: 2px; border: 0; font: inherit; cursor: pointer; padding-inline-end: calc(var(--canvas-padding) / 2); }
+.ui-spotlight-nested:hover { color: var(--canvas-text); background: var(--canvas-button-hover); }
+.ui-spotlight-nested .ui-chevron { transition: rotate var(--tactile-in) var(--tactile-ease); }
+.ui-spotlight-nested[aria-expanded="true"] .ui-chevron { rotate: 180deg; }
 .ui-spotlight-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 16px; }
 .ui-spotlight mark { padding: 0; background: none; color: var(--canvas-accent); }
 
@@ -494,8 +521,8 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
 @media (hover: hover) and (pointer: fine) { .ui-dial-button:hover { background: color-mix(in srgb, var(--canvas-float-surface) 90%, var(--canvas-float-ink)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-switch, .ui-switch-thumb, .ui-chip, .ui-dial-button, .ui-spotlight-tab, .ui-slider-range::-webkit-slider-thumb { transition: none; }
-  .ui-chip:active, .ui-dial-button:active, .ui-switch:active .ui-switch-thumb { transform: none; }
+  .ui-swatch, .ui-switch, .ui-switch-thumb, .ui-chip, .ui-dial-button, .ui-spotlight-tab, .ui-slider-range::-webkit-slider-thumb { transition: none; }
+  .ui-swatch:active, .ui-chip:active, .ui-dial-button:active, .ui-switch:active .ui-switch-thumb { transform: none; }
   .ui-switch[aria-checked="true"]:active .ui-switch-thumb { transform: translateX(12px); }
   .ui-button:active:not(:disabled), .ui-segment:active { transform: none; }
   .ui-button, .ui-select, .ui-segment { transition-duration: 150ms; }

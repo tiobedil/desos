@@ -1,0 +1,62 @@
+// The command line of states: `tio-canvas state <action> ...` (see commands.js) and `tio-canvas skill states`.
+import path from "node:path";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { DocumentError } from "../document/format.js";
+
+/** The skills the package ships, by name: the file is the one true copy, and moves with the package's version. */
+export const SKILLS = { states: fileURLToPath(new URL("../../skills/tio-canvas-states/SKILL.md", import.meta.url)) };
+
+const OWN = new Set(["title", "start", "from", "replace", "base"]);
+
+/** A state action's arguments from the words and flags of the command line. */
+export async function stateArgs(action, words, flags) {
+  const args = {};
+  const two = (a, b) => { if (words[0] !== undefined) args[a] = words[0]; if (words[1] !== undefined) args[b] = words[1]; };
+  if (action === "add" || action === "remove") two("frame", "name");
+  else if (action === "promote") two("from", "to");
+  else if (action === "check" && words[0] !== undefined) args.state = words[0];
+  if (words.length > (action === "check" ? 1 : action === "list" ? 0 : 2)) throw new DocumentError(`Unexpected "${words.at(-1)}". \`tio-canvas help\` shows how to write state ${action}.`);
+  for (const [name, value] of Object.entries(flags)) {
+    if (!OWN.has(name)) continue;
+    if (name === "from") args.source = await readFile(String(value), "utf8").catch(() => { throw new DocumentError(`Cannot read ${value}.`); });
+    else if (name === "replace") args.replace = value === true || value === "true";
+    else args[name] = String(value);
+  }
+  return args;
+}
+
+/** A pointer an agent's skill folder holds: short, so it never goes stale; the skill itself comes from the installed package. */
+export const skillStub = name => `---
+name: tio-canvas-${name}
+description: Mandatory for any work on the states of tio-canvas frames (a frame shown in one state - empty, filled, error, signed in or out - on the canvas), for adding, changing, checking, removing or promoting them, and for any change to a page that has states. Read the full procedure from the installed package before acting.
+---
+
+# tio-canvas ${name}
+
+The procedure lives in the installed package, so it always matches its version. Before doing anything with states, run:
+
+\`\`\`bash
+npx tio-canvas skill ${name}
+\`\`\`
+
+and follow what it prints, step by step.
+`;
+
+export async function skillCommand(words, flags, { out, root }) {
+  const [name] = words;
+  if (!name || !Object.hasOwn(SKILLS, name)) throw new DocumentError(`Say which skill: ${Object.keys(SKILLS).join(", ")}. For example \`tio-canvas skill states\`.`);
+  if (flags.install) {
+    const written = [];
+    for (const folder of [".agents/skills", ".claude/skills"]) {
+      const file = path.join(root, folder, `tio-canvas-${name}`, "SKILL.md");
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, skillStub(name));
+      written.push(path.relative(root, file));
+    }
+    out(`${JSON.stringify({ ok: true, written, note: "These point at the package's skill. Commit them, and keep the rule in AGENTS.md that makes the skill mandatory (docs/integration.md has it)." }, null, 2)}\n`);
+    return 0;
+  }
+  out(await readFile(SKILLS[name], "utf8"));
+  return 0;
+}

@@ -25,13 +25,13 @@ export function describeCanvas(model, { zoom = 1 } = {}) {
     })),
     texts: model.texts.map(text => ({ ref: keyOf("text", text.id), text: htmlToPlain(text.html), html: text.html, size: text.size, ...box(rectOf(model, keyOf("text", text.id))), section: sectionOf(model, keyOf("text", text.id)) })),
     sections: model.sections.map(section => ({
-      ref: keyOf("section", section.id), title: section.title, ...(section.description ? { description: section.description } : {}), ...box(section),
+      ref: keyOf("section", section.id), title: section.title, ...(section.description ? { description: section.description } : {}), ...(section.color ? { color: section.color } : {}), ...box(section),
       parent: sectionOf(model, keyOf("section", section.id)), holds: Object.entries(model.parents).filter(([, parent]) => parent === section.id).map(([key]) => key),
     })),
     arrows: model.arrows.map(arrow => {
       const g = arrowGeometry(arrow, objects);
       return { ref: keyOf("arrow", arrow.id), kind: arrow.kind ?? "straight", from: end(arrow.start), to: end(arrow.end), startStyle: arrow.startStyle, endStyle: arrow.endStyle, width: arrow.width, pattern: arrow.pattern,
-        ...(arrow.kind !== "elbow" && arrow.bend ? { bend: arrow.bend } : {}), ...(arrow.label ? { label: arrow.label.text } : {}), ...(arrow.kind === "elbow" ? { route: { axis: g.route.axis, coords: g.route.coords.map(round) } } : {}) };
+        ...(arrow.color ? { color: arrow.color } : {}), ...(arrow.kind !== "elbow" && arrow.bend ? { bend: arrow.bend } : {}), ...(arrow.label ? { label: arrow.label.text } : {}), ...(arrow.kind === "elbow" ? { route: { axis: g.route.axis, coords: g.route.coords.map(round) } } : {}) };
     }),
     decisions: model.decisions.map(decision => ({ ref: keyOf("decision", decision.id), ...(decision.text ? { text: decision.text } : {}), x: round(decision.x), y: round(decision.y), width: decision.width, height: decision.height })),
     layers: layerRows(model.objectOrder.filter(key => !key.startsWith("arrow:")), model.parents).map(({ key, depth }) => ({ ref: key, name: nameOf(model, key), depth })),
@@ -42,7 +42,8 @@ export function describeCanvas(model, { zoom = 1 } = {}) {
 export function describeSources(model) {
   const onCanvas = id => model.frames.filter(screen => (screen.sourceId ?? screen.id) === id).length;
   return [...model.sources.values()].map(source => ({
-    id: source.id, title: source.title, type: model.controls.has(source.id) ? "component" : "frame", group: source.group ?? source.kind, onCanvas: onCanvas(source.id),
+    id: source.id, title: source.title, type: model.controls.has(source.id) ? "component" : source.kind === "state" ? "state" : "frame", group: source.group ?? (source.kind === "state" ? source.parentKind : source.kind), onCanvas: onCanvas(source.id),
+    ...(source.kind === "state" ? { stateOf: source.parent } : {}),
     ...(source.width ? { width: source.width, height: source.height } : {}), ...(source.preset ? { preset: source.preset } : {}),
     ...(model.controls.has(source.id) ? { props: Object.fromEntries(model.controls.get(source.id).map(control => [control.name, { type: control.type, default: control.value, ...(control.options ? { options: control.options.map(option => option.value) } : {}), ...(control.min !== undefined ? { min: control.min } : {}), ...(control.max !== undefined ? { max: control.max } : {}) }])) } : {}),
   }));

@@ -1,0 +1,567 @@
+{
+  "format": "tio-canvas-page",
+  "version": 1,
+  "id": "pg-4c65f1ba",
+  "name": "Page 1",
+  "createdAt": "2026-12-09T18:17:21.018Z",
+  "createdBy": "tiobedil",
+  "state": {
+    "version": 1,
+    "objectOrder": [
+      "screen:f403df9e-4928-41e2-9a39-a1d36ac2dbb6",
+      "screen:79a90463-2f1a-4c43-a3b1-aba57c66e24b",
+      "screen:3ddb062e-a5a9-4547-a991-ce70fb78e58a",
+      "screen:07711012-203b-46c9-b8fe-c871880ae8ff",
+      "screen:9acbe429-82d6-46e1-8530-b3aa31c8b6d1",
+      "screen:25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1",
+      "arrow:7de2dab9-7856-4080-9dda-8a3833100992",
+      "arrow:4917b945-82c7-4117-91b1-7fdccccfe9bb",
+      "arrow:2ea93d2f-142b-43a7-a19a-a5aa9aecbb0e",
+      "screen:9f878d67-b4aa-4e88-8d46-3d385d037ff6",
+      "screen:c38ad3e2-a5f3-49f6-bb92-25428b4c6725",
+      "screen:7daa06f8-4dfe-4dfe-a398-65e2bec45553",
+      "screen:3f0d7a50-2a48-4209-ac0a-98421b6e2d48",
+      "section:3764bf4a-bf61-403e-ac13-72a95de9b00f",
+      "section:0fab5c86-49fd-430a-85e5-c21391b12caa",
+      "arrow:acba8e24-b5d9-4fb8-b0f8-5eb0c418da64",
+      "arrow:2bf44270-8378-4765-9e51-063981183c49",
+      "arrow:9fbe81f1-b60b-4fae-b49b-10d95d6f46d5",
+      "section:6b21c8bd-83e3-4e07-adc7-926ab0a659b6",
+      "arrow:ec8f40d7-a701-4189-ab22-8e653ea848e3",
+      "arrow:46e98cf9-346b-4ddd-9440-92c3382006be",
+      "arrow:d7744630-dadb-416d-847b-b7bd58d42a7b",
+      "arrow:18019bb5-ea3d-4052-81cb-9b3dc0d7494a"
+    ],
+    "arrows": [
+      {
+        "id": "7de2dab9-7856-4080-9dda-8a3833100992",
+        "start": {
+          "x": 38947,
+          "y": 19520,
+          "binding": {
+            "objectId": "79a90463-2f1a-4c43-a3b1-aba57c66e24b",
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 38991,
+          "y": 19519.698330179068,
+          "binding": {
+            "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow"
+      },
+      {
+        "id": "4917b945-82c7-4117-91b1-7fdccccfe9bb",
+        "start": {
+          "x": 39297,
+          "y": 19519.698330179068,
+          "binding": {
+            "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 39331,
+          "y": 19520,
+          "binding": {
+            "objectId": "07711012-203b-46c9-b8fe-c871880ae8ff",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow"
+      },
+      {
+        "id": "2ea93d2f-142b-43a7-a19a-a5aa9aecbb0e",
+        "start": {
+          "x": 39139,
+          "y": 19574.198330179068,
+          "binding": {
+            "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
+            "side": "bottom",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 39331,
+          "y": 20820,
+          "binding": {
+            "objectId": "25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow"
+      },
+      {
+        "id": "acba8e24-b5d9-4fb8-b0f8-5eb0c418da64",
+        "start": {
+          "x": 34867,
+          "y": 19520,
+          "binding": {
+            "objectId": "f403df9e-4928-41e2-9a39-a1d36ac2dbb6",
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 34996.5,
+          "y": 19520,
+          "binding": {
+            "objectId": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow"
+      },
+      {
+        "id": "2bf44270-8378-4765-9e51-063981183c49",
+        "start": {
+          "x": 35131.5,
+          "y": 19520,
+          "binding": {
+            "objectId": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
+            "side": "right",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 35251,
+          "y": 19520,
+          "binding": {
+            "objectId": "3ddb062e-a5a9-4547-a991-ce70fb78e58a",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "label": {
+          "text": "No",
+          "t": 0.3466807831967072,
+          "from": "start",
+          "distance": 47.495267297948885
+        }
+      },
+      {
+        "id": "9fbe81f1-b60b-4fae-b49b-10d95d6f46d5",
+        "start": {
+          "x": 35059,
+          "y": 19563.5,
+          "binding": {
+            "objectId": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
+            "side": "bottom",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 35251,
+          "y": 20820,
+          "binding": {
+            "objectId": "9acbe429-82d6-46e1-8530-b3aa31c8b6d1",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "label": {
+          "text": "Yes",
+          "t": 0.032361825280983095,
+          "from": "start",
+          "distance": 47.215903084954334
+        }
+      },
+      {
+        "id": "ec8f40d7-a701-4189-ab22-8e653ea848e3",
+        "start": {
+          "x": 34327.7117907851,
+          "y": 23320
+        },
+        "end": {
+          "x": 35251,
+          "y": 23320,
+          "binding": {
+            "objectId": "c38ad3e2-a5f3-49f6-bb92-25428b4c6725",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow"
+      },
+      {
+        "id": "46e98cf9-346b-4ddd-9440-92c3382006be",
+        "start": {
+          "x": 36161.92555060226,
+          "y": 23417.961570119358
+        },
+        "end": {
+          "x": 36863,
+          "y": 23507.80261179596,
+          "binding": {
+            "objectId": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow",
+        "route": {
+          "axis": "h",
+          "coords": [
+            23417.961570119358,
+            36785,
+            23507.80261179596
+          ]
+        }
+      },
+      {
+        "id": "d7744630-dadb-416d-847b-b7bd58d42a7b",
+        "start": {
+          "x": 36899,
+          "y": 23471.80261179596,
+          "binding": {
+            "objectId": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
+            "side": "top",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 37091,
+          "y": 23320,
+          "binding": {
+            "objectId": "7daa06f8-4dfe-4dfe-a398-65e2bec45553",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "kind": "elbow"
+      },
+      {
+        "id": "18019bb5-ea3d-4052-81cb-9b3dc0d7494a",
+        "start": {
+          "x": 36899,
+          "y": 23543.80261179596,
+          "binding": {
+            "objectId": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
+            "side": "bottom",
+            "t": 0.5
+          }
+        },
+        "end": {
+          "x": 37091,
+          "y": 24620,
+          "binding": {
+            "objectId": "3f0d7a50-2a48-4209-ac0a-98421b6e2d48",
+            "side": "left",
+            "t": 0.5
+          }
+        },
+        "bend": 0,
+        "startStyle": "line",
+        "endStyle": "arrow",
+        "width": 4,
+        "pattern": "solid",
+        "color": "rose",
+        "kind": "elbow"
+      }
+    ],
+    "decisions": [
+      {
+        "id": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
+        "x": 39139,
+        "y": 19519.698330179068,
+        "width": 300,
+        "height": 93,
+        "text": "Demo atrox eius vulgaris creo verto ara uter arma solus. Vox calco ascit teneo curvo terreo commodi thymbra. Voluptatem sperno aperiam verecundia. Blanditiis deserunt terra tamisium colligo amoveo tardus validus. Virtus rem maiores tolero decens unde sapiente adaugeo demoror decens. Vorago fugiat centum volaticus cribro crepusculum. Cognatus aspicio tendo sequi doloremque aufero. Adipisci quibusdam venustas. Avaritia denuncio volo conicio undique timor."
+      },
+      {
+        "id": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
+        "x": 35059,
+        "y": 19520,
+        "width": 129,
+        "height": 71,
+        "text": "Already have\nan account?"
+      },
+      {
+        "id": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
+        "x": 36899,
+        "y": 23507.80261179596,
+        "width": 56,
+        "height": 56,
+        "text": ""
+      }
+    ],
+    "texts": [],
+    "sections": [
+      {
+        "id": "0fab5c86-49fd-430a-85e5-c21391b12caa",
+        "x": 37299,
+        "y": 18669.62595502068,
+        "width": 3680,
+        "height": 2800,
+        "title": "Breakdown",
+        "description": "",
+        "showTitle": true,
+        "showDescription": false,
+        "color": "indigo"
+      },
+      {
+        "id": "3764bf4a-bf61-403e-ac13-72a95de9b00f",
+        "x": 33219,
+        "y": 18670,
+        "width": 3680,
+        "height": 2800,
+        "title": "Flow",
+        "description": "",
+        "showTitle": true,
+        "showDescription": false
+      },
+      {
+        "id": "6b21c8bd-83e3-4e07-adc7-926ab0a659b6",
+        "x": 33219,
+        "y": 22470,
+        "width": 5520,
+        "height": 2800,
+        "title": "Sign in flow",
+        "description": "",
+        "showTitle": true,
+        "showDescription": false,
+        "color": "amber"
+      }
+    ],
+    "sectionParents": {
+      "screen:f403df9e-4928-41e2-9a39-a1d36ac2dbb6": "3764bf4a-bf61-403e-ac13-72a95de9b00f",
+      "screen:3ddb062e-a5a9-4547-a991-ce70fb78e58a": "3764bf4a-bf61-403e-ac13-72a95de9b00f",
+      "screen:9acbe429-82d6-46e1-8530-b3aa31c8b6d1": "3764bf4a-bf61-403e-ac13-72a95de9b00f",
+      "screen:79a90463-2f1a-4c43-a3b1-aba57c66e24b": "0fab5c86-49fd-430a-85e5-c21391b12caa",
+      "screen:07711012-203b-46c9-b8fe-c871880ae8ff": "0fab5c86-49fd-430a-85e5-c21391b12caa",
+      "screen:25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1": "0fab5c86-49fd-430a-85e5-c21391b12caa",
+      "screen:9f878d67-b4aa-4e88-8d46-3d385d037ff6": "6b21c8bd-83e3-4e07-adc7-926ab0a659b6",
+      "screen:c38ad3e2-a5f3-49f6-bb92-25428b4c6725": "6b21c8bd-83e3-4e07-adc7-926ab0a659b6",
+      "screen:7daa06f8-4dfe-4dfe-a398-65e2bec45553": "6b21c8bd-83e3-4e07-adc7-926ab0a659b6",
+      "screen:3f0d7a50-2a48-4209-ac0a-98421b6e2d48": "6b21c8bd-83e3-4e07-adc7-926ab0a659b6"
+    },
+    "order": [
+      "9f878d67-b4aa-4e88-8d46-3d385d037ff6",
+      "c38ad3e2-a5f3-49f6-bb92-25428b4c6725",
+      "7daa06f8-4dfe-4dfe-a398-65e2bec45553",
+      "3f0d7a50-2a48-4209-ac0a-98421b6e2d48",
+      "f403df9e-4928-41e2-9a39-a1d36ac2dbb6",
+      "3ddb062e-a5a9-4547-a991-ce70fb78e58a",
+      "9acbe429-82d6-46e1-8530-b3aa31c8b6d1",
+      "79a90463-2f1a-4c43-a3b1-aba57c66e24b",
+      "07711012-203b-46c9-b8fe-c871880ae8ff",
+      "25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1"
+    ],
+    "removedSources": [
+      "home",
+      "login",
+      "sample",
+      "update-states",
+      "empty-components",
+      "arrow-straighten",
+      "layers-resize",
+      "edge-glow",
+      "toolbar-motion",
+      "loading-frames"
+    ],
+    "instances": [
+      {
+        "id": "9f878d67-b4aa-4e88-8d46-3d385d037ff6",
+        "sourceId": "state:login/empty",
+        "number": 0,
+        "title": "Sign in - Empty"
+      },
+      {
+        "id": "c38ad3e2-a5f3-49f6-bb92-25428b4c6725",
+        "sourceId": "state:login/filled",
+        "number": 0,
+        "title": "Sign in - Filled"
+      },
+      {
+        "id": "7daa06f8-4dfe-4dfe-a398-65e2bec45553",
+        "sourceId": "state:login/signed-in",
+        "number": 0,
+        "title": "Sign in - Signed in"
+      },
+      {
+        "id": "3f0d7a50-2a48-4209-ac0a-98421b6e2d48",
+        "sourceId": "state:login/wrong-password",
+        "number": 0,
+        "title": "Sign in - Wrong password"
+      },
+      {
+        "id": "f403df9e-4928-41e2-9a39-a1d36ac2dbb6",
+        "sourceId": "home",
+        "number": 3,
+        "title": "SIgn up"
+      },
+      {
+        "id": "3ddb062e-a5a9-4547-a991-ce70fb78e58a",
+        "sourceId": "home",
+        "number": 4,
+        "title": "Login"
+      },
+      {
+        "id": "9acbe429-82d6-46e1-8530-b3aa31c8b6d1",
+        "sourceId": "home",
+        "number": 5,
+        "title": "Home"
+      },
+      {
+        "id": "79a90463-2f1a-4c43-a3b1-aba57c66e24b",
+        "sourceId": "home",
+        "number": 0,
+        "title": "SIgn up"
+      },
+      {
+        "id": "07711012-203b-46c9-b8fe-c871880ae8ff",
+        "sourceId": "home",
+        "number": 1,
+        "title": "Login"
+      },
+      {
+        "id": "25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1",
+        "sourceId": "home",
+        "number": 2,
+        "title": "Home"
+      }
+    ],
+    "screens": {
+      "9f878d67-b4aa-4e88-8d46-3d385d037ff6": {
+        "x": 33419,
+        "y": 22870,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Sign in - Empty"
+      },
+      "c38ad3e2-a5f3-49f6-bb92-25428b4c6725": {
+        "x": 35259,
+        "y": 22870,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Sign in - Filled"
+      },
+      "7daa06f8-4dfe-4dfe-a398-65e2bec45553": {
+        "x": 37099,
+        "y": 22870,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Sign in - Signed in"
+      },
+      "3f0d7a50-2a48-4209-ac0a-98421b6e2d48": {
+        "x": 37099,
+        "y": 24170,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Sign in - Wrong password"
+      },
+      "f403df9e-4928-41e2-9a39-a1d36ac2dbb6": {
+        "x": 33419,
+        "y": 19070,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "SIgn up",
+        "title": "SIgn up"
+      },
+      "3ddb062e-a5a9-4547-a991-ce70fb78e58a": {
+        "x": 35259,
+        "y": 19070,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "Login",
+        "title": "Login"
+      },
+      "9acbe429-82d6-46e1-8530-b3aa31c8b6d1": {
+        "x": 35259,
+        "y": 20370,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Home"
+      },
+      "79a90463-2f1a-4c43-a3b1-aba57c66e24b": {
+        "x": 37499,
+        "y": 19070,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "SIgn up",
+        "title": "SIgn up"
+      },
+      "07711012-203b-46c9-b8fe-c871880ae8ff": {
+        "x": 39339,
+        "y": 19070,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "name": "Login",
+        "title": "Login"
+      },
+      "25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1": {
+        "x": 39339,
+        "y": 20370,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Home"
+      }
+    }
+  }
+}

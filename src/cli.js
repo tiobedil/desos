@@ -15,6 +15,13 @@ const USAGE = `tio-canvas: work on the canvases of this project. Nothing has to 
                                       a picture of the canvas (needs Chrome, Chromium or Edge; --base draws the real pages)
   tio-canvas mcp                      serve the canvas to an AI agent over MCP (stdio)
   tio-canvas thumbnails ...           make the pictures of pages and components
+  tio-canvas state <action> ...       the states of the frames (agents only; read \`tio-canvas skill states\` first):
+      state list                      every state, its recipe file and where it is placed
+      state add <frame> <name> --title "Wrong password" [--start /login] [--from recipe.mjs] [--replace]
+      state remove <frame> <name>
+      state promote <prototype frame> <production frame>
+      state check [<frame>/<name>] [--base http://localhost:3000]
+  tio-canvas skill states [--install] the skill for working with states (--install points .agents/skills and .claude/skills at it)
 
 A canvas is a file you open, and holds pages. Every command works on one page: --canvas and --page name it (by id or by name).
 Left out, the only canvas is used, and its first page. canvas.* and page.* commands make, rename, move and delete canvases and pages.
@@ -42,7 +49,7 @@ export function parseArgs(argv) {
   return { positional, flags };
 }
 
-const OPTION_NAMES = new Set(["root", "config", "canvases", "canvas", "page", "thumbnails", "dry-run", "zoom", "no-scan", "file", "out", "help", "pretty"]);
+const OPTION_NAMES = new Set(["root", "config", "canvases", "canvas", "page", "thumbnails", "dry-run", "zoom", "no-scan", "file", "out", "help", "pretty", "states"]);
 
 /** A flag's text as the command's argument needs it. */
 function coerce(spec, name, raw) {
@@ -84,7 +91,7 @@ export async function commandsFrom({ positional, flags }, readStdin) {
 
 const canvasOptions = flags => ({
   root: flags.root ? String(flags.root) : undefined, config: flags.config ? String(flags.config) : undefined, canvases: flags.canvases ? String(flags.canvases) : undefined,
-  thumbnails: flags.thumbnails ? String(flags.thumbnails) : undefined, scan: flags["no-scan"] ? false : true,
+  thumbnails: flags.thumbnails ? String(flags.thumbnails) : undefined, states: flags.states ? String(flags.states) : undefined, scan: flags["no-scan"] ? false : true,
 });
 /** Where a command works: the canvas and the page named by --canvas and --page (by id or name). */
 const placeOptions = flags => ({ canvas: flags.canvas ? String(flags.canvas) : undefined, page: flags.page ? String(flags.page) : undefined });
@@ -118,6 +125,16 @@ export async function main(argv, io = {}) {
     if (command === "screenshot") { const { screenshotCommand } = await import("./render.js"); return await screenshotCommand({ flags, options: canvasOptions(flags), print, err }); }
     if (command === "mcp") { const { serveMcp } = await import("./mcp.js"); await serveMcp(canvasOptions(flags)); return 0; }
     if (command === "thumbnails") { process.argv.splice(2, 1); await import("./thumbnails.js"); return 0; }
+    if (command === "state") {
+      const { stateArgs } = await import("./states/cli.js"), { runStateAction } = await import("./states/commands.js");
+      const [action, ...words] = rest, result = await runStateAction(action, canvasOptions(flags), await stateArgs(action, words, flags));
+      print({ ok: result.ok ?? true, ...result });
+      return result.ok === false ? 1 : 0;
+    }
+    if (command === "skill") {
+      const { skillCommand } = await import("./states/cli.js");
+      return await skillCommand(rest, flags, { out, root: flags.root ? String(flags.root) : process.cwd() });
+    }
     err(`There is no command "${command}".\n\n${USAGE}`);
     return 1;
   } catch (error) {

@@ -50,6 +50,8 @@ assert.equal(arrowIntersects(arrow, { x: 0, y: 0, width: 0, height: 100 }, []), 
 const resized = resizeArrows([arrow], { x: 0, y: 0, width: 200, height: 50 }, 'se', { x: 400, y: 100 }, { x: 200, y: 50 });
 assert.deepEqual(resized[0].start, { x: 0, y: 0 });assert.deepEqual(resized[0].end, { x: 400, y: 0 });assert.equal(resized[0].bend, 100);assert.equal(resized[0].width, 2);
 assert.equal(resizeArrows([{ ...arrow, start: { ...arrow.start, binding: { objectId: 'x', side: 'top', t: .5 } } }], { x: 0, y: 0, width: 200, height: 50 }, 'se', { x: 400, y: 100 }, { x: 200, y: 50 }), null);
+assert.equal(readArrows([{ ...arrow, color: 'lime' }])[0].color, 'lime');
+assert.ok(!('color' in readArrows([{ ...arrow, color: 'neutral' }])[0]) && !('color' in readArrows([{ ...arrow, color: 'nope' }])[0]), 'neutral and unknown colours are not kept');
 assert.equal(readArrows([{ ...arrow, width: 3 }])[0].width, 4);assert.equal(readArrows([{ ...arrow, width: 16 }])[0].width, 10);
 console.log('PASS arrow selection: exact stroke/arc intersections, extrema, proportional resize, binding lock, legacy thickness migration');
 

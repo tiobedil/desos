@@ -10,6 +10,9 @@ import { PageError } from "./pages.js";
 import { defaultPageName } from "../client/page-file.js";
 import { createCanvasDocument } from "./document/index.js";
 import { DocumentError } from "./document/format.js";
+import { stateRoute, STATE_PATH } from "./states/routes.js";
+import { bootUrl, CANVAS_HOST } from "./states/recipe.js";
+import { stateSource, stateThumbnailId } from "../client/registry.js";
 
 const CLIENT = fileURLToPath(new URL("../client", import.meta.url));
 const DEFAULT_STORAGE_EXPORT = /export\s+(?:const|let|var)\s+storageKey\b|export\s*\{[^}]*\bstorageKey\b/;
@@ -17,7 +20,9 @@ const DEFAULT_STORAGE_EXPORT = /export\s+(?:const|let|var)\s+storageKey\b|export
 const THUMBNAIL_FRAME = 200;
 const API_PATH = "/canvas/api";
 const MAX_BODY = 2_000_000;
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+// canvas.localhost is where the canvas opens when the project has states (each state frame is a host under it).
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", CANVAS_HOST]);
+const fromThisComputer = request => ["::1", "127.0.0.1", "::ffff:127.0.0.1"].includes(request.socket.remoteAddress ?? "");
 
 const reply = (response, status, body) => {
   if (body === undefined) { response.writeHead(status).end(); return; }
@@ -43,8 +48,7 @@ async function readJson(request) {
  * name), and a change must come from the canvas page itself.
  */
 function localProblem(request, write) {
-  const address = request.socket.remoteAddress ?? "";
-  if (!(address === "::1" || address === "127.0.0.1" || address === "::ffff:127.0.0.1")) return "The canvas can only be changed from this computer.";
+  if (!fromThisComputer(request)) return "The canvas can only be changed from this computer.";
   const host = request.headers.host ?? "";
   if (!LOCAL_HOSTS.has(host.replace(/:\d+$/, ""))) return "The canvas can only be changed when it is opened as localhost.";
   if (write) {
@@ -64,6 +68,16 @@ export function componentFrames(components) {
     // fill it (component-runtime.js): in a picture of the whole frame a button would be a dot.
     width: THUMBNAIL_FRAME, height: THUMBNAIL_FRAME,
   }));
+}
+
+/** States as the thumbnail maker sees them: the state's boot page on a host of its own, done when the state is reached. */
+export function stateFrames(screens, states, origin) {
+  const { port, protocol } = new URL(origin);
+  return states.filter(state => !state.error).map(state => {
+    const source = stateSource(state, screens.find(screen => screen.id === state.frame));
+    return { id: stateThumbnailId(state.id), width: source.width, height: source.height, done: "window.__tioCanvasState !== undefined",
+      src: bootUrl({ protocol, port, instance: `thumbnail-${state.frame}-${state.name}`, state: state.id }) };
+  });
 }
 
 /**
@@ -112,8 +126,8 @@ export function createCanvasHost(options = {}) {
   }
 
   /** What a thumbnail id pictures: a screen, or a component in its frame. */
-  async function thumbnailSource(id) {
-    const find = ({ screens, components }) => screens.find(screen => screen.id === id) ?? componentFrames(components).find(frame => frame.id === id);
+  async function thumbnailSource(id, origin) {
+    const find = ({ screens, components, states }) => screens.find(screen => screen.id === id) ?? componentFrames(components).find(frame => frame.id === id) ?? stateFrames(screens, states, origin).find(frame => frame.id === id);
     return find(await recent()) ?? find(await load());
   }
 
@@ -255,9 +269,9 @@ export function createCanvasHost(options = {}) {
      */
     async projectModule() {
       const source = await readFile(project.configFile, "utf8");
-      const { autoComponents, componentIssues, componentScan } = await load();
+      const { autoComponents, componentIssues, componentScan, states } = await load();
       const storage = DEFAULT_STORAGE_EXPORT.test(source) ? "" : `export const storageKey = ${JSON.stringify(DEFAULT_STORAGE_KEY)};\n`;
-      return `${source}\n${storage}export const autoComponents = ${JSON.stringify(autoComponents)};\nexport const componentIssues = ${JSON.stringify(componentIssues)};\nexport const componentScan = ${JSON.stringify(componentScan)};\n`;
+      return `${source}\n${storage}export const autoComponents = ${JSON.stringify(autoComponents)};\nexport const componentIssues = ${JSON.stringify(componentIssues)};\nexport const componentScan = ${JSON.stringify(componentScan)};\nexport const states = ${JSON.stringify(states.map(({ recipe, file, ...state }) => state))};\n`;
     },
 
     /** `bridge` goes into every framed screen; `tools` only into one framed by the canvas itself. */
@@ -289,7 +303,7 @@ export function createCanvasHost(options = {}) {
       if (Date.now() - (failed.get(id) ?? 0) < 30000) return had;
       if (!making.has(id)) {
         making.set(id, (async () => {
-          const source = await thumbnailSource(id);
+          const source = await thumbnailSource(id, origin);
           if (!source) return had;
           await mkdir(project.thumbnailsDir, { recursive: true });
           await writeFile(file, await shots.capture(source, origin));
@@ -307,6 +321,13 @@ export function createCanvasHost(options = {}) {
     async layoutsApi(request, response) {
       const pathname = new URL(request.url, "http://x").pathname;
       if (!pathname.startsWith(`${API_PATH}/`)) return false;
+      // A state frame's own pages: asked for from its own host (s-….canvas.localhost), on this computer only.
+      if (pathname.startsWith(STATE_PATH)) {
+        const host = String(request.headers.host ?? "").replace(/:\d+$/, "");
+        if (!fromThisComputer(request) || !(LOCAL_HOSTS.has(host) || host.endsWith(`.${CANVAS_HOST}`))) { reply(response, 403, { error: "State frames only run on this computer." }); return true; }
+        try { return await stateRoute(project, request, response, { screens: async () => (await recent()).screens }); }
+        catch (error) { console.error(error); if (!response.headersSent) reply(response, 500, { error: "The state could not start." }); return true; }
+      }
       const write = request.method !== "GET";
       try {
         const problem = localProblem(request, write);

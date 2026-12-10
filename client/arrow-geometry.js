@@ -1,7 +1,10 @@
 import { normalizeRoute, routePoints, readRoute } from './arrow-route.js';
+import { toneOf, DEFAULT_TONE } from './palette.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export const LABEL_MAX = 500;
+// A decision's text may run over many lines (Enter starts a new one); it is cut short only by this length.
+export const DECISION_TEXT_MAX = 5000;
 export const SIDES = ['top', 'right', 'bottom', 'left'];
 export const ARROW_GAP = 8;
 
@@ -176,7 +179,8 @@ export function readArrows(value) {
     ids.add(a.id);return true;
   }).map(a => {
     const arrow = { ...structuredClone(a), width: Math.max(2, Math.min(10, Math.round(a.width / 2) * 2)) };
-    delete arrow.kind;delete arrow.route;delete arrow.label;
+    delete arrow.kind;delete arrow.route;delete arrow.label;delete arrow.color;
+    if (toneOf(a.color) !== DEFAULT_TONE) arrow.color = a.color;
     if (a.kind === 'elbow') { arrow.kind = 'elbow';arrow.bend = 0;const route = readRoute(a.route);if (route) arrow.route = route; }
     if (typeof a.label?.text === 'string' && a.label.text.trim() && Number.isFinite(a.label.t)) {
       arrow.label = { text: a.label.text.slice(0, LABEL_MAX), t: clamp(a.label.t, 0, 1) };

@@ -41,6 +41,7 @@
     "./project": "./src/project.js",
     "./thumbnails": "./src/thumbnails.js",
     "./document": "./src/document/index.js",
+    "./state-preload": "./src/states/preload.js",
     "./client/*": "./client/*",
     "./package.json": "./package.json"
   },
@@ -48,6 +49,7 @@
     "bin",
     "client",
     "src",
+    "skills",
     "docs",
     "LICENSE",
     "README.md"

@@ -99,3 +99,21 @@ A person can do nothing on the canvas that an agent cannot do from `tio-canvas d
 - Every row of Hotkeys (`client/shortcuts.js`) and the Guide (`client/tips.js`) has an entry in `src/document/parity.js`: the command
   that does it, or a reason it needs none (view only, personal). `tests/unit/document-parity.mjs` fails otherwise.
 - Say in the final message which commands were added or why none.
+
+## States of frames
+
+A state frame shows a frame's real page in one state (empty, filled, an error, signed in or out), driven by a recipe in
+`dev/canvas/states/<frame>/<state>.mjs`. Code: `src/states/` (recipes, store, routes, preload, commands, CLI) and
+`client/state/` (boot page, service worker, step runner). Only agents attach states; there is no button for it.
+
+- **Use the skill.** Any work on states, in this repository or in a project that installs the package, follows
+  `skills/tio-canvas-states/SKILL.md` (`tio-canvas skill states` prints it). Read it before you add, change, check,
+  remove or promote a state, and before you change a page that has states.
+- **The skill moves with the package.** It ships in the package and is the only copy; projects hold pointer stubs
+  (`tio-canvas skill states --install`). When you change what states do (a command, a recipe field, a step, a mock
+  rule, the preload, how the canvas shows them), update the skill in the same change. `pnpm check:changelog` fails
+  when `src/states/` or `client/state/` changed and the skill did not (`--no-skill "reason"` only when nothing an agent
+  does changed), and `tests/unit/states.mjs` fails when a state command, step or recipe field is missing from it.
+- **Never change app code to reach a state**, and never let the preload or mocks reach a production build.
+- Check states end to end with `node tests/states-browser.mjs` (it starts this repo's dev server on a free port and
+  stops it).

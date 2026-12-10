@@ -14,6 +14,7 @@ export function resolveSource(model, word) {
   const { sources } = model;
   if (sources.has(word)) return sources.get(word);
   if (sources.has(`component:${word}`)) return sources.get(`component:${word}`);
+  if (sources.has(`state:${word}`)) return sources.get(`state:${word}`);
   const byTitle = [...sources.values()].filter(source => source.title.toLowerCase() === word.toLowerCase());
   if (byTitle.length === 1) return byTitle[0];
   if (byTitle.length > 1) throw new DocumentError(`"${word}" is the title of more than one frame or component: ${byTitle.map(source => source.id).join(", ")}. Use the id.`);
@@ -44,7 +45,7 @@ export default [
     summary: "Puts one of the project's frames (a web page) or a component on the page as a new frame. Without x and y it goes beside what is already there (to the right of `near` when given), or in the middle of an empty canvas, never on top of something. With x and y it goes there, and the result carries `warnings` when that overlaps something or is far from everything.",
     ui: "Add frame (Command+K), then click the canvas",
     args: {
-      source: { type: "string", required: true, description: "a frame id or title, or a component id or title (`sources` lists them)" },
+      source: { type: "string", required: true, description: "a frame id or title, a component id or title, or a state (\"state:<frame>/<name>\" or \"<frame>/<name>\"; `sources` lists them)" },
       x: { type: "integer", description: "left edge in canvas pixels" }, y: { type: "integer", description: "top edge in canvas pixels" },
       preset: { type: "string", enum: Object.keys(presets), description: "a device size; a component is always custom" },
       width: { type: "integer", min: MIN_SCREEN_SIZE, max: MAX_SCREEN_SIZE }, height: { type: "integer", min: MIN_SCREEN_SIZE, max: MAX_SCREEN_SIZE },

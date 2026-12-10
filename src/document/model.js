@@ -2,7 +2,7 @@
 // saved state, with the web pages and components of the project that the frames come from. It is built
 // the way the canvas builds itself from a saved state (client/canvas.js), without a page, and gives the
 // same state back, so what a command changes is what the canvas shows.
-import { presets, componentSourceId, componentProps, normalizeControls } from "../../client/registry.js";
+import { presets, componentSourceId, componentProps, normalizeControls, stateSource } from "../../client/registry.js";
 import { extent } from "../../client/extent.js";
 import { pixelRect } from "../../client/geometry.js";
 import { readSections, readParents } from "../../client/section-tree.js";
@@ -20,9 +20,11 @@ const finite = (n, fallback, min, max) => Number.isFinite(n) ? clamp(n, min, max
 export const titleFor = source => source.title;
 
 /** The pages and components a project offers, each as a source a screen can come from. */
-export function createSources({ screens = [], components = [] }) {
+export function createSources({ screens = [], components = [], states = [] }) {
   const sources = new Map(), controls = new Map();
   for (const page of screens) sources.set(page.id, { ...page });
+  // A state of a frame (src/states) is a source of its own, nested under its frame: "state:<frame>/<name>".
+  for (const state of states) { const frame = screens.find(page => page.id === state.frame); if (frame && !state.error) sources.set(state.id, stateSource(state, frame)); }
   for (const component of components) {
     const id = componentSourceId(component.id);
     sources.set(id, { id, kind: "component", title: component.title, group: component.group ?? "Components", src: `/canvas/component.html?component=${encodeURIComponent(component.id)}`,

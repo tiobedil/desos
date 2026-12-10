@@ -26,7 +26,7 @@ try {
   assert.equal(init.result.serverInfo.name, "tio-canvas");
   tell("notifications/initialized");
   const list = await ask("tools/list");
-  assert.deepEqual(list.result.tools.map(tool => tool.name), ["canvas_describe", "canvas_sources", "canvas_schema", "canvas_do", "canvas_screenshot"]);
+  assert.deepEqual(list.result.tools.map(tool => tool.name), ["canvas_describe", "canvas_sources", "canvas_schema", "canvas_do", "canvas_screenshot", "state_skill", "state_list", "state_add", "state_remove", "state_promote", "state_check"]);
   for (const tool of list.result.tools) assert.equal(tool.inputSchema.type, "object", `${tool.name} has an input schema`);
 
   const nothing = await call("canvas_describe", {});

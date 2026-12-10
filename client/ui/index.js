@@ -10,6 +10,7 @@ export { Kbd, Tag, Pill, Badge, Section, Callout, CodeBlock, CommandRow, CopyBut
 export { Menu, MenuItem, MenuLabel, MenuFooter, menuKeys, isOpen, closeMenu } from './menu.js';
 import './focus-mode.js';
 export { Dialog, Drawer, DialogBody, DialogFooter, openDialog } from './dialog.js';
-export { SelectField, IconSelect, closeSelectMenus, positionSelectMenus } from './select.js';
+export { Swatch } from './swatch.js';
+export { SelectField, IconSelect, ColorSelect, closeSelectMenus, positionSelectMenus } from './select.js';
 export { Spotlight } from './spotlight.js';
 export { Switch, Slider, OptionChips, DialPanel } from './dial.js';

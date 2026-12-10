@@ -1,5 +1,6 @@
 import { BOUNCE, springConstants } from './bounce.js';
-import { SIDES, LABEL_MAX, ARROW_GAP, SNAP_DOT, SNAP_SIDE, boundPoint, sidePoint, resolvePoint, snapArrow, arrowGeometry, readArrows, pointAlong, nearestAlong, lineLength, dashPieces, placeLabel, labelT } from './arrow-geometry.js';
+import { TONE_IDS, toneOf, keptColor } from './palette.js';
+import { SIDES, LABEL_MAX, DECISION_TEXT_MAX, ARROW_GAP, SNAP_DOT, SNAP_SIDE, boundPoint, sidePoint, resolvePoint, snapArrow, arrowGeometry, readArrows, pointAlong, nearestAlong, lineLength, dashPieces, placeLabel, labelT } from './arrow-geometry.js';
 import { arrowBounds, arrowIntersects, resizeArrows } from './arrow-selection.js';
 import { snapRect } from './geometry.js';
 import { pin, place } from './arrow-follow.js';
@@ -23,7 +24,7 @@ function readDecisions(value) {
   const ids = new Set(), number = n => Number.isFinite(n) && Math.abs(n) <= 160000;
   return value.slice(0, DECISION_MAX).filter(d => d && typeof d.id === 'string' && d.id.length <= 100 && !ids.has(d.id) && ids.add(d.id) && number(d.x) && number(d.y)
     && Number.isFinite(d.width) && d.width >= 8 && d.width <= 2000 && Number.isFinite(d.height) && d.height >= 8 && d.height <= 2000 && (d.text === undefined || typeof d.text === 'string'))
-    .map(d => ({ id: d.id, x: d.x, y: d.y, width: d.width, height: d.height, text: (d.text ?? '').slice(0, LABEL_MAX) }));
+    .map(d => ({ id: d.id, x: d.x, y: d.y, width: d.width, height: d.height, text: (d.text ?? '').slice(0, DECISION_TEXT_MAX) }));
 }
 // The decision's outline in its own box: a diamond, or a box with a point on each side.
 // The corners are rounded: each is cut back along both of its edges (never more than half
@@ -47,7 +48,7 @@ function decisionPath(width, height, boxed, pointed = new Set()) {
   const side = (name, points) => pointed.has(name) ? points : [];
   return roundedPath([[p, p], ...side('top', [[cx - b, p], [cx, 0], [cx + b, p]]), [r, p], ...side('right', [[r, cy - b], [width, cy], [r, cy + b]]), [r, d], ...side('bottom', [[cx + b, d], [cx, height], [cx - b, d]]), [p, d], ...side('left', [[p, cy + b], [0, cy], [p, cy - b]])].map(([x, y]) => ({ x, y })), DECISION_RADIUS);
 }
-export function createArrows({ viewport, world, camera, edgePan, objects, screens, movingIds, drawGuides, moveWithScreens, saved, savedDecisions, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas }) {
+export function createArrows({ snapView = () => undefined, viewport, world, camera, edgePan, objects, screens, movingIds, drawGuides, moveWithScreens, saved, savedDecisions, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas }) {
   let arrows = readArrows(saved), tool = 'cursor', drag = null, hover = null, arrowKind = 'elbow';
   const chosen = new Set(), chosenDecisions = new Set();
   let decisions = readDecisions(savedDecisions);
@@ -306,6 +307,12 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
       for (const arrow of selected()) { delete arrow.route;springs.delete(arrow.id);if (value === 'elbow') { arrow.kind = 'elbow';arrow.bend = 0; } else delete arrow.kind; }
       commit(before);schedule();return;
     }
+    if (field === 'color') {
+      if (!TONE_IDS.includes(value)) return;
+      const before = checkpoint();
+      for (const arrow of selected()) { delete arrow.color;Object.assign(arrow, keptColor(value)); }
+      commit(before);schedule();return;
+    }
     if ((field === 'width' && ![2, 4, 6, 8, 10].includes(value)) || (['startStyle', 'endStyle'].includes(field) && !['line', 'arrow'].includes(value)) || (field === 'pattern' && !['solid', 'dashed'].includes(value))) return;
     const before = checkpoint();for (const arrow of selected()) arrow[field] = value;commit(before);schedule();
   });
@@ -363,7 +370,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
   // and the guide to draw. Returns the box's snapped x and y.
   function snapMoving(moving, axes, straight = {}, skip = {}) {
     const tolerance = SNAP / camera.scale, result = { x: moving.x, y: moving.y };
-    const spaced = snapRect(moving, [...objects(), ...decisions.filter(d => !skip.decisionIds?.has(d.id)).map(decisionBox)], tolerance);
+    const spaced = snapRect(moving, [...objects(), ...decisions.filter(d => !skip.decisionIds?.has(d.id)).map(decisionBox)], tolerance, { view: snapView() });
     const points = pointTargets(skip.arrowId, skip.decisionIds);
     for (const axis of axes) {
       const cross = axis === 'x' ? 'y' : 'x', size = axis === 'x' ? 'width' : 'height', crossSize = axis === 'x' ? 'height' : 'width';
@@ -498,7 +505,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     const before = checkpoint(), binding = { objectId: decision.id, side, t: .5 }, point = boundPoint(binding, allObjects());
     const incoming = arrows.find(a => a.start.binding?.objectId === decision.id || a.end.binding?.objectId === decision.id);
     const kind = incoming ? incoming.kind : arrowKind === 'elbow' ? 'elbow' : undefined;
-    const arrow = { id: crypto.randomUUID(), ...(kind === 'elbow' ? { kind } : {}), start: { ...point, binding }, end: { ...point }, bend: 0, startStyle: 'line', endStyle: 'arrow', width: incoming?.width ?? 4, pattern: incoming?.pattern ?? 'solid' };
+    const arrow = { id: crypto.randomUUID(), ...(kind === 'elbow' ? { kind } : {}), start: { ...point, binding }, end: { ...point }, bend: 0, startStyle: 'line', endStyle: 'arrow', width: incoming?.width ?? 4, pattern: incoming?.pattern ?? 'solid', ...keptColor(incoming?.color) };
     arrows.push(arrow);choose(arrow);begin(event, arrow, 'create', before);
   }
   let editingDecision = null, decisionBefore = null;
@@ -518,20 +525,21 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     const shape = svgElement('svg', { class: 'decision-shape' });shape.append(svgElement('path', { class: 'decision-fill' }));
     const text = document.createElement('div');text.className = 'decision-text';
     text.addEventListener('input', () => {
-      if (text.innerText.length > LABEL_MAX) text.textContent = text.innerText.slice(0, LABEL_MAX);
+      if (text.innerText.length > DECISION_TEXT_MAX) text.textContent = text.innerText.slice(0, DECISION_TEXT_MAX);
       const target = decisions.find(d => d.id === element.dataset.decisionId);if (target) target.text = text.innerText;
       schedule();
     });
     text.addEventListener('keydown', event => {
       event.stopPropagation();
-      if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Escape') { event.preventDefault();text.blur();viewport.focus({ preventScroll: true }); }
+      // Enter starts a new line, as many as wanted; Escape or Command (Ctrl)+Enter finishes, like a click elsewhere.
+      if ((event.key === 'Enter' && (event.metaKey || event.ctrlKey)) || event.key === 'Escape') { event.preventDefault();text.blur();viewport.focus({ preventScroll: true }); }
     });
     text.addEventListener('blur', () => {
       text.contentEditable = 'false';delete text.dataset.editing;
       if (editingDecision !== element.dataset.decisionId) return;
       editingDecision = null;
       const target = decisions.find(d => d.id === element.dataset.decisionId);
-      if (target) target.text = text.innerText.replace(/\s+$/, '').slice(0, LABEL_MAX).trim() ? text.innerText.replace(/\s+$/, '').slice(0, LABEL_MAX) : '';
+      if (target) target.text = text.innerText.replace(/\s+$/, '').slice(0, DECISION_TEXT_MAX).trim() ? text.innerText.replace(/\s+$/, '').slice(0, DECISION_TEXT_MAX) : '';
       commit(decisionBefore);decisionBefore = null;schedule();
     });
     element.append(shape, text);decisionLayer.append(element);decisionElements.set(decision.id, element);
@@ -544,13 +552,19 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
       if (!editing && text.textContent !== decision.text) text.textContent = decision.text;
       const boxed = boxedDecision(decision);
       element.toggleAttribute('data-boxed', boxed);
+      // Chosen before measuring: a decision not chosen shows three lines of its text (canvas.css), a chosen one all of it.
+      element.toggleAttribute('data-selected', chosenDecisions.has(decision.id));
       const width = boxed ? Math.max(DECISION_SIZE, text.offsetWidth + 2 * DECISION_POINT) : DECISION_SIZE;
       const height = boxed ? Math.max(40, text.offsetHeight + 2 * DECISION_POINT) : DECISION_SIZE;
       decision.width = width;decision.height = height;
       Object.assign(element.style, { left: `${decision.x - width / 2}px`, top: `${decision.y - height / 2}px`, width: `${width}px`, height: `${height}px`, zIndex: rank(decision.id) });
-      const shape = element.firstChild;shape.setAttribute('viewBox', `0 0 ${width} ${height}`);shape.setAttribute('width', width);shape.setAttribute('height', height);
-      shape.firstChild.setAttribute('d', decisionPath(width, height, boxed, outgoing(decision.id)));
-      element.toggleAttribute('data-selected', chosenDecisions.has(decision.id));
+      // Its shape is drawn again only when it changes.
+      const d = decisionPath(width, height, boxed, outgoing(decision.id)), drawn = `${width}|${height}|${d}`;
+      if (element.drawnShape !== drawn) {
+        element.drawnShape = drawn;
+        const shape = element.firstChild;shape.setAttribute('viewBox', `0 0 ${width} ${height}`);shape.setAttribute('width', width);shape.setAttribute('height', height);
+        shape.firstChild.setAttribute('d', d);
+      }
     }
     for (const [id, element] of decisionElements) if (!decisions.some(d => d.id === id)) { if (editingDecision === id) editingDecision = null;element.remove();decisionElements.delete(id); }
   }
@@ -630,6 +644,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     schedule();
   }
 
+  const drawnArrows = new Map();
   function render() {
     follow();
     renderDecisions();
@@ -642,7 +657,13 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     const contents = [];
     for (const arrow of arrows) {
       const geometry = arrowGeometry(shown(arrow), all), active = chosen.has(arrow.id);
-      const svg = svgElement('svg', { class: 'arrow-object', 'data-object-id': arrow.id, width: extent.width, height: extent.height });svg.style.zIndex = rank(arrow.id);
+      // An arrow whose drawing would come out the same keeps the one it has: panning or moving something else no
+      // longer rebuilds every arrow (and its focus) on every frame.
+      const signature = [geometry.path, toneOf(arrow.color), rank(arrow.id), arrow.width, arrow.kind, arrow.pattern, arrow.startStyle, arrow.endStyle, active, camera.scale].join('|');
+      const kept = drawnArrows.get(arrow.id);
+      if (kept && kept.arrow === arrow && kept.signature === signature) contents.push(kept.svg);
+      else {
+      const svg = svgElement('svg', { class: 'arrow-object', 'data-tint': toneOf(arrow.color), 'data-object-id': arrow.id, width: extent.width, height: extent.height });svg.style.zIndex = rank(arrow.id);
       const defs = svgElement('defs'), length = 6 + arrow.width * 2, headSize = length + arrow.width * 2;
       for (const end of ['start', 'end']) {
         const marker = svgElement('marker', { id: `arrow-${arrow.id}-${end}`, viewBox: `${-length - arrow.width} ${-headSize / 2} ${headSize} ${headSize}`, markerWidth: headSize, markerHeight: headSize, refX: 0, refY: 0, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse', overflow: 'visible' });
@@ -666,6 +687,8 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
       hit.addEventListener('focus', () => { if (!chosen.has(arrow.id)) choose(arrow); });
       hit.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) { event.preventDefault();choose(arrow, event.shiftKey); } });
       svg.append(hit);contents.push(svg);
+      drawnArrows.set(arrow.id, { arrow, signature, svg });
+      }
       if (arrow.label) {
         const length = lineLength(geometry.samples);
         // A label saved before labels kept to their end gets its end the first time it is drawn.
@@ -673,10 +696,12 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
         const element = labelElement(arrow), p = pointAlong(geometry.samples, labelT(arrow.label, length));
         if (editingLabel !== arrow.id && element.textContent !== arrow.label.text) element.textContent = arrow.label.text;
         element.style.left = `${p.x}px`;element.style.top = `${p.y}px`;element.style.zIndex = rank(arrow.id);
+        element.dataset.tint = toneOf(arrow.color);
         element.toggleAttribute('data-selected', active);
       }
     }
-    layer.replaceChildren(...contents);
+    for (const id of drawnArrows.keys()) if (!arrows.some(a => a.id === id)) drawnArrows.delete(id);
+    if (contents.length !== layer.children.length || contents.some((svg, i) => layer.children[i] !== svg)) layer.replaceChildren(...contents);
     for (const [id, element] of labelElements) if (!arrows.some(a => a.id === id && a.label)) { if (editingLabel === id) editingLabel = null;element.remove();labelElements.delete(id); }
     if (focusedId) [...layer.querySelectorAll('[data-arrow-id]')].find(node => node.dataset.arrowId === focusedId)?.focus({ preventScroll: true });
     dots.replaceChildren();
@@ -754,7 +779,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
     }
     if (focusedNode && !drag) nodes.querySelector(`[data-arrow-node="${focusedNode}"]`)?.focus({ preventScroll: true });
     for (const field of toolbar.querySelectorAll('[data-arrow-field]')) {
-      const values = targets.map(a => field.dataset.arrowField === 'kind' ? a.kind ?? 'straight' : a[field.dataset.arrowField]), same = values.every(value => value === values[0]);
+      const values = targets.map(a => field.dataset.arrowField === 'kind' ? a.kind ?? 'straight' : field.dataset.arrowField === 'color' ? toneOf(a.color) : a[field.dataset.arrowField]), same = values.every(value => value === values[0]);
       if (document.activeElement !== field) field.value = same ? String(values[0]) : '';
     }
     fields.update();

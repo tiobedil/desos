@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { scanComponents } from "./component-scan.js";
 import { validateScreens, validateComponents, presets, screenKinds } from "../client/registry.js";
 import { DEFAULT_DOCUMENT } from "./document/format.js";
+import { listStates } from "./states/store.js";
 
 export const DEFAULT_CONFIG = "dev/canvas/frames.js";
 /** What the config was called before frames were called frames; used when the project has that and no frames.js. */
@@ -16,7 +17,7 @@ export const DEFAULT_STORAGE_KEY = "tio-canvas:v1";
  * (a standalone ES module the browser loads as it stands, so it must import
  * nothing), the thumbnails beside it, and the canvases people work in (`canvases/`, beside it too).
  */
-export function resolveProject({ root = process.cwd(), config: given, thumbnails, canvases, layouts, document } = {}) {
+export function resolveProject({ root = process.cwd(), config: given, thumbnails, canvases, states, layouts, document } = {}) {
   let config = given ?? DEFAULT_CONFIG;
   if (given === undefined && !existsSync(path.resolve(root, DEFAULT_CONFIG)) && existsSync(path.resolve(root, LEGACY_CONFIG))) config = LEGACY_CONFIG;
   const configFile = path.resolve(root, config);
@@ -27,6 +28,8 @@ export function resolveProject({ root = process.cwd(), config: given, thumbnails
     thumbnailsDir: path.resolve(root, thumbnails ?? path.join(path.dirname(config), "thumbnails")),
     // The canvases of the project, a folder each (see canvases.js): what a person, an AI agent and the command line all work on.
     canvasesDir: path.resolve(root, canvases ?? path.join(path.dirname(config), "canvases")),
+    // The states of its frames: one recipe file each, in a folder per frame (see states/store.js). Only agents write them.
+    statesDir: path.resolve(root, states ?? path.join(path.dirname(config), "states")),
     // Where a project from before pages kept its canvas and its saved layouts; they are moved into the canvases folder, once.
     legacyLayoutsDir: path.resolve(root, layouts ?? path.join(path.dirname(config), "layouts")),
     legacyDocumentFile: path.resolve(root, document ?? path.join(path.dirname(config), DEFAULT_DOCUMENT))
@@ -86,5 +89,7 @@ export async function loadProject(project, { scan = true } = {}) {
   }
   const wrapper = module.componentPreview?.wrapper;
   if (wrapper !== undefined && (typeof wrapper !== 'string' || !wrapper)) throw new Error(`${project.configFile}: componentPreview.wrapper must be the path of a file that exports the wrapper.`);
-  return { screens: frames, componentWrapper: wrapper ?? null, components: [...listed, ...auto], autoComponents: auto, componentIssues: issues, componentScan, storageKey: module.storageKey ?? DEFAULT_STORAGE_KEY, devServer: readDevServer(module.devServer, project.configFile), presets, screenKinds };
+  // A state belongs to a frame of the project; one whose frame is gone is left out (its frames on a page show as removed).
+  const states = (await listStates(project)).filter(state => frames.some(frame => frame.id === state.frame));
+  return { screens: frames, states, componentWrapper: wrapper ?? null, components: [...listed, ...auto], autoComponents: auto, componentIssues: issues, componentScan, storageKey: module.storageKey ?? DEFAULT_STORAGE_KEY, devServer: readDevServer(module.devServer, project.configFile), presets, screenKinds };
 }

@@ -1,9 +1,10 @@
 // The canvas's own interface, assembled from the component library. Nothing here
 // styles anything: it names parts and puts them in order. Ids are the hooks the
 // rest of the canvas finds them by.
-import { h, Chevron, Button, ButtonGroup, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
+import { h, Chevron, Button, ButtonGroup, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, ColorSelect, Swatch, Menu, MenuItem, MenuFooter,
   Dialog, DialogBody, DialogFooter, SegmentedControl } from './ui/index.js';
 import { ChangelogFooter } from './changelog.js';
+import { TONES } from './palette.js';
 
 const moreButton = () => document.querySelector('#layers-more');
 
@@ -20,6 +21,7 @@ function arrowInspector() {
     Divider(),
     SelectField({ id: 'arrow-pattern', label: 'Line pattern', mixed: true, dataset: { arrowField: 'pattern' }, options: [{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }] }),
     SelectField({ id: 'arrow-width', label: 'Line thickness', mixed: true, dataset: { arrowField: 'width' }, options: [2, 4, 6, 8, 10].map(n => ({ value: String(n), label: `${n}px` })) }),
+    ColorSelect({ id: 'arrow-color', label: 'Color', options: TONES, dataset: { arrowField: 'color' } }),
     Divider({ hidden: true, 'data-curved-only': '' }),
     Button({ id: 'arrow-straight', hidden: true, 'data-curved-only': '' }, 'Reset to straight'),
     Divider({ hidden: true, 'data-shaped-only': '' }),
@@ -47,6 +49,9 @@ function selection() {
       size('width', 'W', 'Select Custom in Preset to edit the width'),
       size('height', 'H', 'Select Custom in Preset to edit the height')),
     Toolbar({ as: 'form', id: 'group-inspector', hidden: true, enter: true, centered: true },
+      // Several frames at once: one preset for all of them ("Mixed" while they differ).
+      Field({ label: 'Preset', id: 'group-preset-field', hidden: true }, SelectField({ id: 'group-preset', label: 'Preset of the selected frames', mixed: true })),
+      Divider({ id: 'group-preset-divider', hidden: true }),
       Field({ label: h('span', { id: 'gap-label' }, 'Gap X') }, Input({ id: 'gap', type: 'number', min: 0, step: 1, required: true, 'aria-label': 'Gap between selected objects' })),
       Field({ hidden: true, label: h('span', {}, 'Gap Y') }, Input({ id: 'gap-y', type: 'number', min: 0, step: 1, required: true, 'aria-label': 'Vertical gap between selected objects' }))));
 }
@@ -134,7 +139,7 @@ function menus() {
   return [
     // Right-click a page or folder in the panel (or press the Menu key on it). One menu serves every row; pages-panel.js hides what does not fit it.
     Menu({ id: 'page-menu', label: 'Page actions' },
-      MenuItem({ id: 'page-open-tab', icon: 'fullscreen' }, 'Open in new tab'),
+      MenuItem({ id: 'page-open-tab', icon: 'external-link' }, 'Open in new tab'),
       MenuItem({ id: 'page-duplicate', icon: 'duplicate' }, 'Duplicate'),
       MenuItem({ id: 'page-new-folder', icon: 'folder' }, 'New folder'),
       MenuItem({ id: 'page-rename', icon: 'edit' }, 'Rename'),
@@ -145,6 +150,9 @@ function menus() {
       MenuItem({ id: 'arrow-kind-elbow', role: 'menuitemradio', checked: false, icon: 'elbow', dataset: { arrowKind: 'elbow' }, 'aria-keyshortcuts': 'E' }, 'Elbow arrow', h('kbd', { class: 'menu-key' }, 'E'))),
     // A section's ... button, above its top right corner: show or hide its title and description.
     Menu({ id: 'section-menu', label: 'Section options' },
+      // The colours, in one row at the top: each disc is the header's colour over the area's. The chosen one has a ring.
+      h('div', { class: 'section-colors', role: 'group', 'aria-label': 'Color' }, ...TONES.map(tone => Swatch({ tone: tone.id, label: tone.label, split: true, dataset: { sectionColor: tone.id } }))),
+      Divider({ orientation: 'horizontal' }),
       // Each row is a switch, drawn at its right end. Hiding keeps the words for showing again.
       ...[['section-show-title', 'showTitle', 'Show title'], ['section-show-description', 'showDescription', 'Show description']].map(([id, name, text]) =>
         MenuItem({ id, role: 'menuitemcheckbox', checked: true, className: 'section-menu-row', dataset: { sectionToggle: name } }, h('span', {}, text),
@@ -176,6 +184,8 @@ function menus() {
       MenuFooter(h('span', { id: 'version-label' }), Button({ id: 'update-open', role: 'menuitem' }, 'Check for update'))),
     Menu({ id: 'screen-context', label: 'Frame actions' },
       MenuItem({ icon: 'duplicate', dataset: { action: 'duplicate' } }, 'Duplicate'),
+      // Only for a frame or section row right-clicked in the Layers section of the panel (canvas.js shows it).
+      MenuItem({ icon: 'edit', dataset: { action: 'rename' }, hidden: true }, 'Rename'),
       MenuItem({ icon: 'trash', danger: true, dataset: { action: 'delete' } }, 'Delete')),
   ];
 }

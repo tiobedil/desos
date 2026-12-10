@@ -40,6 +40,17 @@ if (hasNew && !changed.has(TIPS) && noTip === -1) {
 }
 if (noTip !== -1) console.log(`Tips skipped on purpose: ${process.argv[noTip + 1] ?? '(no reason given)'}`);
 
+// The states skill is how agents learn the state commands: a change to states must keep it right (see AGENTS.md).
+const SKILL = 'skills/tio-canvas-states/SKILL.md';
+const noSkill = process.argv.indexOf('--no-skill');
+const stateCode = [...changed].filter(file => /^(src\/states\/|client\/state\/)/.test(file));
+if (stateCode.length && !changed.has(SKILL) && noSkill === -1) {
+  console.error(`States changed but ${SKILL} did not:\n${stateCode.map(file => `  ${file}`).join('\n')}\n`);
+  console.error('Update the skill so agents do states the new way, or run with --no-skill "reason" when nothing an agent does changed.');
+  process.exit(1);
+}
+if (noSkill !== -1) console.log(`Skill skipped on purpose: ${process.argv[noSkill + 1] ?? '(no reason given)'}`);
+
 if (!visible.length || changed.has(LOG)) { console.log('Change log: ok'); process.exit(0); }
 console.error(`These files changed but ${LOG} did not:\n${visible.map(file => `  ${file}`).join('\n')}\n`);
 console.error('Add an item to the unreleased entry (and update its summary), or run with --none "reason".');
