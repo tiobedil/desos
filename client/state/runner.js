@@ -122,11 +122,40 @@ function finish(result) {
   if (parent !== window) import('/canvas/bridge.js');
 }
 
+// Password managers (Apple Passwords, the browser's own, 1Password...) offer to fill and to save passwords when a form
+// with a password field is filled and sent. The steps are not a person signing in, so while they run every password
+// field is a text field with autocomplete off, which managers leave alone; each goes back to what it was before the
+// page is shown. (Nothing shows: the frame stays covered until the steps are done.)
+const shielded = new Map();
+function shieldField(field) {
+  if (shielded.has(field)) return;
+  shielded.set(field, { type: field.getAttribute('type'), autocomplete: field.getAttribute('autocomplete') });
+  field.setAttribute('autocomplete', 'off');
+  if (field.type === 'password') field.setAttribute('type', 'text');
+}
+const shieldAll = root => { for (const field of root.querySelectorAll?.('input[type=password], input[autocomplete*=password], input[autocomplete=username], input[autocomplete=email], input[type=email]') ?? []) shieldField(field); };
+let shieldWatch = null;
+function shield() {
+  shieldAll(document);
+  shieldWatch = new MutationObserver(list => { for (const change of list) for (const node of change.addedNodes) { if (node.matches?.('input[type=password]')) shieldField(node); shieldAll(node); } });
+  shieldWatch.observe(document.documentElement, { childList: true, subtree: true });
+}
+function unshield() {
+  shieldWatch?.disconnect(); shieldWatch = null;
+  for (const [field, was] of shielded) {
+    if (was.type === null) field.removeAttribute('type'); else field.setAttribute('type', was.type);
+    if (was.autocomplete === null) field.removeAttribute('autocomplete'); else field.setAttribute('autocomplete', was.autocomplete);
+  }
+  shielded.clear();
+}
+
 const current = context();
 if (!current) finish({ ok: true, note: 'This page was opened without its state; refresh the frame to start it again.' });
 else if (current.done) finish({ ok: !current.error, ...(current.error ? { error: current.error } : {}), again: true });
 else {
   try {
+    if (document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+    if (current.step < current.steps.length) shield();
     await settled();
     while (current.step < current.steps.length) {
       const index = current.step, step = current.steps[index];
@@ -137,9 +166,11 @@ else {
       await settled();
     }
     current.done = true; keep(current);
+    unshield();
     finish({ ok: true });
   } catch (error) {
     current.done = true; current.error = String(error?.message ?? error); keep(current);
+    unshield();
     finish({ ok: false, error: current.error });
   }
 }

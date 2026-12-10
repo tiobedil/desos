@@ -77,6 +77,9 @@ Use them; never write the canvas page files by hand. Every command prints JSON; 
      element), `waitFor` (text), `wait` (ms, up to 5000), `goto` (a path). End a step list with `waitFor` the text
      that proves the state was reached.
    - A flow over several pages is one recipe: steps go on after a page change.
+   - While the steps run, password and sign-in fields are hidden from password managers (made plain text fields
+     with autocomplete off, then put back), so a recipe that signs in never makes Apple Passwords, the browser or
+     1Password offer to save or fill. Do not add anything to the page or recipe for that.
    - Signed in: set the session cookie the app reads, and mock the requests that check it (`/api/me`). Signed out:
      no cookies; every frame starts with none.
 5. **Make the server side answer too.** Mocks reach the browser always. They reach the dev server's own requests
