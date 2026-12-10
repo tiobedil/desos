@@ -409,7 +409,8 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
 .ui-spotlight-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .ui-spotlight-label { flex: 1; min-width: 0; }
 /* How many of a row are on the canvas: the number alone, accent on a faded accent. */
-.ui-spotlight-count { min-width: 20px; text-align: center; font-variant-numeric: tabular-nums; color: var(--canvas-accent); background: color-mix(in oklab, var(--canvas-accent) 14%, transparent); box-shadow: none; }
+.ui-spotlight-count[hidden] { display: none; }
+.ui-spotlight-count { box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-variant-numeric: tabular-nums; color: var(--canvas-accent); background: color-mix(in oklab, var(--canvas-accent) 14%, transparent); box-shadow: none; }
 /* A nested row (a frame's state) sits one step in, under its parent. */
 .ui-spotlight-row[data-depth="1"] { padding-inline-start: calc(var(--canvas-padding) + var(--canvas-spotlight-indent, 24px)); }
 .ui-spotlight-nested { display: inline-flex; align-items: center; gap: 2px; border: 0; font: inherit; cursor: pointer; padding-inline-end: calc(var(--canvas-padding) / 2); }

@@ -20,7 +20,7 @@ export const entries = [
       { type: 'new', text: 'A state frame has a stacked icon left of its name; pointing at it says which frame it is a state of. The Layers panel shows the same icon for it.' },
       { type: 'improved', text: 'In a project with states, the canvas opens on canvas.localhost (same port) instead of localhost, so every state frame can keep its own sign-in and data. Your view starts fresh once at the new address.' },
       { type: 'new', text: 'With several frames selected, the bar under them has a Preset menu next to the gap: pick a device and every selected frame takes that size at once. It says Mixed while they differ.' },
-      { type: 'improved', text: 'In the Add frames panel, how many of a frame or component are on the canvas is now just the number, in the accent colour on a faded accent, instead of "2 on canvas".' },
+      { type: 'improved', text: 'In the Add frames panel, how many of a frame or component are on the canvas is now just the number, in the accent colour inside a faded accent circle (it stretches into a pill for two digits), instead of "2 on canvas".' },
       { type: 'faster', text: 'Many state frames stay smooth to pan and zoom: a state frame starts its page only once the view holds still and it is big enough to see, shows a picture of its state until then, and only a dozen keep a live page at a time.' },
     ],
   },
