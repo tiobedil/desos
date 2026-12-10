@@ -103,8 +103,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     };
     // A row with nested items: a pill that counts them and folds them in and out (it never takes focus, like the tabs).
     const nested = pane.items.filter(other => other.parent === item.id).length;
-    if (nested) row.fold = h('button', { type: 'button', class: 'ui-pill ui-spotlight-nested', tabIndex: -1, 'aria-expanded': 'false', 'aria-label': `Show the ${pane.nested[1]} of ${item.title}` },
-      h('span', {}, plural(nested, pane.nested[0], pane.nested[1])), Chevron());
+    if (nested) { row.foldText = h('span', {}); row.fold = h('button', { type: 'button', class: 'ui-pill ui-spotlight-nested', tabIndex: -1, 'aria-expanded': 'false' }, row.foldText, Chevron()); }
     row.el = h('div', { class: 'ui-row ui-spotlight-row', role: 'option', id: `${id}-option-${pane.id}-${index}`, dataset: { id: item.id, ...(item.parent ? { depth: '1' } : {}) } },
       row.check, h('span', { class: 'ui-spotlight-thumb', 'aria-hidden': 'true' }, image),
       h('span', { class: 'ui-spotlight-label' }, row.title), row.fresh, row.pill, ...(row.fold ? [row.fold] : []));
@@ -135,10 +134,15 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     reachable = full ? [] : results.flatMap(group => group.items.map(entry => entry.item.id));
     list.replaceChildren(...results.map(({ group, range, items: found }) => h('div', { class: 'ui-spotlight-group', role: 'group', 'aria-labelledby': `${id}-group-${group.id}` },
       h('div', { id: `${id}-group-${group.id}`, class: 'ui-spotlight-heading' }, h('span', {}, ...marked(group.label, range)), h('span', { class: 'ui-spotlight-heading-count' }, String(found.filter(entry => !entry.depth).length))),
-      ...found.map(({ item, range: at, open }) => {
+      ...found.map(({ item, range: at, open, children }) => {
         const row = rows.get(item.id);
         row.title.replaceChildren(...marked(item.title, at));
-        if (row.fold) { row.fold.setAttribute('aria-expanded', String(open === true)); row.fold.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} the ${current.nested[1]} of ${item.title}`); }
+        // The pill counts the nested rows this search keeps; a search that keeps none hides it.
+        if (row.fold) {
+          row.fold.hidden = !children;
+          row.foldText.textContent = children ? plural(children, current.nested[0], current.nested[1]) : '';
+          row.fold.setAttribute('aria-expanded', String(open === true)); row.fold.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} the ${current.nested[1]} of ${item.title}`);
+        }
         return row.el;
       }))));
     for (const row of rows.values()) {

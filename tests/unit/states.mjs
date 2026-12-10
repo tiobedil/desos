@@ -58,6 +58,12 @@ assert.equal(parseStateId("login/error"), null);
   assert.deepEqual(rows("", new Set(["login"])), ["login:0+", "state:login/error:1", "state:login/empty:1", "home:0"]);
   assert.deepEqual(rows("wrong"), ["login:0+", "state:login/error:1"], "a found state shows under its frame");
   assert.deepEqual(rows("wrong", new Set(["login"])), ["login:0+", "state:login/error:1"], "an unfolded frame shows only the states a search finds");
+  const counts = query => searchGroups(groups, items, query, new Set(["login"])).flatMap(group => group.items).find(entry => entry.item.id === "login").children;
+  assert.equal(counts("wrong"), 1, "the frame's pill counts the states the search finds");
+  assert.equal(counts(""), 2);
+  assert.deepEqual(rows("sign", new Set(["login"])), ["login:0+", "state:login/error:1", "state:login/empty:1"], "a frame found by its own title keeps all its states");
+  assert.deepEqual(rows("sign"), ["login:0-"], "folded until unfolded");
+  assert.equal(counts("sign"), 2);
 }
 
 // ---- A project with states ----

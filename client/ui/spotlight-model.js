@@ -30,10 +30,10 @@ export function matchRange(text, query) {
  * its label (then every item of the group shows). Even one letter matches.
  *   groups  [{ id, label }] in display order      items  [{ id, group, title, parent? }]
  * An item with a `parent` (the id of another item of its group) is nested under it: it shows, one level in, only while
- * its parent is in `unfolded`, or when the query finds it (then its parent shows too, unfolded, to say whose it is,
- * and only the nested items the query finds show under it).
+ * its parent is in `unfolded`, or when the query finds it (then its parent shows too, unfolded, to say whose it is).
  * Returns [{ group, range, items: [{ item, range, depth, children?, open? }] }], empty groups left out. A parent's
- * entry says how many `children` it has and whether it is `open`. A blank query returns everything (children folded).
+ * entry says how many `children` it has (with a query: the ones it finds, or all of them when the parent's own title
+ * matches) and whether it is `open`. A blank query returns everything (children folded).
  */
 export function searchGroups(groups, items, query, unfolded = new Set()) {
   const results = [], blank = !query.trim();
@@ -50,10 +50,11 @@ export function searchGroups(groups, items, query, unfolded = new Set()) {
       const hits = children.map(child => ({ item: child, range: matchRange(child.title, query), depth: 1 }));
       const childFound = !blank && hits.some(hit => hit.range);
       if (!(blank || range || itemRange || childFound)) continue;
-      const open = children.length > 0 && (unfolded.has(item.id) || childFound);
-      found.push({ item, range: itemRange, depth: 0, ...(children.length ? { children: children.length, open } : {}) });
-      // A query that finds some of them shows only those; otherwise an unfolded parent shows them all.
-      if (open) found.push(...(childFound ? hits.filter(hit => hit.range) : hits));
+      // With a query, a frame that matches by its own title (or its group's) keeps all its states; otherwise it has the ones the query finds.
+      const kept = blank || itemRange || range ? hits : hits.filter(hit => hit.range);
+      const open = kept.length > 0 && (unfolded.has(item.id) || childFound);
+      found.push({ item, range: itemRange, depth: 0, ...(kept.length ? { children: kept.length, open } : {}) });
+      if (open) found.push(...kept);
     }
     if (found.length) results.push({ group, range, items: found });
   }
