@@ -347,6 +347,21 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
     try { return await runOp(op, direction) ?? {}; } catch (error) { failed(error); return { failed: true }; } finally { await settle(); }
   }
 
+  // Chosen pages and folders are let go by a press on anything else: the canvas, an empty part of the panel, another
+  // row without Shift or Command (Ctrl). What acts on them keeps them: their menu, a dialog, the Pages heading's buttons,
+  // and a press on a chosen row (it may drag them; a plain click on it lets go when it is released, in layers.js).
+  document.addEventListener('pointerdown', event => {
+    if (!chosen.size) return;
+    const target = event.target;
+    if (target.closest?.('#page-menu, dialog, [popover]')) return;
+    if (target.closest?.('[data-action]') && target.closest('[data-layer-id]')?.dataset.layerId === 'group:pages') return;
+    const row = target.closest?.('[data-layer-id]'), id = row?.dataset.layerId;
+    if (id && (id.startsWith(PAGE) || isFolder(id))) {
+      if (event.shiftKey || event.metaKey || event.ctrlKey || event.button === 2) return;
+      if (chosen.has(id) && !target.closest('[data-fold]')) return;
+    }
+    select([]);
+  }, true);
   // ---- The menu: right-click a row (or the Menu key on a focused one) ----
   const menu = document.querySelector('#page-menu');
   let target = null;

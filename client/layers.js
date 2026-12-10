@@ -382,11 +382,11 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       }
     }
     else if(isPageRow(old.id)){
-      // Pressing a page opens it, as in a design tool, and pressing a folder chooses it: like a section, a folder folds only by its arrow.
-      // Shift or Command (Ctrl) chooses the row with the others instead.
+      // Only Shift or Command (Ctrl) chooses a page or folder. A plain press lets go of the chosen rows, and opens a page;
+      // on a folder it does nothing else (a folder folds only by its arrow, like a section).
       const modified=old.shiftKey||old.metaKey||old.ctrlKey;
-      if(modified||info.get(old.id).kind==='folder')pageSelection.select(old.id,old);
-      else pages.open?.(old.id);
+      if(modified)pageSelection.select(old.id,old);
+      else{pages.select?.([]);if(info.get(old.id).kind==='page')pages.open?.(old.id);}
     }
     else rangeSelection.select(old.id,old);
     rows.get(old.id)?.firstElementChild.focus({preventScroll:true});
