@@ -47,7 +47,7 @@ import { extent } from './extent.js';
 import { createEdgePan } from './edge-pan.js';
 import { createSections } from './sections.js';
 import { createToolbarDock } from './toolbar-dock.js';
-import { treeOrder, layerRows, descendants } from './section-tree.js';
+import { treeOrder, layerRows, descendants, ancestors } from './section-tree.js';
 
 // The onboarding tour is gone; its saved "seen" mark is of no use any more.
 try{localStorage.removeItem('tio-canvas:onboarding');}catch{}
@@ -373,27 +373,33 @@ function syncObjectOrder(){
   sectionTool?.prune();
   objectRanks=ranksFor(sectionTool?.parents??{});
 }
-function ranksFor(parents){
-  const drawn=treeOrder(objectOrder,parents);
+// `lifted` (keys being moved) go on top of the order; `above` (sections) stay over them all the same.
+function ranksFor(parents,lifted=null,above=new Set()){
+  const order=lifted?[...objectOrder.filter(id=>!lifted.has(id)&&!above.has(id)),...objectOrder.filter(id=>lifted.has(id)),...objectOrder.filter(id=>above.has(id)&&!lifted.has(id))]:objectOrder;
+  const drawn=treeOrder(order,parents);
   const arrow=id=>id.startsWith('arrow:');
   return new Map([...drawn.filter(id=>!arrow(id)),...drawn.filter(arrow)].map((id,index)=>[id,index+1]));
 }
-// While a drag holds things over a section they do not belong to yet, they stay drawn where their layers are (often
-// behind that section) for 500 ms, then are drawn as if they were inside it. The Layers drawer keeps the real order,
-// and they only join the section on release (adopt). `previewRanks` replaces objectRanks for drawing only.
+// While things are moved they are drawn above the other things in the same section (or at the top level), so a frame
+// passing over its neighbours never slips behind one. A section they do not belong to yet still covers them: held over
+// one for 500 ms, they are drawn as if they were inside it. The Layers drawer keeps the real order, and they only join
+// the section on release (adopt). `previewRanks` replaces objectRanks for drawing only.
 let previewRanks=null;
 const paintRank=key=>(previewRanks??objectRanks).get(key);
 const DROP_PREVIEW_MS=500;
 function previewDrop(g){
   if(!sectionTool)return;
   const keys=[...g.models.map(item=>`screen:${item.entry.model.id}`),...g.texts.map(t=>`text:${t.model.id}`),...sectionTool.selectedIds.map(id=>`section:${id}`)];
-  const now=sectionTool.parents,next=sectionTool.parentsAfter(keys);
+  const lifted=new Set(keys),now=sectionTool.parents,next=sectionTool.parentsAfter(keys);
   const entering=keys.filter(key=>next[key]&&next[key]!==now[key]);
   const signature=entering.map(key=>`${key}>${next[key]}`).join('|');
   if(signature===g.dropSignature)return;
   g.dropSignature=signature;clearTimeout(g.dropTimer);
-  if(previewRanks){previewRanks=null;schedule();}
-  if(entering.length)g.dropTimer=setTimeout(()=>{if(gesture!==g)return;previewRanks=ranksFor(sectionTool.parentsAfter(keys));schedule();},DROP_PREVIEW_MS);
+  // A section being entered that is drawn over what enters it (and the sections holding it) keeps covering it until the 500 ms are up.
+  const rank=objectRanks,above=new Set();
+  for(const key of entering)for(const id of [next[key],...ancestors(`section:${next[key]}`,now)]){const k=`section:${id}`;if((rank.get(k)??0)>(rank.get(key)??0))above.add(k);}
+  previewRanks=ranksFor(now,lifted,above);schedule();
+  if(entering.length)g.dropTimer=setTimeout(()=>{if(gesture!==g)return;previewRanks=ranksFor(sectionTool.parentsAfter(keys),lifted);schedule();},DROP_PREVIEW_MS);
 }
 function endDropPreview(g){clearTimeout(g?.dropTimer);if(previewRanks){previewRanks=null;schedule();}}
 // The Layers drawer lists sections, frames, texts, arrows and decisions. A frame's layer id is its model id; an arrow's is "arrow:" and its id, a decision's "decision:" and its id; a text's

@@ -164,3 +164,29 @@
 /* A theme change is not a hover: while the theme fades, nothing runs its own colour transition. */
 :root[data-theming] body, :root[data-theming] body *:not(.sm-moon, .sm-sun, .sm-ray), :root[data-theming] body *::before, :root[data-theming] body *::after { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { :root { transition: none; } }
+
+/* ---- Colours of sections and arrows (client/palette.js) ---------------------------
+   A tint gives whatever carries data-tint three colours, all soft: --tint-header (a section's header), --tint-area (its body) and
+   --tint-ink (an arrow's line and its text box). Each is one lightness and chroma (set per theme) turned to the tint's hue, so no
+   tint is louder than another. Neutral is the canvas's own grey. A decision never takes a tint. */
+:root, [data-theme="light"] {
+  --tint-header-l: .905; --tint-header-c: .045; --tint-area-l: .955; --tint-area-c: .02; --tint-ink-l: .72; --tint-ink-c: .09; --tint-line-l: .85; --tint-line-c: .04;
+}
+:root[data-dark], [data-theme="dark"] {
+  --tint-header-l: .33; --tint-header-c: .05; --tint-area-l: .24; --tint-area-c: .03; --tint-ink-l: .66; --tint-ink-c: .08; --tint-line-l: .42; --tint-line-c: .05;
+}
+[data-tint] {
+  --tint-header: oklch(var(--tint-header-l) var(--tint-header-c) var(--tint-hue));
+  --tint-area: oklch(var(--tint-area-l) var(--tint-area-c) var(--tint-hue));
+  --tint-ink: oklch(var(--tint-ink-l) var(--tint-ink-c) var(--tint-hue));
+  --tint-line: oklch(var(--tint-line-l) var(--tint-line-c) var(--tint-hue));
+  --tint-base: var(--tint-header);
+}
+[data-tint="blue"] { --tint-hue: 250; }
+[data-tint="indigo"] { --tint-hue: 278; }
+[data-tint="rose"] { --tint-hue: 8; }
+[data-tint="orange"] { --tint-hue: 55; }
+[data-tint="amber"] { --tint-hue: 85; }
+[data-tint="lime"] { --tint-hue: 128; }
+[data-tint="teal"] { --tint-hue: 190; }
+[data-tint="neutral"] { --tint-header: var(--canvas-frame-header); --tint-area: var(--canvas-section); --tint-ink: var(--canvas-arrow-ink); --tint-line: var(--canvas-section-line); --tint-base: var(--canvas-surface); }
