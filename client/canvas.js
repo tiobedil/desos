@@ -702,12 +702,17 @@ function render(now) {
       entry.paintGeometry=geometry;
     }
     const canRotate=['phone','tablet'].includes(presets[m.preset].device);
-    entry.orientation.hidden=!canRotate;
     const landscape=m.width>m.height;
-    entry.orientation.setAttribute('aria-label',`Switch ${m.title} to ${landscape?'portrait':'landscape'}`);
-    entry.orientation.title=`Switch to ${landscape?'portrait':'landscape'}`;
-    entry.orientation.setAttribute('aria-pressed',String(landscape));
-    entry.orientation.querySelector('svg').style.rotate=landscape?'0deg':'90deg';
+    // The rotate button is written only when what it says changes, not on every frame.
+    const turn=`${canRotate}|${landscape}|${m.title}`;
+    if(entry.paintTurn!==turn){
+      entry.paintTurn=turn;
+      entry.orientation.hidden=!canRotate;
+      entry.orientation.setAttribute('aria-label',`Switch ${m.title} to ${landscape?'portrait':'landscape'}`);
+      entry.orientation.title=`Switch to ${landscape?'portrait':'landscape'}`;
+      entry.orientation.setAttribute('aria-pressed',String(landscape));
+      entry.orientation.querySelector('svg').style.rotate=landscape?'0deg':'90deg';
+    }
     // Every icon while the header has room for them and some of the title; otherwise only a ... button that opens a menu of them.
     const row=m.missing?[]:[entry.fullscreen,entry.refresh,entry.theme,...(canRotate?[entry.orientation]:[])];
     const roomy=m.width*camera.scale>=row.length*28+3*HEADER_INSET+TITLE_ROOM,folded=roomy?0:row.length,shown=row.length-folded;
@@ -781,10 +786,13 @@ function syncViewMenu(){
 // frame, they stop at the viewport edge, and beside the fixed panels (layers and
 // the bottom toolbars) instead of behind them, all with the panels' inset.
 function keepInspectorsInView(){
-  const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--canvas-panel-inset'))||0;
+  const bars=[$('#inspector'),$('#group-inspector')];
+  if(bars.every(bar=>bar.hidden)){for(const bar of bars)bar.style.translate='';return;}
+  // The inset is a fixed token (read once at start): reading it here forced a style pass on every frame.
+  const inset=initialInset||0;
   // Fixed bars: the layers, the bottom toolbars, and the arrow and text toolbars above them.
   const panels=[$('#layers'),...document.querySelectorAll('nav'),...[$('#arrow-inspector'),$('#text-inspector')].filter(el=>!el.hidden)].map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
-  for(const bar of [$('#inspector'),$('#group-inspector')]){
+  for(const bar of bars){
     bar.style.translate='';
     if(bar.hidden)continue;
     const r=bar.getBoundingClientRect(),w=r.width,h=r.height;

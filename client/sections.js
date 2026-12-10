@@ -462,10 +462,13 @@ export function createSections({ snapView = () => undefined, viewport, world, ca
   });
 
   // ---- Render -------------------------------------------------------------
+  // A web font arriving changes how tall a header's words are: measure every header again.
+  document.fonts?.addEventListener('loadingdone', () => { for (const el of elements.values()) el.liftKey = null;schedule(); });
   const screenRect = r => ({ left: camera.x + r.x * camera.scale, top: camera.y + r.y * camera.scale, width: r.width * camera.scale, height: r.height * camera.scale });
   function render() {
     layer.style.setProperty('--canvas-zoom', camera.scale);
     for (const [id, el] of elements) if (!find(id)) { el.remove();el.card.remove();elements.delete(id); }
+    const measure = [];
     for (const section of sections) {
       const el = element(section), card = el.card, { title, description } = el.fields;
       Object.assign(el.style, { left: `${section.x}px`, top: `${section.y}px`, width: `${section.width}px`, height: `${section.height}px`, zIndex: String(rank(keyOf(section))) });
@@ -485,11 +488,22 @@ export function createSections({ snapView = () => undefined, viewport, world, ca
       card.toggleAttribute('data-selected', chosen.has(section.id));
       el.more.hidden = width < MORE_ROOM;
       // The header's bottom edge stays on the section's top edge (CSS, `bottom: 100%`), so a taller header grows upward;
-      // `lift` is its exact height on screen, for the outline and everything that measures from the header's top.
-      const measured = card.getBoundingClientRect().height || HEADER;
+      // `lift` is its exact height on screen, for the outline and everything that measures from the header's top. It is
+      // measured again only when what decides it changes (its width on screen, its words, what shows, typing in it), and
+      // after every section is written, so one layout serves them all instead of one per section on every frame.
+      const key = `${width}|${section.title}|${section.description}|${title.hidden}|${description.hidden}|${!section.description}|${el.more.hidden}`;
+      if (editingTitle || editingDescription || el.liftKey !== key) { el.liftKey = key;measure.push(el); }
+      el.outline = [width, section.height * camera.scale];
+    }
+    for (const el of measure) {
+      const measured = el.card.getBoundingClientRect().height || HEADER;
       if (Math.abs(measured - (el.lift ?? HEADER)) > 0.5) liftChanged = true;
       el.lift = measured;
-      el.style.setProperty('--outline-w', `${width}px`);el.style.setProperty('--outline-h', `${section.height * camera.scale + el.lift}px`);el.style.setProperty('--outline-lift', `${el.lift}px`);
+    }
+    for (const section of sections) {
+      const el = elements.get(section.id), [width, height] = el.outline, lift = el.lift ?? HEADER;
+      const outline = `${width}|${height}|${lift}`;if (el.paintedOutline === outline) continue;el.paintedOutline = outline;
+      el.style.setProperty('--outline-w', `${width}px`);el.style.setProperty('--outline-h', `${height + lift}px`);el.style.setProperty('--outline-lift', `${lift}px`);
     }
     const list = selected(), single = list.length === 1 && !selectedKeys().length;
     frame.hidden = !single;

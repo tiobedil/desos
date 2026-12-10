@@ -558,8 +558,13 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
       const height = boxed ? Math.max(40, text.offsetHeight + 2 * DECISION_POINT) : DECISION_SIZE;
       decision.width = width;decision.height = height;
       Object.assign(element.style, { left: `${decision.x - width / 2}px`, top: `${decision.y - height / 2}px`, width: `${width}px`, height: `${height}px`, zIndex: rank(decision.id) });
-      const shape = element.firstChild;shape.setAttribute('viewBox', `0 0 ${width} ${height}`);shape.setAttribute('width', width);shape.setAttribute('height', height);
-      shape.firstChild.setAttribute('d', decisionPath(width, height, boxed, outgoing(decision.id)));
+      // Its shape is drawn again only when it changes.
+      const d = decisionPath(width, height, boxed, outgoing(decision.id)), drawn = `${width}|${height}|${d}`;
+      if (element.drawnShape !== drawn) {
+        element.drawnShape = drawn;
+        const shape = element.firstChild;shape.setAttribute('viewBox', `0 0 ${width} ${height}`);shape.setAttribute('width', width);shape.setAttribute('height', height);
+        shape.firstChild.setAttribute('d', d);
+      }
     }
     for (const [id, element] of decisionElements) if (!decisions.some(d => d.id === id)) { if (editingDecision === id) editingDecision = null;element.remove();decisionElements.delete(id); }
   }
@@ -639,6 +644,7 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
     schedule();
   }
 
+  const drawnArrows = new Map();
   function render() {
     follow();
     renderDecisions();
@@ -651,6 +657,12 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
     const contents = [];
     for (const arrow of arrows) {
       const geometry = arrowGeometry(shown(arrow), all), active = chosen.has(arrow.id);
+      // An arrow whose drawing would come out the same keeps the one it has: panning or moving something else no
+      // longer rebuilds every arrow (and its focus) on every frame.
+      const signature = [geometry.path, toneOf(arrow.color), rank(arrow.id), arrow.width, arrow.kind, arrow.pattern, arrow.startStyle, arrow.endStyle, active, camera.scale].join('|');
+      const kept = drawnArrows.get(arrow.id);
+      if (kept && kept.arrow === arrow && kept.signature === signature) contents.push(kept.svg);
+      else {
       const svg = svgElement('svg', { class: 'arrow-object', 'data-tint': toneOf(arrow.color), 'data-object-id': arrow.id, width: extent.width, height: extent.height });svg.style.zIndex = rank(arrow.id);
       const defs = svgElement('defs'), length = 6 + arrow.width * 2, headSize = length + arrow.width * 2;
       for (const end of ['start', 'end']) {
@@ -675,6 +687,8 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
       hit.addEventListener('focus', () => { if (!chosen.has(arrow.id)) choose(arrow); });
       hit.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) { event.preventDefault();choose(arrow, event.shiftKey); } });
       svg.append(hit);contents.push(svg);
+      drawnArrows.set(arrow.id, { arrow, signature, svg });
+      }
       if (arrow.label) {
         const length = lineLength(geometry.samples);
         // A label saved before labels kept to their end gets its end the first time it is drawn.
@@ -686,7 +700,8 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
         element.toggleAttribute('data-selected', active);
       }
     }
-    layer.replaceChildren(...contents);
+    for (const id of drawnArrows.keys()) if (!arrows.some(a => a.id === id)) drawnArrows.delete(id);
+    if (contents.length !== layer.children.length || contents.some((svg, i) => layer.children[i] !== svg)) layer.replaceChildren(...contents);
     for (const [id, element] of labelElements) if (!arrows.some(a => a.id === id && a.label)) { if (editingLabel === id) editingLabel = null;element.remove();labelElements.delete(id); }
     if (focusedId) [...layer.querySelectorAll('[data-arrow-id]')].find(node => node.dataset.arrowId === focusedId)?.focus({ preventScroll: true });
     dots.replaceChildren();
