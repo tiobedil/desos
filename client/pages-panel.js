@@ -53,15 +53,18 @@ export function createPagesPanel({ canvasId, currentId, listing, refresh, openPa
   function items(folded) {
     const every = allFolders(model.items, model.folders);
     const kids = path => every.filter(other => parentOf(other) === path).length + model.items.filter(page => (page.folder ?? '') === path).length;
+    // A folded folder with the open page somewhere inside it (`holdsOpenPage`) gets a dot. Only the outermost folded folder is a row at all, so that is where it sits.
+    const openFolder = model.items.find(page => page.id === currentId)?.folder ?? '';
+    const holds = path => openFolder === path || openFolder.startsWith(`${path}/`);
     // `chosen` marks a row picked with Shift or Command (the open page too, when it was picked); `active` is the page this tab shows.
     const rows = folded ? [] : listRows({ items: model.items, folders: model.folders, open, order: model.order }).map(row => row.kind === 'folder'
-      ? { id: `${FOLDER}${row.path}`, kind: 'folder', title: row.name, depth: row.depth, parent: parentOf(row.path) ? `${FOLDER}${parentOf(row.path)}` : null, children: kids(row.path), folded: !row.open, ...(chosen.has(`${FOLDER}${row.path}`) ? { chosen: true } : {}) }
+      ? { id: `${FOLDER}${row.path}`, kind: 'folder', title: row.name, depth: row.depth, parent: parentOf(row.path) ? `${FOLDER}${parentOf(row.path)}` : null, children: kids(row.path), folded: !row.open, ...(!row.open && holds(row.path) ? { holdsOpenPage: true } : {}), ...(chosen.has(`${FOLDER}${row.path}`) ? { chosen: true } : {}) }
       : { id: `${PAGE}${row.item.id}`, kind: 'page', title: row.item.name, depth: row.depth, parent: row.item.folder ? `${FOLDER}${row.item.folder}` : null, ...(row.item.id === currentId ? { active: true } : {}), ...(chosen.has(`${PAGE}${row.item.id}`) ? { chosen: true } : {}) });
     // The buttons, left to right: fold or unfold every folder (only when there are folders), a new folder, a new page.
     const anyOpen = every.some(path => open.has(path));
     const actions = [...(every.length && !folded ? [{ name: 'fold-folders', icon: anyOpen ? 'collapse-all' : 'expand-all', label: anyOpen ? 'Collapse all folders' : 'Expand all folders' }] : []),
       { name: 'new-folder', icon: 'folder-plus', label: 'New folder' }, { name: 'new-page', icon: 'plus', label: 'New page' }];
-    return [...rows.reverse(), { id: 'group:pages', kind: 'heading', title: 'Pages', depth: 0, parent: null, count: kids(''), folded, actions }];
+    return [...rows.reverse(), { id: 'group:pages', kind: 'heading', title: folded ? model.items.find(page => page.id === currentId)?.name || 'Pages' : 'Pages', depth: 0, parent: null, folded, actions }];
   }
   // A file in the canvas folder that could not be read (a merge may have broken it) is said once, not hidden.
   let warned = '';

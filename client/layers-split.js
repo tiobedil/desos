@@ -21,8 +21,10 @@ export function createSectionSplit({ root, sizes = null, onChange, glide = chang
   function apply() {
     root.toggleAttribute('data-manual', !!manual);
     // The last open section takes whatever the others leave, so the panel is always full and a section that grows (rows opened) is never cut off.
-    // Arrows keeps its own default height (400px, in CSS) until a line next to it has been dragged, so it is not the one that takes the rest.
-    const last = [...ORDER].reverse().find(name => isOpen(name) && (name !== 'arrows' || (manual && valid(manual.arrows))));
+    // Arrows sits at the bottom edge with a height of its own (260px in CSS, then the one that was dragged), so it takes the rest only when
+    // it is the one open section. Otherwise the section above it does: the room between them (a short list does not fill its part) goes to
+    // that section, so the top of Arrows stays where it is when a drag starts and follows the pointer after.
+    const last = [...ORDER].reverse().find(name => isOpen(name) && name !== 'arrows') ?? (manual && valid(manual.arrows) && isOpen('arrows') ? 'arrows' : undefined);
     for (const name of ORDER) {
       const el = els[name];
       if (!manual) { el.style.flex = ''; el.style.maxHeight = ''; continue; }
@@ -50,6 +52,8 @@ export function createSectionSplit({ root, sizes = null, onChange, glide = chang
     manual = { ...(manual ?? {}) };
     for (const n of ORDER) if (isOpen(n)) manual[n] = els[n].getBoundingClientRect().height;
     apply();
+    // The section that takes the rest may be taller than it was measured (it has the room that was free above Arrows now).
+    for (const n of ORDER) if (isOpen(n)) manual[n] = els[n].getBoundingClientRect().height;
     const top = manual[upper], bottom = manual[name];
     return { upper, name, top, bottom, low: headHeight(upper) + MIN_BODY - top, high: bottom - headHeight(name) - MIN_BODY };
   }

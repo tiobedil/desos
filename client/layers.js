@@ -13,8 +13,8 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   const rows=new Map(),ghost=document.createElement('div');ghost.className='layer-ghost';ghost.hidden=true;ghost.setAttribute('aria-hidden','true');ghost.inert=true;document.body.append(ghost);
   let current=[],selected=new Set(),drag=null,scrollFrame=0,info=new Map(),folding=false;
   const FOLD_MS=180,FOLD_EASE='cubic-bezier(0.23, 1, 0.32, 1)';
-  // Slow to start and to stop (a long way to travel, so a steep start reads as a snap). canvas.css gives the Arrows arrow the same duration and curve.
-  const SECTION_MS=380,SECTION_EASE='cubic-bezier(0.45, 0, 0.15, 1)';let sectionMotion=null;
+  // A section opens and closes in the same time and on the same curve as the rows of a folder or section (FOLD_MS). canvas.css gives the Arrows arrow the same duration and curve.
+  const SECTION_MS=FOLD_MS,SECTION_EASE=FOLD_EASE;let sectionMotion=null;
   // Each shown section's height and the room above it (a closed Arrows section floats to the bottom, so there can be some).
   function placeSections(){
     const places=new Map(),top=sections.getBoundingClientRect().top;let edge=top;
@@ -44,12 +44,14 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     const slides=[];
     for(const [name,start] of glide.from){
       const end=to.get(name);if(!end)continue;
+      // A section whose height changes blurs the rows at the edge that sweeps over them (canvas.css, data-sweeping).
+      if(start.height!==end.height){const el=headSection.get(`group:${name}`);el.style.setProperty('--sweep-head',`${el.querySelector('.layer-heading-row')?.offsetHeight??0}px`);el.setAttribute('data-sweeping','');}
       const fixed={flex:'0 0 auto',minHeight:'0px',maxHeight:'none',overflow:'hidden'};
       slides.push(headSection.get(`group:${name}`).animate([{...fixed,height:`${start.height}px`,marginTop:`${start.gap}px`},{...fixed,height:`${end.height}px`,marginTop:`${end.gap}px`}],{duration:SECTION_MS,easing:SECTION_EASE}));
     }
     const slide=sectionMotion=Promise.all(slides.map(animation=>animation.finished));
     slide.cancel=()=>{for(const animation of slides)animation.cancel();};
-    const done=()=>{for(const row of glide.held)row.remove();if(sectionMotion===slide){sectionMotion=null;sections.removeAttribute('data-lifting');}};
+    const done=()=>{for(const row of glide.held)row.remove();for(const el of headSection.values()){el.removeAttribute('data-sweeping');el.style.removeProperty('--sweep-head');}if(sectionMotion===slide){sectionMotion=null;sections.removeAttribute('data-lifting');}};
     slide.then(done,done);
   }
   const glideAround=change=>{if(reducedMotion()){change();return;}const glide=beginGlide();change();endGlide(glide);};
@@ -169,6 +171,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
         const button=h('button',{type:'button',class:`layer-row ui-row${heading?' layer-heading-row':''}`,dataset:{layerId:id,rangeId:id}},
           heading?Icon('chevron-down',{className:'layer-chevron'}):Icon('custom',{className:'layer-device'}),
           h('span',{class:'layer-label'}),
+          h('span',{class:'layer-dot',hidden:true,'aria-hidden':'true'}),
           h('span',{class:'layer-count',hidden:true}),
           h('span',{class:'layer-fold',dataset:{fold:''},role:'button','aria-label':'Fold','aria-expanded':'true',hidden:true},Icon('chevron-down')));
         row=h(heading?'div':'li',heading?{class:'layers-head'}:{},button);rows.set(id,row);if(!heading)fresh.add(row);
@@ -178,8 +181,10 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       const fold=button.querySelector('.layer-fold');fold.hidden=!item.children;
       if(item.children){fold.setAttribute('aria-expanded',String(!item.folded));fold.setAttribute('aria-label',`${item.folded?'Show':'Hide'} what is in ${title}`);fold.dataset.tooltip=item.folded?'Show contents':'Hide contents';}
       button.toggleAttribute('data-folded',!!item.folded);
-      // A folded section, folder or heading says how many rows it holds (`children`, or `count` on a heading), in secondary text beside its arrow.
-      const total=item.count??item.children??0,tally=button.querySelector('.layer-count');tally.hidden=!(item.folded&&total);if(!tally.hidden&&tally.textContent!==String(total))tally.textContent=String(total);
+      // A folded section or folder says how many rows it holds (`children`), in secondary text beside its arrow; a heading does not. A folded folder
+      // with the open page inside it (`holdsOpenPage`) also shows an accent dot before the count.
+      const total=itemKind==='heading'?0:item.children??0,tally=button.querySelector('.layer-count');tally.hidden=!(item.folded&&total);if(!tally.hidden&&tally.textContent!==String(total))tally.textContent=String(total);
+      button.querySelector('.layer-dot').hidden=!(item.folded&&item.holdsOpenPage);
       if(itemKind==='heading'){
         // The buttons sit in one box that carries an empty tooltip, so pointing at the gaps between them shows nothing (not the heading's own).
         let box=button.querySelector('.layer-actions');
@@ -198,7 +203,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       }
       else if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
       if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;delete button.dataset.tooltip;
-      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='heading'?'Heading':itemKind==='folder'?'Folder':itemKind==='page'?'Page':item.component?'Component':presets[preset]?.label??'Custom'}`);if(itemKind==='heading')button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(selected.has(id)));
+      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='heading'?'Heading':itemKind==='folder'?(item.holdsOpenPage&&item.folded?'Folder, holds the open page':'Folder'):itemKind==='page'?'Page':item.component?'Component':presets[preset]?.label??'Custom'}`);if(itemKind==='heading')button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(selected.has(id)));
       // A page or folder picked with Shift or Command shows a faded accent; the open page shows a deeper one, but only when it was picked too.
       const picked=(itemKind==='page'||itemKind==='folder')&&!!item.chosen;
       button.toggleAttribute('data-chosen',picked&&!item.active);button.toggleAttribute('data-chosen-here',picked&&!!item.active);

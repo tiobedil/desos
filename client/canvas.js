@@ -443,7 +443,7 @@ function syncLayers(force=false){
   if(!layersFolded)items.push(...layerItems);
   if(layerItems.length){
     const sections=foldableSections(),action=layersFolded||!sections.length?null:sections.some(id=>!layerFolds.has(id))?'collapse':'expand';
-    items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,count:rowsTop.filter(({key})=>!parents[key]).length,folded:layersFolded,actions:[{name:'search',icon:'search',label:'Search layers',shortcut:'mod+f'},...(action?[{name:'fold-all',icon:action==='collapse'?'collapse-all':'expand-all',label:action==='collapse'?'Collapse all sections':'Expand all sections'}]:[])]});
+    items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,folded:layersFolded,actions:[{name:'search',icon:'search',label:'Search layers',shortcut:'mod+f'},...(action?[{name:'fold-all',icon:action==='collapse'?'collapse-all':'expand-all',label:action==='collapse'?'Collapse all sections':'Expand all sections'}]:[])]});
   }
   items.push(...pagesUi.items(layerFolds.has(PAGE_CLOSED)));
   const chosen=[...selection,...pagesUi.selected()],signature=JSON.stringify([items,chosen]);
