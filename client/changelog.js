@@ -13,8 +13,14 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'A frame can now have states: the same real page shown empty, filled, with an error, signed in or out, each in a frame of its own beside the others. Your coding agent sets them up with realistic data, and every change to the page shows in all of its states at once.',
+    items: [
+      { type: 'new', text: 'States of a frame: put the same page on the canvas in each of its states (empty, filled, an error, signed in or out), side by side. Each state frame is the real page, works as usual, keeps its own sign-in and data, and its refresh button starts it in its state again.' },
+      { type: 'new', text: 'In the Add frames panel, a frame with states shows a "N states" pill that unfolds them, nested under the frame. Right and Left unfold and fold them while the search is empty, and a search finds states too.' },
+      { type: 'new', text: 'A state frame has a stacked icon left of its name; pointing at it says which frame it is a state of. The Layers panel shows the same icon for it.' },
+      { type: 'improved', text: 'In a project with states, the canvas opens on canvas.localhost (same port) instead of localhost, so every state frame can keep its own sign-in and data. Your view starts fresh once at the new address.' },
+      { type: 'faster', text: 'Many state frames stay smooth to pan and zoom: a state frame starts its page only once the view holds still and it is big enough to see, shows a picture of its state until then, and only a dozen keep a live page at a time.' },
+    ],
   },
   {
     version: '1.0.1',

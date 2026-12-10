@@ -11,6 +11,8 @@ const components = [...(project.components ?? []), ...(project.autoComponents ??
 const componentIssues = project.componentIssues ?? [];
 // Where the scan looked ({ folders, files }) or why it failed ({ error }); null from a build.
 const componentScan = project.componentScan ?? null;
+// The states of the frames (src/states): only a development server sends them; a recipe that cannot be read has an `error`.
+const states = (project.states ?? []).filter(state => !state.error);
 validateScreens(screens);
 validateComponents(components);
-export { screens, components, componentIssues, componentScan, screenKinds, presets, storageKey };
+export { screens, components, componentIssues, componentScan, states, screenKinds, presets, storageKey };

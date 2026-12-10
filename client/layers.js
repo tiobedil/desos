@@ -176,7 +176,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
           h('span',{class:'layer-fold',dataset:{fold:''},role:'button','aria-label':'Fold','aria-expanded':'true',hidden:true},Icon('chevron-down')));
         row=h(heading?'div':'li',heading?{class:'layers-head'}:{},button);rows.set(id,row);if(!heading)fresh.add(row);
       }
-      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':itemKind==='arrow'?(item.arrowKind==='elbow'?'elbow':'arrow'):itemKind==='decision'?'decision':itemKind==='heading'?'chevron-down':itemKind==='folder'?(item.folded?'folder':'folder-open'):itemKind==='page'?'document':item.component?'component':deviceKind(preset,presets);button.dataset.kind=itemKind;
+      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':itemKind==='arrow'?(item.arrowKind==='elbow'?'elbow':'arrow'):itemKind==='decision'?'decision':itemKind==='heading'?'chevron-down':itemKind==='folder'?(item.folded?'folder':'folder-open'):itemKind==='page'?'document':item.component?'component':item.state?'state':deviceKind(preset,presets);button.dataset.kind=itemKind;
       button.style.setProperty('--layer-depth',String(item.depth??0));
       const fold=button.querySelector('.layer-fold');fold.hidden=!item.children;
       if(item.children){fold.setAttribute('aria-expanded',String(!item.folded));fold.setAttribute('aria-label',`${item.folded?'Show':'Hide'} what is in ${title}`);fold.dataset.tooltip=item.folded?'Show contents':'Hide contents';}
@@ -203,7 +203,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       }
       else if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
       if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;delete button.dataset.tooltip;
-      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='heading'?'Heading':itemKind==='folder'?(item.holdsOpenPage&&item.folded?'Folder, holds the open page':'Folder'):itemKind==='page'?'Page':item.component?'Component':presets[preset]?.label??'Custom'}`);if(itemKind==='heading')button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(selected.has(id)));
+      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='heading'?'Heading':itemKind==='folder'?(item.holdsOpenPage&&item.folded?'Folder, holds the open page':'Folder'):itemKind==='page'?'Page':item.component?'Component':item.state?`State of ${item.stateOf}`:presets[preset]?.label??'Custom'}`);if(itemKind==='heading')button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(selected.has(id)));
       // A page or folder picked with Shift or Command shows a faded accent; the open page shows a deeper one, but only when it was picked too.
       const picked=(itemKind==='page'||itemKind==='folder')&&!!item.chosen;
       button.toggleAttribute('data-chosen',picked&&!item.active);button.toggleAttribute('data-chosen-here',picked&&!!item.active);

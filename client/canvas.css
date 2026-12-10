@@ -601,3 +601,12 @@ body[data-scrubbing], body[data-scrubbing] * { cursor: ns-resize !important; }
    section, at its end" and "below the section" read apart. */
 .layers-drawer .layer-drop-line { left: calc(var(--canvas-padding) + var(--canvas-layer-indent) + var(--drop-depth, 0) * var(--canvas-layer-nest)); }
 .layers-drawer .layer-drop-line::before { content: ''; position: absolute; left: -6px; top: 50%; width: 6px; height: 6px; translate: 0 -50%; border: 2px solid currentColor; border-radius: 50%; background: var(--canvas-panel); box-sizing: border-box; color: var(--canvas-accent); }
+
+/* A state frame (src/states): a mark left of its title says which frame it is a state of; until its page runs it shows its picture. */
+.screen-state { position: absolute; bottom: 100%; left: 0; height: 32px; display: flex; align-items: center; color: var(--canvas-muted); transform-origin: left bottom; cursor: move; }
+.screen-state svg { width: 16px; height: 16px; fill: currentColor; }
+.screen[data-selected] .screen-state { color: var(--canvas-accent); }
+.screen[data-state-error] .screen-state { color: var(--canvas-danger); }
+.screen[data-tiny] .screen-state { display: none; }
+.screen[data-kind="state"] { background: var(--state-thumbnail) top / cover no-repeat, var(--canvas-frame-header); }
+body[data-fullscreen] .screen[data-fullscreen] .screen-state { display: none; }

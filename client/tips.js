@@ -38,6 +38,7 @@ const groups = [
     ['Preview full screen', 'The expand button on the header shows a frame alone, at the size of the window. Press Escape, or use Back to canvas in the small menu tab on the edge, to come back. Drag the tab to any height on the left or right edge. Near the edge it only slides along it; pull it further away and it lifts off, then snaps to the nearest edge when you let go.'],
     ['Touch screens', 'Frames with a phone or tablet preset act like a touch device: the pointer becomes a round touch dot inside them.'],
     ['Narrow headers', 'When a header is too narrow for all its buttons they fold into one ... button that opens a menu with them. Zoomed far out, headers shrink with the canvas and lose their buttons; the title shrinks with them.'],
+    ['States of a frame', 'A frame can have states: the same page shown empty, filled, with an error, signed in or out, each in its own frame. In the Add frames panel the "N states" pill on a frame\u2019s row unfolds them (Right and Left do it with an empty search). The stacked icon left of a state frame\u2019s name says which frame it is a state of. The page inside is real and works as usual; the refresh button on the header starts it in its state again. Your coding agent adds and changes states; there is no button for that.'],
     ['Frames whose page went missing', 'A page you removed from the project stays as a faded frame with its place and size. It turns back into the page if the page returns.'],
   ]],
   ['Adding pages and components', [

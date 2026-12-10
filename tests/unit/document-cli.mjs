@@ -89,13 +89,13 @@ export const components = [{ id: "card", title: "Card", module: "./card.js", con
   // ---- MCP ----
   const options = { root: dir, scan: false };
   const tools = createTools(options);
-  assert.deepEqual(tools.map(tool => tool.name), ["canvas_describe", "canvas_sources", "canvas_schema", "canvas_do", "canvas_screenshot"]);
+  assert.deepEqual(tools.map(tool => tool.name), ["canvas_describe", "canvas_sources", "canvas_schema", "canvas_do", "canvas_screenshot", "state_skill", "state_list", "state_add", "state_remove", "state_promote", "state_check"]);
   assert.ok(tools.find(tool => tool.name === "canvas_do").description.includes("frame.add:"), "the commands are listed where an agent reads the tool");
   const call = (id, name, args) => handle({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } }, tools);
   const init = await handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, tools);
   assert.equal(init.result.serverInfo.name, "tio-canvas"); assert.deepEqual(Object.keys(init.result.capabilities), ["tools"]);
   assert.equal(await handle({ jsonrpc: "2.0", method: "notifications/initialized" }, tools), null, "a notification gets no answer");
-  assert.equal((await handle({ jsonrpc: "2.0", id: 2, method: "tools/list" }, tools)).result.tools.length, 5);
+  assert.equal((await handle({ jsonrpc: "2.0", id: 2, method: "tools/list" }, tools)).result.tools.length, 11);
   const described = await call(3, "canvas_describe", {});
   assert.equal(JSON.parse(described.result.content[0].text).counts.frames, 2);
   const made = await call(4, "canvas_do", { commands: [{ command: "text.create", x: 9, y: 9, text: "from mcp" }] });

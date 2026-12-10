@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Account</title>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #1d1d1f; background: #f5f5f4; }
+  main { max-width: 420px; margin: 0 auto; padding: 48px 24px; display: grid; gap: 12px; }
+  .card { padding: 16px; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px #0001; }
+  button { font: inherit; padding: 8px 12px; border: 1px solid #d4d4d4; border-radius: 8px; background: #fff; cursor: pointer; justify-self: start; }
+</style>
+<body><main><h1 id="greeting">Loading…</h1><div class="card" id="plan"></div><button id="sign-out">Sign out</button></main>
+<script type="module">
+const response = await fetch('/api/me');
+if (response.status === 401) location.replace('/login.html');
+else {
+  const me = await response.json();
+  document.getElementById('greeting').textContent = `Hi, ${me.name.split(' ')[0]}`;
+  document.getElementById('plan').textContent = `${me.email} · ${me.plan} plan`;
+}
+document.getElementById('sign-out').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/login.html'; };
+</script></body></html>

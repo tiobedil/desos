@@ -27,7 +27,10 @@ export function marked(text, range) {
  *   document.body.append(spotlight)
  *
  * Several lists share one panel as tabs: pass `tabs` in place of groups and items.
- *   tabs: [{ id: 'pages', label: 'Frames', noun: ['frame', 'frames'], groups, items, thumbnail, count, empty, banner, isNew }]
+ *   tabs: [{ id: 'pages', label: 'Frames', noun: ['frame', 'frames'], groups, items, thumbnail, count, empty, banner, isNew, nested }]
+ * An item with a `parent` is nested under that item: the parent's row has a pill that counts them (`nested` names
+ * them, ['state', 'states']) and unfolds them, one level in. A query that finds a nested item unfolds its parent.
+ * With an empty query, Right and Left unfold and fold the highlighted row.
  * `isNew(id)`, when given, marks a row with a small "New" pill.
  * A tab may carry a banner, { text, action, onAction }: a line with one button, shown above that tab's list.
  * Pass a function that returns one (or null) when the banner can change while the page is open.
@@ -54,7 +57,7 @@ export function marked(text, range) {
 export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, items, thumbnail, count, empty, noun, remaining = () => Infinity, onAdd, onDrag, trigger, enabled = () => true, onOpen, onClose }) {
   // One pane per tab: its list, its rows, its own highlight and selection.
   const panes = (tabs ?? [{ id: 'items', label, groups, items, thumbnail, count, empty, noun }]).map(tab => ({
-    count: () => 0, noun: ['page', 'pages'], ...tab, state: createSpotlightState(), rows: new Map(), unfolded: false,
+    count: () => 0, noun: ['page', 'pages'], nested: ['item', 'items'], ...tab, state: createSpotlightState(), rows: new Map(), unfolded: false, open: new Set(),
     order: tab.groups.flatMap(group => tab.items.filter(item => item.group === group.id)).map(item => item.id),
   }));
   const tabbed = panes.length > 1;
@@ -98,9 +101,13 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
       item, title: h('span', { class: 'ui-spotlight-title' }), pill: Pill({ hidden: true }), fresh: Pill({ hidden: true }, 'New'),
       check: Checkbox({ label: `Select ${item.title}`, tabIndex: -1, 'aria-hidden': 'true' }),
     };
-    row.el = h('div', { class: 'ui-row ui-spotlight-row', role: 'option', id: `${id}-option-${pane.id}-${index}`, dataset: { id: item.id } },
+    // A row with nested items: a pill that counts them and folds them in and out (it never takes focus, like the tabs).
+    const nested = pane.items.filter(other => other.parent === item.id).length;
+    if (nested) row.fold = h('button', { type: 'button', class: 'ui-pill ui-spotlight-nested', tabIndex: -1, 'aria-expanded': 'false', 'aria-label': `Show the ${pane.nested[1]} of ${item.title}` },
+      h('span', {}, plural(nested, pane.nested[0], pane.nested[1])), Chevron());
+    row.el = h('div', { class: 'ui-row ui-spotlight-row', role: 'option', id: `${id}-option-${pane.id}-${index}`, dataset: { id: item.id, ...(item.parent ? { depth: '1' } : {}) } },
       row.check, h('span', { class: 'ui-spotlight-thumb', 'aria-hidden': 'true' }, image),
-      h('span', { class: 'ui-spotlight-label' }, row.title), row.fresh, row.pill);
+      h('span', { class: 'ui-spotlight-label' }, row.title), row.fresh, row.pill, ...(row.fold ? [row.fold] : []));
     pane.rows.set(item.id, row);
   });
 
@@ -117,7 +124,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
   function render() {
     const { groups, items, rows, count, empty, noun } = current;
     const query = input.value;
-    const results = searchGroups(groups, items, query);
+    const results = searchGroups(groups, items, query, current.open);
     root.dataset.tab = current.id;
     const banner = bannerOf(current);
     bannerEl.hidden = !banner;
@@ -127,10 +134,11 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     const full = remaining() <= 0;
     reachable = full ? [] : results.flatMap(group => group.items.map(entry => entry.item.id));
     list.replaceChildren(...results.map(({ group, range, items: found }) => h('div', { class: 'ui-spotlight-group', role: 'group', 'aria-labelledby': `${id}-group-${group.id}` },
-      h('div', { id: `${id}-group-${group.id}`, class: 'ui-spotlight-heading' }, h('span', {}, ...marked(group.label, range)), h('span', { class: 'ui-spotlight-heading-count' }, String(found.length))),
-      ...found.map(({ item, range: at }) => {
+      h('div', { id: `${id}-group-${group.id}`, class: 'ui-spotlight-heading' }, h('span', {}, ...marked(group.label, range)), h('span', { class: 'ui-spotlight-heading-count' }, String(found.filter(entry => !entry.depth).length))),
+      ...found.map(({ item, range: at, open }) => {
         const row = rows.get(item.id);
         row.title.replaceChildren(...marked(item.title, at));
+        if (row.fold) { row.fold.setAttribute('aria-expanded', String(open === true)); row.fold.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} the ${current.nested[1]} of ${item.title}`); }
         return row.el;
       }))));
     for (const row of rows.values()) {
@@ -237,6 +245,13 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     }
     if (key !== 'Enter') error = '';
     if (key === 'ArrowDown' || key === 'ArrowUp') { event.preventDefault(); state.move(reachable, key === 'ArrowDown' ? 1 : -1, event.shiftKey); sync(true); }
+    else if ((key === 'ArrowRight' || key === 'ArrowLeft') && !input.value && !mod && !event.shiftKey && state.active) {
+      const row = current.rows.get(state.active);
+      if (!row) return;
+      event.preventDefault();
+      if (row.fold) fold(state.active, key === 'ArrowRight');
+      else if (key === 'ArrowLeft' && row.item.parent) { state.highlight(row.item.parent); fold(row.item.parent, false); sync(true); }
+    }
     else if ((key === 'Home' || key === 'End') && !mod) { event.preventDefault(); state.move(reachable, key.toLowerCase(), event.shiftKey); sync(true); }
     else if (key === 'Enter') { event.preventDefault(); commit(); }
     else if (key === 'Escape') {
@@ -264,7 +279,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
   let press = null, dragged = false;
   list.addEventListener('pointerdown', event => {
     const row = rowOf(event);
-    press = onDrag && event.button === 0 && row && !row.hasAttribute('data-disabled') && !event.target.closest('.ui-checkbox') ? { row, x: event.clientX, y: event.clientY } : null;
+    press = onDrag && event.button === 0 && row && !row.hasAttribute('data-disabled') && !event.target.closest('.ui-checkbox, .ui-spotlight-nested') ? { row, x: event.clientX, y: event.clientY } : null;
   });
   document.addEventListener('pointermove', event => {
     if (!press || Math.hypot(event.clientX - press.x, event.clientY - press.y) < 5) return;
@@ -275,8 +290,15 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     dragged = true; input.value = ''; state.clear(); close();
   });
   document.addEventListener('pointerup', () => { press = null; setTimeout(() => { dragged = false; }); });
+  /** Folds a row's nested items in or out, keeping the highlight on a row that is still there. */
+  function fold(rowId, open = !current.open.has(rowId)) {
+    if (open) current.open.add(rowId); else current.open.delete(rowId);
+    render(); current.state.keep(reachable); sync();
+  }
   list.addEventListener('click', event => {
     if (dragged) return;
+    const nestedPill = event.target.closest('.ui-spotlight-nested');
+    if (nestedPill) { fold(nestedPill.closest('.ui-spotlight-row').dataset.id); return; }
     const row = rowOf(event);
     if (!row || row.hasAttribute('data-disabled')) return;
     error = '';

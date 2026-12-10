@@ -3,7 +3,9 @@ import { layerShortcut } from './layer-order.js';
 import { historyShortcut } from './history.js';
 import { createTouchPreview } from './touch-preview.js';
 // Dev-only host communication. Does not replace handlers or alter preview controls.
-const send = data => parent.postMessage(data, location.origin);
+// A state frame is a host of its own (s-….canvas.localhost); its runner names the canvas before loading this.
+const host = globalThis.__tioCanvasHost ?? location.origin;
+const send = data => parent.postMessage(data, host);
 let space = false, panning = false, active = false, fullscreen = false, canArrange = false;
 const typing = target => target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
 window.addEventListener('pointerdown', event => {
@@ -42,7 +44,7 @@ window.addEventListener('keydown',event=>{
 window.addEventListener('keyup',event=>{if(fullscreen)return;if(event.code==='Space'){space=false;send({type:'tio-canvas:space',down:false});}});
 const touchPreview=createTouchPreview(()=>active && !space && !panning,contact=>send({type:'tio-canvas:contact',...contact}));
 window.addEventListener('message',event=>{
-  if(event.source!==parent || event.origin!==location.origin)return;
+  if(event.source!==parent || event.origin!==host)return;
   if(event.data?.type==='tio-canvas:input'){
     fullscreen=event.data.fullscreen===true;
     canArrange=event.data.canArrange===true;

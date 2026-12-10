@@ -107,8 +107,27 @@ claude mcp add tio-canvas -- npx tio-canvas mcp
 
 MCP is optional: the command line does everything it does. There is **nothing to start by hand**. The agent program (Claude Code,
 Cursor, Codex…) launches `npx tio-canvas mcp` itself when it starts, talks to it over stdin and stdout, and stops it when it
-closes; the command above only tells it that command. Any MCP client works the same way. It gives the agent five tools (each takes `canvas` and `page`):
-`canvas_describe`, `canvas_sources`, `canvas_schema`, `canvas_do` and `canvas_screenshot`.
+closes; the command above only tells it that command. Any MCP client works the same way. It gives the agent five canvas tools (each takes `canvas` and `page`):
+`canvas_describe`, `canvas_sources`, `canvas_schema`, `canvas_do` and `canvas_screenshot`, and the state tools below.
+
+## States of frames
+
+A state frame shows a frame's real page in one state (empty, filled, an error, signed in or out), driven there by a recipe file
+with realistic mock data. Only agents attach states, following the skill that ships with the package:
+
+```bash
+npx tio-canvas skill states             # the procedure; mandatory before any state work (MCP: state_skill)
+npx tio-canvas skill states --install   # pointer stubs in .agents/skills and .claude/skills
+npx tio-canvas state list               # MCP: state_list
+npx tio-canvas state add <frame> <name> --title "Wrong password"   # state_add
+npx tio-canvas state check --base http://localhost:3000            # state_check: runs each recipe in a headless browser
+npx tio-canvas state promote <prototype> <production>              # state_promote
+npx tio-canvas state remove <frame> <name>                         # state_remove
+npx tio-canvas do frame.add --source state:<frame>/<name>          # place one on a page
+```
+
+`sources` lists every state as `type: "state"` with `stateOf`, its frame. See [States of frames](integration.md#6-states-of-frames)
+for the setup.
 
 ## Over HTTP
 
@@ -116,7 +135,7 @@ A host that serves the canvas answers `/canvas/api/canvases` (list, create, impo
 delete; `/duplicate`, `/export`, `/version`, `/order`, `/folders`), `/canvas/api/canvases/<canvas>/pages` (create, restore) and
 `/pages/<page>` (read, `PUT` with `{ state, base }`, rename or move with `PATCH`, delete, `/duplicate`, `/commands` to POST a batch,
 `/describe`, `/sources`), and `/canvas/api/schema`. `/version` is `{ pages: { <id>: hash }, structure }`, cheap enough to ask every
-second. It accepts only this computer, and a write needs the canvas's own header. A published copy (`copyCanvas`) holds the
+second. `/canvas/api/state/boot` and `/canvas/api/state/sw.js` start a state frame on its own host. It accepts only this computer, and a write needs the canvas's own header. A published copy (`copyCanvas`) holds the
 canvases as read-only files.
 
 ## Adding a feature

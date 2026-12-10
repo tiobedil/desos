@@ -24,7 +24,7 @@ export { documentCommands } from "./commands/index.js";
  * The dev server uses this so it does not scan the project twice.
  */
 export function createCanvasDocument(project, loaded) {
-  const modelProject = { ...project, screens: loaded.screens, components: loaded.components };
+  const modelProject = { ...project, screens: loaded.screens, components: loaded.components, states: loaded.states ?? [] };
   const emptyState = () => toState(createModel(null, modelProject));
   const canvases = createCanvasStore({
     dir: project.canvasesDir, root: project.root, emptyState,

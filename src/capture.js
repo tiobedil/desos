@@ -105,12 +105,14 @@ export function createCapturer({ binary, idle = 4000 } = {}) {
     const { send } = await session.catch(error => { session = undefined; throw error; });
     await send("Emulation.setDeviceMetricsOverride", { width: source.width, height: source.height, deviceScaleFactor: 1, mobile: false });
     const url = new URL(source.src, base);
-    url.searchParams.set("canvasScreen", "1");
+    // A state frame (source.done) goes through its boot page to another address; it is ready once `done` is true.
+    if (!source.done) url.searchParams.set("canvasScreen", "1");
     await send("Page.navigate", { url: url.href });
     let ready = false;
+    const expression = source.done ? `Boolean(${source.done}) && document.readyState !== "loading"` : `location.href === ${JSON.stringify(url.href)} && document.readyState !== "loading"`;
     for (let attempt = 0; attempt < 100; attempt++) {
       await sleep(100);
-      const result = await send("Runtime.evaluate", { expression: `location.href === ${JSON.stringify(url.href)} && document.readyState !== "loading"`, returnByValue: true });
+      const result = await send("Runtime.evaluate", { expression, returnByValue: true }).catch(() => ({ result: { value: false } }));
       if (result.result.value) { ready = true; break; }
     }
     if (!ready) throw new Error(`Page did not load: ${source.src}`);
