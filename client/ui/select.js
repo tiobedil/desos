@@ -1,6 +1,7 @@
 import { h } from './dom.js';
 import { Icon, setIcon, Chevron } from './icons.js';
 import { Menu, MenuItem, MenuLabel, menuKeys, isOpen, closeMenu } from './menu.js';
+import { Swatch } from './swatch.js';
 import { menuPosition } from '../menu-position.js';
 
 // Every select menu that exists, with the function that places it.
@@ -152,6 +153,43 @@ export function IconSelect({ id, label, options, dataset }) {
     setIcon(shown, (chosen ?? options[0]).icon);
     trigger.dataset.mixed = String(!trigger.value);
     trigger.setAttribute('aria-label', `${label}: ${chosen ? chosen.value : 'Mixed'}`);
+    for (const item of menu.children) item.setAttribute('aria-checked', String(item.dataset.value === trigger.value));
+  };
+  connect(trigger, menu, () => menu.querySelector('[aria-checked="true"]') || menu.firstElementChild);
+  menuKeys(menu, { horizontal: true, onEscape: () => { closeMenu(menu); trigger.focus(); } });
+  sync();
+  Object.assign(root, { trigger, menu, sync });
+  return root;
+}
+
+/**
+ * A choice of colours, opened from a button that shows the chosen one as a disc. Like IconSelect: no native <select>,
+ * the trigger carries `value` and fires `change`. The choices are discs only, with no names written (each has one for assistive technology).
+ *   ColorSelect({ id: 'arrow-color', label: 'Color', dataset: { arrowField: 'color' }, options: TONES })
+ * Set trigger.value, then call sync(); an empty value reads as "Mixed".
+ */
+export function ColorSelect({ id, label, options, dataset }) {
+  const dot = h('span', { class: 'ui-swatch-dot', 'aria-hidden': 'true' });
+  const trigger = h('button', { type: 'button', class: 'ui-select ui-color-select', 'aria-haspopup': 'menu', 'aria-expanded': 'false', value: options[0].id, dataset: { tooltip: label, tint: options[0].id, ...dataset } }, dot, Chevron());
+  const menu = Menu({ id: `${id}-options`, label, variant: 'icons' });
+  for (const option of options) {
+    menu.append(Swatch({
+      tone: option.id, label: option.label, dataset: { value: option.id },
+      onClick: () => {
+        trigger.value = option.id;
+        trigger.dispatchEvent(new Event('change', { bubbles: true }));
+        closeMenu(menu);
+        document.activeElement?.blur();
+      },
+    }));
+  }
+  document.body.append(menu);
+  const root = h('span', { class: 'ui-select-field' }, trigger);
+  const sync = () => {
+    const chosen = options.find(option => option.id === trigger.value);
+    trigger.dataset.tint = (chosen ?? options[0]).id;
+    trigger.dataset.mixed = String(!trigger.value);
+    trigger.setAttribute('aria-label', `${label}: ${chosen ? chosen.label : 'Mixed'}`);
     for (const item of menu.children) item.setAttribute('aria-checked', String(item.dataset.value === trigger.value));
   };
   connect(trigger, menu, () => menu.querySelector('[aria-checked="true"]') || menu.firstElementChild);

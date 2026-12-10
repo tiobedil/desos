@@ -73,3 +73,14 @@ console.log('PASS frame size from preset, custom clamp, rotation, row laid out b
   assert.equal(snapRect(moving, [edge], 6, { view }).x, 100, 'a sliver on screen is enough');
 }
 console.log('PASS alignment snaps only to objects on screen');
+
+// An equal gap is never taken from objects off screen either.
+{
+  const view = { x: 0, y: 1000, width: 2000, height: 800 };
+  const a = { x: 0, y: 0, width: 100, height: 100 }, b = { x: 0, y: 300, width: 100, height: 100 }; // gap 200, both above the view
+  const c = { x: 0, y: 1100, width: 100, height: 100 }; // on screen
+  const moving = { x: 0, y: 1395, width: 100, height: 100 }; // 195 below c: a 200 gap would pull it to 1400
+  assert.equal(snapRect(moving, [a, b, c], 6).y, 1400, 'without a view the gap above counts');
+  assert.equal(snapRect(moving, [a, b, c], 6, { view }).y, 1395, 'a gap between objects off screen does not pull');
+}
+console.log('PASS equal gaps only from objects on screen');

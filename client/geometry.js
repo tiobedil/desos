@@ -13,8 +13,8 @@ export function bounds(rectangles) {
 // are taken from the whole rectangle, header included; a gap (the space between two things in a column) is taken from
 // the bottom of the header, like a frame's, so what is measured is what the Gap Y field says.
 const lift = (rect, axis) => axis === 'y' ? rect.lift ?? 0 : 0;
-// `view` (the part of the canvas on screen, in canvas units) limits alignment to objects with some part on screen: one
-// the person cannot see never pulls an edge or a middle into line. Equal gaps still count every object.
+// `view` (the part of the canvas on screen, in canvas units) limits snapping to objects with some part on screen: one the
+// person cannot see never pulls an edge, a middle or an equal gap into line, and never takes part in a gap.
 const onScreen = (rect, view) => !view || (rect.x <= view.x + view.width && rect.x + rect.width >= view.x && rect.y <= view.y + view.height && rect.y + rect.height >= view.y);
 export function snapRect(moving, others, tolerance, { view } = {}) {
   const result = { x: moving.x, y: moving.y, guides: [] };
@@ -33,7 +33,7 @@ export function snapRect(moving, others, tolerance, { view } = {}) {
     }
     // Derive spacing from adjacent frames in the same row/column, not from a
     // fixed grid. Offer that same gap beside any member of the row/column.
-    const row = others.filter(r => moving[cross] < r[cross]+r[crossSize] && moving[cross]+moving[crossSize] > r[cross]).sort((a,b)=>a[axis]-b[axis]);
+    const row = aligned.filter(r => moving[cross] < r[cross]+r[crossSize] && moving[cross]+moving[crossSize] > r[cross]).sort((a,b)=>a[axis]-b[axis]);
     for (let i=1;i<row.length;i++) {
       const gap = row[i][axis] + lift(row[i], axis) - row[i-1][axis] - row[i-1][size];
       if (gap <= 0) continue;
@@ -59,8 +59,8 @@ export function snapRect(moving, others, tolerance, { view } = {}) {
 
 // Resize snapping: each dragged edge ('min' = left/top, 'max' = right/bottom)
 // moves to the nearest edge or centre line of another object within tolerance.
-export function snapEdges(rect, edges, others, tolerance) {
-  const result = { ...rect, guides: [] };
+export function snapEdges(rect, edges, all, tolerance, { view } = {}) {
+  const result = { ...rect, guides: [] }, others = all.filter(other => onScreen(other, view));
   for (const [axis, size, cross, crossSize] of [['x','width','y','height'],['y','height','x','width']]) {
     const edge = edges[axis];
     if (!edge) continue;

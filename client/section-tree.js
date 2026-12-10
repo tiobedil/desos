@@ -7,6 +7,8 @@
 // derived from it: a section is drawn right below everything inside it, and the members
 // of a section keep their order from the flat list.
 
+import { keptColor } from './palette.js';
+
 export const SECTION_MAX = 200, SECTION_MIN = 80;
 const TEXT_MAX = 500;
 
@@ -19,7 +21,7 @@ export function readSections(value) {
     .map(s => ({ id: s.id, x: s.x, y: s.y, width: s.width, height: s.height,
       title: typeof s.title === 'string' ? s.title.slice(0, 200) : 'Section',
       description: typeof s.description === 'string' ? s.description.slice(0, TEXT_MAX) : '',
-      showTitle: s.showTitle !== false, showDescription: s.showDescription !== false }));
+      showTitle: s.showTitle !== false, showDescription: s.showDescription !== false, ...keptColor(s.color) }));
 }
 /** Keep only memberships whose key and section exist, and that do not loop. */
 export function readParents(value, keys, sectionIds) {

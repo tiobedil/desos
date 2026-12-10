@@ -1,5 +1,6 @@
 import { bounds, snapRect, snapEdges, resizeBox } from './geometry.js';
 import { readSections, readParents, ancestors, descendants, sectionAt, SECTION_MAX, SECTION_MIN } from './section-tree.js';
+import { TONE_IDS, toneOf, keptColor } from './palette.js';
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const DIRECTIONS = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], ['se', 100, 100], ['s', 50, 100], ['sw', 0, 100], ['w', 0, 50]];
@@ -358,7 +359,7 @@ export function createSections({ snapView = () => undefined, viewport, world, ca
       const edges = { x: part.includes('e') ? 'max' : part.includes('w') ? 'min' : null, y: part.includes('s') ? 'max' : part.includes('n') ? 'min' : null };
       // The top edge being pulled is the top of the header: snap that, then take the header off again.
       const lift = liftOf(section), withHeader = { ...next, y: next.y - lift, height: next.height + lift };
-      const snap = snapEdges(withHeader, edges, shaped ? [] : [...targets(), ...sections.filter(s => s !== section).map(headed)], tolerance);
+      const snap = snapEdges(withHeader, edges, shaped ? [] : [...targets(), ...sections.filter(s => s !== section).map(headed)], tolerance, { view: snapView() });
       if (snap.width >= SECTION_MIN && snap.height - lift >= SECTION_MIN) Object.assign(next, { x: snap.x, y: snap.y + lift, width: snap.width, height: snap.height - lift });
       Object.assign(section, { x: Math.round(next.x), y: Math.round(next.y), width: Math.round(next.width), height: Math.round(next.height) });
       drawGuides(snap.guides);
@@ -426,6 +427,7 @@ export function createSections({ snapView = () => undefined, viewport, world, ca
     if (menuFor === id || (closed?.id === id && performance.now() - closed.time < 500)) { closed = null;menuFor = null;syncMores();return; }
     menuFor = id;
     for (const item of menu.querySelectorAll('[data-section-toggle]')) paintToggle(item, section[item.dataset.sectionToggle]);
+    paintColors(section);
     menu.showPopover();syncMores();
     const r = button.getBoundingClientRect();
     Object.assign(menu.style, { position: 'fixed', margin: '0', left: `${Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth))}px`, top: `${r.bottom + 4}px` });
@@ -435,7 +437,24 @@ export function createSections({ snapView = () => undefined, viewport, world, ca
   const syncMores = () => { const open = menu.matches(':popover-open');for (const [id, el] of elements) el.more.setAttribute('aria-expanded', String(open && id === menuFor)); };
   let closed = null;
   menu.addEventListener('toggle', event => { if (event.newState === 'closed' && !menu.matches(':popover-open')) { closed = { id: menuFor, time: performance.now() };menuFor = null; } syncMores(); });
+  const paintColors = section => { for (const swatch of menu.querySelectorAll('[data-section-color]')) swatch.setAttribute('aria-checked', String(swatch.dataset.sectionColor === toneOf(section.color))); };
+  // Left and Right walk the row of colours (Up and Down walk the whole menu).
+  menu.querySelector('.section-colors')?.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    const swatches = [...event.currentTarget.children], at = swatches.indexOf(document.activeElement);if (at < 0) return;
+    event.preventDefault();event.stopPropagation();swatches[(at + (event.key === 'ArrowRight' ? 1 : -1) + swatches.length) % swatches.length].focus();
+  });
   menu.addEventListener('click', event => {
+    const swatch = event.target.closest('[data-section-color]');
+    if (swatch) {
+      const section = menuFor && find(menuFor);
+      if (section && TONE_IDS.includes(swatch.dataset.sectionColor) && toneOf(section.color) !== swatch.dataset.sectionColor) {
+        const before = checkpoint();
+        delete section.color;Object.assign(section, keptColor(swatch.dataset.sectionColor));
+        paintColors(section);commit(before);onChange();schedule();
+      }
+      return;
+    }
     const item = event.target.closest('[data-section-toggle]'), section = menuFor && find(menuFor);if (!item || !section) return;
     const name = item.dataset.sectionToggle, before = checkpoint();
     section[name] = !section[name];paintToggle(item, section[name]);
@@ -451,6 +470,7 @@ export function createSections({ snapView = () => undefined, viewport, world, ca
       const el = element(section), card = el.card, { title, description } = el.fields;
       Object.assign(el.style, { left: `${section.x}px`, top: `${section.y}px`, width: `${section.width}px`, height: `${section.height}px`, zIndex: String(rank(keyOf(section))) });
       el.toggleAttribute('data-selected', chosen.has(section.id));
+      el.dataset.tint = toneOf(section.color);
       const editingTitle = editing?.section === section && editing.name === 'title', editingDescription = editing?.section === section && editing.name === 'description';
       if (!editingTitle && title.textContent !== section.title) title.textContent = section.title;
       if (!editingDescription && description.textContent !== section.description) description.textContent = section.description;

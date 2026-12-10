@@ -1,4 +1,5 @@
 import { BOUNCE, springConstants } from './bounce.js';
+import { TONE_IDS, toneOf, keptColor } from './palette.js';
 import { SIDES, LABEL_MAX, DECISION_TEXT_MAX, ARROW_GAP, SNAP_DOT, SNAP_SIDE, boundPoint, sidePoint, resolvePoint, snapArrow, arrowGeometry, readArrows, pointAlong, nearestAlong, lineLength, dashPieces, placeLabel, labelT } from './arrow-geometry.js';
 import { arrowBounds, arrowIntersects, resizeArrows } from './arrow-selection.js';
 import { snapRect } from './geometry.js';
@@ -306,6 +307,12 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
       for (const arrow of selected()) { delete arrow.route;springs.delete(arrow.id);if (value === 'elbow') { arrow.kind = 'elbow';arrow.bend = 0; } else delete arrow.kind; }
       commit(before);schedule();return;
     }
+    if (field === 'color') {
+      if (!TONE_IDS.includes(value)) return;
+      const before = checkpoint();
+      for (const arrow of selected()) { delete arrow.color;Object.assign(arrow, keptColor(value)); }
+      commit(before);schedule();return;
+    }
     if ((field === 'width' && ![2, 4, 6, 8, 10].includes(value)) || (['startStyle', 'endStyle'].includes(field) && !['line', 'arrow'].includes(value)) || (field === 'pattern' && !['solid', 'dashed'].includes(value))) return;
     const before = checkpoint();for (const arrow of selected()) arrow[field] = value;commit(before);schedule();
   });
@@ -498,7 +505,7 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
     const before = checkpoint(), binding = { objectId: decision.id, side, t: .5 }, point = boundPoint(binding, allObjects());
     const incoming = arrows.find(a => a.start.binding?.objectId === decision.id || a.end.binding?.objectId === decision.id);
     const kind = incoming ? incoming.kind : arrowKind === 'elbow' ? 'elbow' : undefined;
-    const arrow = { id: crypto.randomUUID(), ...(kind === 'elbow' ? { kind } : {}), start: { ...point, binding }, end: { ...point }, bend: 0, startStyle: 'line', endStyle: 'arrow', width: incoming?.width ?? 4, pattern: incoming?.pattern ?? 'solid' };
+    const arrow = { id: crypto.randomUUID(), ...(kind === 'elbow' ? { kind } : {}), start: { ...point, binding }, end: { ...point }, bend: 0, startStyle: 'line', endStyle: 'arrow', width: incoming?.width ?? 4, pattern: incoming?.pattern ?? 'solid', ...keptColor(incoming?.color) };
     arrows.push(arrow);choose(arrow);begin(event, arrow, 'create', before);
   }
   let editingDecision = null, decisionBefore = null;
@@ -644,7 +651,7 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
     const contents = [];
     for (const arrow of arrows) {
       const geometry = arrowGeometry(shown(arrow), all), active = chosen.has(arrow.id);
-      const svg = svgElement('svg', { class: 'arrow-object', 'data-object-id': arrow.id, width: extent.width, height: extent.height });svg.style.zIndex = rank(arrow.id);
+      const svg = svgElement('svg', { class: 'arrow-object', 'data-tint': toneOf(arrow.color), 'data-object-id': arrow.id, width: extent.width, height: extent.height });svg.style.zIndex = rank(arrow.id);
       const defs = svgElement('defs'), length = 6 + arrow.width * 2, headSize = length + arrow.width * 2;
       for (const end of ['start', 'end']) {
         const marker = svgElement('marker', { id: `arrow-${arrow.id}-${end}`, viewBox: `${-length - arrow.width} ${-headSize / 2} ${headSize} ${headSize}`, markerWidth: headSize, markerHeight: headSize, refX: 0, refY: 0, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse', overflow: 'visible' });
@@ -675,6 +682,7 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
         const element = labelElement(arrow), p = pointAlong(geometry.samples, labelT(arrow.label, length));
         if (editingLabel !== arrow.id && element.textContent !== arrow.label.text) element.textContent = arrow.label.text;
         element.style.left = `${p.x}px`;element.style.top = `${p.y}px`;element.style.zIndex = rank(arrow.id);
+        element.dataset.tint = toneOf(arrow.color);
         element.toggleAttribute('data-selected', active);
       }
     }
@@ -756,7 +764,7 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
     }
     if (focusedNode && !drag) nodes.querySelector(`[data-arrow-node="${focusedNode}"]`)?.focus({ preventScroll: true });
     for (const field of toolbar.querySelectorAll('[data-arrow-field]')) {
-      const values = targets.map(a => field.dataset.arrowField === 'kind' ? a.kind ?? 'straight' : a[field.dataset.arrowField]), same = values.every(value => value === values[0]);
+      const values = targets.map(a => field.dataset.arrowField === 'kind' ? a.kind ?? 'straight' : field.dataset.arrowField === 'color' ? toneOf(a.color) : a[field.dataset.arrowField]), same = values.every(value => value === values[0]);
       if (document.activeElement !== field) field.value = same ? String(values[0]) : '';
     }
     fields.update();

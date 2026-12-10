@@ -1,9 +1,10 @@
 // The canvas's own interface, assembled from the component library. Nothing here
 // styles anything: it names parts and puts them in order. Ids are the hooks the
 // rest of the canvas finds them by.
-import { h, Chevron, Button, ButtonGroup, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, Menu, MenuItem, MenuFooter,
+import { h, Chevron, Button, ButtonGroup, Toolbar, Divider, Field, Input, Panel, Header, Badge, Callout, Icon, SelectField, IconSelect, ColorSelect, Swatch, Menu, MenuItem, MenuFooter,
   Dialog, DialogBody, DialogFooter, SegmentedControl } from './ui/index.js';
 import { ChangelogFooter } from './changelog.js';
+import { TONES } from './palette.js';
 
 const moreButton = () => document.querySelector('#layers-more');
 
@@ -20,6 +21,7 @@ function arrowInspector() {
     Divider(),
     SelectField({ id: 'arrow-pattern', label: 'Line pattern', mixed: true, dataset: { arrowField: 'pattern' }, options: [{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }] }),
     SelectField({ id: 'arrow-width', label: 'Line thickness', mixed: true, dataset: { arrowField: 'width' }, options: [2, 4, 6, 8, 10].map(n => ({ value: String(n), label: `${n}px` })) }),
+    ColorSelect({ id: 'arrow-color', label: 'Color', options: TONES, dataset: { arrowField: 'color' } }),
     Divider({ hidden: true, 'data-curved-only': '' }),
     Button({ id: 'arrow-straight', hidden: true, 'data-curved-only': '' }, 'Reset to straight'),
     Divider({ hidden: true, 'data-shaped-only': '' }),
@@ -148,6 +150,9 @@ function menus() {
       MenuItem({ id: 'arrow-kind-elbow', role: 'menuitemradio', checked: false, icon: 'elbow', dataset: { arrowKind: 'elbow' }, 'aria-keyshortcuts': 'E' }, 'Elbow arrow', h('kbd', { class: 'menu-key' }, 'E'))),
     // A section's ... button, above its top right corner: show or hide its title and description.
     Menu({ id: 'section-menu', label: 'Section options' },
+      // The colours, in one row at the top: each disc is the header's colour over the area's. The chosen one has a ring.
+      h('div', { class: 'section-colors', role: 'group', 'aria-label': 'Color' }, ...TONES.map(tone => Swatch({ tone: tone.id, label: tone.label, split: true, dataset: { sectionColor: tone.id } }))),
+      Divider({ orientation: 'horizontal' }),
       // Each row is a switch, drawn at its right end. Hiding keeps the words for showing again.
       ...[['section-show-title', 'showTitle', 'Show title'], ['section-show-description', 'showDescription', 'Show description']].map(([id, name, text]) =>
         MenuItem({ id, role: 'menuitemcheckbox', checked: true, className: 'section-menu-row', dataset: { sectionToggle: name } }, h('span', {}, text),

@@ -1172,7 +1172,7 @@ function applyMove(event) {
     // Same magnetic edges as moving: a dragged edge lines up with other objects' edges and centres.
     // Not while Shift or Option/Alt shape the box: snapping one edge would break the ratio or the mirror.
     const others=event.shiftKey||event.altKey?[]:[...entries.filter(entry=>entry!==g.entry).map(entry=>entry.model),...(textTool?.objects()??[])];
-    const snap=snapEdges(m,{x:g.kind.includes('w')?'min':g.kind.includes('e')?'max':null,y:g.kind.includes('n')?'min':g.kind.includes('s')?'max':null},others,6/camera.scale);
+    const snap=snapEdges(m,{x:g.kind.includes('w')?'min':g.kind.includes('e')?'max':null,y:g.kind.includes('n')?'min':g.kind.includes('s')?'max':null},others,6/camera.scale,{view:snapView()});
     const lines=[];
     for(const [axis,size] of [['x','width'],['y','height']]){
       const length=Math.round(snap[size]),far=m[axis]+m[size];
