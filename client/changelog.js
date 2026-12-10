@@ -13,11 +13,13 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: 'A frame can now have states: the same real page shown empty, filled, with an error, signed in or out, each in a frame of its own beside the others. Your coding agent sets them up with realistic data, and every change to the page shows in all of its states at once. Several selected frames can also take one device preset together.',
+    summary: 'A frame can now have states: the same real page shown empty, filled, with an error, signed in or out, each in a frame of its own beside the others. Your coding agent sets them up with realistic data, and every change to the page shows in all of its states at once. Several selected frames can also take one device preset together, and moving things lines up only with what is on screen.',
     items: [
       { type: 'new', text: 'States of a frame: put the same page on the canvas in each of its states (empty, filled, an error, signed in or out), side by side. Each state frame is the real page, works as usual, keeps its own sign-in and data, and its refresh button starts it in its state again.' },
       { type: 'improved', text: 'A state frame that fills in and sends a sign-in form no longer makes Apple Passwords, the browser or another password manager offer to save or fill a password.' },
       { type: 'fixed', text: 'The selection box, guides and handles stay under the pointer while state frames load: a page inside a frame can no longer nudge the whole canvas out of line with them.' },
+      { type: 'fixed', text: 'Moving a selection that holds sections no longer shows a guide line, or jumps, as if the frames inside those sections were something to line up with: they move along, so they are left out.' },
+      { type: 'improved', text: 'While you move frames, texts, sections or decisions, their edges and centres line up only with objects that show on screen, even just a sliver. Something off screen no longer pulls them into line; equal gaps still work as before.' },
       { type: 'new', text: 'In the Add frames panel, a frame with states shows a "N states" pill that unfolds them, nested under the frame. Right and Left unfold and fold them while the search is empty, and a search finds states too: the pill counts and shows only the states that match, or all of them when the frame\u2019s own name matches.' },
       { type: 'new', text: 'A state frame has a stacked icon left of its name; pointing at it says which frame it is a state of. The Layers panel shows the same icon for it.' },
       { type: 'improved', text: 'In a project with states, the canvas opens on canvas.localhost (same port) instead of localhost, so every state frame can keep its own sign-in and data. Your view starts fresh once at the new address.' },

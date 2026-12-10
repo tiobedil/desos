@@ -620,6 +620,8 @@ function persist() {
 // A change made in the last 150ms would be lost if the tab closed now.
 addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);saveTimer=0;save();}});
 function schedule() { if (!frameRequest) frameRequest = requestAnimationFrame(render); }
+// The part of the canvas on screen (right of the left panel), in canvas units: moving things align only to what shows here.
+function snapView(){const left=workArea().left;return{x:(left-camera.x)/camera.scale,y:-camera.y/camera.scale,width:(innerWidth-left)/camera.scale,height:innerHeight/camera.scale};}
 function workArea(){
   if(cachedWorkArea)return cachedWorkArea;
   const inset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--canvas-panel-inset'));
@@ -1122,7 +1124,9 @@ function applyMove(event) {
     // Re-evaluate the dominant direction from the drag origin while Shift is held.
     g.axis=event.shiftKey?(Math.abs(dx)>=Math.abs(dy)?'x':'y'):null;
     const proposal={...original,x:original.x+(g.axis==='y'?0:dx/camera.scale),y:original.y+(g.axis==='x'?0:dy/camera.scale)};
-    const snap=snapRect(proposal,[...entries.filter(entry=>!selectedEntries.has(entry)).map(entry=>entry.model),...(textTool?.objects()??[]).filter(o=>!g.texts.some(t=>t.model.id===o.id)),...(sectionTool?.headedStill()??[])],6/camera.scale);
+    // What moves along with the drag (frames and texts inside chosen sections) is never something to snap to: it would always line up.
+    const carried=sectionTool?.carriedKeys()??new Set();
+    const snap=snapRect(proposal,[...entries.filter(entry=>!selectedEntries.has(entry)&&!carried.has(`screen:${entry.model.id}`)).map(entry=>entry.model),...(textTool?.objects()??[]).filter(o=>!g.texts.some(t=>t.model.id===o.id)&&!carried.has(`text:${o.id}`)),...(sectionTool?.headedStill()??[])],6/camera.scale,{view:snapView()});
     sectionTool?.centerSnap(snap,proposal,6/camera.scale);
     if(g.axis==='x')snap.y=original.y;if(g.axis==='y')snap.x=original.x;
     // The frames among them keep their headers on the canvas; texts and sections (measured from the top of their headers) need no more than the edge.
@@ -1748,15 +1752,15 @@ const preview=createFullscreen({
   onEnter(entry){cameraMotion=null;stop();clearContact();delete document.body.dataset.space;select(entry);if(!entry.iframe)mount(entry);entry.dialFloat?.setActive(true);schedule();},
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
-textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>[...entries.map(entry=>entry.model),...textTool.objects(),...(sectionTool?.headed()??[])],drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
-arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]),...(sectionTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every frame, text and section, even one being
+textTool=createTexts({snapView,viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>{const carried=sectionTool?.carriedKeys()??new Set();return[...entries.filter(entry=>!carried.has(`screen:${entry.model.id}`)).map(entry=>entry.model),...textTool.objects().filter(o=>!carried.has(`text:${o.id}`)),...(sectionTool?.headedStill()??[])];},drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
+arrowTool=createArrows({snapView,viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]),...(sectionTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every frame, text and section, even one being
   // reordered (--canvas-smart-drag-layer is 1000).
   rank:id=>objectRanks.has(`arrow:${id}`)?ARROW_LAYER+objectRanks.get(`arrow:${id}`):ARROW_LAYER+objectRanks.size+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects(),...(sectionTool?.headed()??[])],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
 measure=createMeasure({viewport,camera,shapes:()=>arrowTool?.measurable()??[],
   objects:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,x:t.x,y:t.y,width:t.width,height:t.height})),...(sectionTool?.headed()??[]).map(s=>({key:s.key,x:s.x,y:s.y+s.lift,width:s.width,height:s.height-s.lift}))],
   selection:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)]});
 enableScrub();
-sectionTool=createSections({viewport,world,camera,edgePan,extent,saved:saved.sections,savedParents:saved.sectionParents,
+sectionTool=createSections({snapView,viewport,world,camera,edgePan,extent,saved:saved.sections,savedParents:saved.sectionParents,
   keys:()=>[...entries.map(entry=>`screen:${entry.model.id}`),...textTool.ids.map(id=>`text:${id}`)],
   targets:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,...t}))],
   objectOf:key=>key.startsWith('text:')?textTool.model(key.slice(5)):entries.find(entry=>`screen:${entry.model.id}`===key)?.model,

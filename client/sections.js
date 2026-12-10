@@ -19,7 +19,7 @@ const MORE_ROOM = 80, FIT_PADDING = 200, FIT_PADDING_TOP = 400, FIT_MS = 240;
  * - gather(box): arrows and decisions inside a box; returns move(dx, dy) for them.
  * - selectedKeys(): screens and texts selected now; carry() leaves those to their own drag.
  */
-export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange, copyObjects, placeCopies, restoreDocument, headerHeight = () => 0 }) {
+export function createSections({ snapView = () => undefined, viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange, copyObjects, placeCopies, restoreDocument, headerHeight = () => 0 }) {
   let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null, lastHandle = null, fitMotion = null, liftChanged = false;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div');layer.id = 'section-layer';world.append(layer);
@@ -337,7 +337,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       // The gap above the moving things is counted from the bottom of the top-most section's header.
       const topLift = Math.max(0, ...group.items.filter(i => i.key.startsWith('section:') && Math.abs(i.y - liftOf(i.rect) - box.y) < 0.5).map(i => liftOf(i.rect)));
       const proposal = { ...box, x: box.x + dx, y: box.y + dy, lift: topLift };
-      const snap = centerSnap(snapRect(proposal, others, tolerance), proposal, tolerance, new Set(group.items.filter(i => i.key.startsWith('section:')).map(i => i.key.slice(8))));
+      const snap = centerSnap(snapRect(proposal, others, tolerance, { view: snapView() }), proposal, tolerance, new Set(group.items.filter(i => i.key.startsWith('section:')).map(i => i.key.slice(8))));
       // Every header, the sections' and the frames' inside, stays on the canvas.
       const lowest = Math.max(0, ...group.items.map(i => (i.key.startsWith('section:') ? liftOf(i.rect) : i.key.startsWith('screen:') ? headerHeight() : 0) - (i.y - box.y)));
       const ox = Math.round(clamp(snap.x, 0, extent.width - box.width)) - box.x, oy = Math.round(clamp(snap.y, Math.min(lowest, extent.height - box.height), extent.height - box.height)) - box.y;
@@ -547,6 +547,8 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     // Every section, and the chosen ones, from the top of their headers.
     headed: () => sections.map(headed),
     // Every section that is not moving with the chosen things (the chosen sections and what is inside them are), from the top of their headers: what a dragged frame or text snaps to.
+    // The keys of everything a drag of the chosen sections carries (them and what is inside), when sections are chosen.
+    carriedKeys: () => chosen.size ? new Set(moving(new Set(selectedKeys())).items.map(i => i.key)) : new Set(),
     headedStill: () => { const going = new Set(moving(new Set(selectedKeys())).items.map(i => i.key));return sections.filter(s => !going.has(keyOf(s)) && !chosen.has(s.id)).map(headed); },
     headedSelected: () => roots().map(headed),
     // The chosen sections as they are (from the bottom of the header, like a screen), for gaps and alignment.

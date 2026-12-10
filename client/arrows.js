@@ -47,7 +47,7 @@ function decisionPath(width, height, boxed, pointed = new Set()) {
   const side = (name, points) => pointed.has(name) ? points : [];
   return roundedPath([[p, p], ...side('top', [[cx - b, p], [cx, 0], [cx + b, p]]), [r, p], ...side('right', [[r, cy - b], [width, cy], [r, cy + b]]), [r, d], ...side('bottom', [[cx + b, d], [cx, height], [cx - b, d]]), [p, d], ...side('left', [[p, cy + b], [0, cy], [p, cy - b]])].map(([x, y]) => ({ x, y })), DECISION_RADIUS);
 }
-export function createArrows({ viewport, world, camera, edgePan, objects, screens, movingIds, drawGuides, moveWithScreens, saved, savedDecisions, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas }) {
+export function createArrows({ snapView = () => undefined, viewport, world, camera, edgePan, objects, screens, movingIds, drawGuides, moveWithScreens, saved, savedDecisions, checkpoint, commit, clearScreens, screenSelectionCount, rank, schedule, stopCanvas }) {
   let arrows = readArrows(saved), tool = 'cursor', drag = null, hover = null, arrowKind = 'elbow';
   const chosen = new Set(), chosenDecisions = new Set();
   let decisions = readDecisions(savedDecisions);
@@ -363,7 +363,7 @@ export function createArrows({ viewport, world, camera, edgePan, objects, screen
   // and the guide to draw. Returns the box's snapped x and y.
   function snapMoving(moving, axes, straight = {}, skip = {}) {
     const tolerance = SNAP / camera.scale, result = { x: moving.x, y: moving.y };
-    const spaced = snapRect(moving, [...objects(), ...decisions.filter(d => !skip.decisionIds?.has(d.id)).map(decisionBox)], tolerance);
+    const spaced = snapRect(moving, [...objects(), ...decisions.filter(d => !skip.decisionIds?.has(d.id)).map(decisionBox)], tolerance, { view: snapView() });
     const points = pointTargets(skip.arrowId, skip.decisionIds);
     for (const axis of axes) {
       const cross = axis === 'x' ? 'y' : 'x', size = axis === 'x' ? 'width' : 'height', crossSize = axis === 'x' ? 'height' : 'width';

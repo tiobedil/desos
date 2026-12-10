@@ -63,3 +63,13 @@ const pages = [{ width: 1200, height: 800, preset: 'laptop' }, { width: 1200, he
 const row = placedPagePositions(pages, { x: 0, y: 0 }, 20000);
 assert.equal(row[1].x, row[0].x + 1440 + 100, 'The second frame starts after the real width of the first and the gap');
 console.log('PASS frame size from preset, custom clamp, rotation, row laid out by real sizes');
+
+// Alignment only to what is on screen: an object outside the view never pulls an edge, one that barely shows does.
+{
+  const moving = { x: 103, y: 500, width: 100, height: 100 }, view = { x: 0, y: 0, width: 1000, height: 800 };
+  const far = { x: 100, y: 5000, width: 100, height: 100 }, edge = { x: 100, y: 795, width: 100, height: 100 };
+  assert.equal(snapRect(moving, [far], 6).x, 100, 'without a view everything counts');
+  assert.equal(snapRect(moving, [far], 6, { view }).x, 103, 'an object off screen is not aligned to');
+  assert.equal(snapRect(moving, [edge], 6, { view }).x, 100, 'a sliver on screen is enough');
+}
+console.log('PASS alignment snaps only to objects on screen');

@@ -21,7 +21,7 @@ const groups = [
     ['Keep a drag straight', 'Hold Shift while dragging to move along one line only. The first direction you move in decides which.'],
     ['Copy while dragging', 'Hold Option while you drag to leave a copy behind and carry the copy. You can press Option in the middle of a drag, and letting go of it takes the copy away again. Command+D copies in one step. This works for frames, texts and sections (with everything inside them).'],
     ['Nudge with the keys', 'Arrow keys move the selection 10 px, and 20 px with Shift. It works while Option is held, and for sections too.'],
-    ['Snapping and guides', 'Edges, centres and equal gaps snap while you drag or resize, and a guide line shows what you snapped to. Things dropped into a section snap to its middle.'],
+    ['Snapping and guides', 'Edges, centres and equal gaps snap while you drag or resize, and a guide line shows what you snapped to. While you move things, edges and centres line up only with objects you can see on screen (even a sliver counts); zoom out to line up with something farther away. Things dropped into a section snap to its middle.'],
     ['Right-click menu', 'Right-click a frame, text, section or layer to duplicate or delete it. Delete and Backspace delete the selection; deleting a section deletes everything inside it.'],
     ['Undo and redo', 'Command+Z and Shift+Command+Z undo and redo almost everything: moves, resizes, new sections, arrows, layer order. One drag is one step. A new page or folder, a rename, a move and a delete in the Pages section are steps too, in the same line as your edits: the newest thing you did comes back first, and Undo takes you back to the page it was done on. These steps are kept for this tab only, until you close it.'],
   ]],
