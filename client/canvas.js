@@ -1044,7 +1044,7 @@ function applyMove(event) {
     // Re-evaluate the dominant direction from the drag origin while Shift is held.
     g.axis=event.shiftKey?(Math.abs(dx)>=Math.abs(dy)?'x':'y'):null;
     const proposal={...original,x:original.x+(g.axis==='y'?0:dx/camera.scale),y:original.y+(g.axis==='x'?0:dy/camera.scale)};
-    const snap=snapRect(proposal,[...entries.filter(entry=>!selectedEntries.has(entry)).map(entry=>entry.model),...(textTool?.objects()??[]).filter(o=>!g.texts.some(t=>t.model.id===o.id))],6/camera.scale);
+    const snap=snapRect(proposal,[...entries.filter(entry=>!selectedEntries.has(entry)).map(entry=>entry.model),...(textTool?.objects()??[]).filter(o=>!g.texts.some(t=>t.model.id===o.id)),...(sectionTool?.headedStill()??[])],6/camera.scale);
     sectionTool?.centerSnap(snap,proposal,6/camera.scale);
     if(g.axis==='x')snap.y=original.y;if(g.axis==='y')snap.x=original.x;
     // The frames among them keep their headers on the canvas; texts and sections (measured from the top of their headers) need no more than the edge.

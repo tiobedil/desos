@@ -130,17 +130,22 @@ body[data-space] #viewport { cursor: grab; } body[data-gesture="pan"] #viewport 
    and when they are taller than the frame their rows scroll. The component is
    centred in the room they leave (component.html). In fullscreen the frame
    fills the window and the dials stay in its corner; minimised there they become
-   a button that is dragged from corner to corner like the preview menu button
+   a white tab on a side edge, slid and lifted like the preview menu button
    (dial-float.js). */
 .screen > .ui-dial-panel { position: absolute; right: var(--canvas-dial-gap); top: var(--canvas-dial-gap); z-index: 1; display: flex; flex-direction: column; max-width: calc(100% - 2 * var(--canvas-dial-gap)); max-height: calc(100% - 2 * var(--canvas-dial-gap)); }
 .screen > .ui-dial-panel:not([data-minimized]) { height: calc(100% - 2 * var(--canvas-dial-gap)); }
 .screen > .ui-dial-panel:not([data-minimized]) > .ui-dial-card { flex: 1; }
-.screen[data-fullscreen] > .ui-dial-panel[data-minimized] { left: 0; right: auto; top: 0; transition: transform var(--canvas-snap-duration) var(--canvas-snap-ease); }
-.screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button { cursor: grab; }
+.screen[data-fullscreen] > .ui-dial-panel[data-minimized] { --lift: 0; --flat: calc(var(--canvas-float-tab-radius) * var(--lift)); left: 0; right: auto; top: 0; height: var(--canvas-float-size); transition: transform var(--canvas-snap-duration) var(--canvas-snap-ease), translate var(--canvas-snap-duration) var(--canvas-snap-ease); }
+.screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button { position: absolute; top: 0; left: 0; width: calc(var(--canvas-float-tab-width) + (var(--canvas-float-size) - var(--canvas-float-tab-width)) * var(--lift)); border-radius: var(--flat) var(--canvas-float-tab-radius) var(--canvas-float-tab-radius) var(--flat); color: var(--canvas-float-tab-ink); background: var(--canvas-float-tab-surface); box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .12), 0 4px 8px -4px rgb(0 0 0 / .2); cursor: grab; transition: width var(--canvas-snap-duration) var(--canvas-snap-ease), border-radius var(--canvas-snap-duration) var(--canvas-snap-ease), background-color var(--tactile-press) var(--tactile-ease); }
+.screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button:active { transform: none; }
+.screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button .ui-icon { scale: calc(var(--canvas-float-tab-icon-scale) + (1 - var(--canvas-float-tab-icon-scale)) * var(--lift)); transition: scale var(--canvas-snap-duration) var(--canvas-snap-ease); }
+.screen[data-fullscreen] > .ui-dial-panel[data-minimized][data-side="right"] .ui-dial-button { left: auto; right: 0; border-radius: var(--canvas-float-tab-radius) var(--flat) var(--flat) var(--canvas-float-tab-radius); }
 .screen[data-fullscreen] > .ui-dial-panel[data-dragging] { transition: none; }
-.screen[data-fullscreen] > .ui-dial-panel[data-dragging] .ui-dial-button { cursor: grabbing; }
+.screen[data-fullscreen] > .ui-dial-panel[data-dragging] .ui-dial-button { cursor: grabbing; transition: background-color var(--tactile-press) var(--tactile-ease); }
+.screen[data-fullscreen] > .ui-dial-panel[data-dragging] .ui-dial-button .ui-icon { transition: none; }
+@media (hover: hover) and (pointer: fine) { .screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button:hover { background: color-mix(in srgb, var(--canvas-float-tab-surface) 94%, var(--canvas-float-tab-ink)); } }
 body[data-gesture] .ui-dial-panel, body[data-space] .ui-dial-panel { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .screen[data-fullscreen] > .ui-dial-panel[data-minimized] { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .screen[data-fullscreen] > .ui-dial-panel[data-minimized], .screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button, .screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button .ui-icon { transition: none; } }
 
 /* The Layers drawer: a panel with a title bar and a scrolling list of rows. */
 .layers-drawer {

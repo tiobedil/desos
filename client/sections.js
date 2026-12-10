@@ -546,6 +546,8 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     objects: () => sections,
     // Every section, and the chosen ones, from the top of their headers.
     headed: () => sections.map(headed),
+    // Every section that is not moving with the chosen things (the chosen sections and what is inside them are), from the top of their headers: what a dragged frame or text snaps to.
+    headedStill: () => { const going = new Set(moving(new Set(selectedKeys())).items.map(i => i.key));return sections.filter(s => !going.has(keyOf(s)) && !chosen.has(s.id)).map(headed); },
     headedSelected: () => roots().map(headed),
     // The chosen sections as they are (from the bottom of the header, like a screen), for gaps and alignment.
     selectedRects: () => roots().map(({ id, x, y, width, height }) => ({ id, x, y, width, height })),

@@ -43,7 +43,7 @@ const groups = [
   ['Adding pages and components', [
     ['Add frames and components', 'Press Command+K or the + button. Tab switches between Frames and Components, Shift+click or Shift+arrows pick a range, and Enter adds what you picked.'],
     ['Place them where you want', 'After picking, a small card follows the pointer. Click the canvas to put them down there, or drag rows straight out of the panel. Escape puts them back. While you hold them you can still move the canvas, with the wheel, Space, the middle button or a plain drag.'],
-    ['Component dials', 'A component frame has dials on its right, one for each option the component has. Reset puts them back, and Minimize hides them. Each frame keeps its own values.'],
+    ['Component dials', 'A component frame has dials on its right, one for each option the component has. Reset puts them back, and Minimize hides them. Each frame keeps its own values. In a full-screen preview, the minimized dials are a small tab on the edge, like the menu tab: drag it up and down the edge, or pull it away to carry it to the other edge.'],
   ]],
   ['Layers', [
     ['Select and reorder layers', 'Click a layer to select it, Shift+click for a range, Command+click to add or remove one. Press and drag a row to reorder it; a line in the accent colour shows where it will land. Command+[ and ] move the selection one step, and add Shift to send it to the back or front.'],
