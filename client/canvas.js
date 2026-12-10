@@ -375,10 +375,31 @@ function syncObjectOrder(){
   // Drawn in the Layers order: each section right below what is inside it (section-tree.js), so a
   // section higher in the list covers a lower section and all inside it. Arrows go over all of it.
   sectionTool?.prune();
-  const drawn=treeOrder(objectOrder,sectionTool?.parents??{});
-  const arrow=id=>id.startsWith('arrow:');
-  objectRanks=new Map([...drawn.filter(id=>!arrow(id)),...drawn.filter(arrow)].map((id,index)=>[id,index+1]));
+  objectRanks=ranksFor(sectionTool?.parents??{});
 }
+function ranksFor(parents){
+  const drawn=treeOrder(objectOrder,parents);
+  const arrow=id=>id.startsWith('arrow:');
+  return new Map([...drawn.filter(id=>!arrow(id)),...drawn.filter(arrow)].map((id,index)=>[id,index+1]));
+}
+// While a drag holds things over a section they do not belong to yet, they stay drawn where their layers are (often
+// behind that section) for 500 ms, then are drawn as if they were inside it. The Layers drawer keeps the real order,
+// and they only join the section on release (adopt). `previewRanks` replaces objectRanks for drawing only.
+let previewRanks=null;
+const paintRank=key=>(previewRanks??objectRanks).get(key);
+const DROP_PREVIEW_MS=500;
+function previewDrop(g){
+  if(!sectionTool)return;
+  const keys=[...g.models.map(item=>`screen:${item.entry.model.id}`),...g.texts.map(t=>`text:${t.model.id}`),...sectionTool.selectedIds.map(id=>`section:${id}`)];
+  const now=sectionTool.parents,next=sectionTool.parentsAfter(keys);
+  const entering=keys.filter(key=>next[key]&&next[key]!==now[key]);
+  const signature=entering.map(key=>`${key}>${next[key]}`).join('|');
+  if(signature===g.dropSignature)return;
+  g.dropSignature=signature;clearTimeout(g.dropTimer);
+  if(previewRanks){previewRanks=null;schedule();}
+  if(entering.length)g.dropTimer=setTimeout(()=>{if(gesture!==g)return;previewRanks=ranksFor(sectionTool.parentsAfter(keys));schedule();},DROP_PREVIEW_MS);
+}
+function endDropPreview(g){clearTimeout(g?.dropTimer);if(previewRanks){previewRanks=null;schedule();}}
 // The Layers drawer lists sections, frames, texts, arrows and decisions. A frame's layer id is its model id; an arrow's is "arrow:" and its id, a decision's "decision:" and its id; a text's
 // is "text:" and its id, a section's "section:" and its id.
 const isTextLayer=id=>id.startsWith('text:'),textLayerId=id=>id.slice(5),isSectionLayer=id=>id.startsWith('section:');
@@ -667,7 +688,7 @@ function render(now) {
   if (world.style.transform !== worldTransform) { world.style.transform = worldTransform; sharpenWorldSoon(); }
   for (const entry of entries) {
     const {model:m,element,title} = entry;
-    const order=objectRanks.get(`screen:${m.id}`);
+    const order=paintRank(`screen:${m.id}`);
     if(entry.paintOrder!==order){element.style.zIndex=String(order);entry.paintOrder=order;}
     const geometry=`${m.x}:${m.y}:${m.width}:${m.height}`;
     if(entry.paintGeometry!==geometry){
@@ -1139,6 +1160,7 @@ function applyMove(event) {
     const lines=g.axis?snap.guides.filter(line=>line.kind==='gap'?line.axis!==g.axis:line.axis===g.axis):snap.guides;
     if(g.axis){const horizontal=g.axis==='x';lines.push({axis:horizontal?'y':'x',value:original[horizontal?'y':'x']+original[horizontal?'height':'width']/2,from:Math.min(original[g.axis],original[g.axis]+(horizontal?x:y)),to:Math.max(original[g.axis]+original[horizontal?'width':'height'],original[g.axis]+(horizontal?x:y)+original[horizontal?'width':'height']),kind:'axis'});}
     drawGuides(lines);
+    previewDrop(g);
   } else {
     const m=g.entry.model, base=g.model, x=dx/camera.scale,y=dy/camera.scale;
     // Shift keeps the aspect ratio, Option/Alt resizes around the middle; both can be held.
@@ -1180,7 +1202,7 @@ function startReorder(entry,event){
   document.body.dataset.gesture='reorder';schedule();
 }
 function stop() {
-  edgePan.stop();flushMove();const previous=gesture;gesture=null;
+  edgePan.stop();flushMove();const previous=gesture;gesture=null;endDropPreview(previous);
   if(previous?.kind==='reorder'){
     previous.entry.element.removeAttribute('data-reordering');
     previous.models.forEach((item,index)=>Object.assign(item.entry.model,previous.plan?.[index]??item.model));
@@ -1199,7 +1221,7 @@ function stop() {
 }
 function cancelReorder(){
   if(gesture?.kind!=='reorder')return false;
-  edgePan.stop();pendingMove=null;const previous=gesture;gesture=null;
+  edgePan.stop();pendingMove=null;const previous=gesture;gesture=null;endDropPreview(previous);
   previous.entry.element.removeAttribute('data-reordering');
   previous.models.forEach(item=>Object.assign(item.entry.model,item.model));
   delete document.body.dataset.gesture;updateSelection();return true;
@@ -1752,7 +1774,7 @@ const preview=createFullscreen({
   onEnter(entry){cameraMotion=null;stop();clearContact();delete document.body.dataset.space;select(entry);if(!entry.iframe)mount(entry);entry.dialFloat?.setActive(true);schedule();},
   onExit(entry){entry.dialFloat?.setActive(false);cachedWorkArea=null;schedule();},
 });
-textTool=createTexts({snapView,viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>objectRanks.get(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>{const carried=sectionTool?.carriedKeys()??new Set();return[...entries.filter(entry=>!carried.has(`screen:${entry.model.id}`)).map(entry=>entry.model),...textTool.objects().filter(o=>!carried.has(`text:${o.id}`)),...(sectionTool?.headedStill()??[])];},drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
+textTool=createTexts({snapView,viewport,world,camera,edgePan,extent,saved:saved.texts,screenSelectionCount:()=>selectedEntries.size,rank:id=>paintRank(`text:${id}`)??1,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();},setTool:value=>arrowTool.setTool(value),companions:()=>[...selectedEntries].map(entry=>entry.model),duplicateCompanions:duplicateScreensInPlace,discardCompanions:discardScreens,snapTargets:()=>{const carried=sectionTool?.carriedKeys()??new Set();return[...entries.filter(entry=>!carried.has(`screen:${entry.model.id}`)).map(entry=>entry.model),...textTool.objects().filter(o=>!carried.has(`text:${o.id}`)),...(sectionTool?.headedStill()??[])];},drawGuides,carry:(dx,dy)=>{arrowTool?.carry(dx,dy);sectionTool?.carry(dx,dy);},placed:keys=>sectionTool?.adopt(keys),centerSnap:(snap,box,tolerance)=>sectionTool?.centerSnap(snap,box,tolerance)});
 arrowTool=createArrows({snapView,viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]),...(sectionTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every frame, text and section, even one being
   // reordered (--canvas-smart-drag-layer is 1000).
   rank:id=>objectRanks.has(`arrow:${id}`)?ARROW_LAYER+objectRanks.get(`arrow:${id}`):ARROW_LAYER+objectRanks.size+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects(),...(sectionTool?.headed()??[])],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
@@ -1766,7 +1788,7 @@ sectionTool=createSections({snapView,viewport,world,camera,edgePan,extent,saved:
   objectOf:key=>key.startsWith('text:')?textTool.model(key.slice(5)):entries.find(entry=>`screen:${entry.model.id}`===key)?.model,
   gather:box=>arrowTool.gather(box),checkpoint:()=>history.checkpoint(),commit:commitEdit,schedule,stopCanvas:()=>{cameraMotion=null;stop();},
   clearOthers:()=>{selectedEntries.clear();arrowTool?.clearSelection();textTool?.clearSelection();updateSelection(true);},
-  rank:key=>objectRanks.get(key)??1,drawGuides,setTool:value=>arrowTool.setTool(value),moveWithOthers:event=>start('move',event),
+  rank:key=>paintRank(key)??1,drawGuides,setTool:value=>arrowTool.setTool(value),moveWithOthers:event=>start('move',event),
   selectedKeys:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...textTool.selectedIds.map(id=>`text:${id}`)],
   restoreDocument:snapshot=>{restoreDocument(snapshot);},headerHeight:()=>HEADER_HEIGHT*headerUnit(),
   // Option/Alt+drag of a section: copies of its frames, texts, arrows and decisions, in place.

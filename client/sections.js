@@ -70,13 +70,21 @@ export function createSections({ snapView = () => undefined, viewport, world, ca
 
   // ---- Membership ---------------------------------------------------------
   // After a move, each moved thing belongs to the innermost section holding its middle.
-  function adopt(moved) {
+  // The parents `moved` would have if dropped where they are now, without changing anything.
+  function parentsAfter(moved) {
+    const next = { ...parents };
     for (const key of moved) {
       const rect = rectOf(key);if (!rect) continue;
       const skip = new Set(key.startsWith('section:') ? [key.slice(8), ...descendants(key.slice(8), parents).filter(k => k.startsWith('section:')).map(k => k.slice(8))] : []);
       const section = sectionAt(rect, sections, skip, key.startsWith('section:'));
-      if (section) parents[key] = section.id;else delete parents[key];
+      if (section) next[key] = section.id;else delete next[key];
     }
+    return next;
+  }
+  function adopt(moved) {
+    const next = parentsAfter(moved);
+    for (const key of Object.keys(parents)) if (!(key in next)) delete parents[key];
+    Object.assign(parents, next);
     onChange();
   }
   // Moving layers into a section in the drawer: the section grows to hold them, so the
@@ -547,6 +555,7 @@ export function createSections({ snapView = () => undefined, viewport, world, ca
     // Every section, and the chosen ones, from the top of their headers.
     headed: () => sections.map(headed),
     // Every section that is not moving with the chosen things (the chosen sections and what is inside them are), from the top of their headers: what a dragged frame or text snaps to.
+    parentsAfter,
     // The keys of everything a drag of the chosen sections carries (them and what is inside), when sections are chosen.
     carriedKeys: () => chosen.size ? new Set(moving(new Set(selectedKeys())).items.map(i => i.key)) : new Set(),
     headedStill: () => { const going = new Set(moving(new Set(selectedKeys())).items.map(i => i.key));return sections.filter(s => !going.has(keyOf(s)) && !chosen.has(s.id)).map(headed); },
