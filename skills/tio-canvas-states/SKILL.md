@@ -36,7 +36,8 @@ Use them; never write the canvas page files by hand. Every command prints JSON; 
 1. **Read the page.** Open the frame's page code and list its real states: what the page shows before input, with
    input, for each server answer (success, each error, empty list, slow), signed in and out, and across pages for a
    flow. Ask the user which states they want when it is not clear. Name each state in lowercase with dashes
-   (`wrong-password`) and give it a short title (`Wrong password`).
+   (`wrong-password`) and give it a short title (`Wrong password`). A state frame is named after its frame and its
+   title (`Sign in - Wrong password`), so the title never repeats the frame's name.
 2. **Find what it asks the servers.** Every request the page makes in the browser (`fetch`, XHR) and every request
    its server code makes (Next.js server components, Nuxt/Nitro routes, SvelteKit and Remix loaders, Astro pages).
    Write down method, URL, and the shape of the answer the code expects.

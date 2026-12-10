@@ -114,10 +114,12 @@ export function validateComponents(components) {
 // A state of a frame (see src/states): the frame's own page, put into one state by a recipe. It is a source like a
 // component: added from the panel (nested under its frame) and placed as many times as wanted, each frame on a host of its own.
 export const stateThumbnailId = id => `state-${id.slice('state:'.length).replace('/', '--')}`;
-/** The source a state frame comes from: its frame's size and group, the state's title. `state` is what the project lists. */
+/** The source a state frame comes from: its frame's size and group. Its title names the frame and the state ("Sign in - Empty"),
+ * so a state frame says what it is a state of; `stateTitle` is the state's own (the Add frames panel nests it under its frame). */
 export function stateSource(state, frame) {
   const preset = state.preset ?? frame?.preset ?? 'laptop';
   const size = presets[preset]?.width ? { width: presets[preset].width, height: presets[preset].height } : { width: frame?.width ?? 1440, height: frame?.height ?? 900 };
-  return { id: state.id, kind: 'state', parent: state.frame, parentTitle: frame?.title ?? state.frame, parentKind: frame?.kind ?? 'production', stateName: state.name,
-    title: state.title ?? state.name, ...(state.description ? { description: state.description } : {}), src: frame?.src ?? '/', x: 0, y: 0, ...size, preset };
+  const parentTitle = frame?.title ?? state.frame, stateTitle = state.title ?? state.name;
+  return { id: state.id, kind: 'state', parent: state.frame, parentTitle, parentKind: frame?.kind ?? 'production', stateName: state.name,
+    title: `${parentTitle} - ${stateTitle}`, stateTitle, ...(state.description ? { description: state.description } : {}), src: frame?.src ?? '/', x: 0, y: 0, ...size, preset };
 }

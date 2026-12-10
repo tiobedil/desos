@@ -1513,7 +1513,7 @@ const addPanel=Spotlight({id:'add-pages',label:'Add frames and components',place
       groups:Object.entries(screenKinds).map(([id,label])=>({id,label})),
       // A frame's states follow it, nested and folded: the frame's row says how many it has and unfolds them.
       items:screens.flatMap(source=>[{id:source.id,group:source.kind,title:source.title},
-        ...stateSources.filter(state=>state.parent===source.id).map(state=>({id:state.id,group:source.kind,title:state.title,parent:source.id}))]),
+        ...stateSources.filter(state=>state.parent===source.id).map(state=>({id:state.id,group:source.kind,title:state.stateTitle,parent:source.id}))]),
       nested:['state','states'],
       thumbnail:item=>thumbnailOf(item.id),
       count:id=>entries.filter(entry=>sourceOf(entry)===id).length,
