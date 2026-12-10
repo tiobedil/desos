@@ -144,7 +144,7 @@ export function createCanvasHost(options = {}) {
    *   GET    /canvas/api/canvases/<c>/pages/<p>/describe | /sources
    *   POST   /canvas/api/canvases/<c>/folders           { parent?, name, exact? }
    *   PATCH  /canvas/api/canvases/<c>/folders/<path>    { name?, parent? }
-   *   DELETE /canvas/api/canvases/<c>/folders/<path>
+   *   DELETE /canvas/api/canvases/<c>/folders/<path>    deletes the folder; its pages and folders move up. { path, parent, pages, folders }
    *   PUT    /canvas/api/canvases/<c>/order             { folder, keys }
    *   GET    /canvas/api/schema
    * A folder's path is its names joined by "/", percent-encoded as one piece.
@@ -188,7 +188,7 @@ export function createCanvasHost(options = {}) {
         if (body.name !== undefined) result = await canvas.pages.renameFolder(result.path, body.name);
         if (body.parent !== undefined) result = await canvas.pages.moveFolder(result.path, body.parent);
         reply(response, 200, result);
-      } else if (folder !== null && method === "DELETE") { await store.removeFolder(canvasId, folder); reply(response, 204); }
+      } else if (folder !== null && method === "DELETE") reply(response, 200, await store.removeFolder(canvasId, folder));
       else throw new PageError(405, "That is not something pages can do.");
       return;
     }

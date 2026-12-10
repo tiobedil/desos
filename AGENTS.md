@@ -29,9 +29,9 @@ The in-app Change log (More menu → Change log) reads `client/changelog.js`.
   state the reason in your final message.
 - Say in your final message which Change log items you added, or why none.
 
-## Tips
+## Guide
 
-More → Tips (`client/tips.js`) is an accordion of how-tos for everything the interface does
+More → Guide (`client/tips.js`; it was called Tips) is an accordion of how-tos for everything the interface does
 not say out loud: shortcuts, double clicks, modifier keys (Shift, Option/Alt, Command), hidden
 handles, gestures and settings.
 
@@ -40,7 +40,7 @@ handles, gestures and settings.
   belongs to. When a feature changes how it works, update its row.
 - A feature that has a visible button or label of its own and nothing hidden (a plain
   toolbar button, say) does not need one.
-- Also update `client/shortcuts.js` (Guide & hotkeys) when a shortcut is added or changed.
+- Also update `client/shortcuts.js` (Hotkeys) when a shortcut is added or changed.
 - Tooltips follow the same rule as the rest of the interface: when you add or change a
   control, re-read its tooltip. Keep them general (no screen, text or arrow in the words)
   so they stay right as new tools arrive, and say what a hidden double click or drag does.
@@ -96,6 +96,6 @@ A person can do nothing on the canvas that an agent cannot do from `tio-canvas d
 
 - A feature that changes the canvas is added as a command in `src/document/commands/` (pure code: no DOM), with a `summary`
   and a `ui` line saying how a person does the same. The page and the command share the same pure helpers; do not copy logic.
-- Every row of the Guide (`client/shortcuts.js`) and Tips (`client/tips.js`) has an entry in `src/document/parity.js`: the command
+- Every row of Hotkeys (`client/shortcuts.js`) and the Guide (`client/tips.js`) has an entry in `src/document/parity.js`: the command
   that does it, or a reason it needs none (view only, personal). `tests/unit/document-parity.mjs` fails otherwise.
 - Say in the final message which commands were added or why none.

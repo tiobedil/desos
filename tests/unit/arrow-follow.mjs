@@ -34,4 +34,13 @@ assert.equal(pin(600, 150, 'x', [a, far, b]).high, 'b');
 const aside = { id: 'aside', x: 5000, y: -400, width: 400, height: 300 }, below = { id: 'below', x: 0, y: 700, width: 400, height: 300 };
 assert.equal(pin(0, 150, 'y', [aside, below]), null, 'a far screen beside it is not a neighbour, and the one below is out of reach');
 assert.equal(pin(0, 150, 'y', [aside, { ...below, y: 100 }]).high, 'below');
+// Only the frames a piece is joined to are its neighbours: an unrelated frame that sits right beside a decision
+// is never what moves it (moving that frame leaves the decision alone), while a joined one still does.
+const stranger = { id: 'stranger', x: 450, y: 0, width: 100, height: 300 };
+assert.equal(pin(600, 150, 'x', [a, stranger, b], new Set(['a', 'b'])).low, 'a', 'the stranger is not the nearest edge');
+assert.equal(pin(560, 150, 'x', [stranger], new Set(['a', 'b'])), null, 'nothing joined: stays where it is');
+assert.equal(pin(560, 150, 'x', [a, stranger], new Set(['a'])).low, 'a');
+// Inside any frame still keeps its fraction, joined or not.
+p = pin(100, 150, 'x', [a, b], new Set(['b']));
+assert.deepEqual([p.inside, p.f], ['a', .25]);
 console.log('arrow-follow ok');

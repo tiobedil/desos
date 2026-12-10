@@ -14,6 +14,10 @@ export const frames = [
     src: '/layers-resize.html', x: 4300, y: 1160, width: 1200, height: 800, preset: 'laptop' },
   { id: 'edge-glow', kind: 'prototype', title: 'Edge glow',
     src: '/edge-glow.html', x: 5600, y: 1160, width: 1200, height: 800, preset: 'laptop' },
+  { id: 'toolbar-motion', kind: 'prototype', title: 'Toolbar motion',
+    src: '/toolbar-motion.html', x: 6900, y: 1160, width: 1440, height: 900, preset: 'laptop' },
+  { id: 'loading-frames', kind: 'prototype', title: 'Frame loading',
+    src: '/loading-frames.html', x: 8440, y: 1160, width: 1440, height: 900, preset: 'laptop' },
 ];
 
 // The canvas's own components, listed here so this repository can try the

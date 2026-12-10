@@ -15,9 +15,20 @@
 
 /* ---- Base ------------------------------------------------------------- */
 button, select, input { font: inherit; color: inherit; }
-.ui-icon { width: var(--canvas-icon-size); height: var(--canvas-icon-size); flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.ui-icon { width: var(--canvas-icon-size); height: var(--canvas-icon-size); flex: none; fill: currentColor; stroke: none; pointer-events: none; }
+/* The theme icon turns from a moon into a sun and back. The one leaving spins away and shrinks while it fades; the one arriving
+   spins in from the other side and settles with a small overshoot, and the sun's eight rays pop out one after another. */
+.ui-icon[data-icon="sun-moon"] :is(.sm-moon, .sm-sun, .sm-ray) { transform-origin: 12px 12px; transform-box: view-box; }
+.ui-icon[data-icon="sun-moon"] :is(.sm-moon, .sm-sun) { transition: transform 460ms cubic-bezier(.34, 1.56, .64, 1), opacity 220ms var(--tactile-ease); }
+.ui-icon[data-icon="sun-moon"] .sm-ray { transition: transform 360ms cubic-bezier(.34, 1.56, .64, 1), opacity 160ms var(--tactile-ease); }
+.ui-icon[data-icon="sun-moon"][data-mode="moon"] .sm-sun { opacity: 0; transform: rotate(-120deg) scale(.3); }
+.ui-icon[data-icon="sun-moon"][data-mode="moon"] .sm-ray { transform: scale(.2); opacity: 0; }
+.ui-icon[data-icon="sun-moon"][data-mode="sun"] .sm-moon { opacity: 0; transform: rotate(120deg) scale(.3); }
+.ui-icon[data-icon="sun-moon"][data-mode="sun"] .sm-ray { transition-delay: calc(140ms + var(--i) * 22ms); }
+.ui-icon[data-icon="sun-moon"][data-mode="moon"] .sm-moon { transition-delay: 90ms; }
+@media (prefers-reduced-motion: reduce) { .ui-icon[data-icon="sun-moon"] :is(.sm-moon, .sm-sun, .sm-ray) { transition: none; } }
 .ui-icon [data-solid] { fill: currentColor; stroke: none; }
-.ui-chevron { width: var(--canvas-chevron-size); height: var(--canvas-chevron-size); flex: none; fill: none; stroke: currentColor; }
+.ui-chevron { width: var(--canvas-chevron-size); height: var(--canvas-chevron-size); flex: none; fill: currentColor; stroke: none; }
 .ui-sr-only { position: absolute; width: var(--canvas-border); height: var(--canvas-border); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- Button ------------------------------------------------------------
@@ -326,18 +337,17 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
 .ui-tooltip-shortcut { margin-inline-start: 8px; color: color-mix(in oklab, var(--canvas-on-primary) 60%, var(--canvas-primary)); white-space: nowrap; }
 
 /* ---- Spotlight -------------------------------------------------------------------
-   Spotlight({ id, groups, items, ... }): a search panel above the bottom toolbar, with
+   Spotlight({ id, groups, items, ... }): a search panel in the middle of the window, with
    no scrim. Search field, two optional bars and the results. It has a fixed size, so
    typing never makes it jump; rows have one fixed height, whatever the title. */
 .ui-spotlight {
-  --spotlight-bottom: var(--canvas-spotlight-bottom);
-  position: fixed; inset: auto; left: 50%; bottom: var(--spotlight-bottom); margin: 0; padding: 0;
+  position: fixed; inset: auto; left: 50%; top: 50%; margin: 0; padding: 0;
   display: flex; flex-direction: column; overflow: hidden;
   width: min(var(--canvas-spotlight-width), calc(100vw - 2 * var(--canvas-panel-inset)));
-  height: min(var(--canvas-spotlight-height), calc(100dvh - var(--spotlight-bottom) - var(--canvas-panel-inset)));
+  height: min(var(--canvas-spotlight-height), calc(100dvh - 2 * var(--canvas-panel-inset)));
   border: var(--canvas-border) solid transparent; border-radius: var(--canvas-panel-radius);
-  background: var(--canvas-panel); color: var(--canvas-text); box-shadow: var(--canvas-shadow-modal);
-  translate: -50% 0; transform-origin: bottom center; opacity: 0; scale: .97;
+  background: var(--canvas-panel); color: var(--canvas-text); box-shadow: var(--canvas-shadow-spotlight);
+  translate: -50% -50%; transform-origin: center; opacity: 0; scale: .97;
   transition: opacity var(--tactile-out) var(--tactile-ease), scale var(--tactile-out) var(--tactile-ease),
     overlay var(--tactile-out) allow-discrete, display var(--tactile-out) allow-discrete;
 }
@@ -346,10 +356,6 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
 @starting-style { .ui-spotlight:popover-open { opacity: 0; scale: .97; } }
 .ui-spotlight [hidden] { display: none !important; }
 body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
-@media (max-width: 1100px) {
-  /* The toolbar rides above the zoom toolbar here, so the panel rides higher too. */
-  .ui-spotlight { --spotlight-bottom: calc(var(--canvas-spotlight-bottom) + var(--canvas-panel-inset) + var(--canvas-toolbar-height)); }
-}
 
 /* The tabs: small, under the divider below the search field. The one in view is raised; a count marks a tab that holds a selection. */
 .ui-spotlight-tabs { display: flex; align-items: center; gap: 2px; flex: none; padding: var(--canvas-padding); border-top: var(--canvas-hairline) solid var(--canvas-line); }

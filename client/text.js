@@ -1,5 +1,6 @@
 import { TEXT_SIZES, TEXT_LINE_HEIGHT, sanitizeHtml, plainToHtml, readTexts, rubberBand } from './text-format.js';
 import { intersects, bounds, snapRect } from './geometry.js';
+import { placeBeside } from './toolbar-dock.js';
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const DIRECTIONS = [['nw', 0, 0], ['n', 50, 0], ['ne', 100, 0], ['e', 100, 50], ['se', 100, 100], ['s', 50, 100], ['sw', 0, 100], ['w', 0, 50]];
@@ -435,9 +436,7 @@ export function createTexts({ viewport, world, camera, edgePan, extent, saved, c
     }
     buttons.bold.setAttribute('aria-pressed', String(targets.every(t => covered(t, 'b'))));
     buttons.italic.setAttribute('aria-pressed', String(targets.every(t => covered(t, 'i'))));
-    const main = document.querySelector('#edit-tools').getBoundingClientRect(), inset = parseFloat(getComputedStyle(toolbar).getPropertyValue('--canvas-panel-inset'));
-    const center = Math.max(inset + toolbar.offsetWidth / 2, Math.min(innerWidth - inset - toolbar.offsetWidth / 2, main.left + main.width / 2));
-    toolbar.style.left = `${center}px`; toolbar.style.bottom = `${innerHeight - main.top + inset}px`;
+    placeBeside(toolbar, parseFloat(getComputedStyle(toolbar).getPropertyValue('--canvas-panel-inset')));
   }
   function removeSelected() {
     if (editing && chosen.has(editing.id)) { editing = null; editBefore = null; }

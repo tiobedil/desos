@@ -2,7 +2,7 @@ import { h, Section, Disclosure, Input, Icon } from './ui/index.js';
 import { matchRange } from './ui/spotlight-model.js';
 import { marked } from './ui/spotlight.js';
 
-// Tips (More menu): how to do the things the interface does not say out loud. One accordion row per
+// Guide (More menu, in the code still "tips"): how to do the things the interface does not say out loud. One accordion row per
 // feature, grouped by what it is about. Keep this current: every feature people can use without a
 // visible button or label (a shortcut, a double click, a modifier key, a hidden handle) gets a row
 // here, in the same change that adds it. Keys are written for the Mac; on Windows, Option is Alt
@@ -13,6 +13,7 @@ const groups = [
     ['Sideways scrolling', 'Scrolling sideways pans, like up and down. If you prefer it to zoom, turn on the switch in More → Settings. Then panning sideways needs Shift held.'],
     ['Edge scrolling', 'Drag something near the edge of the window and the canvas follows, so you can carry it a long way in one move.'],
     ['Keyboard focus', 'Press Tab to move through buttons and fields. The outline that shows where focus is appears only after you press Tab; clicking, arrow keys and Enter do not draw one.'],
+    ['Move the toolbar', 'Drag the dotted handle at the start of the toolbar to move it. Dashed outlines show the six places it can sit: left, centre and right, along the bottom or the top. It snaps to the one nearest where you let go, and the one it will take is tinted. With the handle focused, the arrow keys step between the places. Beside the Layers panel it follows the panel as it opens and closes.'],
     ['Find a selection that left the screen', 'When what you selected is out of view, a line on the nearest edge of the window shows which way it is. Shift+2 brings it back.'],
   ]],
   ['Selecting and moving', [
@@ -27,28 +28,29 @@ const groups = [
   ['Spacing and alignment', [
     ['Set the gap between things', 'Select two or more and a Gap field appears under them. Type a number to space them evenly. A grid has one for rows and one for columns. For sections the gap is measured from the bottom of the header, like frames.'],
     ['Align and distribute', 'With two or more selected, Option+A, H and D line them up left, centre and right; Option+W, V and S line up top, middle and bottom. Control+Option+H or V spreads three or more with equal gaps. With one thing selected, Option+H or V centres it in its section, or in the window if it is in none.'],
-    ['Measure distances', 'Hold Option with something selected to see the gaps to what is around it. Point at another object to measure to that one only.'],
+    ['Measure distances', 'Hold Option with something selected to see the gaps to what is around it. Point at another object, a decision or an arrow to measure to that one only.'],
     ['Reorder a row, column or grid', 'Select frames that sit in a neat row, column or grid and a dot appears in the middle of each. Drag one onto another frame\u2019s place and the others shift to make room.'],
   ]],
   ['Frames', [
     ['Resize a frame', 'Pick Custom in the preset menu to drag the handles or type a width and height. Shift keeps the shape, and Option resizes from the middle. Device presets keep their size; phones and tablets get a button to turn them sideways.'],
     ['Rename a frame', 'Double-click its title, or its name in the Layers panel. Enter saves and Escape cancels.'],
     ['Dark mode for one frame', 'The half-moon button on a frame\u2019s header switches only that frame. With several frames selected it sets them all the same.'],
-    ['Preview full screen', 'The expand button on the header shows a frame alone, at the size of the window. Press Escape, or use Back to canvas in the small menu button, to come back.'],
+    ['Preview full screen', 'The expand button on the header shows a frame alone, at the size of the window. Press Escape, or use Back to canvas in the small menu tab on the edge, to come back. Drag the tab to any height on the left or right edge. Near the edge it only slides along it; pull it further away and it lifts off, then snaps to the nearest edge when you let go.'],
     ['Touch screens', 'Frames with a phone or tablet preset act like a touch device: the pointer becomes a round touch dot inside them.'],
-    ['Narrow headers', 'When a header is too narrow for all its buttons they fold into one ... button that opens a menu with them. Zoomed far out, headers shrink and lose their labels.'],
+    ['Narrow headers', 'When a header is too narrow for all its buttons they fold into one ... button that opens a menu with them. Zoomed far out, headers shrink with the canvas and lose their buttons; the title shrinks with them.'],
     ['Frames whose page went missing', 'A page you removed from the project stays as a faded frame with its place and size. It turns back into the page if the page returns.'],
   ]],
   ['Adding pages and components', [
     ['Add frames and components', 'Press Command+K or the + button. Tab switches between Frames and Components, Shift+click or Shift+arrows pick a range, and Enter adds what you picked.'],
     ['Place them where you want', 'After picking, a small card follows the pointer. Click the canvas to put them down there, or drag rows straight out of the panel. Escape puts them back. While you hold them you can still move the canvas, with the wheel, Space, the middle button or a plain drag.'],
-    ['Component dials', 'A component frame has dials on its right, one for each option the component has. Reset puts them back, and Minimize hides them. Each frame keeps its own values.'],
+    ['Component dials', 'A component frame has dials on its right, one for each option the component has. Reset puts them back, and Minimize hides them. Each frame keeps its own values. In a full-screen preview, the minimized dials are a small tab on the edge, like the menu tab: drag it up and down the edge, or pull it away to carry it to the other edge.'],
   ]],
   ['Layers', [
     ['Select and reorder layers', 'Click a layer to select it, Shift+click for a range, Command+click to add or remove one. Press and drag a row to reorder it; a line in the accent colour shows where it will land. Command+[ and ] move the selection one step, and add Shift to send it to the back or front.'],
-    ['Sections of the panel', 'The top left panel has three sections, each opened and closed by the arrow at the start of its heading: Pages (the pages and folders of this canvas, see Switch pages), Arrows (every arrow and decision, which are always drawn over everything else, so their rows cannot be dragged) and Layers. Arrows starts closed. The button at the end of the Layers heading opens or closes every section in the list at once. Click a row to select it on the canvas; Shift+click and Command+click add more. An arrow is named by its text, or by the two things it joins. The panel fills the height of the window, and its arrow button collapses it to a bar showing only the canvas name. Each section scrolls on its own and gets an equal share of the height; a short one takes only what it needs. Drag the line between two open sections, or focus it and press Up or Down, to resize them, and double click it (or press Escape) to share the height equally again.'],
+    ['Sections of the panel', 'The top left panel has three sections, each opened and closed by the arrow at the start of its heading: Pages (the pages and folders of this canvas, see Switch pages), Layers and, at the bottom, Arrows (every arrow and decision, which are always drawn over everything else, so their rows cannot be dragged). Arrows starts closed (its arrow then points up), and closed it stays at the bottom edge of the panel, and opening it slides it up to 260 px (less when it has fewer rows). The button at the end of the Layers heading opens or closes every section in the list at once. Click a row to select it on the canvas; Shift+click and Command+click add more. An arrow is named by its text, or by the two things it joins. The panel fills the height of the window, and its arrow button collapses it to a bar showing only the canvas name. Each section scrolls on its own and gets an equal share of the height; a short one takes only what it needs. Drag the line between two open sections, or focus it and press Up or Down, to resize them, and double click it (or press Escape) to share the height equally again.'],
     ['Layers and sections', 'Drop a layer onto the middle of a section row to put it inside that section, or beside a row to put it at that row\u2019s level. The arrow on a section row folds what is inside. Selecting something inside a folded section opens it.'],
-    ['Resize or close the panel', 'Drag the right edge of the Layers panel to make it wider. Hold still for two seconds to see its width. The button in its header closes and opens the sidebar.'],
+    ['Search layers', 'Click the magnifier on the Layers heading, or press Command+F. The panel turns into a search: type part of a name and click a result, or press Enter on the highlighted one, to select it and bring it into view. Escape or the X goes back to the panel.'],
+    ['Resize or close the panel', 'Drag the right edge of the Layers panel to make it wider. Hold still for two seconds to see its width, and double-click the edge to bring it back to the default width. The button in its header closes and opens the sidebar.'],
   ]],
   ['Sections', [
     ['Draw a section', 'Press S, then drag a box, or click once for a default one. A section holds frames, texts, arrows and other sections, and moves them with it. Grab it by its header; dragging inside it draws a box that selects what it holds.'],
@@ -57,7 +59,7 @@ const groups = [
     ['Title and description', 'Double-click a section\u2019s title or description to edit it. The ... button on its header shows or hides either one without losing the words.'],
   ]],
   ['Arrows, text and decisions', [
-    ['Draw arrows', 'Press A for a straight arrow or E for an elbow arrow, then drag. Point at the edge of a frame, text, section or decision and a dot appears in the middle of that side; when it fills with colour, letting go attaches the arrow there. Attached ends follow the thing when it moves or resizes.'],
+    ['Draw arrows', 'The Arrow tool draws elbow arrows to start with; the caret beside it picks another type. Press A for a straight arrow or E for an elbow arrow, then drag. Point at the edge of a frame, text, section or decision and a dot appears in the middle of that side; when it fills with colour, letting go attaches the arrow there. Attached ends follow the thing when it moves or resizes.'],
     ['Bend and straighten', 'Drag the dot in the middle of a straight arrow to curve it. Reset to straight in the toolbar undoes it. On an elbow arrow, drag a segment to move it, double-click a segment to add a bend and double-click a bend to remove it. Reset bends starts the route again.'],
     ['Text on an arrow', 'Double-click the line, or use Add text in the toolbar. Drag the text to slide it along the arrow.'],
     ['Decisions', 'Double-click a free end of an arrow to turn it into a diamond where the flow splits. Drag out of a free corner of a selected diamond to draw a branch. Double-click it to write text, and it becomes a box.'],
@@ -70,8 +72,8 @@ const groups = [
     ['Export a canvas as a file', 'More, then Export canvas file, downloads the canvas with all its pages (and their folders) as one file. On the All canvases screen, Import canvas file turns such a file back into a canvas.'],
     ['Folders for pages', 'The add-folder button at the end of the Pages heading makes a folder (inside the folder you have chosen, if you chose one) and lets you name it on the spot; right-clicking a folder and choosing New folder makes one inside it. Spaces in a folder name become dashes. They are real folders in your project, so they are in git, and they go up to 6 levels deep. Click the arrow at the end of a folder row to unfold or fold it, and double-click its name to rename it.'],
     ['Move a page or folder', 'Press and drag a row like a layer: over the middle of a folder it goes inside, on top; between rows a line shows the gap it will take, and moving the pointer sideways picks the folder level. Drop it at the top level to take it out of a folder. Escape cancels. A folder moves with everything in it, and the order is saved in a file in the canvas folder (`.order.json`), so it is in git and anyone who pulls sees the same order.'],
-    ['Rename or delete a page or folder', 'Right-click a row (or press the Menu key on a focused one) and choose Rename or Delete; the Delete key on a focused row deletes it too. Deleting the page you are on takes you to the page right above it in the list (or the one below, when it was the first). A delete can be undone from the message at the bottom of the canvas, folders included.'],
-    ['Choose several rows', 'In the Pages section, Command (Ctrl) + click adds or removes one page or folder, and Shift + click chooses everything between the last one you clicked and this one (a plain click on a page opens it, and on a folder folds or unfolds it). Drag one of them to move them all, or right-click to delete them.'],
+    ['Rename or delete a page or folder', 'Right-click a row (or press the Menu key on a focused one) and choose Rename or Delete; the Delete key on a focused row deletes it too. Deleting the page you are on takes you to the page right above it in the list (or the one below, when it was the first). Deleting a folder keeps what is in it: its pages and folders move up into the folder it was in. A canvas always keeps one page: deleting every page keeps the one you are on, and a canvas with a single page has no Delete. A delete can be undone from the message at the bottom of the canvas, folders included.'],
+    ['Choose several rows', 'In the Pages section, Command (Ctrl) + click adds or removes one page or folder, and Shift + click chooses everything between the last one you clicked and this one (a plain click on a page opens it, and on a folder folds or unfolds it). The ones you choose fill with a faded accent color, and the page you are on shows a deeper shade of it when you choose it too, so you still see which one is open. You can start from the page you are on. Drag one of them to move them all, or right-click to delete them.'],
   ]],
   ['AI agents', [
     ['Let an AI agent edit the canvas', 'An agent can do everything you can do here, with nothing running: in the project it runs tio-canvas describe to read the canvas and tio-canvas do to change it (tio-canvas schema lists every command), or it connects to tio-canvas mcp. If the canvas is open you see its changes within a second. tio-canvas screenshot gives it a picture to check its work.'],
@@ -87,7 +89,7 @@ const groups = [
 // the highlight, Enter opens or closes the highlighted tip, Escape clears the query, then closes.
 const dialog = document.querySelector('#tips');
 const body = dialog.querySelector('.tips-body');
-const input = Input({ id: 'tips-search', role: 'combobox', 'aria-label': 'Search tips', 'aria-controls': 'tips-list', 'aria-expanded': 'true', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', placeholder: 'Search tips' });
+const input = Input({ id: 'tips-search', role: 'combobox', 'aria-label': 'Search the guide', 'aria-controls': 'tips-list', 'aria-expanded': 'true', 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false', placeholder: 'Search the guide' });
 input.setAttribute('autofocus', '');
 body.before(h('div', { class: 'ui-spotlight-search tips-search' }, Icon('search'), input));
 body.id = 'tips-list';

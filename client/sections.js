@@ -20,7 +20,7 @@ const MORE_ROOM = 80, FIT_PADDING = 200, FIT_PADDING_TOP = 400, FIT_MS = 240;
  * - selectedKeys(): screens and texts selected now; carry() leaves those to their own drag.
  */
 export function createSections({ viewport, world, camera, edgePan, extent, saved, savedParents, keys, targets, objectOf, gather, checkpoint, commit, schedule, stopCanvas, clearOthers, rank, drawGuides, setTool, moveWithOthers, selectedKeys, onChange, copyObjects, placeCopies, restoreDocument, headerHeight = () => 0 }) {
-  let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null, lastHandle = null, fitMotion = null;
+  let sections = readSections(saved), parents = {}, tool = 'cursor', drag = null, editing = null, lastPress = null, lastHandle = null, fitMotion = null, liftChanged = false;
   const chosen = new Set(), elements = new Map();
   const layer = document.createElement('div');layer.id = 'section-layer';world.append(layer);
   const nodes = document.createElement('div');nodes.id = 'section-nodes';viewport.append(nodes);
@@ -92,7 +92,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       const inside = descendants(section.id, parents).filter(k => parents[k] === section.id).map(rectOf).filter(Boolean);
       if (inside.length) {
         const box = bounds([section, ...inside.map(r => ({ x: r.x - 40, y: r.y - 40, width: r.width + 80, height: r.height + 80 }))]);
-        Object.assign(section, { x: Math.max(0, box.x), y: Math.max(0, box.y), width: Math.min(box.width, extent.width), height: Math.min(box.height, extent.height) });
+        Object.assign(section, { x: Math.max(0, box.x), y: Math.max(liftOf(section), box.y), width: Math.min(box.width, extent.width), height: Math.min(box.height, extent.height) });
       }
       section = find(parents[keyOf(section)]);
     }
@@ -274,19 +274,24 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
     frame = requestAnimationFrame(step);
   }
   // Shift+S: the chosen screens, texts and sections (and what is chosen with them) go inside a new section, FIT_PADDING
-  // away on every side, measured from their bodies (a header strip does not count), as the hug double click does.
+  // away on every side (FIT_PADDING_TOP at the top), measured from their bodies (a header strip does not count), as the hug double click does.
   function wrapSelection() {
     const keys = [...selectedKeys(), ...roots().map(keyOf)];
     const rects = keys.map(bodyOf).filter(Boolean);
     if (!rects.length) return false;
     if (sections.length >= SECTION_MAX) { status(`The canvas supports up to ${SECTION_MAX} sections.`);return false; }
     const box = bounds(rects), before = checkpoint();
-    const left = Math.max(0, box.x - FIT_PADDING), top = Math.max(0, box.y - FIT_PADDING);
+    const left = Math.max(0, box.x - FIT_PADDING), top = box.y - FIT_PADDING_TOP;
     const right = Math.min(extent.width, box.x + box.width + FIT_PADDING), bottom = Math.min(extent.height, box.y + box.height + FIT_PADDING);
     const section = { id: crypto.randomUUID(), x: Math.round(left), y: Math.round(top), width: Math.round(right - left), height: Math.round(bottom - top), title: 'Section', description: '', showTitle: true, showDescription: false };
     sections.push(section);settle(section);
-    // Whatever was wrapped is inside it, even where the canvas edge cut the padding short.
+    // Whatever was wrapped is inside it, even where the left or bottom edge cut the padding short.
     for (const key of keys) parents[key] = section.id;
+    // Too close to the top for the full room above? The section and what it holds move down instead, so the room is never cut short
+    // and the section's header stays on the canvas (it is measured once drawn, for its exact height).
+    render();
+    const need = Math.ceil(liftOf(section) - section.y - 1e-6);
+    if (need > 0) shift(moving(new Set(), [section]), 0, need);
     clearOthers();chosen.clear();chosen.add(section.id);
     commit(before);onChange();schedule();return true;
   }
@@ -333,13 +338,15 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       const topLift = Math.max(0, ...group.items.filter(i => i.key.startsWith('section:') && Math.abs(i.y - liftOf(i.rect) - box.y) < 0.5).map(i => liftOf(i.rect)));
       const proposal = { ...box, x: box.x + dx, y: box.y + dy, lift: topLift };
       const snap = centerSnap(snapRect(proposal, others, tolerance), proposal, tolerance, new Set(group.items.filter(i => i.key.startsWith('section:')).map(i => i.key.slice(8))));
-      const ox = Math.round(clamp(snap.x, 0, extent.width - box.width)) - box.x, oy = Math.round(clamp(snap.y, 0, extent.height - box.height)) - box.y;
+      // Every header, the sections' and the frames' inside, stays on the canvas.
+      const lowest = Math.max(0, ...group.items.map(i => (i.key.startsWith('section:') ? liftOf(i.rect) : i.key.startsWith('screen:') ? headerHeight() : 0) - (i.y - box.y)));
+      const ox = Math.round(clamp(snap.x, 0, extent.width - box.width)) - box.x, oy = Math.round(clamp(snap.y, Math.min(lowest, extent.height - box.height), extent.height - box.height)) - box.y;
       drag.offset = { x: ox, y: oy };shift(group, ox, oy);drawGuides(snap.guides);
     } else if (drag.kind === 'resize') {
       // Shift keeps the aspect ratio, Option/Alt resizes around the middle; both can be held.
       const { base, part, section } = drag, shaped = event.shiftKey || event.altKey;
       const next = resizeBox(base, part, dx, dy, { ratio: !!event.shiftKey, center: !!event.altKey, minWidth: SECTION_MIN, minHeight: SECTION_MIN, maxWidth: extent.width, maxHeight: extent.height });
-      next.x = clamp(next.x, 0, extent.width - next.width);next.y = clamp(next.y, 0, extent.height - next.height);
+      next.x = clamp(next.x, 0, extent.width - next.width);next.y = clamp(next.y, liftOf(section), extent.height - next.height);
       const edges = { x: part.includes('e') ? 'max' : part.includes('w') ? 'min' : null, y: part.includes('s') ? 'max' : part.includes('n') ? 'min' : null };
       // The top edge being pulled is the top of the header: snap that, then take the header off again.
       const lift = liftOf(section), withHeader = { ...next, y: next.y - lift, height: next.height + lift };
@@ -349,7 +356,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       drawGuides(snap.guides);
     } else if (drag.kind === 'create') {
       const a = drag.point;
-      drag.rect = { x: Math.round(clamp(Math.min(a.x, point.x), 0, extent.width)), y: Math.round(clamp(Math.min(a.y, point.y), 0, extent.height)) };
+      drag.rect = { x: Math.round(clamp(Math.min(a.x, point.x), 0, extent.width)), y: Math.round(clamp(Math.min(a.y, point.y), HEADER / camera.scale, extent.height)) };
       drag.rect.width = Math.round(Math.min(Math.abs(point.x - a.x), extent.width - drag.rect.x));drag.rect.height = Math.round(Math.min(Math.abs(point.y - a.y), extent.height - drag.rect.y));
     }
     schedule();
@@ -366,7 +373,7 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       // A click puts down a section of the default size; a drag draws its size.
       let rect = previous.rect;
       if (!rect || rect.width * camera.scale < 8 || rect.height * camera.scale < 8) {
-        rect = { x: Math.round(clamp(previous.point.x, 0, extent.width - DEFAULT_SIZE.width)), y: Math.round(clamp(previous.point.y, 0, extent.height - DEFAULT_SIZE.height)), ...DEFAULT_SIZE };
+        rect = { x: Math.round(clamp(previous.point.x, 0, extent.width - DEFAULT_SIZE.width)), y: Math.round(clamp(previous.point.y, HEADER / camera.scale, extent.height - DEFAULT_SIZE.height)), ...DEFAULT_SIZE };
       }
       rect.width = Math.max(SECTION_MIN, rect.width);rect.height = Math.max(SECTION_MIN, rect.height);
       const section = { id: crypto.randomUUID(), ...rect, title: 'Section', description: '', showTitle: true, showDescription: false };
@@ -451,7 +458,9 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       el.more.hidden = width < MORE_ROOM;
       // The header's bottom edge stays on the section's top edge (CSS, `bottom: 100%`), so a taller header grows upward;
       // `lift` is its exact height on screen, for the outline and everything that measures from the header's top.
-      el.lift = card.getBoundingClientRect().height || HEADER;
+      const measured = card.getBoundingClientRect().height || HEADER;
+      if (Math.abs(measured - (el.lift ?? HEADER)) > 0.5) liftChanged = true;
+      el.lift = measured;
       el.style.setProperty('--outline-w', `${width}px`);el.style.setProperty('--outline-h', `${section.height * camera.scale + el.lift}px`);el.style.setProperty('--outline-lift', `${el.lift}px`);
     }
     const list = selected(), single = list.length === 1 && !selectedKeys().length;
@@ -515,9 +524,30 @@ export function createSections({ viewport, world, camera, edgePan, extent, saved
       schedule();
     },
     count: () => sections.length,
+    contains: key => Boolean(parents[key]),
+    // True once after a header measured a different height than before (its own height is part of how high it may sit).
+    consumeLiftChange: () => { const changed = liftChanged;liftChanged = false;return changed; },
+    // A section's header, and a frame's, stay on the canvas: each outermost section, with all it holds, moves down just enough for its own header and its frames' headers (`frameTop` tall).
+    keepBelowTop(frameTop) {
+      let moved = false;
+      for (const section of sections.filter(s => !parents[keyOf(s)])) {
+        const group = moving(new Set(), [section]);
+        let need = 0;
+        for (const item of group.items) {
+          const limit = item.key.startsWith('section:') ? liftOf(find(item.key.slice(8))) : item.key.startsWith('screen:') ? frameTop : 0;
+          need = Math.max(need, limit - item.y);
+        }
+        need = Math.ceil(need - 1e-6);
+        if (need > 0) { shift(group, 0, need);moved = true; }
+      }
+      if (moved) { onChange();schedule(); }
+      return moved;
+    },
     objects: () => sections,
     // Every section, and the chosen ones, from the top of their headers.
     headed: () => sections.map(headed),
+    // Every section that is not moving with the chosen things (the chosen sections and what is inside them are), from the top of their headers: what a dragged frame or text snaps to.
+    headedStill: () => { const going = new Set(moving(new Set(selectedKeys())).items.map(i => i.key));return sections.filter(s => !going.has(keyOf(s)) && !chosen.has(s.id)).map(headed); },
     headedSelected: () => roots().map(headed),
     // The chosen sections as they are (from the bottom of the header, like a screen), for gaps and alignment.
     selectedRects: () => roots().map(({ id, x, y, width, height }) => ({ id, x, y, width, height })),

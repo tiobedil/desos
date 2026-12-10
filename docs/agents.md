@@ -49,7 +49,7 @@ npx tio-canvas do '...' --dry-run            # see the result, write nothing
 Commands cover the whole interface: adding and changing frames and their dials, moving, copying and deleting, aligning,
 distributing and setting gaps, measuring, sections (create, wrap, fit, set), texts, arrows (ends, kind, route, style),
 decisions, the order of Layers, pages (create, duplicate, rename, move, delete, order, folders) and canvases (create, rename, duplicate, delete, export, import). Run
-`tio-canvas schema` for the list and each argument; `src/document/parity.js` maps every row of the Guide and the Tips to its command.
+`tio-canvas schema` for the list and each argument; `src/document/parity.js` maps every row of Hotkeys and the Guide to its command.
 
 ## Placing things
 
@@ -122,5 +122,5 @@ canvases as read-only files.
 ## Adding a feature
 
 A feature a person can use on the canvas is not done until an agent can use it. Add the command in `src/document/commands/`
-(pure code: no DOM, no browser), and add the Guide or Tips row to `src/document/parity.js` with that command. The
+(pure code: no DOM, no browser), and add the Hotkeys or Guide row to `src/document/parity.js` with that command. The
 `document-parity` test fails when a row has neither a command nor a reason.

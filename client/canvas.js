@@ -28,13 +28,15 @@ import { renderComponentIssues, issuesBanner } from './component-issues.js';
 import { createSeen, watchComponents, changesText } from './component-refresh.js';
 import { groupSpacing, spaceGroup, spacingApplies } from './spacing.js';
 import { createFullscreen } from './fullscreen.js';
-import { createLayerDrawer } from './layers.js';
+import { createLayerDrawer, deviceKind } from './layers.js';
+import { createLayerSearch } from './layers-search.js';
 import { layerShortcut, reorderLevels, dropLayers } from './layer-order.js';
 import { createScreenLoader } from './screen-loader.js';
+import { showFrameGlow } from './frame-glow.js';
 import { screens, components, componentIssues as scanIssues, componentScan, presets, screenKinds, storageKey } from './screens.js';
 import { componentSourceId, componentThumbnailId, normalizeControls, componentProps } from './registry.js';
 import { createDialFloat } from './dial-float.js';
-import { bounds, intersects, snapRect, snapEdges, resizeBox, duplicateOffset, placedPagePositions, pixelRect } from './geometry.js';
+import { bounds, intersects, snapRect, snapEdges, resizeBox, duplicateOffset, placedPagePositions, frameSize, pixelRect } from './geometry.js';
 import { createHistory, historyShortcut } from './history.js';
 import { h } from './ui/index.js';
 import { createArrows } from './arrows.js';
@@ -42,6 +44,7 @@ import { createTexts } from './text.js';
 import { extent } from './extent.js';
 import { createEdgePan } from './edge-pan.js';
 import { createSections } from './sections.js';
+import { createToolbarDock } from './toolbar-dock.js';
 import { treeOrder, layerRows, descendants } from './section-tree.js';
 
 // The onboarding tour is gone; its saved "seen" mark is of no use any more.
@@ -102,8 +105,10 @@ function renderContact(){
 }
 const HEADER_INSET=4,HEADER_HEIGHT=32;
 // Zoomed out past HEADER_FLOOR, a frame's header stops keeping its size on screen: it shrinks
-// with the canvas, empty (no title or icons). headerUnit is one header pixel in world units.
+// with the canvas and holds no icons; the title shrinks with it. headerUnit is one header pixel in world units.
 const TITLE_ROOM=40,HEADER_FLOOR=.1,headerUnit=()=>1/Math.max(camera.scale,HEADER_FLOOR);
+// The top of a frame's header is the top of the canvas: a frame's body never sits higher than its header's height (it grows as the canvas zooms out).
+const topLimit=()=>HEADER_HEIGHT*headerUnit();
 // A frame as arrows see it: an arrow to its top side meets the top of its header strip (a fixed
 // height on frame). Only that one side moves out: the others, and every point along a side,
 // stay in world units, so zooming never changes an arrow's shape.
@@ -112,11 +117,7 @@ function createEntry(definition, loadSaved = true) {
   const value = loadSaved ? saved.screens?.[definition.id] : null;
   const preset = Object.hasOwn(presets, value?.preset) ? value.preset : definition.preset;
   const model = { ...definition, preset, x: finite(value?.x, definition.x, 0, extent.width - 3840), y: finite(value?.y, definition.y, 0, extent.height - 3840), width: finite(value?.width, definition.width, 160, 3840), height: finite(value?.height, definition.height, 160, 3840) };
-  if (preset !== 'custom') {
-    const size = presets[preset];
-    const rotated = ['phone','tablet'].includes(size.device) && value?.width === size.height && value?.height === size.width;
-    Object.assign(model, { width: rotated ? size.height : size.width, height: rotated ? size.width : size.height });
-  }
+  Object.assign(model, frameSize(definition, preset, value, presets));
   Object.assign(model,pixelRect(model));
   model.x = Math.round(finite(value?.x, model.x, 0, extent.width-model.width));
   model.y = Math.round(finite(value?.y, model.y, 0, extent.height-model.height));
@@ -154,7 +155,7 @@ function createEntry(definition, loadSaved = true) {
       const m=target.model;
       if(!['phone','tablet'].includes(presets[m.preset]?.device)||(m.width>m.height)===landscape)continue;
       [m.width,m.height]=[m.height,m.width];
-      m.x=clamp(m.x,0,extent.width-m.width);m.y=clamp(m.y,0,extent.height-m.height);
+      m.x=clamp(m.x,0,extent.width-m.width);m.y=clamp(m.y,topLimit(),extent.height-m.height);
     }
     updateSelection();schedule();commitEdit(before);
   });
@@ -207,9 +208,9 @@ function createEntry(definition, loadSaved = true) {
 // added from the picker. Saved state lives in this browser's localStorage only.
 const entries = saved.version===1 ? screens.map(definition=>createEntry(definition)) : [];
 // Restore instances only from known local sources, never a stored URL.
-// The first frame of a page carries no number; copies count up from (1). When the
-// original was removed, the lowest saved copy stands in as that first frame.
-const titleFor = (source, number) => number > 0 ? `${source.title} (${number})` : source.title;
+// Copies keep the page's title: no number is added to a name. The count stays only to order the copies; when the
+// original was removed, the lowest saved copy stands in as the first frame.
+const titleFor = source => source.title;
 const firstCopy = new Map();
 const hasFirst = new Set((saved.instances ?? []).filter(instance => instance?.number === 0).map(instance => instance.sourceId));
 if (Array.isArray(saved.instances) && Array.isArray(saved.removedSources)) for (const instance of saved.instances.slice(0, 200)) {
@@ -320,10 +321,28 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
     const section=id===ARROWS_HEAD?ARROWS_OPEN:id===LAYERS_HEAD?LAYERS_CLOSED:id===PAGES_HEAD?PAGE_CLOSED:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();},
   // The buttons at the end of a heading: fold every section at once (when any is open they all close, and when all are closed they all open), or add a page or a folder.
   onAction(name){
+    if(name==='search'){layerSearch.open();return;}
     if(name==='new-page'||name==='new-folder'||name==='fold-folders'){pagesUi.action(name);return;}
     const ids=foldableSections();if(ids.some(id=>!layerFolds.has(id)))for(const id of ids)layerFolds.add(id);else for(const id of ids)layerFolds.delete(id);syncLayers(true);persist();
   }
 });
+// Search mode of this panel: a name is looked for among the frames, texts and sections (folded ones too), and choosing one selects it and fits it in the view.
+function searchableLayers(){
+  const byScreen=new Map(entries.map(entry=>[`screen:${entry.model.id}`,entry.model])),byText=new Map((textTool?.layers()??[]).map(text=>[`text:${text.id}`,text]));
+  const parents=sectionTool?.parents??{},place=key=>parents[key]?sectionTool.titleOf(parents[key]):'';
+  return layerRows(objectOrder.filter(id=>!id.startsWith('arrow:')),parents).flatMap(({key})=>{
+    const model=byScreen.get(key);
+    if(model)return [{id:model.id,title:model.title,icon:isComponent(model)?'component':deviceKind(model.preset,presets),place:place(key)}];
+    if(byText.has(key))return [{id:key,title:textTitle(byText.get(key).html),icon:'text',place:place(key)}];
+    if(isSectionLayer(key)&&sectionTool?.find(key.slice(8)))return [{id:key,title:sectionTool.titleOf(key.slice(8)),icon:'section',place:place(key)}];
+    return [];
+  });
+}
+const layerSearch=createLayerSearch({root:$('#layers'),items:searchableLayers,
+  enabled:()=>!document.body.hasAttribute('data-fullscreen')&&!document.querySelector('dialog[open]')&&!document.documentElement.hasAttribute('data-device-blocked'),
+  onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;},
+  onClose(){viewport.focus({preventScroll:true});},
+  onChoose(id){selectLayers([id]);fitEntries(fitSelected());}});
 const ARROW_LAYER=2000;
 function syncObjectOrder(){
   const ids=[...entries.map(e=>`screen:${e.model.id}`),...(arrowTool?.ids??[]).map(id=>`arrow:${id}`),...(textTool?.ids??[]).map(id=>`text:${id}`),...(sectionTool?.ids??[]).map(id=>`section:${id}`)],wanted=new Set(ids);
@@ -402,27 +421,34 @@ function syncLayers(force=false){
     return decisionInfo.has(id)?decisionTitle(decisionInfo.get(id)):'';
   };
   const arrowTitle=arrow=>{
-    const label=arrow.label.replace(/\s+/g,' ').trim();if(label)return label.slice(0,200);
-    const from=nameOf(arrow.from),to=nameOf(arrow.to);
+    const label=arrow.label.replace(/\s+/g,' ').trim().slice(0,200),from=nameOf(arrow.from),to=nameOf(arrow.to);
+    if(label)return [from,label,to].filter(Boolean).join(' → ');
     return from&&to?`${from} → ${to}`:from?`${from} →`:to?`→ ${to}`:'Arrow';
+  };
+  // A decision is named after the arrow that leads into it: "Home \u2192 All gud?", or "Home \u2192 Yes \u2192 All gud?" when that arrow has text.
+  const decisionLayerTitle=decision=>{
+    const own=decisionTitle(decision),into=drawn.arrows.find(arrow=>arrow.to===decision.id&&nameOf(arrow.from));
+    if(!into)return own;
+    const label=into.label.replace(/\s+/g,' ').trim().slice(0,200);
+    return [nameOf(into.from),label,own].filter(Boolean).join(' \u2192 ');
   };
   const layerItems=items.splice(0),layersFolded=layerFolds.has(LAYERS_CLOSED),arrowsFolded=!layerFolds.has(ARROWS_OPEN),inside=[];
   for(const id of objectOrder)if(id.startsWith('arrow:')&&arrowInfo.has(id.slice(6))){const arrow=arrowInfo.get(id.slice(6));inside.push({id,kind:'arrow',arrowKind:arrow.kind,title:arrowTitle(arrow),depth:0,parent:null});}
-  for(const decision of drawn.decisions)inside.push({id:`decision:${decision.id}`,kind:'decision',title:decisionTitle(decision),depth:0,parent:null});
-  // Bottom first, like every list here: the layers, their heading, the arrows, their heading.
-  if(!layersFolded)items.push(...layerItems);
-  if(layerItems.length){
-    const sections=foldableSections(),action=layersFolded||!sections.length?null:sections.some(id=>!layerFolds.has(id))?'collapse':'expand';
-    items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,folded:layersFolded,actions:action?[{name:'fold-all',icon:action==='collapse'?'collapse-all':'expand-all',label:action==='collapse'?'Collapse all sections':'Expand all sections'}]:[]});
-  }
+  for(const decision of drawn.decisions)inside.push({id:`decision:${decision.id}`,kind:'decision',title:decisionLayerTitle(decision),depth:0,parent:null});
+  // Bottom first, like every list here: the arrows, their heading, the layers, their heading, then the pages. So the panel reads Pages, Layers, Arrows.
   if(inside.length){
     if(!arrowsFolded)items.push(...inside);
     items.push({id:ARROWS_HEAD,kind:'heading',title:'Arrows',depth:0,parent:null,folded:arrowsFolded});
   }
+  if(!layersFolded)items.push(...layerItems);
+  if(layerItems.length){
+    const sections=foldableSections(),action=layersFolded||!sections.length?null:sections.some(id=>!layerFolds.has(id))?'collapse':'expand';
+    items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,folded:layersFolded,actions:[{name:'search',icon:'search',label:'Search layers',shortcut:'mod+f'},...(action?[{name:'fold-all',icon:action==='collapse'?'collapse-all':'expand-all',label:action==='collapse'?'Collapse all sections':'Expand all sections'}]:[])]});
+  }
   items.push(...pagesUi.items(layerFolds.has(PAGE_CLOSED)));
   const chosen=[...selection,...pagesUi.selected()],signature=JSON.stringify([items,chosen]);
   if(!force && signature===layerSignature)return;
-  layerSignature=signature;drawer.update(items,chosen);
+  layerSignature=signature;drawer.update(items,chosen);layerSearch?.refresh();
 }
 function applyLayerOrder(next){
   if(next.every((id,index)=>id===objectOrder[index]))return;
@@ -472,7 +498,20 @@ function captureDocument() {
   syncObjectOrder();
   return {objectOrder:[...objectOrder],sections:sectionTool?.capture(),sectionSelection:sectionTool?.selectedIds??[],arrows:arrowTool?.capture()??[],decisions:arrowTool?.captureDecisions()??[],arrowSelection:arrowTool?.selectedIds??[],texts:textTool?.capture()??[],textSelection:textTool?.selectedIds??[],models:entries.map(entry=>({...entry.model})),selection:[...selectedEntries].map(entry=>entry.model.id),sources:sources.map(source=>source.id)};
 }
+// Zooming out makes headers taller in the canvas, so what sits too high moves down (with all a section holds) to keep every header on the canvas.
+let enforcedScale=null;
+function keepBelowTop(){
+  const top=topLimit();
+  let moved=sectionTool?.keepBelowTop(top)??false;
+  for(const entry of entries){
+    const m=entry.model;
+    if(sectionTool?.contains(`screen:${m.id}`)||m.y>=top)continue;
+    m.y=Math.ceil(top);moved=true;
+  }
+  if(moved){updateSelection(true);schedule();}
+}
 function restoreDocument(snapshot) {
+  enforcedScale=null;
   const wanted = new Set(snapshot.models.map(model=>model.id));
   // A newly registered source is outside the history of older edits.
   for (const entry of [...entries]) if((snapshot.sources.includes(sourceOf(entry))||entry.model.missing) && !wanted.has(entry.model.id)) {
@@ -629,8 +668,10 @@ function render(now) {
         b.toggleAttribute('data-fold',i>=shown);b.style.setProperty('--i',Math.max(0,i-shown));
       });
       entry.more.style.transform=`translate(${-(shown*28+HEADER_INSET)/camera.scale}px,${-HEADER_INSET/camera.scale}px) scale(${1/camera.scale})`;
-      title.style.transform = `translateX(${HEADER_INSET*2/camera.scale}px) scale(${1/camera.scale})`;
-      title.style.maxWidth = `${Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4-3*HEADER_INSET)}px`;
+      // Past HEADER_FLOOR the header shrinks with the canvas, and the title shrinks with it (one header pixel is `unit` world units).
+      const unit=headerUnit(),tiny=camera.scale<HEADER_FLOOR;
+      title.style.transform = `translateX(${HEADER_INSET*2*unit}px) scale(${unit})`;
+      title.style.maxWidth = `${tiny?Math.max(0,m.width/unit-2*HEADER_INSET):Math.max(0,m.width*camera.scale-(shown+(folded?1:0))*28-4-3*HEADER_INSET)}px`;
       element.style.setProperty('--screen-outline', `${1/camera.scale}px`);
       element.style.setProperty('--header-unit', `${headerUnit()}px`);element.toggleAttribute('data-tiny',camera.scale<HEADER_FLOOR);
       entry.paintScale=camera.scale;entry.paintWidth=m.width;
@@ -658,6 +699,7 @@ function render(now) {
   updateGap();
   renderContact();
   sectionTool?.render();
+  if(camera.scale!==enforcedScale|sectionTool?.consumeLiftChange()){enforcedScale=camera.scale;keepBelowTop();}
   textTool?.render();
   arrowTool?.render();
   measure?.render();
@@ -743,8 +785,11 @@ function notifyInput(entry,force=false) {
 function notify(entry) {
   entry.iframe?.contentWindow.postMessage({type:'tio-canvas:visibility', visible:entry.visible && !document.hidden}, location.origin);
 }
+// While a frame's page loads, a glow covers it; when the page is ready it fades away and the page fades in (frame-glow.js).
 const loader=createScreenLoader({
-  onReady(entry){if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);entry.refresh.title='Refresh';$('#canvas-status').textContent='';},
+  onLoading(entry){entry.glow?.remove();entry.glow=showFrameGlow(entry.element,{id:entry.model.id,width:entry.model.width,height:entry.model.height,dark:entry.dark??document.documentElement.hasAttribute('data-dark')});},
+  onDispose(entry){entry.glow?.remove();entry.glow=null;},
+  onReady(entry){entry.glow?.reveal(entry.iframe);entry.glow=null;if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);entry.refresh.title='Refresh';$('#canvas-status').textContent='';},
   onError(entry,message){entry.refresh.title=message;$('#canvas-status').textContent=message;}
 });
 function mount(entry,replacing=false){if(entry.model.missing)return;loader.mount(entry,replacing);}
@@ -829,7 +874,7 @@ $('#preset').addEventListener('change', event => {
   if (event.target.value !== 'custom') {
     Object.assign(selected.model,{width:presets[event.target.value].width,height:presets[event.target.value].height});
     selected.model.x=clamp(selected.model.x,0,extent.width-selected.model.width);
-    selected.model.y=clamp(selected.model.y,0,extent.height-selected.model.height);
+    selected.model.y=clamp(selected.model.y,topLimit(),extent.height-selected.model.height);
   }
   select(selected); commitEdit(before);
 });
@@ -957,7 +1002,7 @@ function applyMove(event) {
     if(plan){
       g.plan=plan;g.models.forEach((item,index)=>Object.assign(item.entry.model,plan[index]));
       g.entry.model.x=Math.round(clamp(model.x+dx/camera.scale,0,extent.width-model.width));
-      g.entry.model.y=Math.round(clamp(model.y+dy/camera.scale,0,extent.height-model.height));
+      g.entry.model.y=Math.round(clamp(model.y+dy/camera.scale,topLimit(),extent.height-model.height));
     }else{
       g.plan=null;g.models.forEach(item=>Object.assign(item.entry.model,item.model));
       $('#canvas-status').textContent='This order would exceed the canvas boundary.';
@@ -999,10 +1044,12 @@ function applyMove(event) {
     // Re-evaluate the dominant direction from the drag origin while Shift is held.
     g.axis=event.shiftKey?(Math.abs(dx)>=Math.abs(dy)?'x':'y'):null;
     const proposal={...original,x:original.x+(g.axis==='y'?0:dx/camera.scale),y:original.y+(g.axis==='x'?0:dy/camera.scale)};
-    const snap=snapRect(proposal,[...entries.filter(entry=>!selectedEntries.has(entry)).map(entry=>entry.model),...(textTool?.objects()??[]).filter(o=>!g.texts.some(t=>t.model.id===o.id))],6/camera.scale);
+    const snap=snapRect(proposal,[...entries.filter(entry=>!selectedEntries.has(entry)).map(entry=>entry.model),...(textTool?.objects()??[]).filter(o=>!g.texts.some(t=>t.model.id===o.id)),...(sectionTool?.headedStill()??[])],6/camera.scale);
     sectionTool?.centerSnap(snap,proposal,6/camera.scale);
     if(g.axis==='x')snap.y=original.y;if(g.axis==='y')snap.x=original.x;
-    const x=Math.round(clamp(snap.x,0,extent.width-original.width))-original.x,y=Math.round(clamp(snap.y,0,extent.height-original.height))-original.y;
+    // The frames among them keep their headers on the canvas; texts and sections (measured from the top of their headers) need no more than the edge.
+    const lowest=g.models.length?topLimit()-(Math.min(...g.models.map(item=>item.model.y))-original.y):0;
+    const x=Math.round(clamp(snap.x,0,extent.width-original.width))-original.x,y=Math.round(clamp(snap.y,Math.min(lowest,extent.height-original.height),extent.height-original.height))-original.y;
     for(const item of g.models){item.entry.model.x=item.model.x+x;item.entry.model.y=item.model.y+y;}
     for(const t of g.texts){t.model.x=t.x+x;t.model.y=t.y+y;}
     // Selected decisions and arrows go along; copies made with Option leave them where they are.
@@ -1015,7 +1062,7 @@ function applyMove(event) {
     // Shift keeps the aspect ratio, Option/Alt resizes around the middle; both can be held.
     const next=resizeBox(base,g.kind,x,y,{ratio:!!event.shiftKey,center:!!event.altKey,minWidth:160,minHeight:160,maxWidth:3840,maxHeight:3840});
     const width=Math.round(Math.min(next.width,extent.width)),height=Math.round(Math.min(next.height,extent.height));
-    Object.assign(m,{width,height,x:Math.round(clamp(next.x,0,extent.width-width)),y:Math.round(clamp(next.y,0,extent.height-height))});
+    Object.assign(m,{width,height,x:Math.round(clamp(next.x,0,extent.width-width)),y:Math.round(clamp(next.y,topLimit(),extent.height-height))});
     // Same magnetic edges as moving: a dragged edge lines up with other objects' edges and centres.
     // Not while Shift or Option/Alt shape the box: snapping one edge would break the ratio or the mirror.
     const others=event.shiftKey||event.altKey?[]:[...entries.filter(entry=>entry!==g.entry).map(entry=>entry.model),...(textTool?.objects()??[])];
@@ -1112,7 +1159,8 @@ function nudgeSelection(event){
   const models=[...[...selectedEntries].map(entry=>entry.model),...(textTool?.selectedModels()??[]),...(sectionTool?.headedSelected()??[])];
   if(!models.length)return;
   const mx=Math.min(...models.map(m=>m.x)),my=Math.min(...models.map(m=>m.y)),Mx=Math.max(...models.map(m=>m.x+m.width)),My=Math.max(...models.map(m=>m.y+m.height));
-  const ox=clamp(dx*step,-mx,extent.width-Mx),oy=clamp(dy*step,-my,extent.height-My);
+  const frames=new Set(entries.map(entry=>entry.model)),floor=Math.max(...models.map(m=>(frames.has(m)?topLimit():0)-m.y));
+  const ox=clamp(dx*step,-mx,extent.width-Mx),oy=clamp(dy*step,floor,extent.height-My);
   if(!ox&&!oy)return;
   stop();nudgeBefore??=history.checkpoint();
   models.forEach(m=>{m.x+=ox;m.y+=oy;});arrowTool?.carry(ox,oy);sectionTool?.carry(ox,oy);
@@ -1259,7 +1307,7 @@ window.addEventListener('message',event=>{
 // closed; "Fit all" keeps to the area the drawer leaves free.
 // A section is taken from the top of its header (its `lift`, in frame pixels).
 const fitAll=()=>[...entries,...(textTool?.objects()??[]).map(model=>({model})),...(sectionTool?.fitTargets(true)??[])];
-const fitSelected=()=>[...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model})),...(sectionTool?.fitTargets(false)??[])];
+const fitSelected=()=>[...selectedEntries,...(textTool?.selectedModels()??[]).map(model=>({model})),...(sectionTool?.fitTargets(false)??[]),...(arrowTool?.fitTargets()??[]).map(model=>({model}))];
 // A selected section stands for everything inside it: what lies in a selected section (frames,
 // texts, sections, and the arrows and decisions in its area) leaves the selection, so a drag
 // moves each thing once, with the section.
@@ -1378,7 +1426,9 @@ const placer=createPlacer({viewport,pan:event=>start('pan',event),
   place(ids,tabId,clientX,clientY){
     const added=ids.map(id=>sources.find(source=>source.id===id)).filter(Boolean);
     if(!added.length || sourceCount()+added.length>200)return false;
-    const positions=placedPagePositions(added,{x:(clientX-camera.x)/camera.scale,y:(clientY-camera.y)/camera.scale},extent);
+    // Each frame takes the size its preset sets, which can differ from the page's own: the row is laid out with those.
+    const sized=added.map(source=>({...source,...frameSize(source,source.preset,null,presets)}));
+    const positions=placedPagePositions(sized,{x:(clientX-camera.x)/camera.scale,y:(clientY-camera.y)/camera.scale},extent);
     if(!positions)return false;
     const before=history.checkpoint(),copies=[];
     for(const [index,source] of added.entries()){
@@ -1526,7 +1576,8 @@ $('#zoom').addEventListener('keydown',event=>{
 });
 let themeTimer;
 const themeKey=`${storageKey}:theme`;
-function setThemeLabel(dark){$('#theme-label').textContent=dark?'Light mode':'Dark mode';}
+// The menu row names what it will switch to, and its icon is that: a moon for "Dark mode", a sun for "Light mode" (ui.css turns one into the other).
+function setThemeLabel(dark){$('#theme-label').textContent=dark?'Light mode':'Dark mode';$('#theme .ui-icon').dataset.mode=dark?'sun':'moon';}
 // index.html reads `canvas:theme` in <head> so a saved dark mode paints dark from the first frame.
 try{const saved=localStorage.getItem(themeKey);if(saved)localStorage.setItem('canvas:theme',saved);if(saved==='dark'){document.documentElement.setAttribute('data-dark','');setThemeLabel(true);}}catch{}
 $('#theme').onclick=()=>{
@@ -1539,6 +1590,8 @@ $('#theme').onclick=()=>{
   for(const entry of entries)if(entry.dials){entry.dark=dark;entry.theme.setAttribute('aria-pressed',String(dark));applyScreenTheme(entry);}
   try{localStorage.setItem(themeKey,dark?'dark':'light');localStorage.setItem('canvas:theme',dark?'dark':'light');}catch{}
 };
+// The toolbar docks in one of six places; what opens beside it follows (toolbar-dock.js).
+createToolbarDock({onChange:schedule});
 const moreMenu=$('#layers-menu'),moreButton=$('#layers-more');
 moreMenu.addEventListener('beforetoggle',event=>{
   if(event.newState!=='open')return;
@@ -1613,7 +1666,7 @@ textTool=createTexts({viewport,world,camera,edgePan,extent,saved:saved.texts,scr
 arrowTool=createArrows({viewport,world,camera,edgePan,screens:()=>entries.map(entry=>entry.model),movingIds:()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]),...(sectionTool?.selectedIds??[])],drawGuides,moveWithScreens:event=>start('move',event),screenSelectionCount:()=>selectedEntries.size,// Arrows, then decisions, are drawn over every frame, text and section, even one being
   // reordered (--canvas-smart-drag-layer is 1000).
   rank:id=>objectRanks.has(`arrow:${id}`)?ARROW_LAYER+objectRanks.get(`arrow:${id}`):ARROW_LAYER+objectRanks.size+1,objects:()=>[...entries.map(entry=>withHeader(entry.model)),...textTool.objects(),...(sectionTool?.headed()??[])],saved:saved.arrows,savedDecisions:saved.decisions,checkpoint:()=>history.checkpoint(),commit:commitEdit,clearScreens:()=>select(null),schedule,stopCanvas:()=>{cameraMotion=null;stop();}});
-measure=createMeasure({viewport,camera,
+measure=createMeasure({viewport,camera,shapes:()=>arrowTool?.measurable()??[],
   objects:()=>[...entries.map(({model:m})=>({key:`screen:${m.id}`,x:m.x,y:m.y,width:m.width,height:m.height})),...textTool.objects().map(t=>({key:`text:${t.id}`,x:t.x,y:t.y,width:t.width,height:t.height})),...(sectionTool?.headed()??[]).map(s=>({key:s.key,x:s.x,y:s.y+s.lift,width:s.width,height:s.height-s.lift}))],
   selection:()=>[...[...selectedEntries].map(entry=>`screen:${entry.model.id}`),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`)]});
 enableScrub();

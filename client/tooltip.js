@@ -5,7 +5,7 @@
 // Without any of those, text cut short by an ellipsis shows in full.
 // A control with a native title has it moved here (the native one would double up),
 // and an icon-only control falls back to its aria-label.
-const DELAY = 500;    // first tooltip: what design tools use, long enough not to flicker
+const DELAY = 1200;   // first tooltip: well after a pause, so one does not appear while moving across the screen
 const LEAVE = 100;    // grace before it closes, so a neighbour can take it over instantly
 const GAP = 8, MARGIN = 8;
 import { platform } from './platform.js';
@@ -55,7 +55,8 @@ function read(el) {
   let text = '', shortcut = '';
   if (el.disabled && el.dataset.tooltipDisabled) text = el.dataset.tooltipDisabled;
   else {
-    text = el.dataset.tooltip || (!el.textContent.trim() ? el.getAttribute('aria-label') || '' : '');
+    // An empty data-tooltip means "show nothing", not "fall back to the label".
+    text = el.dataset.tooltip ?? (!el.textContent.trim() ? el.getAttribute('aria-label') || '' : '');
     shortcut = el.dataset.shortcut || '';
     if (!text) text = clippedText(el);
   }

@@ -28,14 +28,14 @@ const LOG = 'client/changelog.js';
 const quiet = file => file === LOG || file === 'client/version.js';
 const visible = [...changed].filter(file => /^(client|src)\//.test(file) && !quiet(file));
 
-// A new feature usually has something a person would not find by looking: it needs a row in the Tips.
+// A new feature usually has something a person would not find by looking: it needs a row in the Guide (client/tips.js).
 const TIPS = 'client/tips.js';
 const noTip = process.argv.indexOf('--no-tip');
 const { entries } = await import(new URL(`../${LOG}`, import.meta.url));
 const hasNew = entries.find(entry => entry.unreleased)?.items.some(item => item.type === 'new');
 if (hasNew && !changed.has(TIPS) && noTip === -1) {
   console.error(`The unreleased Change log has a "new" item but ${TIPS} did not change.`);
-  console.error('Add a row to the Tips for what is not obvious from the screen, or run with --no-tip "reason".');
+  console.error('Add a row to the Guide (client/tips.js) for what is not obvious from the screen, or run with --no-tip "reason".');
   process.exit(1);
 }
 if (noTip !== -1) console.log(`Tips skipped on purpose: ${process.argv[noTip + 1] ?? '(no reason given)'}`);

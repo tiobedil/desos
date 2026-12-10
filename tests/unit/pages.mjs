@@ -91,8 +91,11 @@ try {
   await assert.rejects(tree.moveFolder("Clash", "launch"), error => error.status === 409, "a folder of that name is already there");
   await tree.removeFolder("Clash");
   await assert.rejects(tree.renameFolder("", "x"), error => error.status === 400, "the top is not a folder");
-  await tree.removeFolder("Inner");
-  assert.equal((await tree.list()).pages.some(item => item.id === placed.id), false, "deleting a folder deletes what is in it");
+  const hoisted = await tree.removeFolder("Inner");
+  assert.deepEqual(hoisted, { path: "Inner", parent: "", pages: [placed.id], folders: [] }, "deleting a folder says what moved up");
+  assert.equal((await tree.read(placed.id)).folder, "", "deleting a folder keeps its pages: they move up a level");
+  assert.ok(!(await tree.list()).folders.includes("Inner"), "the folder itself is gone");
+  await tree.remove(placed.id);
   await assert.rejects(tree.removeFolder("Inner"), error => error.status === 404);
   await assert.rejects(tree.removeFolder(""), error => error.status === 400);
   // Putting a deleted page back also needs its folder to exist again.
@@ -149,8 +152,19 @@ try {
   assert.deepEqual((await ord.list()).order, { "": [o2.id, "Beta/", o1.id], "Beta/Omega": ["Deep/"], "Beta/Omega/Deep": [o1.id] }, "a moved folder leaves its old list and takes its own order along");
   await ord.move(o2.id, "Beta");
   assert.deepEqual((await ord.list()).order[""], ["Beta/", o1.id], "a moved page leaves the old list");
-  await ord.removeFolder("Beta/Omega");
-  assert.deepEqual((await ord.list()).order, { "": ["Beta/", o1.id] }, "a deleted folder takes its order with it");
+  assert.deepEqual(await ord.removeFolder("Beta/Omega"), { path: "Beta/Omega", parent: "Beta", pages: [], folders: [{ from: "Deep", to: "Deep" }] }, "what a folder held moves up");
+  assert.deepEqual((await ord.list()).order, { "": ["Beta/", o1.id], "Beta/Deep": [o1.id] }, "a deleted folder's own list goes, a folder that moved up keeps its order");
+  // What a deleted folder held takes the folder's place in the order; a folder name taken above is made new.
+  await ord.createFolder({ name: "Hold" });
+  await ord.createFolder({ parent: "Hold", name: "Beta" });
+  const h1 = await ord.create({ name: "H1", state, folder: "Hold" }), h2 = await ord.create({ name: "H2", state, folder: "Hold" });
+  await ord.setOrder("Hold", [h2.id, h1.id, "Beta/"]); await ord.setOrder("", ["Beta/", "Hold/", o1.id]);
+  const gone = await ord.removeFolder("Hold");
+  assert.deepEqual(gone.folders, [{ from: "Beta", to: "Beta-2" }], "a folder name that is taken above becomes name-2");
+  assert.deepEqual(gone.pages.sort(), [h1.id, h2.id].sort());
+  assert.deepEqual((await ord.list()).order[""], ["Beta/", h2.id, h1.id, "Beta-2/", o1.id], "what the folder held goes where the folder was, in its own order");
+  assert.equal((await ord.read(h1.id)).folder, "");
+  await ord.remove(h1.id); await ord.remove(h2.id); await ord.removeFolder("Beta-2");
   await ord.remove(o1.id);
   assert.deepEqual((await ord.list()).order, { "": ["Beta/"] });
   await ord.setOrder("", []);

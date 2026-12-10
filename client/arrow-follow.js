@@ -10,6 +10,8 @@
 // - With a frame on one side only it keeps its distance to that edge, if that frame is
 //   near (ALONE_REACH); a far frame moving should not drag it across the canvas.
 // - Inside a frame it keeps its fraction of that frame.
+// - With `near` (the ids of the frames it is joined to), only those frames count as neighbours: a frame
+//   it has nothing to do with, however close, is never what moves it. Inside a frame still counts for any.
 // A pin whose frames are gone leaves the value as it is; one whose frames are back where
 // they started (a cancelled drag) returns exactly to where it was.
 
@@ -17,8 +19,8 @@ export const ALONE_REACH = 600;
 const span = (rect, axis) => axis === 'x' ? [rect.x, rect.x + rect.width] : [rect.y, rect.y + rect.height];
 const outside = ([a, b], value) => value < a ? a - value : value > b ? value - b : 0;
 
-/** Pin `value` on `axis` (the point's other coordinate is `cross`) to the rects ({ id, x, y, width, height }). */
-export function pin(value, cross, axis, rects) {
+/** Pin `value` on `axis` (the point's other coordinate is `cross`) to the rects ({ id, x, y, width, height }); `near`, when given, is the Set of ids that may be neighbours. */
+export function pin(value, cross, axis, rects, near = null) {
   const crossAxis = axis === 'x' ? 'y' : 'x';
   let low = null, high = null, inside = null;
   for (const rect of rects) {
@@ -27,6 +29,7 @@ export function pin(value, cross, axis, rects) {
       if (b > a && (!inside || rect.width * rect.height < inside.area)) inside = { id: rect.id, area: rect.width * rect.height, f: (value - a) / (b - a) };
       continue;
     }
+    if (near && !near.has(rect.id)) continue;
     // A screen far off to the side of the line is not next to the point, however it lines up along it.
     if (off > ALONE_REACH) continue;
     if (b <= value && (!low || value - b + off < low.score)) low = { id: rect.id, score: value - b + off };

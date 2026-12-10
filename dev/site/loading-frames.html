@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Frame loading</title>
+  <link rel="stylesheet" href="/canvas/ui/tokens.css">
+  <link rel="stylesheet" href="/canvas/ui/ui.css">
+  <link rel="stylesheet" href="/canvas/canvas.css">
+  <link rel="stylesheet" href="/prototypes/loading-frames.css">
+  <style>
+    body { margin: 0; min-height: 100vh; background: var(--canvas-surface, #f4f4f4); background-image: radial-gradient(var(--canvas-line) 1px, transparent 1px); background-size: 16px 16px; color: var(--canvas-text); font: 13px/1.45 system-ui, sans-serif; }
+    .stage { --reveal-ms: 700ms; --reveal-blur: 7px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 32px 0 0 56px; }
+    .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--canvas-well); }
+    .tabs button { height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--canvas-muted); font: inherit; font-weight: 500; cursor: pointer; }
+    .tabs button[aria-selected="true"] { background: var(--canvas-panel); color: var(--canvas-text); box-shadow: var(--canvas-shadow-button); }
+    .view { display: flex; flex-direction: column; gap: 10px; }
+    .status { color: var(--canvas-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+    /* The frame: 720 x 450. Nothing inside it is known to the loader; the loader only ever has the frame to work with. */
+    .mock { position: relative; width: 720px; height: 450px; overflow: hidden; background: var(--canvas-panel); box-shadow: var(--canvas-shadow); --ink: var(--canvas-accent); }
+    .mock-content, .mock-loader { position: absolute; inset: 0; }
+    .mock-loader { pointer-events: none; isolation: isolate; }
+    .page { position: absolute; left: 0; top: 0; width: 480px; height: 300px; transform: scale(1.5); transform-origin: 0 0; }
+    .page i { position: absolute; display: block; box-sizing: border-box; }
+    .pg-logo { border-radius: 50%; background: var(--canvas-accent); }
+    .pg-pill { border-radius: 8px; background: var(--canvas-line); }
+    .pg-title { border-radius: 6px; background: var(--canvas-text); opacity: .86; }
+    .pg-line { border-radius: 5px; background: var(--canvas-muted); opacity: .45; }
+    .pg-button { border-radius: 16px; background: var(--canvas-primary); }
+    .pg-image { border-radius: 12px; background: linear-gradient(135deg, color-mix(in oklab, var(--canvas-accent) 30%, var(--canvas-panel)), var(--canvas-well)); }
+    .pg-card { border-radius: 10px; border: 1px solid var(--canvas-line); background: var(--canvas-well); }
+
+    /* Reveal. Going back to loading is instant; only the way to "ready" is eased. */
+    .mock-content { opacity: 0; filter: blur(var(--reveal-blur)); }
+    .mock[data-state="ready"] .mock-content { opacity: 1; filter: none; transition: opacity var(--reveal-ms) ease-out, filter var(--reveal-ms) ease-out; }
+    .mock[data-state="ready"] .mock-loader { opacity: 0; transition: opacity var(--reveal-ms) ease-out; }
+
+    /* Colour fields. Each is three nested boxes (x, y, breathe and turn) on periods that do not match, so the path never settles into a loop. */
+    .bl-field { position: absolute; }
+    .bl-world { position: absolute; left: var(--pad, 0px); top: var(--pad, 0px); width: 720px; height: 450px; animation: hue var(--hue-ms, 20s) ease-in-out infinite alternate; }
+    @keyframes hue { from { filter: hue-rotate(calc(var(--hd, 0deg) * -.5)) } to { filter: hue-rotate(calc(var(--hd, 0deg) * .5)) } }
+    .bl-x { position: absolute; animation: bl-x 9s ease-in-out infinite alternate; will-change: translate; }
+    .bl-y { animation: bl-y 11s ease-in-out infinite alternate; will-change: translate; }
+    .bl-s { animation: bl-s 7s ease-in-out infinite alternate; will-change: scale, rotate; }
+    @keyframes bl-x { from { translate: calc(var(--wx) * -1) 0 } to { translate: var(--wx) 0 } }
+    @keyframes bl-y { from { translate: 0 calc(var(--wy) * -1) } to { translate: 0 var(--wy) } }
+    @keyframes bl-s { from { scale: var(--s0); rotate: var(--r0) } to { scale: var(--s1); rotate: var(--r1) } }
+    .mock[data-state="ready"] .bl-field { scale: 1.25; transition: scale var(--reveal-ms) ease-out; }
+    /* Grain over every look: noise breaks up the banding a smooth gradient shows on a screen. */
+    .gr { position: absolute; inset: 0; mix-blend-mode: soft-light;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.4 -.2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+
+    /* Edge glow: a ring (the border box minus the content box, as a mask) filled by a turning colour wheel, blurred; a second, wider one bleeds inward. */
+    .eg-blur { position: absolute; inset: 0; }
+    @keyframes breathe { from { opacity: 1 } to { opacity: var(--bo, 1) } }
+    .eg-clip { position: absolute; inset: 0; box-sizing: border-box; animation: breathe 5s ease-in-out infinite alternate; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+    .eg-spin { position: absolute; left: 50%; top: 50%; animation: eg-turn 8s linear infinite; will-change: rotate; }
+    @keyframes eg-turn { to { rotate: 360deg } }
+    .mock[data-state="ready"] .eg-blur { scale: 1.12; transition: scale var(--reveal-ms) ease-out; }
+
+    /* Mesh gradient: drawn a few dozen pixels wide, enlarged by the browser's own smoothing. */
+    .mgc { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    @media (prefers-reduced-motion: reduce) { .mock * { animation-duration: 12s !important; } }
+  </style>
+</head>
+<body data-ready>
+  <!-- One look per tab. Loop loading keeps the frame loading for ever; turn it off to see the page load and be revealed. -->
+  <script type="module" src="/prototypes/loading-frames.js"></script>
+</body>
+</html>

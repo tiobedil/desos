@@ -8,7 +8,9 @@ function injectBridge(frame) {
   if(!doc?.body || [...doc.scripts].some(script=>script.src.endsWith('/canvas/bridge.js')))return;
   const script=doc.createElement('script');script.type='module';script.src='/canvas/bridge.js';doc.body.append(script);
 }
-export function createScreenLoader({onReady,onError,timeout=15000}) {
+// onLoading(entry) runs when a first frame starts loading (not on a refresh, which keeps the old frame in view) and onDispose(entry)
+// when the frame goes away before it is ready.
+export function createScreenLoader({onReady,onError,onLoading,onDispose,timeout=15000}) {
   const documents=new WeakMap();
   function forget(frame) { if(frame?.contentWindow)documents.delete(frame.contentWindow); }
   function cancel(entry) {
@@ -16,7 +18,7 @@ export function createScreenLoader({onReady,onError,timeout=15000}) {
     if(entry.pending){forget(entry.pending);entry.pending.remove();entry.pending=null;}
     entry.refresh.disabled=false;entry.element.removeAttribute('aria-busy');
   }
-  function dispose(entry) { cancel(entry);forget(entry.iframe); }
+  function dispose(entry) { cancel(entry);forget(entry.iframe);onDispose?.(entry); }
   async function finish(record) {
     const {entry,frame}=record;
     if(record.settling || !frame.isConnected)return;
@@ -60,6 +62,7 @@ export function createScreenLoader({onReady,onError,timeout=15000}) {
     // signals readiness earlier, at DOMContentLoaded plus font readiness.
     frame.addEventListener('load',()=>{injectBridge(frame);void finish(record);});
     frame.src=url.href;entry.element.append(frame);
+    if(!replacing)onLoading?.(entry);
     documents.set(frame.contentWindow,record);
   }
   function ready(source) { const record=documents.get(source);if(record)void finish(record); }

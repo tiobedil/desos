@@ -364,11 +364,37 @@ export function createPageStore({ dir, root, author = () => gitUser(root) }) {
       await editOrder(order => { if (order[parentOf(folder)]) order[parentOf(folder)] = order[parentOf(folder)].filter(entry => entry !== `${leaf}/`); retarget(order, folder, joined(parent, leaf)); });
       return { path: joined(parent, leaf) };
     },
-    /** Delete a folder and every page and folder in it. */
+    /**
+     * Delete a folder. What it holds is not deleted: its pages and folders move up into the folder it was in (a folder whose
+     * name is taken there becomes "name-2", and so on), in the place the folder had in that folder's order. Answers with
+     * what moved, so a person's Undo can put it back: { path, parent, pages: [id], folders: [{ from, to }] }.
+     */
     async removeFolder(folder) {
       if (folder === "") throw new PageError(400, "That is not a folder.");
-      await rm(await existingFolder(folder), { recursive: true });
-      await editOrder(order => { const leaf = folder.split("/").pop(), parent = parentOf(folder); if (order[parent]) order[parent] = order[parent].filter(entry => entry !== `${leaf}/`); dropFolderOrder(order, folder); });
+      const from = await existingFolder(folder);
+      const parent = parentOf(folder), leaf = folder.split("/").pop(), up = await existingFolder(parent);
+      const entries = await readdir(from, { withFileTypes: true });
+      const files = entries.filter(entry => entry.isFile() && FILE.test(entry.name));
+      for (const file of files) if (await exists(path.join(up, file.name))) throw new PageError(409, "A page with the same id is already in the folder above.");
+      const folders = [];
+      for (const entry of entries.filter(item => item.isDirectory() && item.name === tidyFolderName(item.name)).sort((a, b) => a.name.localeCompare(b.name))) {
+        let name = entry.name;
+        for (let n = 2; name === leaf || await exists(path.join(up, name)); n++) { const suffix = `-${n}`; name = entry.name.slice(0, MAX_FOLDER_NAME - suffix.length) + suffix; }
+        await rename(path.join(from, entry.name), path.join(up, name));
+        folders.push({ from: entry.name, to: name });
+      }
+      const pages = [];
+      for (const file of files) { await rename(path.join(from, file.name), path.join(up, file.name)); pages.push(FILE.exec(file.name)[1]); }
+      await rm(from, { recursive: true });
+      await editOrder(order => {
+        const renamedTo = new Map(folders.map(item => [`${item.from}/`, `${item.to}/`]));
+        const moved = new Set([...pages, ...folders.map(item => `${item.to}/`)]);
+        const own = (order[folder] ?? []).map(entry => renamedTo.get(entry) ?? entry).filter(entry => moved.has(entry));
+        for (const item of folders) retarget(order, joined(folder, item.from), joined(parent, item.to));
+        dropFolderOrder(order, folder);
+        if (order[parent]) { const at = order[parent].indexOf(`${leaf}/`); if (at >= 0) order[parent].splice(at, 1, ...own.filter(entry => !order[parent].includes(entry))); }
+      });
+      return { path: folder, parent, pages, folders };
     },
   };
   return api;

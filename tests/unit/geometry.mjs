@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { bounds, intersects, snapRect, duplicateOffset, placedPagePositions } from '../../client/geometry.js';
+import { bounds, intersects, snapRect, duplicateOffset, placedPagePositions, frameSize } from '../../client/geometry.js';
 assert.equal(intersects({x:0,y:0,width:20,height:20},{x:19,y:19,width:50,height:50}),true,'Partial intersection selects');
 assert.equal(intersects({x:0,y:0,width:20,height:20},{x:20,y:0,width:50,height:50}),false,'Touching an edge without area does not select');
 assert.deepEqual(bounds([{x:10,y:20,width:50,height:30},{x:80,y:90,width:10,height:20}]),{x:10,y:20,width:80,height:90});
@@ -52,3 +52,14 @@ assert.deepEqual(placedPagePositions([rect(0,0,200,150),rect(0,0,400,100)],{x:50
 assert.deepEqual(placedPagePositions([rect(0,0,200,150),rect(0,0,400,100)],{x:19900,y:-50},20000),[{x:19300,y:0},{x:19600,y:0}],'A row past the edge moves back inside as a whole');
 assert.equal(placedPagePositions([rect(0,0,15000,100),rect(0,0,15000,100)],{x:0,y:0},20000),null,'A row wider than the workspace is refused');
 console.log('PASS Add pages placement at a point, batch row, edge clamp, refusal');
+
+const presets = { laptop: { width: 1440, height: 900, device: 'laptop' }, phone: { width: 390, height: 844, device: 'phone' } };
+assert.deepEqual(frameSize({ width: 1200, height: 800 }, 'laptop', null, presets), { width: 1440, height: 900 }, 'A preset sets the size, not the page');
+assert.deepEqual(frameSize({ width: 1200, height: 800 }, 'custom', null, presets), { width: 1200, height: 800 }, 'A custom frame keeps its own size');
+assert.deepEqual(frameSize({ width: 1200, height: 800 }, 'custom', { width: 9999, height: 10 }, presets), { width: 3840, height: 160 }, 'A saved custom size stays between 160 and 3840');
+assert.deepEqual(frameSize({}, 'phone', { width: 844, height: 390 }, presets), { width: 844, height: 390 }, 'A rotated phone stays rotated');
+// A batch of pages whose own sizes differ from their presets must be laid out with the preset sizes, or the frames overlap.
+const pages = [{ width: 1200, height: 800, preset: 'laptop' }, { width: 1200, height: 1000, preset: 'laptop' }].map(page => ({ ...page, ...frameSize(page, page.preset, null, presets) }));
+const row = placedPagePositions(pages, { x: 0, y: 0 }, 20000);
+assert.equal(row[1].x, row[0].x + 1440 + 100, 'The second frame starts after the real width of the first and the gap');
+console.log('PASS frame size from preset, custom clamp, rotation, row laid out by real sizes');

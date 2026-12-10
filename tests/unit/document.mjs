@@ -67,7 +67,7 @@ let state = null;
     { command: "frame.add", source: "button", as: "btn", props: { variant: "primary", size: 5 } },
   ]);
   const d = r.describe(), screen = ref => d.frames.find(item => item.ref === ref);
-  assert.deepEqual(r.results.map(x => x.title), ["Home", "Sample", "Home (1)", "Button"], "the first screen of a page has no number; copies count up");
+  assert.deepEqual(r.results.map(x => x.title), ["Home", "Sample", "Home", "Button"], "a copy keeps the name of its page, with no number");
   assert.deepEqual(screen(r.by("a").ref).preset, "laptop");
   assert.equal(screen(r.by("btn").ref).preset, "custom", "a component is always custom");
   assert.deepEqual(screen(r.by("btn").ref).props, { text: "Add", variant: "primary", disabled: false, size: 5 }, "dials the call did not name keep their defaults");
@@ -86,7 +86,8 @@ let state = null;
   await fails(state, [{ command: "frame.add", source: "home", x: "10", y: 1 }], /"x" must be a whole number/);
 
   const ref = r.by("a").ref;
-  assert.equal((await ok(state, [{ command: "frame.set", ref: "Home", name: "Start" }])).describe().frames[0].title, "Start", "a title that only one screen has is enough");
+  assert.ok((await ok(state, [{ command: "frame.set", ref: "Sample", name: "Start" }])).describe().frames.some(frame => frame.title === "Start"), "a title that only one screen has is enough");
+  await fails(state, [{ command: "frame.set", ref: "Home", name: "Start" }], /could be more than one/);
   await fails(state, [{ command: "frame.set", ref: r.by("a").ref, name: "Twin" }, { command: "frame.set", ref: r.by("b").ref, name: "Twin" }, { command: "object.delete", refs: ["Twin"] }], /could be more than one/);
   const s2 = await ok(state, [
     { command: "frame.set", ref, name: "Start page" },
@@ -131,6 +132,7 @@ let flow;
   const d = r.describe(), sec = d.sections[0];
   assert.deepEqual(sec.holds.sort(), [r.by("a").ref, r.by("b").ref, r.by("t").ref].sort(), "what a section wraps is inside it");
   assert.ok(sec.x <= 800 && sec.y <= 500 && sec.x + sec.width >= 3190, "wrapped with padding");
+  assert.equal(sec.x, 1000 - 200, "a wrap leaves 200 px at the sides"); assert.equal(sec.y, 700 - 400, "and 400 px at the top, as the hug double click does");
   assert.equal(d.frames[0].section, sec.ref);
   assert.equal(d.layers[0].depth, 0, "the section is at the top level of the Layers"); assert.equal(d.layers.filter(row => row.depth === 1).length, 3);
 
@@ -153,9 +155,9 @@ let flow;
   assert.deepEqual([dc.sections.length, dc.frames.length, dc.texts.length, dc.arrows.length, dc.decisions.length], [2, 4, 2, 2, 2], "a section is copied with what is inside it, arrows and decisions included");
   const copyArrow = dc.arrows.find(a => a.ref !== d.arrows[0].ref);
   assert.ok(dc.frames.some(s => s.ref === copyArrow.from.ref && s.ref !== d.frames[0].ref), "the copied arrow joins the copied screens");
-  assert.deepEqual(dc.frames.map(s => s.title).sort(), ["Home", "Home (1)", "Sample", "Sample (1)"], "a copied screen is numbered");
+  assert.deepEqual(dc.frames.map(s => s.title).sort(), ["Home", "Home", "Sample", "Sample"], "a copied screen keeps its name");
   const plain = await ok(r.state, [{ command: "object.duplicate", refs: [r.by("a").ref], dx: 0, dy: 1200 }]);
-  assert.deepEqual(plain.describe().frames.map(s => s.title), ["Home", "Sample", "Home (1)"], "a copied screen is numbered");
+  assert.deepEqual(plain.describe().frames.map(s => s.title), ["Home", "Sample", "Home"], "a copied screen keeps its name");
 
   const gone = await ok(r.state, [{ command: "object.delete", refs: [r.by("a").ref] }]);
   const dg = gone.describe();
@@ -248,7 +250,7 @@ let flow;
   for (const zoom of [1, 0.5]) {
     const header = await ok(r.state, [{ command: "section.wrap", refs: [r.by("a").ref] }], { zoom });
     const dh = header.describe().sections.find(item => item.ref !== r.by("big").ref);
-    assert.equal(dh.y, 1000 - 200, `wrapping counts the padding from the bottom of the header, at zoom ${zoom}`);
+    assert.equal(dh.y, 1000 - 400, `wrapping counts the top padding (400 px) from the bottom of the header, at zoom ${zoom}`);
   }
 }
 

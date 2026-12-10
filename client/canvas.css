@@ -40,11 +40,32 @@ nav { position: fixed; bottom: var(--canvas-toolbar-bottom); left: 50%; transfor
 @media (max-width: 1000px) {
   #edit-tools { bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: auto; right: var(--canvas-panel-inset); transform: none; }
 }
+/* The toolbar docks in one of six places (toolbar-dock.js): it is placed with left and top, so it needs no centring. */
+#edit-tools[data-docked] { bottom: auto; transform: none; }
+/* The grabber at the start of the toolbar pulls it to another place. */
+.toolbar-grab.ui-button { position: relative; width: 20px; padding: 0; cursor: grab; touch-action: none; }
+/* No hover or pressed look: it is a handle, not a command. */
+.toolbar-grab.ui-button:hover:not(:disabled), .toolbar-grab.ui-button:active:not(:disabled) { background: transparent; transform: none; }
+/* The click area grows over the toolbar's padding to its left, top and bottom edges. The right side stays as it is. */
+.toolbar-grab::before { content: ""; position: absolute; inset: calc(-1 * (var(--canvas-padding) + var(--canvas-border))) 0 calc(-1 * (var(--canvas-padding) + var(--canvas-border))) calc(-1 * (var(--canvas-padding) + var(--canvas-border))); border-radius: var(--canvas-panel-radius) 0 0 var(--canvas-panel-radius); }
+.toolbar-grab .ui-icon { width: 16px; height: 16px; }
+@media (max-width: 1000px) { .toolbar-grab { display: none; } }
+body[data-toolbar-moving], body[data-toolbar-moving] * { cursor: grabbing !important; user-select: none; }
+/* While it is pulled, every place shows as a dashed outline the size of the toolbar; the one it would snap to is tinted. */
+.toolbar-guide { position: fixed; box-sizing: border-box; border: 1.5px dashed color-mix(in oklab, var(--canvas-muted) 70%, transparent); border-radius: var(--canvas-panel-radius); pointer-events: none; z-index: calc(var(--canvas-toolbar-layer) - 1); transition: background-color 120ms ease-out, border-color 120ms ease-out; }
+.toolbar-guide[data-target] { border-color: var(--canvas-accent); background: color-mix(in oklab, var(--canvas-accent) 14%, transparent); }
+@media (prefers-reduced-motion: reduce) { .toolbar-guide { transition: none; } }
 /* The small caret beside the Arrow tool that opens the arrow types. */
 .tool-kind.ui-button { width: 20px; padding: 0; }
 .tool-kind .ui-icon { width: 12px; height: 12px; }
+/* The chevron points toward where the menu opens (up above the toolbar, down below it) and turns over while it is open, as in a select. */
+.tool-kind .ui-icon { transition: rotate var(--tactile-in) var(--tactile-ease); }
+body[data-toolbar-side="top"] .tool-kind .ui-icon { rotate: 180deg; }
+.tool-kind[aria-expanded="true"] .ui-icon { rotate: 180deg; }
+body[data-toolbar-side="top"] .tool-kind[aria-expanded="true"] .ui-icon { rotate: 0deg; }
+@media (prefers-reduced-motion: reduce) { .tool-kind .ui-icon { transition: none; } }
 #arrow-kind-menu .menu-key { margin-left: auto; padding-left: var(--canvas-gap); font: inherit; color: var(--canvas-muted); }
-#arrow-inspector, #text-inspector { position: fixed; translate: -50% 0; white-space: nowrap; }
+#arrow-inspector, #text-inspector { position: fixed; white-space: nowrap; }
 body:not([data-ready]) :is(#layers,.layers-grip,#edit-tools,#corner-tools,#arrow-inspector,#text-inspector,#selection) { visibility: hidden; }
 #canvas-toast { position: fixed; bottom: calc(2 * var(--canvas-panel-inset) + var(--canvas-control) + 2 * var(--canvas-padding) + 2 * var(--canvas-border)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--canvas-padding); padding: var(--canvas-padding); padding-left: calc(2 * var(--canvas-padding)); max-width: calc(100vw - 2 * var(--canvas-toolbar-bottom)); box-sizing: border-box; background: var(--canvas-panel); border-radius: var(--canvas-radius); box-shadow: var(--canvas-shadow); z-index: var(--canvas-contact-layer); }
 #canvas-toast[hidden] { display: none; }
@@ -75,6 +96,20 @@ body[data-space] #viewport { cursor: grab; } body[data-gesture="pan"] #viewport 
 .guide.gap[data-axis="vertical"]::before,.guide.gap[data-axis="vertical"]::after { width: var(--canvas-tick); height: var(--canvas-border); top: 0; left: 50%; transform: translateX(-50%); }
 .guide.gap[data-axis="vertical"]::after { top: 100%; }
 #canvas-contact { position: fixed; left: 0; top: 0; width: calc(var(--canvas-contact-size) * var(--contact-scale,1)); height: calc(var(--canvas-contact-size) * var(--contact-scale,1)); border-radius: 50%; background: var(--canvas-contact-fill); border: var(--canvas-border) solid var(--canvas-contact-line); pointer-events: none; z-index: var(--canvas-contact-layer); }
+/* The glow over a frame while its page loads (frame-glow.js): fields of colour drifting under a blur. Each field is three nested boxes,
+   x, y, and breathing and turning, on periods that do not match, so the path never settles into a loop. */
+.frame-glow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }
+.fg-field { position: absolute; }
+.fg-world { position: absolute; }
+.fg-x { position: absolute; animation: fg-x 9s ease-in-out infinite alternate; will-change: translate; }
+.fg-y { animation: fg-y 11s ease-in-out infinite alternate; will-change: translate; }
+.fg-s { animation: fg-s 7s ease-in-out infinite alternate; will-change: scale, rotate; }
+@keyframes fg-x { from { translate: calc(var(--wx) * -1) 0 } to { translate: var(--wx) 0 } }
+@keyframes fg-y { from { translate: 0 calc(var(--wy) * -1) } to { translate: 0 var(--wy) } }
+@keyframes fg-s { from { scale: var(--s0); rotate: var(--r0) } to { scale: var(--s1); rotate: var(--r1) } }
+.fg-grain { position: absolute; inset: 0; mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.4 -.2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+@media (prefers-reduced-motion: reduce) { .frame-glow * { animation: none; } }
 .screen iframe[data-refresh-pending] { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 
 /* The small controls above a screen are bare buttons (ui/button.js) with this skin.
@@ -95,17 +130,22 @@ body[data-space] #viewport { cursor: grab; } body[data-gesture="pan"] #viewport 
    and when they are taller than the frame their rows scroll. The component is
    centred in the room they leave (component.html). In fullscreen the frame
    fills the window and the dials stay in its corner; minimised there they become
-   a button that is dragged from corner to corner like the preview menu button
+   a white tab on a side edge, slid and lifted like the preview menu button
    (dial-float.js). */
 .screen > .ui-dial-panel { position: absolute; right: var(--canvas-dial-gap); top: var(--canvas-dial-gap); z-index: 1; display: flex; flex-direction: column; max-width: calc(100% - 2 * var(--canvas-dial-gap)); max-height: calc(100% - 2 * var(--canvas-dial-gap)); }
 .screen > .ui-dial-panel:not([data-minimized]) { height: calc(100% - 2 * var(--canvas-dial-gap)); }
 .screen > .ui-dial-panel:not([data-minimized]) > .ui-dial-card { flex: 1; }
-.screen[data-fullscreen] > .ui-dial-panel[data-minimized] { left: 0; right: auto; top: 0; transition: transform var(--canvas-snap-duration) var(--canvas-snap-ease); }
-.screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button { cursor: grab; }
+.screen[data-fullscreen] > .ui-dial-panel[data-minimized] { --lift: 0; --flat: calc(var(--canvas-float-tab-radius) * var(--lift)); left: 0; right: auto; top: 0; height: var(--canvas-float-size); transition: transform var(--canvas-snap-duration) var(--canvas-snap-ease), translate var(--canvas-snap-duration) var(--canvas-snap-ease); }
+.screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button { position: absolute; top: 0; left: 0; width: calc(var(--canvas-float-tab-width) + (var(--canvas-float-size) - var(--canvas-float-tab-width)) * var(--lift)); border-radius: var(--flat) var(--canvas-float-tab-radius) var(--canvas-float-tab-radius) var(--flat); color: var(--canvas-float-tab-ink); background: var(--canvas-float-tab-surface); box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .12), 0 4px 8px -4px rgb(0 0 0 / .2); cursor: grab; transition: width var(--canvas-snap-duration) var(--canvas-snap-ease), border-radius var(--canvas-snap-duration) var(--canvas-snap-ease), background-color var(--tactile-press) var(--tactile-ease); }
+.screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button:active { transform: none; }
+.screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button .ui-icon { scale: calc(var(--canvas-float-tab-icon-scale) + (1 - var(--canvas-float-tab-icon-scale)) * var(--lift)); transition: scale var(--canvas-snap-duration) var(--canvas-snap-ease); }
+.screen[data-fullscreen] > .ui-dial-panel[data-minimized][data-side="right"] .ui-dial-button { left: auto; right: 0; border-radius: var(--canvas-float-tab-radius) var(--flat) var(--flat) var(--canvas-float-tab-radius); }
 .screen[data-fullscreen] > .ui-dial-panel[data-dragging] { transition: none; }
-.screen[data-fullscreen] > .ui-dial-panel[data-dragging] .ui-dial-button { cursor: grabbing; }
+.screen[data-fullscreen] > .ui-dial-panel[data-dragging] .ui-dial-button { cursor: grabbing; transition: background-color var(--tactile-press) var(--tactile-ease); }
+.screen[data-fullscreen] > .ui-dial-panel[data-dragging] .ui-dial-button .ui-icon { transition: none; }
+@media (hover: hover) and (pointer: fine) { .screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button:hover { background: color-mix(in srgb, var(--canvas-float-tab-surface) 94%, var(--canvas-float-tab-ink)); } }
 body[data-gesture] .ui-dial-panel, body[data-space] .ui-dial-panel { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .screen[data-fullscreen] > .ui-dial-panel[data-minimized] { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .screen[data-fullscreen] > .ui-dial-panel[data-minimized], .screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button, .screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button .ui-icon { transition: none; } }
 
 /* The Layers drawer: a panel with a title bar and a scrolling list of rows. */
 .layers-drawer {
@@ -178,6 +218,30 @@ body[data-layers-resize] .layers-glow { opacity: 1; transition-duration: 120ms; 
 body[data-fullscreen] .layers-glow, body:has(.layers-drawer[data-collapsed]) .layers-glow { display: none; }
 body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !important; user-select: none; -webkit-user-select: none; }
 #layers-title { display: block; }
+/* Under the title bar: the sections, and the search over them while it is up. */
+.layers-body { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* Search mode (layers-search.js) covers the sections, not the title bar. Hidden, it is out of sight but laid out (so it can slide in);
+   the sections are hidden instead while the search is up. The slide is a Web Animation that shows both while it runs. */
+.layers-search { position: absolute; inset: 0; display: flex; flex-direction: column; visibility: hidden; }
+.layers-drawer[data-searching] .layers-search { visibility: visible; }
+.layers-drawer[data-searching] .layers-sections { visibility: hidden; }
+/* The first section: the field and the button that closes the search, set off from the title bar by the same hairline the sections have. */
+.layers-search-bar { flex: none; display: flex; align-items: center; gap: var(--canvas-gap); padding: var(--canvas-padding); padding-left: var(--canvas-layers-heading-inset); border-top: var(--canvas-hairline) solid var(--canvas-line); border-bottom: var(--canvas-hairline) solid var(--canvas-line); color: var(--canvas-muted); }
+.layers-search-bar .ui-input { flex: 1; min-width: 0; height: var(--canvas-control); padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--canvas-text); font: inherit; text-align: left; }
+.layers-search-bar .ui-input:focus-visible { outline: 0; }
+.layers-search-bar .ui-input::placeholder { color: color-mix(in oklch, var(--canvas-muted) 65%, transparent); opacity: 1; }
+.layers-search-bar .ui-button { flex: none; }
+.layers-search-bar > .ui-icon { flex: none; }
+/* What it found: rows like the layer rows, without dragging. The highlighted one is what Enter chooses. */
+.layers-drawer .layers-search-list { flex: 1 1 auto; padding-top: var(--canvas-section-padding); }
+.layers-search-list[hidden] { display: none; }
+.layers-search-row { cursor: pointer; }
+.layers-search-row[data-active] { background: var(--canvas-button-hover); }
+.layers-search-row mark { padding: 0; background: none; color: var(--canvas-accent); }
+.layers-search-place { flex: none; margin-inline-start: auto; max-width: 45%; color: var(--canvas-muted); font-size: var(--canvas-guide-label); }
+.layers-search-empty { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--canvas-padding); padding: var(--canvas-layers-heading-inset); text-align: center; }
+.layers-search-empty[hidden] { display: none; }
+.layers-search-empty p { margin: 0; color: var(--canvas-muted); }
 /* The canvas name: the size of the layer names under it, in bold. canvas.js cuts it in the middle to fit. */
 .layers-name { display: block; overflow: hidden; white-space: nowrap; font-weight: 600; }
 #layers-more { position: relative; }
@@ -191,6 +255,18 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 .layers-sections[hidden] { display: none; }
 .layers-section { position: relative; box-sizing: border-box; flex: 1 1 0; min-height: 0; max-height: max-content; display: flex; flex-direction: column; border-top: var(--canvas-hairline) solid var(--canvas-line); }
 .layers-section[hidden] { display: none; }
+/* Arrows is the last section. Open or closed, it stays at the bottom edge of the panel, however short the sections above are. */
+.layers-section[data-section="arrows"] { margin-top: auto; }
+/* Open, it starts at 260px (less when its rows need less, and less again in a short window). The other open sections keep room for their heading and a few rows. */
+.layers-section[data-section="arrows"]:not([data-folded]) { flex: 0 1 260px; }
+.layers-section:not([data-folded]) { min-height: 88px; }
+/* While Arrows opens or closes, every list is cut off by its section, not by a scroll bar of its own, and its room under the last row is already at its final size. */
+.layers-sections[data-lifting] ol { overflow: hidden; transition: none; }
+/* While a section opens or closes, its lower edge sweeps over the rows. Just above that edge the rows blur, most at the edge itself, and
+   never over the heading (layers.js sets --sweep-head to its height). */
+.layers-section[data-sweeping]::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; top: max(var(--sweep-head, 0px), calc(100% - 32px)); pointer-events: none;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000); mask-image: linear-gradient(to bottom, transparent, #000); }
 /* The line between two open sections takes a drag (or the arrow keys) to resize them, and a double click to share the height equally again. */
 .layers-split { position: absolute; top: -4px; left: 0; right: 0; height: 8px; z-index: 2; cursor: ns-resize; touch-action: none; }
 .layers-split[hidden] { display: none; }
@@ -202,10 +278,15 @@ body[data-layers-split], body[data-layers-split] * { cursor: ns-resize !importan
 /* A heading row (Page, Arrows, Layers) opens and closes its section. It runs edge to edge with square corners and is shorter than
    a layer row. It has --canvas-section-padding (10px) of room on every side; closed, its arrow points right. */
 .layers-drawer .layer-row.layer-heading-row { width: 100%; height: auto; padding: var(--canvas-section-padding); border-radius: 0; color: var(--canvas-muted); }
-.layer-heading-row:hover, .layer-heading-row:focus-visible { color: var(--canvas-text); }
+/* A heading row has no hover or pressed background. Pointing at it only turns its arrow the same colour as its title. */
+.layers-drawer .layer-row.layer-heading-row:is(:hover, :active) { background: none; }
+.layer-heading-row:is(:hover, :focus-visible) .layer-chevron { opacity: 1; color: inherit; }
 .layer-heading-row .layer-chevron { transition: rotate 160ms var(--canvas-snap-ease); }
 .layer-heading-row[aria-expanded="false"] .layer-chevron { rotate: -90deg; }
-@media (prefers-reduced-motion: reduce) { .layer-heading-row .layer-chevron { transition: none; } }
+/* The Arrows heading is the last one, and it opens upward: closed, its arrow points up, and it turns with the section (same time and curve as layers.js). */
+.layers-section[data-section="arrows"] .layer-heading-row .layer-chevron { transition: rotate 180ms cubic-bezier(0.23, 1, 0.32, 1); }
+.layers-section[data-section="arrows"] .layer-heading-row[aria-expanded="false"] .layer-chevron { rotate: 180deg; }
+@media (prefers-reduced-motion: reduce) { .layer-heading-row .layer-chevron, .layers-section[data-section="arrows"] .layer-heading-row .layer-chevron { transition: none; } }
 /* The buttons at the end of a heading sit in one box, so the gaps between them are not the heading's. */
 .layer-actions { display: inline-flex; align-items: center; flex: none; gap: var(--canvas-layer-indent); }
 .layer-actions[hidden] { display: none; }
@@ -218,7 +299,7 @@ body[data-layers-split], body[data-layers-split] * { cursor: ns-resize !importan
 .layer-heading-row .layer-fold { display: none; }
 /* A list scrolls by itself and keeps the scroll to itself. With no rows left it has no room under it: layers.js sets data-closed
    (rows still closing up do not count), and the room closes with the same 180ms as the rows, so nothing jumps. */
-.layers-drawer ol { position: relative; margin: 0; padding: 0 var(--canvas-section-padding) var(--canvas-section-padding); list-style: none; overflow: auto; min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; transition: padding-bottom 180ms var(--canvas-snap-ease); }
+.layers-drawer ol { position: relative; margin: 0; padding: 0 var(--canvas-section-padding) var(--canvas-section-padding); list-style: none; overflow: auto; overflow-x: clip; min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; transition: padding-bottom 180ms var(--canvas-snap-ease); }
 .layers-drawer ol[data-closed] { padding-bottom: 0; }
 @media (prefers-reduced-motion: reduce) { .layers-drawer ol { transition: none; } }
 .layers-drawer li { position: relative; }
@@ -239,6 +320,13 @@ body[data-layer-drag] iframe { pointer-events: none; }
 /* Layer names are regular weight, and their icons (and the fold arrow) are softer than the text; the fold arrow comes back to full on hover. */
 .layers-drawer .layer-row, .layer-ghost .layer-row { font-weight: 400; }
 .layer-row .ui-icon { opacity: .6; }
+/* Pages and folders chosen with Shift or Command fill with a faded accent; the open page, once others are chosen, a deeper shade of it.
+   With nothing else chosen the open page keeps the plain chosen look. */
+.layers-drawer .layer-row:is([data-chosen], [data-chosen-here]) { box-shadow: none; }
+.layers-drawer .layer-row[data-chosen] { background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-panel)); }
+.layers-drawer .layer-row[data-chosen-here] { background: color-mix(in oklab, var(--canvas-accent) 30%, var(--canvas-panel)); }
+.layers-drawer .layer-row[data-chosen]:active { background-color: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-panel)); }
+.layers-drawer .layer-row[data-chosen-here]:active { background-color: color-mix(in oklab, var(--canvas-accent) 30%, var(--canvas-panel)); }
 .layer-fold:hover svg { opacity: 1; }
 body[data-layer-drag] .layer-row { cursor: default; }
 /* A pointer selecting a layer draws no focus ring; the keyboard still does. */
@@ -252,24 +340,31 @@ body[data-layer-drag] .layer-row { cursor: default; }
 /* Preview is host-viewport fullscreen, not a second document or browser window. */
 body[data-fullscreen] #viewport { background: var(--canvas-surface); }
 body[data-fullscreen] #world { position: fixed; inset: 0; transform: none !important; will-change: auto; }
-body[data-fullscreen] :is(#selection,#layers,.layers-grip,nav,#corner-tools,#canvas-contact,#canvas-toast),body[data-fullscreen] .screen:not([data-fullscreen]),.screen[data-fullscreen] :is(.screen-header,.screen-title,.screen-action) { display: none; }
+body[data-fullscreen] :is(#selection,#layers,.layers-grip,.toolbar-guide,nav,#corner-tools,#canvas-contact,#canvas-toast),body[data-fullscreen] .screen:not([data-fullscreen]),.screen[data-fullscreen] :is(.screen-header,.screen-title,.screen-action) { display: none; }
 .screen[data-fullscreen] { position: absolute; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; outline: none; }
 .screen[data-fullscreen] iframe { box-shadow: none; }
-/* The floating menu button matches Interface Kit's minimised button: a 44px circle,
-   #242424, a white 20px icon, no ring. The same in both themes, since it floats over
-   a page, not over the canvas. */
-#fullscreen-tools { position: fixed; left: 0; top: 0; width: var(--canvas-float-size); height: var(--canvas-float-size); z-index: var(--canvas-preview-layer);
-  transition: transform var(--canvas-snap-duration) var(--canvas-snap-ease), opacity var(--tactile-in) var(--tactile-ease), scale var(--tactile-in) var(--tactile-ease), visibility var(--tactile-in); }
-#fullscreen-tools[data-dragging] { transition: none; }
-#fullscreen-tools[data-kit-open] { opacity: 0; scale: .8; visibility: hidden; pointer-events: none; transition-duration: var(--canvas-snap-duration), var(--tactile-out), var(--tactile-out), var(--tactile-out); }
-#fullscreen-toggle { width: var(--canvas-float-size); height: var(--canvas-float-size); border-radius: 50%; color: var(--canvas-float-ink); background: var(--canvas-float-surface); cursor: grab; touch-action: none; user-select: none; }
-#fullscreen-toggle svg { width: var(--canvas-float-icon); height: var(--canvas-float-icon); }
-#fullscreen-toggle:active { transform: scale(.97); }
-#fullscreen-tools[data-dragging] #fullscreen-toggle { cursor: grabbing; }
+/* The floating menu button is a white tab on the left or right edge of the viewport:
+   flat against the edge, rounded on the other side, and as tall as the old 44px button.
+   Lifted off the edge to be moved, it grows into a 44px rounded square, and it grows
+   back into a tab when it is let go on an edge. The tab is the same in both themes,
+   since it floats over a page, not over the canvas. */
+#fullscreen-tools { --lift: 0; --flat: calc(var(--canvas-float-tab-radius) * var(--lift)); position: fixed; left: 0; top: 0; width: var(--canvas-float-size); height: var(--canvas-float-size); z-index: var(--canvas-preview-layer);
+  transition: transform var(--canvas-snap-duration) var(--canvas-snap-ease), translate var(--canvas-snap-duration) var(--canvas-snap-ease), opacity var(--tactile-in) var(--tactile-ease), scale var(--tactile-in) var(--tactile-ease), visibility var(--tactile-in); }
+/* Carried: --lift (0 on the edge, 1 off it) is written from the pointer on every move, so the position and the
+   shape follow it with no easing of their own. */
+#fullscreen-tools[data-dragging] { transition: opacity var(--tactile-in) var(--tactile-ease), scale var(--tactile-in) var(--tactile-ease), visibility var(--tactile-in); }
+#fullscreen-tools[data-kit-open] { opacity: 0; scale: .8; visibility: hidden; pointer-events: none; transition-duration: var(--canvas-snap-duration), var(--canvas-snap-duration), var(--tactile-out), var(--tactile-out), var(--tactile-out); }
+#fullscreen-toggle { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: calc(var(--canvas-float-tab-width) + (var(--canvas-float-size) - var(--canvas-float-tab-width)) * var(--lift)); height: var(--canvas-float-size); padding: 0; border: 0;
+  border-radius: var(--flat) var(--canvas-float-tab-radius) var(--canvas-float-tab-radius) var(--flat); color: var(--canvas-float-tab-ink); background: var(--canvas-float-tab-surface); box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .12), 0 4px 8px -4px rgb(0 0 0 / .2); cursor: grab; touch-action: none; user-select: none;
+  transition: width var(--canvas-snap-duration) var(--canvas-snap-ease), border-radius var(--canvas-snap-duration) var(--canvas-snap-ease), background-color var(--tactile-press) var(--tactile-ease); }
+#fullscreen-toggle svg { width: var(--canvas-float-icon); height: var(--canvas-float-icon); scale: calc(var(--canvas-float-tab-icon-scale) + (1 - var(--canvas-float-tab-icon-scale)) * var(--lift)); transition: scale var(--canvas-snap-duration) var(--canvas-snap-ease); }
+#fullscreen-tools[data-side="right"] #fullscreen-toggle { left: auto; right: 0; border-radius: var(--canvas-float-tab-radius) var(--flat) var(--flat) var(--canvas-float-tab-radius); }
+#fullscreen-tools[data-dragging] #fullscreen-toggle { cursor: grabbing; transition: background-color var(--tactile-press) var(--tactile-ease); }
+#fullscreen-tools[data-dragging] #fullscreen-toggle svg { transition: none; }
 #fullscreen-toggle:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: var(--canvas-ring); }
-#fullscreen-menu { position: absolute; width: min(var(--canvas-preview-menu),calc(100vw - 2 * var(--canvas-preview-inset))); max-height: calc(100dvh - 2 * var(--canvas-preview-inset) - var(--canvas-float-size) - var(--canvas-preview-gap)); overflow: auto; flex-direction: column; align-items: stretch; }
-@media (hover: hover) and (pointer: fine) { #fullscreen-toggle:hover { background: color-mix(in srgb, var(--canvas-float-surface) 90%, var(--canvas-float-ink)); } }
-@media (prefers-reduced-motion: reduce) { #fullscreen-tools, #fullscreen-tools[data-kit-open], #fullscreen-toggle:active { transition: none; transform: none; } }
+#fullscreen-menu { position: absolute; width: min(var(--canvas-preview-menu),calc(100vw - var(--canvas-float-tab-width) - var(--canvas-preview-gap) - var(--canvas-preview-inset))); max-height: calc(100dvh - 2 * var(--canvas-preview-inset)); overflow: auto; flex-direction: column; align-items: stretch; }
+@media (hover: hover) and (pointer: fine) { #fullscreen-toggle:hover { background: color-mix(in srgb, var(--canvas-float-tab-surface) 94%, var(--canvas-float-tab-ink)); } }
+@media (prefers-reduced-motion: reduce) { #fullscreen-tools, #fullscreen-tools[data-dragging], #fullscreen-tools[data-kit-open], #fullscreen-toggle, #fullscreen-toggle svg { transition: none; } }
 
 /* Guide and hotkeys: the shortcut table inside the dialog body. */
 .shortcuts-body { min-height: 0; }
@@ -473,8 +568,8 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .place-ghost img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 body[data-placing], body[data-placing] * { cursor: copy !important; }
 body[data-placing] iframe { pointer-events: none; }
-/* Zoomed far out the header shrinks with the canvas and holds nothing. */
-.screen[data-tiny] :is(.screen-title, .screen-action) { display: none !important; }
+/* Zoomed far out the header shrinks with the canvas and holds no icons; the title stays at its size. */
+.screen[data-tiny] .screen-action { display: none !important; }
 /* Option/Alt held: distances from the selection, in canvas pixels. */
 :root { --canvas-measure: oklch(0.62 0.21 25); }
 /* Measurements sit over the floating toolbars and panels. */
@@ -490,6 +585,13 @@ body[data-scrubbing], body[data-scrubbing] * { cursor: ns-resize !important; }
 .layer-fold[hidden] { display: none; }
 .layer-fold svg { width: 16px; height: 16px; transition: rotate 160ms var(--canvas-snap-ease); }
 .layer-fold:hover { color: var(--canvas-text); }
+/* A folded section or folder shows how many rows it holds, in secondary text, right beside the arrow. A folded folder with the open page inside also has an accent dot before it. */
+.layer-count { flex: none; margin-inline-start: auto; color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
+.layer-count[hidden] { display: none; }
+.layer-dot { flex: none; width: 6px; height: 6px; margin-inline-start: auto; border-radius: 50%; background: var(--canvas-accent); }
+.layer-dot[hidden] { display: none; }
+.layer-dot:not([hidden]) + .layer-count { margin-inline-start: 0; }
+.layer-count:not([hidden]) + .layer-fold { margin-inline-start: 0; }
 /* Open, the chevron points up; folded, down. */
 .layer-fold svg { rotate: 180deg; }
 .layer-row[data-folded] .layer-fold svg { rotate: 0deg; }

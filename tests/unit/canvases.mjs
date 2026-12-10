@@ -43,12 +43,16 @@ try {
   await canvas.pages.createFolder({ name: "Flows" });
   await canvas.pages.create({ name: "In a folder", state, folder: "Flows" });
   await store.removePage("checkout-flow", second.id);
+  const inFlows = (await canvas.pages.list()).pages.find(page => page.name === "In a folder");
   await store.removeFolder("checkout-flow", "Flows");
-  assert.deepEqual((await canvas.pages.list()).pages.map(page => page.name), ["Page 1"], "a deleted folder takes its pages along");
-  await assert.rejects(store.removePage("checkout-flow", first[0].id), error => error.status === 409 && /at least one/.test(error.message), "the last page stays");
+  assert.deepEqual((await canvas.pages.list()).pages.map(page => [page.name, page.folder]), [["Page 1", ""], ["In a folder", ""]], "a deleted folder keeps its pages: they move up");
+  assert.equal(inFlows.id, (await canvas.pages.list()).pages[1].id);
+  await store.removePage("checkout-flow", first[0].id);
+  await assert.rejects(store.removePage("checkout-flow", inFlows.id), error => error.status === 409 && /at least one/.test(error.message), "the last page stays");
   await canvas.pages.createFolder({ name: "Only" });
-  await canvas.pages.move(first[0].id, "Only");
-  await assert.rejects(store.removeFolder("checkout-flow", "Only"), error => error.status === 409, "a folder that holds every page stays");
+  await canvas.pages.move(inFlows.id, "Only");
+  await store.removeFolder("checkout-flow", "Only");
+  assert.deepEqual((await canvas.pages.list()).pages.map(page => page.folder), [""], "a folder that holds the only page can go: the page moves up");
 
   // Export, then import: the same pages in the same folders, in the same order.
   const src = await store.create({ name: "Source" });
@@ -183,7 +187,11 @@ try {
   assert.deepEqual((await call("PUT", `${API}/web/order`, { body: { folder: "", keys: [pageA, "Team/"] }, headers: own })).body, { order: { "": [pageA, "Team/"] } });
   const copy = await call("POST", `${pageUrl(pageB)}/duplicate`, { body: {}, headers: own });
   assert.equal(copy.body.name, "Moved copy"); assert.equal(copy.body.folder, "Team");
-  assert.equal((await call("DELETE", `${API}/web/folders/Team`, { headers: own })).status, 204, "the folder and the pages in it go");
+  const removed = await call("DELETE", `${API}/web/folders/Team`, { headers: own });
+  assert.equal(removed.status, 200, "the folder goes"); assert.deepEqual(removed.body.pages.sort(), [pageB, copy.body.id].sort(), "and says which pages moved up");
+  assert.equal((await call("GET", pageUrl(pageB))).body.folder, "", "its pages stay");
+  assert.equal((await call("DELETE", pageUrl(pageB), { headers: own })).status, 204);
+  assert.equal((await call("DELETE", pageUrl(copy.body.id), { headers: own })).status, 204);
   assert.equal((await call("DELETE", pageUrl(pageA), { headers: own })).status, 409, "the last page stays");
   const whole = { ...readA, id: pageA };
   assert.equal((await call("POST", `${API}/web/pages/restore`, { body: { ...whole, id: "pg-0a0a0a0a", folder: "" }, headers: own })).status, 201, "a deleted page is put back as it was");

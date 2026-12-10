@@ -57,8 +57,8 @@ you. These are the problems this tool exists to solve:
 - **Prototypes on the same board.** Try an idea as a frame next to the real
   pages, and compare them directly.
 - **Dark mode, per frame or for everything.**
-- **Built-in tips.** More → Tips explains every shortcut and hidden gesture, and
-  More → Guide & hotkeys lists them all.
+- **Built-in guide.** More → Guide explains every shortcut and hidden gesture, and
+  More → Hotkeys lists them all.
 - **Safe by design.** It is a development tool. It ships nothing to visitors and
   is not linked from any public page unless you choose to publish it.
 - **Plain JavaScript.** No framework lock-in and no build step for the canvas
