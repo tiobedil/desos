@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '1.0.1',
+    date: '2026-12-10T06:47:27.506Z',
     summary: 'Frame titles now stay on the frame when you zoom far out: the header and its title shrink together with the canvas. Double-clicking the left panel\u2019s edge restores its default width. The toolbar can be docked in six places. The Add panel opens in the middle of the window. The Arrow tool starts as an elbow arrow. The options bar for an arrow or text lines up with the toolbar and follows it when you move it. Deleting a folder keeps its pages. A canvas always keeps one page, and right-clicking a page no longer chooses it. Pages chosen with Shift or Command are highlighted in a faded accent color, with a deeper shade when the open page is one of them. Frames glow while their page loads. Frames added together no longer overlap. Layers can be searched, folded sections and folders show how many rows they hold, and copies of a frame keep its name. The More menu has clearer names and icons. In a full-screen preview the menu button and a component\u2019s controls button are white tabs you can slide along either edge. Every icon now comes from the Remix Icon set.',
     items: [
       { type: 'fixed', text: 'In the left panel, after you drag the line between sections, closing Layers now leaves its heading right where the line was, under Pages, instead of sending it to the bottom of the panel, and the line above the closed heading can still be dragged to resize Pages.' },

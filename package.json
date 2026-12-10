@@ -1,6 +1,6 @@
 {
   "name": "@tio-canvas/canvas",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Design your website in code on an infinite canvas. See every page, screen size and component state side by side as real working frames, annotate user flows with arrows and sections, and review responsive layouts. A development-only tool that ships nothing to visitors.",
   "keywords": [
     "design in code",
