@@ -178,7 +178,8 @@ html:not([data-tabbing]) :focus-visible { outline: none !important; }
 .ui-swatch[aria-checked="true"] { border-color: var(--canvas-text); }
 .ui-swatch:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 1px; }
 .ui-color-select .ui-swatch-dot { box-sizing: border-box; }
-.ui-color-select[data-mixed="true"] .ui-swatch-dot { opacity: .4; }
+/* Arrows of different colours selected: an empty dashed disc, as the other selects say Mixed. */
+.ui-color-select[data-mixed="true"] .ui-swatch-dot { background: transparent; border: 1.5px dashed var(--canvas-muted); box-shadow: none; }
 /* Text that would spill out of its control ends in an ellipsis; the tooltip shows it in full (tooltip.js). */
 .ui-truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-menu-item { justify-content: flex-start; gap: var(--canvas-padding); width: 100%; text-align: left; }

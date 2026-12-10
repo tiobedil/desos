@@ -153,7 +153,10 @@ with its header too. A section has a 32px header strip on its top edge (`.sectio
 so it keeps its size at any zoom), styled like a frame's header: the title
 (13px), the description under it in muted text (the strip grows to fit it; an empty
 description's prompt, shown while selected, sits beside the title so the height holds; a new section starts with its description hidden), and a ... button at its right end
-that opens `#section-menu` to show or hide either (left out below 80px on screen).
+that opens `#section-menu`: a row of colour discs at the top, then switches to show or hide either (left out below 80px on screen).
+A section's colour is one of the palette in `client/palette.js` (neutral, blue, indigo, rose, orange, amber, lime, teal); its header and its area each take a soft
+shade of it, set by `data-tint` on the section and the `--tint-*` tokens in `client/ui/tokens.css`. Each disc in the menu is split: its top half is the header's colour, its bottom half the area's.
+Neutral is the default and is not saved; any other colour is the section's `color`.
 The header is the only place that moves a section. A click on its body selects it
 (Shift adds or removes it); a drag on its body draws a marquee, as on the empty
 canvas, so what is inside can be box-selected at any zoom. A marquee takes every section it
@@ -255,6 +258,8 @@ a horizontal line or a left arrow for the start, a horizontal line or a right
 arrow for the end. Accessible names still identify each endpoint. After a divider,
 line thickness offers exactly 2px, 4px, 6px, 8px, and 10px (default 4px), followed
 by Solid/Dotted. Legacy thicknesses are normalized to the nearest allowed value.
+The last field is the arrow's colour, a select that shows discs and no names (`ColorSelect`): neutral (default) or a soft shade of the palette in `client/palette.js`, saved as the arrow's `color`
+(neutral is not saved). The line, its arrowheads and its text box take the colour; a decision is always neutral, and an arrow drawn from a decision's corner keeps the colour of the arrow into it.
 A curved selection adds a final divider and the secondary Reset to straight
 button. Configuration edits apply to every selected arrow in one history step;
 unequal field values show Mixed. Nodes and tools retain their screen-space size.

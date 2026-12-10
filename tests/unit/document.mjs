@@ -394,4 +394,26 @@ let flow;
   const read = createModel(r.state, project);
   assert.deepEqual(norm(toState(read)), norm(r.state), "what the commands wrote is what the page's own readers keep");
 }
+// ---- Colours of sections and arrows ----
+{
+  const made = await ok({}, [
+    { command: "section.create", x: 100, y: 400, width: 900, height: 600, title: "Tinted", color: "teal", as: "s" },
+    { command: "section.create", x: 1200, y: 400, width: 900, height: 600, as: "plain" },
+    { command: "arrow.create", from: { x: 100, y: 100 }, to: { x: 500, y: 100 }, color: "rose", as: "ar" },
+    { command: "arrow.create", from: { x: 100, y: 200 }, to: { x: 500, y: 200 }, as: "plain-arrow" },
+  ]);
+  const seen = made.describe();
+  assert.equal(seen.sections.find(section => section.title === "Tinted").color, "teal");
+  assert.equal(seen.sections.find(section => section.title === "Section").color, undefined, "neutral is the default and is not listed");
+  assert.deepEqual(seen.arrows.map(arrow => arrow.color), ["rose", undefined]);
+  const changed = await ok(made.state, [{ command: "section.set", ref: made.by("s").ref, color: "amber" }, { command: "arrow.set", ref: made.by("ar").ref, color: "neutral" }, { command: "arrow.set", ref: made.by("plain-arrow").ref, color: "blue" }]);
+  const after = changed.describe();
+  assert.equal(after.sections.find(section => section.title === "Tinted").color, "amber");
+  assert.deepEqual(after.arrows.map(arrow => arrow.color), [undefined, "blue"]);
+  assert.ok(!("color" in changed.state.arrows[0]), "neutral is taken out of the file again, not written");
+  const neutral = await ok(changed.state, [{ command: "section.set", ref: made.by("s").ref, color: "neutral" }]);
+  assert.ok(!("color" in neutral.state.sections[0]));
+  await fails(made.state, [{ command: "arrow.set", ref: made.by("ar").ref, color: "magenta" }], /color/);
+  assert.deepEqual(norm(toState(createModel(changed.state, project))), norm(changed.state), "a colour survives the page's own readers");
+}
 console.log("PASS document: model round trip, frames, sections, arrows, texts, layers, arranging, pages, canvases, undo");

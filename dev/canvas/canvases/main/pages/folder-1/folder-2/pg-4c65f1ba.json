@@ -45,7 +45,7 @@
           }
         },
         "end": {
-          "x": 39097,
+          "x": 38991,
           "y": 19519.698330179068,
           "binding": {
             "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
@@ -63,7 +63,7 @@
       {
         "id": "4917b945-82c7-4117-91b1-7fdccccfe9bb",
         "start": {
-          "x": 39191,
+          "x": 39297,
           "y": 19519.698330179068,
           "binding": {
             "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
@@ -85,19 +85,13 @@
         "endStyle": "arrow",
         "width": 4,
         "pattern": "solid",
-        "kind": "elbow",
-        "label": {
-          "text": "No",
-          "t": 0.3466807831967072,
-          "from": "start",
-          "distance": 47.495267297948885
-        }
+        "kind": "elbow"
       },
       {
         "id": "2ea93d2f-142b-43a7-a19a-a5aa9aecbb0e",
         "start": {
           "x": 39139,
-          "y": 19552.698330179068,
+          "y": 19574.198330179068,
           "binding": {
             "objectId": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
             "side": "bottom",
@@ -118,13 +112,7 @@
         "endStyle": "arrow",
         "width": 4,
         "pattern": "solid",
-        "kind": "elbow",
-        "label": {
-          "text": "Yes",
-          "t": 0.032361825280983095,
-          "from": "start",
-          "distance": 47.215903084954334
-        }
+        "kind": "elbow"
       },
       {
         "id": "acba8e24-b5d9-4fb8-b0f8-5eb0c418da64",
@@ -138,7 +126,7 @@
           }
         },
         "end": {
-          "x": 35009.5,
+          "x": 34996.5,
           "y": 19520,
           "binding": {
             "objectId": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
@@ -156,7 +144,7 @@
       {
         "id": "2bf44270-8378-4765-9e51-063981183c49",
         "start": {
-          "x": 35118.5,
+          "x": 35131.5,
           "y": 19520,
           "binding": {
             "objectId": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
@@ -190,7 +178,7 @@
         "id": "9fbe81f1-b60b-4fae-b49b-10d95d6f46d5",
         "start": {
           "x": 35059,
-          "y": 19553,
+          "y": 19563.5,
           "binding": {
             "objectId": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
             "side": "bottom",
@@ -323,6 +311,7 @@
         "endStyle": "arrow",
         "width": 4,
         "pattern": "solid",
+        "color": "rose",
         "kind": "elbow"
       }
     ],
@@ -331,17 +320,17 @@
         "id": "e3feb0da-fa8c-4c9c-83ef-eed5934e4580",
         "x": 39139,
         "y": 19519.698330179068,
-        "width": 88,
-        "height": 50,
-        "text": "All set?"
+        "width": 300,
+        "height": 93,
+        "text": "Demo atrox eius vulgaris creo verto ara uter arma solus. Vox calco ascit teneo curvo terreo commodi thymbra. Voluptatem sperno aperiam verecundia. Blanditiis deserunt terra tamisium colligo amoveo tardus validus. Virtus rem maiores tolero decens unde sapiente adaugeo demoror decens. Vorago fugiat centum volaticus cribro crepusculum. Cognatus aspicio tendo sequi doloremque aufero. Adipisci quibusdam venustas. Avaritia denuncio volo conicio undique timor."
       },
       {
         "id": "a3114dbd-b25f-4ac1-a8d1-bc2728f926e2",
         "x": 35059,
         "y": 19520,
-        "width": 103,
-        "height": 50,
-        "text": "All good?"
+        "width": 129,
+        "height": 71,
+        "text": "Already have\nan account?"
       },
       {
         "id": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
@@ -363,7 +352,8 @@
         "title": "Breakdown",
         "description": "",
         "showTitle": true,
-        "showDescription": false
+        "showDescription": false,
+        "color": "indigo"
       },
       {
         "id": "3764bf4a-bf61-403e-ac13-72a95de9b00f",
@@ -385,7 +375,8 @@
         "title": "Sign in flow",
         "description": "",
         "showTitle": true,
-        "showDescription": false
+        "showDescription": false,
+        "color": "amber"
       }
     ],
     "sectionParents": {

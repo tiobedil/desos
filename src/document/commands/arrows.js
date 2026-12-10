@@ -6,6 +6,7 @@ import { DocumentError } from "../format.js";
 import { arrowObjects, find, keyOf, splitKey } from "../objects.js";
 import { DECISION_SIZE, DECISION_MAX } from "../read.js";
 import { warningsFor } from "../placement.js";
+import { TONE_IDS, keptColor } from "../../../client/palette.js";
 import { command } from "./define.js";
 
 // The box a decision's words take, estimated as the canvas draws it: up to 300 px wide, and as tall as its lines,
@@ -49,6 +50,7 @@ const styleArgs = {
   startStyle: { type: "string", enum: ["line", "arrow"] }, endStyle: { type: "string", enum: ["line", "arrow"] },
   width: { type: "integer", enum: WIDTHS, description: "line thickness" },
   pattern: { type: "string", enum: ["solid", "dashed", "dotted"] },
+  color: { type: "string", enum: TONE_IDS, description: "the arrow's colour (and its text's); neutral is the default. A decision is always neutral" },
   bend: { type: "number", description: "how far a straight arrow curves, in canvas pixels (0 is straight)" },
 };
 
@@ -74,7 +76,7 @@ export default [
       if (model.arrows.length >= 1000) throw new DocumentError("The canvas supports up to 1,000 arrows.");
       const start = endpoint(ctx, args.from, args.to, "from"), end = endpoint(ctx, args.to, args.from, "to");
       const arrow = { id: crypto.randomUUID(), ...(args.kind === "elbow" ? { kind: "elbow" } : {}), start, end, bend: args.kind === "elbow" ? 0 : args.bend ?? 0,
-        startStyle: args.startStyle ?? "line", endStyle: args.endStyle ?? "arrow", width: args.width ?? 4, pattern: args.pattern ?? "solid" };
+        startStyle: args.startStyle ?? "line", endStyle: args.endStyle ?? "arrow", width: args.width ?? 4, pattern: args.pattern ?? "solid", ...keptColor(args.color) };
       if (args.label) label(ctx, arrow, args.label);
       model.arrows.push(arrow);
       return { ref: keyOf("arrow", arrow.id) };
@@ -82,8 +84,8 @@ export default [
   }),
   command({
     name: "arrow.set",
-    summary: "Changes an arrow: where its ends are attached, straight or elbow, the line and arrowheads, how far it curves, and its text. `straighten` puts a curved arrow back to straight.",
-    ui: "Drag an end; the arrow toolbar (kind, style, width); drag the middle dot; Add text",
+    summary: "Changes an arrow: where its ends are attached, straight or elbow, the line, arrowheads and colour, how far it curves, and its text. `straighten` puts a curved arrow back to straight.",
+    ui: "Drag an end; the arrow toolbar (kind, style, width, colour); drag the middle dot; Add text",
     args: { ref: { type: "ref", required: true }, from: { type: "object", ...GLUE }, to: { type: "object", ...GLUE }, ...styleArgs, straighten: { type: "boolean" },
       label: { type: "string", description: "text on the arrow; an empty string takes it off" } },
     returns: "{ ref }",
@@ -94,6 +96,7 @@ export default [
       if (args.kind === "elbow") { arrow.kind = "elbow"; arrow.bend = 0; delete arrow.route; }
       else if (args.kind === "straight") { delete arrow.kind; delete arrow.route; }
       for (const name of ["startStyle", "endStyle", "width", "pattern"]) if (args[name] !== undefined) arrow[name] = args[name];
+      if (args.color !== undefined) { delete arrow.color; Object.assign(arrow, keptColor(args.color)); }
       if (args.bend !== undefined && arrow.kind !== "elbow") arrow.bend = args.bend;
       if (args.straighten) arrow.bend = 0;
       if (args.label !== undefined) label(ctx, arrow, args.label);
