@@ -13,7 +13,7 @@ body { margin: 0; font: var(--canvas-font)/1.5 system-ui,sans-serif; color: var(
 .screen-title[contenteditable] { width: max-content; min-width: 1ch; cursor: text; background: var(--canvas-panel); border-radius: var(--canvas-radius); padding: var(--canvas-rename-padding); outline: var(--canvas-ring) solid var(--canvas-focus); text-overflow: clip; box-shadow: var(--canvas-shadow-button); }
 .screen iframe { box-shadow: var(--canvas-shadow); display: block; width: 100%; height: 100%; border: 0; background: var(--canvas-panel); }
 .screen[data-fullscreen]::after { display: none; }
-.screen[data-selected]::after { content: ''; position: absolute; inset: calc(var(--header-unit, 1px) * -32) 0 0; border-radius: calc(var(--header-unit, 1px) * 8) calc(var(--header-unit, 1px) * 8) 0 0; outline: var(--screen-outline) solid var(--canvas-accent); outline-offset: calc(var(--screen-outline) * -1); pointer-events: none; }
+.screen[data-selected]::after { content: ''; position: absolute; z-index: 2; inset: calc(var(--header-unit, 1px) * -32) 0 0; border-radius: calc(var(--header-unit, 1px) * 8) calc(var(--header-unit, 1px) * 8) 0 0; outline: var(--screen-outline) solid var(--canvas-accent); outline-offset: calc(var(--screen-outline) * -1); pointer-events: none; }
 /* Drawn just inside the edge, like the selection box's border, so the two lines land on the same pixels. */
 /* One screen alone: its own outline (rounded with the header) is the selection outline; the box keeps only the handles. */
 #selection[data-single] { border-color: transparent; }
@@ -129,12 +129,18 @@ body[data-space] #viewport { cursor: grab; } body[data-gesture="pan"] #viewport 
    belong to the frame: they live in the world, so they move and shrink with it,
    and when they are taller than the frame their rows scroll. The component is
    centred in the room they leave (component.html). In fullscreen the frame
-   fills the window and the dials stay in its corner; minimised there they become
-   a white tab on a side edge, slid and lifted like the preview menu button
-   (dial-float.js). */
+   fills the window and the dials stay in its corner. Minimised they are a white tab
+   on the frame's right edge, the same as the preview menu button; in fullscreen it
+   also slides to a side edge and lifts like that button (dial-float.js). */
 .screen > .ui-dial-panel { position: absolute; right: var(--canvas-dial-gap); top: var(--canvas-dial-gap); z-index: 1; display: flex; flex-direction: column; max-width: calc(100% - 2 * var(--canvas-dial-gap)); max-height: calc(100% - 2 * var(--canvas-dial-gap)); }
 .screen > .ui-dial-panel:not([data-minimized]) { height: calc(100% - 2 * var(--canvas-dial-gap)); }
 .screen > .ui-dial-panel:not([data-minimized]) > .ui-dial-card { flex: 1; }
+/* Minimised on the canvas, the dials are the same white tab as in fullscreen, docked on the frame's right edge, in the same place selected or not: the selection outline is drawn over its edge (it only slides in fullscreen). */
+.screen > .ui-dial-panel[data-minimized] { right: 0; height: var(--canvas-float-size); }
+.screen > .ui-dial-panel[data-minimized] .ui-dial-button { position: absolute; top: 0; right: 0; width: var(--canvas-float-tab-width); border-radius: var(--canvas-float-tab-radius) 0 0 var(--canvas-float-tab-radius); color: var(--canvas-float-tab-ink); background: var(--canvas-float-tab-surface); box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .12), 0 4px 8px -4px rgb(0 0 0 / .2); clip-path: inset(-12px 0 -12px -12px); }
+.screen > .ui-dial-panel[data-minimized] .ui-dial-button:active { transform: none; }
+.screen > .ui-dial-panel[data-minimized] .ui-dial-button .ui-icon { scale: var(--canvas-float-tab-icon-scale); }
+@media (hover: hover) and (pointer: fine) { .screen > .ui-dial-panel[data-minimized] .ui-dial-button:hover { background: color-mix(in srgb, var(--canvas-float-tab-surface) 94%, var(--canvas-float-tab-ink)); } }
 .screen[data-fullscreen] > .ui-dial-panel[data-minimized] { --lift: 0; --flat: calc(var(--canvas-float-tab-radius) * var(--lift)); left: 0; right: auto; top: 0; height: var(--canvas-float-size); transition: transform var(--canvas-snap-duration) var(--canvas-snap-ease), translate var(--canvas-snap-duration) var(--canvas-snap-ease); }
 .screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button { position: absolute; top: 0; left: 0; width: calc(var(--canvas-float-tab-width) + (var(--canvas-float-size) - var(--canvas-float-tab-width)) * var(--lift)); border-radius: var(--flat) var(--canvas-float-tab-radius) var(--canvas-float-tab-radius) var(--flat); color: var(--canvas-float-tab-ink); background: var(--canvas-float-tab-surface); box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 2px rgb(0 0 0 / .12), 0 4px 8px -4px rgb(0 0 0 / .2); cursor: grab; transition: width var(--canvas-snap-duration) var(--canvas-snap-ease), border-radius var(--canvas-snap-duration) var(--canvas-snap-ease), background-color var(--tactile-press) var(--tactile-ease); }
 .screen[data-fullscreen] > .ui-dial-panel[data-minimized] .ui-dial-button:active { transform: none; }

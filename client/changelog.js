@@ -16,6 +16,7 @@ export const entries = [
     summary: 'The order of your pages and folders now survives a commit, a merge and a fresh clone: a page you put last stays last. The canvas and its files also keep each other up to date faster and more reliably: a change in a file shows within a moment, and a change you make in the canvas always reaches its file, even when the file changed at the same time.',
     items: [
       { type: 'fixed', text: 'Pages and folders keep the order you gave them after a commit, a merge or a fresh clone: a page you put at the bottom no longer jumps to the top.' },
+      { type: 'improved', text: 'The button that brings back the controls of a component frame is now the same white tab as in fullscreen, flush against the right edge of the frame, in the same place whether the frame is selected or not, instead of a dark round button.' },
       { type: 'faster', text: 'A change made to the page file (by your coding agent, a git checkout or another tab) shows on the canvas within a moment, instead of up to a second later.' },
       { type: 'fixed', text: 'When the file changes while you are editing, your change and the file\u2019s are merged, so neither one is thrown away. If you both changed the very same value, yours stays.' },
       { type: 'fixed', text: 'A change you make is no longer lost when the dev server is restarting: it is kept and sent again until it gets through.' },
