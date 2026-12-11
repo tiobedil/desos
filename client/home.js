@@ -1,5 +1,5 @@
-// The home screen (/canvas/ without a canvas in the address): a desktop (a faded dithered photo, home/wallpaper.js) with a dock of two apps, Canvas (every canvas of
-// the project) and Page Manager (the project's pages and their states, in folders). No window is open when it loads; each
+// The home screen (/canvas/ without a canvas in the address): a desktop (a faded dithered photo, home/wallpaper.js) with a dock of three apps, Canvas (every canvas of
+// the project), Page Manager (the project's pages and their states, in folders) and Settings (theme, change log, install guide). No window is open when it loads; each
 // app opens in a window that moves, resizes and closes (home/windows.js). Desktop only: a phone gets the device notice.
 import { h, Icon } from './ui/index.js';
 import './tooltip.js';
@@ -7,6 +7,7 @@ import { call, API } from './canvas-api.js';
 import { createDesktop } from './home/windows.js';
 import { CanvasApp } from './home/canvas-app.js';
 import { PageManager } from './home/page-manager.js';
+import { SettingsApp } from './home/settings-app.js';
 import { mountWallpaper } from './home/wallpaper.js';
 
 document.title = 'Tio Canvas';
@@ -28,9 +29,11 @@ const run = commands => call('POST', `${API}/commands`, { commands });
 
 // ---- The desktop and its dock ----
 const layer = h('div', { class: 'os-windows' });
+const browsers = new Map();
 const apps = [
   { id: 'canvas', title: 'Canvas', icon: 'canvas', make: () => CanvasApp({ say, storageKey, run }) },
   { id: 'pages', title: 'Page Manager', icon: 'folder', make: () => PageManager({ say, storageKey, run }) },
+  { id: 'settings', title: 'Settings', icon: 'sliders', make: () => SettingsApp({ storageKey }) },
 ].map(app => ({
   ...app,
   mount(win) {
@@ -38,12 +41,14 @@ const apps = [
     win.toolbar.append(browser.toolbar);
     win.body.append(browser.el);
     browser.refresh().catch(error => say(error.message, { error: true }));
-    return { focus: () => browser.focus(), close: () => browser.close() };
+    browsers.set(app.id, browser);
+    return { focus: () => browser.focus(), close: () => { browsers.delete(app.id); browser.close(); } };
   },
 }));
 const dockButtons = new Map(apps.map(app => [app.id, h('button', { type: 'button', class: 'os-dock-app', id: `os-dock-${app.id}`, dataset: { app: app.id, tooltip: app.title, tooltipPlacement: 'top' }, 'aria-label': app.title, 'aria-pressed': 'false' },
   h('span', { class: 'os-dock-icon', dataset: { app: app.id } }, Icon(app.icon)), h('span', { class: 'os-dock-dot', 'aria-hidden': 'true' }))]));
-const dock = h('nav', { class: 'os-dock', 'aria-label': 'Apps' }, ...dockButtons.values());
+// A line sets Settings apart from the two apps that hold your work.
+const dock = h('nav', { class: 'os-dock', 'aria-label': 'Apps' }, dockButtons.get('canvas'), dockButtons.get('pages'), h('span', { class: 'os-dock-divider', role: 'separator', 'aria-orientation': 'vertical' }), dockButtons.get('settings'));
 const desktop = h('main', { class: 'os-desktop', 'aria-label': 'Home screen' }, layer, toast, dock);
 mountWallpaper(desktop);
 document.body.append(desktop,
@@ -61,6 +66,17 @@ const windows = createDesktop({
   },
 });
 windows.reopen();
+// Command-Z and Command-Shift-Z (Ctrl-Y too) undo and redo in the window in front, wherever the keyboard focus is (after a
+// drag, a menu or a click on the wallpaper it is often on the page itself). A field keeps them for its own text.
+document.addEventListener('keydown', event => {
+  const mod = event.metaKey || event.ctrlKey, key = event.key.toLowerCase();
+  if (!mod || event.altKey || !(key === 'z' || (key === 'y' && event.ctrlKey && !event.metaKey))) return;
+  if (event.target.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+  const browser = windows.front && browsers.get(windows.front);
+  if (!browser?.step) return;
+  event.preventDefault();
+  browser.step(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+});
 dock.addEventListener('click', event => { const button = event.target.closest('.os-dock-app'); if (button) windows.open(button.dataset.app); });
 // A press on the bare desktop puts no window in front (like clicking the wallpaper), but keeps them all open.
 desktop.addEventListener('pointerdown', event => { if (event.target === desktop || event.target === layer) document.activeElement?.blur(); });

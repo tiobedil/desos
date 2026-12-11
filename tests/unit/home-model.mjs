@@ -2,7 +2,7 @@
 // and the Page Manager (client/home/files-model.js).
 import assert from 'node:assert/strict';
 import { defaultFrame, clampFrame, moveFrame, resizeFrame, createStack, readFrames, snapFrame, snapSide, unsnapFrame, MIN_WIDTH, MIN_HEIGHT, KEEP_VISIBLE } from '../../client/home/windows-model.js';
-import { entriesAt, searchEntries, entryId, reorderKeys, dropCommands, canDropInto, createHistory, createChoice, stepIndex, folderChoices } from '../../client/home/files-model.js';
+import { entriesAt, searchEntries, entryId, reorderKeys, dropCommands, canDropInto, createHistory, createChoice, createUndo, stepIndex, folderChoices } from '../../client/home/files-model.js';
 
 // ---- Windows ----
 const view = { width: 1440, height: 900, margin: 24, bottom: 96 };
@@ -70,6 +70,16 @@ assert.deepEqual(dropCommands(pages, [home], { reorder: { folder: '', keys: ['ho
 assert.deepEqual(folderChoices(tree, 'Production').map(choice => `${' '.repeat(choice.depth)}${choice.name}`), ['Production', ' Archive', ' Auth', '  Recovery'], 'Move to lists every folder under the top');
 
 // ---- Back and Forward, choosing, arrows ----
+const undo = createUndo(2);
+assert.equal(undo.take('undo'), null, 'nothing to undo at first');
+undo.push('a'); undo.push('b'); undo.push('c');
+assert.equal(undo.take('undo'), 'c'); undo.done('c', 'undo');
+assert.equal(undo.take('undo'), 'b'); undo.done('b', 'undo');
+assert.equal(undo.take('undo'), null, 'only the newest steps are kept');
+assert.equal(undo.take('redo'), 'b', 'redo goes the other way'); undo.done('b', 'redo');
+undo.push('d');
+assert.equal(undo.canRedo, false, 'a new step clears what could be redone');
+undo.clear(); assert.equal(undo.canUndo, false);
 const history = createHistory({ space: 'production', folder: '' });
 assert.equal(history.go({ space: 'production', folder: '' }), false, 'going where you are is no step');
 history.go({ space: 'production', folder: 'Auth' }); history.go({ space: 'production', folder: 'Auth/Recovery' });

@@ -28,7 +28,7 @@ function Controls() {
     gamma: [d.gamma, 0.3, 3, 0.05],
     invert: d.invert,
     opacity: [d.opacity, 0, 1, 0.01],
-    showWindow: true,
+    showWindow: false,
     theme: { type: 'select', options: ['light', 'dark'], default: 'light' },
     copy: { type: 'action', label: 'Copy values' },
   }, { onAction: () => navigator.clipboard?.writeText(JSON.stringify(settingsOf(latest), null, 2)) });

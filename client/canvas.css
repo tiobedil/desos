@@ -379,11 +379,6 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,.toolbar-guide,nav,#co
 
 /* Guide and hotkeys: the shortcut table inside the dialog body. */
 .shortcuts-body { min-height: 0; }
-.settings-note { margin: 0 0 var(--canvas-layers-heading-inset); color: var(--canvas-muted); text-wrap: pretty; }
-.settings-row { display: flex; align-items: center; justify-content: space-between; gap: calc(2 * var(--canvas-layers-heading-inset)); }
-.settings-copy { min-width: 0; }
-.settings-copy p { margin: 2px 0 0; color: var(--canvas-muted); }
-.settings-row .ui-switch { flex: none; }
 .tips-search { border-top: var(--canvas-hairline) solid var(--canvas-line); }
 .tips-body mark { padding: 0; background: none; color: var(--canvas-accent); }
 .tips-body .ui-disclosure-toggle[data-active] { background: var(--canvas-button-hover); }
@@ -408,21 +403,7 @@ body[data-fullscreen] :is(#selection,#layers,.layers-grip,.toolbar-guide,nav,#co
 .shortcut-or { color: var(--canvas-muted); }
 
 /* Change log, install and update: the content blocks inside the dialog body. */
-.changelog-entry h3 { display: flex; align-items: baseline; gap: var(--canvas-padding); }
-.changelog-entry time { color: var(--canvas-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-.changelog-entry + .changelog-entry { margin-top: 24px; padding-top: 24px; }
-.changelog-entry h3 { margin-bottom: 14px; font-size: 1.15em; }
-.changelog-group + .changelog-group { margin-top: var(--canvas-layers-heading-inset); }
-.changelog-group { padding-left: 12px; }
-.changelog-group h4 { margin: 0 0 6px; color: var(--canvas-muted); font-size: inherit; font-weight: 500; }
-.changelog-items { display: grid; row-gap: var(--canvas-menu-gap); margin: 0; padding-left: 1.6em; }
-.changelog-items li { text-wrap: pretty; }
-.install-head { display: flex; align-items: center; justify-content: space-between; gap: var(--canvas-gap); }
-.install-head h3 { margin: 0; }
 .issue-list { margin: 0; padding-left: 1.4em; display: grid; gap: var(--canvas-menu-gap); }
-.install-steps { margin: 0; padding-left: 1.4em; display: grid; gap: var(--canvas-gap); }
-.install-steps p { margin: 2px 0 var(--canvas-padding); }
-.install-downloads { display: flex; flex-wrap: wrap; gap: var(--canvas-padding); margin-bottom: var(--canvas-padding); }
 .update-state { display: grid; justify-items: center; gap: var(--canvas-padding); padding: var(--canvas-layers-heading-inset) 0; text-align: center; }
 .update-state p { margin: 0; }
 .update-state strong { color: var(--canvas-text); }

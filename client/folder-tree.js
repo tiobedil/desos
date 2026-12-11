@@ -211,6 +211,13 @@ export function setOrder(input, folder, keys) {
   return { tree: cleanTree(tree) };
 }
 
+/** The same text for the same tree, whatever order its keys were written in: two trees are equal when their keys are. */
+export function treeKey(input) {
+  const tree = cleanTree(input);
+  const sorted = object => Object.fromEntries(Object.keys(object).sort(text).map(key => [key, object[key]]));
+  return JSON.stringify({ folders: tree.folders, place: sorted(tree.place), order: sorted(tree.order) });
+}
+
 /** Takes out the places of items that are not in `ids` any more (a page removed from the project), and their order entries. */
 export function forgetItems(input, ids) {
   const tree = copy(cleanTree(input)), keep = new Set(ids);

@@ -97,7 +97,7 @@ and write the same files.
   mixed. It is one file, `boards/.order.json` (`{ "version": 1, "order": { "<folder path>": ["bd-<id>", "<folder name>/", …] } }`).
   What the file does not list comes after, in the default order, and entries for things that are gone are ignored, so a merge or a
   hand edit cannot break the list. Commit it with the boards.
-- **A canvas keeps at least one board.** Deleting the last board is refused; deleting a canvas deletes its folder (only git can bring it back).
+- **A canvas keeps at least one board.** Deleting the last board is refused; deleting a canvas moves its folder into `<canvases>/.trash/` (ignored by git), where it waits a week for Undo or `canvas.restore`.
 - **Export and import.** `GET .../canvases/<id>/export` is the whole canvas as one file; `POST /canvas/api/canvases` with `{ file }`
   imports one (an export from before 2.0, which lists `pages`, imports too).
 - **Commit the folder.** The canvas never runs git. Do not put `canvases/` in `.gitignore`.
@@ -116,10 +116,10 @@ and write the same files.
 ### The home screen: Canvas and Page Manager
 
 `/canvas/` with no canvas named is the home screen: a desktop (a very faded, dithered photo in the canvas colours, drawn by
-`client/home/wallpaper.js`) with a dock of two apps. Each opens in a 900 × 600 window that can be moved, resized, closed, snapped to
+`client/home/wallpaper.js`) with a dock of three apps (Canvas, Page Manager, and Settings with the theme, the change log and the install guide). Each opens in a 900 × 600 window that can be moved, resized, closed, snapped to
 the left or right half (drag it until the pointer touches that edge) and made full screen, edge to edge above the dock (the green
 button, or a double click on the title bar; leaving it puts a snapped window back in its half). The whole title bar moves a window,
-its buttons and fields included. There is no minimize. Both can be open at once; the one in front has focus, and a click on the
+its buttons and fields included. There is no minimize. Any of them can be open at once; the one in front has focus, and a click on the
 other one only brings it to the front. Which windows are open, where each was, and how it was snapped, is remembered in the browser: a reload opens them again.
 
 - **Canvas** lists the canvases like a file manager, in folders. Folders of canvases are kept in `canvases/.folders.json`

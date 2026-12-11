@@ -51,7 +51,13 @@ npx tio-canvas do pageFolder.create --in states:login --path Error          # fo
 npx tio-canvas do pageFolder.put --in states:login --items '["wrong-password","locked"]' --folder Error
 npx tio-canvas do canvasFolder.create --path Clients
 npx tio-canvas do canvas.create --name "Checkout flow" --folder Clients
+npx tio-canvas do canvas.delete --id checkout-flow                           # answers { restore, folder }
+npx tio-canvas do canvas.restore --restore checkout-flow~1a2b3c4d --folder Clients   # brings it back (kept a week)
 ```
+
+- Undo and Redo on the home screen are commands too: `pageFolder.set` and `canvasFolder.set` write a whole folder tree back
+  (with `expect`, refused when it changed since), and a deleted canvas waits in `<canvases>/.trash/` (ignored by git) for a week
+  for `canvas.restore`.
 
 - `in` names the list: `production`, `prototype`, or `states:<page id>` for the states of one page. In a page's states list a state
   is named by its name alone (`wrong-password`); elsewhere as `<page>/<name>`.

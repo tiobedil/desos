@@ -97,7 +97,7 @@ try {
   await until("the home screen is ready", () => evaluate("document.body.hasAttribute('data-ready')"));
   const box = selector => evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r ? { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) } : null; })()`);
   assert.equal(await evaluate("document.querySelectorAll('.os-window').length"), 0, "no window is open at load");
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager"], "the dock has the two apps");
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager", "Settings"], "the dock has the three apps");
   await shot("home-empty");
   const dockLook = await evaluate(`(() => { const dock = getComputedStyle(document.querySelector('.os-dock')), app = document.querySelector('.os-dock-app'), icon = getComputedStyle(app); const bar = document.querySelector('.os-dock-dot').getBoundingClientRect();
     return { size: app.getBoundingClientRect().width, padding: dock.paddingTop, gap: dock.columnGap, dockRadius: dock.borderTopLeftRadius, iconRadius: icon.borderTopLeftRadius, bar: [bar.width, bar.height], wallpaper: Boolean(document.querySelector('.os-wallpaper')) }; })()`);
@@ -186,7 +186,7 @@ try {
   assert.ok(fieldBox.width > 0);
   const newFolderButton = await box("#os-window-pages .fm-new-folder");
   await drag([newFolderButton.x + 8, newFolderButton.y + 8], [newFolderButton.x + 8, newFolderButton.y + 48]);
-  assert.equal(await evaluate("document.querySelector('#page-manager-name-dialog').open"), false, "a drag from a button moves, it does not press it");
+  assert.equal(await evaluate("document.querySelectorAll('#os-window-pages .fm-rename').length"), 0, "a drag from a button moves, it does not press it");
   assert.equal((await box("#os-window-pages")).y - startAt.y, 40, "from a button too");
   await drag([newFolderButton.x + 8, newFolderButton.y + 48], [newFolderButton.x + 8, newFolderButton.y + 8]);
   await click(...await center("#os-window-pages .fm-search, #os-window-pages input[type=search]"));
@@ -279,18 +279,24 @@ try {
   await shot("page-manager-search");
   await key("Escape", "Escape", 27);
   await until("the search clears", async () => (await names()).length === 2);
-  // New folder, from the toolbar: a name, then it is there (and in the file an agent reads).
+  // New folder, from the toolbar: the folder is made at once and its name is open to type over (no dialog); the file an agent reads has it.
   await click(...await center(`${W} .fm-new-folder`));
-  await until("the name dialog opens", () => evaluate("document.querySelector('#page-manager-name-dialog').open"));
-  await evaluate("document.querySelector('#page-manager-name').select()");
+  await until("the new folder's name is a field with focus", () => evaluate("document.activeElement?.classList.contains('fm-rename') && document.activeElement.value === 'New folder'"));
+  assert.ok((await pagesOnDisk()).production.folders.includes("New folder"), "made before it is named");
+  assert.equal(await evaluate("document.querySelectorAll('dialog[open]').length"), 0, "no dialog");
+  await shot("page-manager-new-folder-name");
   await type("Marketing");
   await key("Enter", "Enter", 13);
-  await until("the folder is made", async () => (await names()).includes("Marketing/"));
-  assert.ok((await pagesOnDisk()).production.folders.includes("Marketing"), "kept in page-folders.json");
+  await until("the folder is renamed", async () => (await names()).includes("Marketing/"));
+  assert.ok((await pagesOnDisk()).production.folders.includes("Marketing") && !(await pagesOnDisk()).production.folders.includes("New folder"), "kept in page-folders.json");
   // Drag Home onto Marketing: it goes in.
   await drag(await entry("Home"), await entry("Folder Marketing"));
   await until("the page moves into the folder", async () => !(await names()).includes("Home"));
   assert.equal((await pagesOnDisk()).production.place.home, "Marketing", "the move is kept");
+  await key("z", "KeyZ", 90, 4);
+  await until("Command+Z right after the drag takes it back", async () => (await names()).includes("Home") && (await pagesOnDisk()).production.place.home === undefined);
+  await key("z", "KeyZ", 90, 4 | 8);
+  await until("and Command+Shift+Z does it again", async () => !(await names()).includes("Home") && (await pagesOnDisk()).production.place.home === "Marketing");
   // Drag a page onto Prototypes in the sidebar: refused, with words.
   await click(...await entry("Folder Marketing"), { count: 2 });
   await until("in Marketing", async () => (await names()).join() === "Home");
@@ -327,6 +333,27 @@ try {
   await until("the folder is gone", async () => !(await names()).includes("Marketing/"));
   assert.ok((await names()).includes("Sign up"), "its page moved up");
   assert.equal((await api("GET", "/pages")).pages.length, 7, "every page is still there");
+  // Command+Z brings the folder back with what it held; Command+Shift+Z deletes it again. It works with the focus anywhere,
+  // even on the page itself (after a menu, a drag or a click on the wallpaper): the window in front takes it.
+  const toast = () => evaluate("document.querySelector('.os-toast').hidden ? '' : document.querySelector('.os-toast').textContent");
+  await evaluate("document.activeElement?.blur(); document.activeElement === document.body");
+  await key("z", "KeyZ", 90, 4);
+  await until("Undo brings the folder back", async () => (await names()).includes("Marketing/") && !(await names()).includes("Sign up"));
+  assert.equal((await pagesOnDisk()).production.place.signup, "Marketing", "with what it held, on disk");
+  assert.equal(await toast(), "Undid the folder delete.");
+  await key("z", "KeyZ", 90, 4 | 8);
+  await until("Redo deletes it again", async () => !(await names()).includes("Marketing/") && (await names()).includes("Sign up"));
+  await key("z", "KeyZ", 90, 4);
+  await until("and Undo again", async () => (await names()).includes("Marketing/"));
+  // Changed by an agent in between: Redo is refused and nothing is written over.
+  await run([{ command: "pageFolder.create", in: "production", path: "Agent" }]);
+  await key("z", "KeyZ", 90, 4 | 8);
+  await until("the redo is refused", async () => (await toast()).includes("changed since then"));
+  assert.ok((await pagesOnDisk()).production.folders.includes("Agent") && (await pagesOnDisk()).production.folders.includes("Marketing"), "the agent's folder stays, nothing changed");
+  await key("z", "KeyZ", 90, 4);
+  await until("no older step is tried", async () => (await toast()) === "Nothing to undo.");
+  await run([{ command: "pageFolder.delete", in: "production", path: "Agent" }, { command: "pageFolder.delete", in: "production", path: "Marketing" }]);
+  await until("back as it was", async () => !(await names()).includes("Marketing/") && !(await names()).includes("Agent/"));
   // Keys: the arrows walk the files, Enter opens a folder, Command+[ goes back.
   await evaluate(`document.querySelector('${W} .fm-list').focus()`);
   await key("ArrowRight", "ArrowRight", 39);
@@ -371,7 +398,7 @@ try {
   // An agent's change shows by itself.
   await run([{ command: "pageFolder.create", in: "production", path: "From an agent" }]);
   await until("the agent's folder shows", async () => (await names()).includes("From an agent/"), 5000);
-  console.log("Page Manager: folders, states, Back and Forward, search with paths, new folder, drag in, refused kind change, Move to, order, delete folder, list, live changes");
+  console.log("Page Manager: folders, states, Back and Forward, search with paths, new folder, drag in, refused kind change, Move to, order, delete folder, list, live changes, undo and redo");
 
   // ---- The Canvas app ----
   const C = "#os-window-canvas";
@@ -382,8 +409,7 @@ try {
   assert.equal(await front(), "canvas");
   // A folder, a new canvas made inside it, a canvas dragged into it.
   await click(...await center(`${C} .fm-new-folder`));
-  await until("the name dialog opens", () => evaluate("document.querySelector('#canvas-app-name-dialog').open"));
-  await evaluate("document.querySelector('#canvas-app-name').select()");
+  await until("the new folder's name is a field with focus", () => evaluate("document.activeElement?.classList.contains('fm-rename') && document.activeElement.value === 'New folder'"));
   await type("Clients");
   await key("Enter", "Enter", 13);
   await until("the folder is made", async () => (await canvasNames()).includes("Clients/"));
@@ -401,19 +427,82 @@ try {
   const listing = await api("GET", "/canvases");
   assert.equal(listing.tree.place[listing.canvases.find(item => item.name === "Home test copy").id], "Clients", "a copy stays in the folder");
   await shot("canvas-app");
-  // Delete the copy, with a question first.
+  // Rename in place, no dialog: Escape puts the old name back, Enter saves the new one.
   await click(...await canvasEntry2("Home test copy"), { button: "right" });
+  await until("the menu opens", () => evaluate("document.querySelector('#canvas-app-menu').matches(':popover-open')"));
+  await click(...await center('#canvas-app-menu [data-action="rename-canvas"]'));
+  await until("the name is a field with focus", () => evaluate("document.activeElement?.classList.contains('fm-rename') && document.activeElement.value === 'Home test copy'"));
+  assert.equal(await evaluate("document.querySelectorAll('dialog[open]').length"), 0, "no dialog");
+  await type("Nope");
+  await key("Escape", "Escape", 27);
+  await until("the field is gone", async () => (await canvasNames()).includes("Home test copy") && await evaluate("!document.querySelector('.fm-rename')"));
+  assert.equal(await evaluate("document.querySelector('#canvas-app').contains(document.activeElement) && document.activeElement.classList.contains('fm-list')"), true, "the list has focus again");
+  await click(...await canvasEntry2("Home test copy"));
+  await key("F2", "F2", 113);
+  await until("F2 opens the field", () => evaluate("document.activeElement?.classList.contains('fm-rename')"));
+  await evaluate("document.activeElement.select()");
+  await type("Renamed copy");
+  await key("Enter", "Enter", 13);
+  await until("the canvas is renamed", async () => (await canvasNames()).includes("Renamed copy"));
+  assert.ok((await api("GET", "/canvases")).canvases.some(item => item.name === "Renamed copy"), "kept on disk");
+  // Delete the copy, with a question first.
+  await click(...await canvasEntry2("Renamed copy"), { button: "right" });
   await until("the menu opens", () => evaluate("document.querySelector('#canvas-app-menu').matches(':popover-open')"));
   await click(...await center('#canvas-app-menu [data-action="delete-canvas"]'));
   await until("it asks first", () => evaluate("document.querySelector('#canvas-delete-dialog').open"));
   await click(...await center("#canvas-delete-confirm"));
   await until("the copy is deleted", async () => (await canvasNames()).join() === "Home test");
+  // Undo brings the deleted canvas back in its folder, then the old name; Redo does both again.
+  await evaluate("document.activeElement?.blur(); 1");
+  await key("z", "KeyZ", 90, 4);
+  await until("Undo brings the canvas back", async () => (await canvasNames()).includes("Renamed copy"));
+  assert.equal((await api("GET", "/canvases")).tree.place[(await api("GET", "/canvases")).canvases.find(item => item.name === "Renamed copy").id], "Clients", "in its folder");
+  await key("z", "KeyZ", 90, 4);
+  await until("and its old name", async () => (await canvasNames()).includes("Home test copy"));
+  await key("z", "KeyZ", 90, 4 | 8);
+  await until("Redo renames it", async () => (await canvasNames()).includes("Renamed copy"));
+  await key("z", "KeyZ", 90, 4 | 8);
+  await until("and deletes it again", async () => (await canvasNames()).join() === "Home test");
+  assert.equal((await api("GET", "/canvases")).canvases.length, 1, "deleted on disk");
   // Double-click opens the canvas; the browser's Back comes home.
   await click(...await canvasEntry2("Home test"), { count: 2 });
   await until("the canvas opens", () => evaluate("location.search.includes('canvas=') && document.body.hasAttribute('data-ready')"));
   await send("Runtime.evaluate", { expression: "history.back()" });
   await until("back home", () => evaluate("!location.search.includes('canvas=') && document.body.hasAttribute('data-ready') && Boolean(document.querySelector('.os-dock'))"));
-  console.log("Canvas app: folders, drag in, menu, duplicate keeps the folder, delete asks, double-click opens, Back comes home");
+  console.log("Canvas app: folders, drag in, menu, duplicate keeps the folder, delete asks, undo and redo, double-click opens, Back comes home");
+  // The Settings app: pages on the left, the chosen one on the right; no view switch, New folder or count.
+  const S = "#os-window-settings";
+  await click(...await center("#os-dock-settings"));
+  await until("the Settings window opens", () => evaluate(`Boolean(document.querySelector('${S} .fm-space'))`));
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${S} .fm-space')].map(b => b.textContent)`), ["General", "Change log", "Install in a project"]);
+  assert.deepEqual(await evaluate(`({ view: Boolean(document.querySelector('${S} .fm-view')), folder: Boolean(document.querySelector('${S} .fm-new-folder')), status: Boolean(document.querySelector('${S} .fm-status')), search: Boolean(document.querySelector('${S} input[type=search]')), nav: document.querySelectorAll('${S} .fm-nav').length })`), { view: false, folder: false, status: false, search: true, nav: 2 });
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${S} .os-crumb')].map(b => b.textContent)`), ["General"]);
+  assert.equal(await evaluate(`document.querySelector('${S} .fm-space[data-current]').textContent`), "General");
+  assert.ok((await evaluate(`[...document.querySelectorAll('${S} h3, ${S} h2')].map(e => e.textContent)`)).join().includes("Theme mode"), "Theme mode is in General");
+  assert.ok((await evaluate(`document.querySelector('${S} .fm-content').textContent`)).includes("Sideways scroll zooms"), "and Tio's preference");
+  // The list you are on is marked like the open board in the Layers panel: the selected colour and the inset edge, in the regular weight.
+  assert.deepEqual(await evaluate(`(() => { const style = getComputedStyle(document.querySelector('${S} .fm-space[data-current]')); const row = getComputedStyle(document.querySelector('${S} .fm-space:not([data-current])')); return [style.fontWeight, style.backgroundColor !== row.backgroundColor, style.boxShadow !== 'none']; })()`), ["400", true, true]);
+  await click(...await center(`${S} #setting-dark-mode`));
+  await until("dark mode is on", () => evaluate("document.documentElement.hasAttribute('data-dark') && localStorage.getItem('canvas:theme') === 'dark'"));
+  await shot("settings-general-dark");
+  await click(...await center(`${S} #setting-dark-mode`));
+  await until("light mode is back", () => evaluate("!document.documentElement.hasAttribute('data-dark') && localStorage.getItem('canvas:theme') === 'light'"));
+  await click(...await center(`${S} .fm-space[data-page="changelog"]`));
+  await until("the change log shows", () => evaluate(`Boolean(document.querySelector('${S} .changelog-entry'))`));
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${S} .os-crumb')].map(b => b.textContent)`), ["Change log"]);
+  await shot("settings-changelog");
+  await click(...await center(`${S} .fm-space[data-page="install"]`));
+  await until("the install guide shows", () => evaluate(`Boolean(document.querySelector('${S} .install-steps'))`));
+  await click(...await center(`${S} .fm-nav[aria-label="Back"]`));
+  await until("Back returns to the change log", () => evaluate(`document.querySelector('${S} .fm-space[data-current]').textContent === 'Change log'`));
+  await click(...await center(`${S} input[type=search]`));
+  await type("zoom");
+  await until("the search narrows the list", () => evaluate(`[...document.querySelectorAll('${S} .fm-space')].map(b => b.textContent).join() === 'General'`));
+  await key("Escape", "Escape", 27);
+  await until("the search clears", () => evaluate(`document.querySelectorAll('${S} .fm-space').length === 3`));
+  await type("zzzz");
+  await until("a search that finds nothing says so", () => evaluate(`document.querySelector('${S} .settings-app-none')?.textContent === 'No resultsTry a different search.'`));
+  console.log("Settings: General (theme mode, preference), Change log, Install, Back, search, dark mode kept");
   assert.deepEqual(await evaluate("window.__errors"), [], "no page threw");
   // Desktop only: a phone-sized window gets the device notice over the home screen.
   await send("Emulation.setDeviceMetricsOverride", { width: 420, height: 800, deviceScaleFactor: 1, mobile: false });

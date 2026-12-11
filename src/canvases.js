@@ -5,12 +5,15 @@
 // A project from before boards (one `canvas.json`, a `layouts` folder) is moved here by `migrate`, once.
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { CANVAS_ID, CANVAS_FORMAT_META, cleanName, canvasFile, defaultBoardName, parseCanvasFile, parseBoardFile, portableState } from "../client/board-file.js";
 import { createBoardStore, BoardError, MAX_FOLDER_DEPTH } from "./boards.js";
 import { listRows } from "../client/boards-tree.js";
 
 const META = "canvas.json", BOARDS = "boards";
+// A deleted canvas is moved aside here first, so it can be brought back (canvas.restore, Undo on the home screen). The folder
+// ignores itself in git, and what is in it for more than a week goes for good.
+const TRASH = ".trash", TRASH_DAYS = 7, TRASH_ID = /^[a-z0-9][a-z0-9-]{0,59}~[a-f0-9]{8}$/;
 // Where a canvas kept its boards while boards were called pages (before 2.0). Moved to `boards/` the first time it is read.
 const OLD_BOARDS = "pages";
 const MAIN = { id: "main", name: "Main" };
@@ -167,10 +170,34 @@ export function createCanvasStore({ dir, root, emptyState, legacy, author }) {
       await writeMeta(id, { name: named(name), createdAt: canvas.createdAt, createdBy: canvas.createdBy });
       return { id, name: named(name) };
     },
+    /** Moves a canvas into the trash. Returns the name to bring it back with (`restore`). */
     async remove(id) {
       await api.open(id);
-      await rm(path.join(dir, id), { recursive: true });
+      const trash = path.join(dir, TRASH);
+      await mkdir(trash, { recursive: true });
+      await writeFile(path.join(trash, ".gitignore"), "*\n");
+      // What was deleted long ago goes for good.
+      for (const entry of await readdir(trash, { withFileTypes: true })) {
+        if (!entry.isDirectory() || !TRASH_ID.test(entry.name)) continue;
+        const since = await stat(path.join(trash, entry.name)).then(info => Date.now() - info.mtimeMs, () => 0);
+        if (since > TRASH_DAYS * 864e5) await rm(path.join(trash, entry.name), { recursive: true, force: true });
+      }
+      const token = `${id}~${randomBytes(4).toString("hex")}`;
+      await rename(path.join(dir, id), path.join(trash, token));
+      await utimes(path.join(trash, token), new Date(), new Date()).catch(() => {});
       stores.delete(id);
+      return { restore: token };
+    },
+    /** Brings back a canvas from the trash, under its own id. Refuses when that id is taken again or the trash no longer has it. */
+    async restore(token) {
+      await migrate();
+      if (typeof token !== "string" || !TRASH_ID.test(token)) throw new BoardError(400, "That is not a deleted canvas: give the `restore` that canvas.delete returned.");
+      const id = token.slice(0, token.indexOf("~")), from = path.join(dir, TRASH, token);
+      if (!(await stat(from).then(info => info.isDirectory(), () => false))) throw new BoardError(404, "That deleted canvas is not kept any more (the trash keeps them for a week).");
+      if ((await ids()).includes(id)) throw new BoardError(409, `A canvas "${id}" exists again, so the deleted one cannot come back under that id.`);
+      await rename(from, path.join(dir, id));
+      const meta = await readMeta(id);
+      return { id, name: meta?.name ?? id };
     },
     /** A copy of a canvas with all its boards and folders, named "<name> copy" unless a name is given. */
     async duplicate(id, { name } = {}) {

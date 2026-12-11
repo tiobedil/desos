@@ -5,7 +5,7 @@
 // Pages are sorted per kind ("production" and "prototype"); the states of a page are sorted in a tree of that page
 // ("states:<page id>"). Nothing here deletes a page or moves one between production and prototype: pages.js says that.
 import {
-  FolderError, cleanTree, createFolder, renameFolder, moveFolder, removeFolder, putItems, setOrder, forgetItems, folderOf, kidsOf, keyOfKid,
+  FolderError, cleanTree, treeKey, createFolder, renameFolder, moveFolder, removeFolder, putItems, setOrder, forgetItems, folderOf, kidsOf, keyOfKid,
 } from "../../../client/folder-tree.js";
 import { parseStateId } from "../../../client/state/names.js";
 import { DocumentError } from "../format.js";
@@ -80,6 +80,22 @@ const editTree = (ctx, store, name, items, change) => guard(() => store.edit(tre
   return { ...result, trees: { ...trees, [name]: result.tree } };
 }));
 const answer = ({ tree, trees, hash, ...rest }, extra = {}) => ({ ...rest, ...extra });
+
+/**
+ * Sets a whole tree at once, as it was before (what Undo and Redo on the home screen do). With `expect`, refuses unless the
+ * tree is exactly that now, so a change someone made since is never written over. Items the list no longer has are left out.
+ */
+const setTree = (ctx, store, name, items, args) => guard(() => store.edit(trees => {
+  const ids = items.map(item => item.id);
+  const now = forgetItems(trees[name], ids);
+  if (args.expect !== undefined && treeKey(now) !== treeKey(forgetItems(args.expect, ids))) throw new FolderError("These folders changed since then (someone or an agent changed them), so this step cannot be undone or redone. Nothing was changed.");
+  const tree = forgetItems(args.tree, ids);
+  return { tree, trees: { ...trees, [name]: tree } };
+})).then(({ tree }) => ({ folders: tree.folders.length, items: Object.keys(tree.place).length }));
+const treeArgs = {
+  tree: { type: "object", required: true, description: "the whole tree: { folders: [paths], place: { itemId: folder }, order: { folder: [keys] } }, as pageFolder.list / canvasFolder.list give folders and order" },
+  expect: { type: "object", description: "the tree as it must be now; refused when it is not" },
+};
 
 const inArg = { type: "string", required: true, description: "which list: \"production\", \"prototype\", or \"states:<page id>\" for the states of one page" };
 const pathArg = description => ({ type: "string", required: true, description });
@@ -161,6 +177,14 @@ const pageCommands = [
     returns: "{ in, folder, order }",
     run: (ctx, args) => { const name = treeNamed(ctx, args.in); return editTree(ctx, pageStore(ctx), name, itemsOf(ctx, name), tree => setOrder(tree, args.folder, args.keys)).then(result => answer(result, { in: name, folder: args.folder, order: result.tree.order[args.folder] ?? [] })); },
   }),
+  command({
+    name: "pageFolder.set",
+    summary: "Sets every folder of one list at once: which folders there are, which page or state is in which, and the order. Undo and Redo in the Page Manager do this; with `expect`, it refuses when the folders changed since.",
+    ui: "Command-Z or Command-Shift-Z in the Page Manager",
+    args: { in: inArg, ...treeArgs },
+    returns: "{ in, folders, items }",
+    run: (ctx, args) => { const name = treeNamed(ctx, args.in); return setTree(ctx, pageStore(ctx), name, itemsOf(ctx, name), args).then(result => ({ in: name, ...result })); },
+  }),
 ];
 
 // ---- Canvases ----
@@ -209,6 +233,11 @@ const canvasCommands = [
     name: "canvasFolder.order", summary: "Sets the order of what is in one folder of canvases: canvas ids and folder names ending in \"/\".", ui: "Drag rows in the Canvas app",
     args: { folder: { type: "string", default: "" }, keys: { type: "array", required: true } }, returns: "{ folder, order }",
     run: (ctx, args) => editCanvases(ctx, tree => setOrder(tree, args.folder, args.keys)).then(result => answer(result, { folder: args.folder, order: result.tree.order[args.folder] ?? [] })),
+  }),
+  command({
+    name: "canvasFolder.set", summary: "Sets every folder of canvases at once: which folders there are, which canvas is in which, and the order. Undo and Redo in the Canvas app do this; with `expect`, it refuses when the folders changed since.", ui: "Command-Z or Command-Shift-Z in the Canvas app",
+    args: treeArgs, returns: "{ folders, items }",
+    async run(ctx, args) { return setTree(ctx, canvasStore(ctx), CANVASES, await canvasItems(ctx), args); },
   }),
 ];
 

@@ -85,6 +85,22 @@ export function createHistory(start, same = (a, b) => JSON.stringify(a) === JSON
 }
 
 /**
+ * Undo and Redo of one window: steps of { label, undo(), redo() }, newest last. A new step clears what could be redone.
+ * `take('undo')` hands out the step to undo (or null), `done(step, 'undo')` files it where Redo finds it.
+ */
+export function createUndo(limit = 100) {
+  let past = [], ahead = [];
+  return {
+    get canUndo() { return past.length > 0; },
+    get canRedo() { return ahead.length > 0; },
+    push(step) { past.push(step); if (past.length > limit) past.shift(); ahead = []; },
+    take: direction => (direction === 'undo' ? past : ahead).pop() ?? null,
+    done(step, direction) { (direction === 'undo' ? ahead : past).push(step); },
+    clear() { past = []; ahead = []; },
+  };
+}
+
+/**
  * Which entries are chosen, like Finder: a click chooses one, Command (Ctrl) + click adds or removes one, Shift + click
  * chooses everything from the last one clicked. `ids` is the order on screen.
  */

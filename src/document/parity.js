@@ -160,6 +160,8 @@ export const parity = {
   "Canvas and Page Manager": view("windows on the home screen are one person's view; canvas.list and pageFolder.list read what they show"),
   "Open a canvas": by("canvas.list", "canvas.rename", "canvas.duplicate", "canvas.delete", "canvas.export"),
   "Folders for canvases": by("canvasFolder.list", "canvasFolder.create", "canvasFolder.rename", "canvasFolder.move", "canvasFolder.delete", "canvasFolder.put"),
+  "Undo, Redo a change to folders or canvases": by("pageFolder.set", "canvasFolder.set", "canvas.restore", "canvas.delete", "canvas.rename"),
+  "Undo and Redo on the home screen": by("pageFolder.set", "canvasFolder.set", "canvas.restore", "canvas.delete", "canvas.rename"),
   "Folders for pages": by("pageFolder.list", "pageFolder.create", "pageFolder.rename", "pageFolder.move", "pageFolder.delete", "pageFolder.put"),
   "States in folders": by("pageFolder.create", "pageFolder.put"),
   "Search the files": view("finding a file is a way of looking; pageFolder.list and canvasFolder.list give every item with its folder"),

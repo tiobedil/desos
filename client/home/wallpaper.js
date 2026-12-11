@@ -7,15 +7,15 @@ export const WALLPAPER_URL = '/canvas/home/wallpaper.jpg';
 export const DITHER_SHAPES = ['bayer', 'noise', 'dots', 'squares', 'lines'];
 export const WALLPAPER_DEFAULTS = Object.freeze({
   shape: 'bayer',   // one of DITHER_SHAPES
-  pixel: 3,         // size of one dot, in CSS pixels
+  pixel: 2,         // size of one dot, in CSS pixels
   zoom: 1,          // 1 covers the screen; more crops in
-  focusX: 50,       // where the crop sits across the photo, in %
-  focusY: 60,       // and down it
-  contrast: 1.4,    // how hard light and dark are pushed apart
-  brightness: 0.05, // added to every value before the dither (lighter = fewer dots)
-  gamma: 1,         // above 1 thins the mid tones
+  focusX: 0,        // where the crop sits across the photo, in %
+  focusY: 50,       // and down it
+  contrast: 4,      // how hard light and dark are pushed apart
+  brightness: -0.6, // added to every value before the dither (lighter = fewer dots)
+  gamma: 0.7,       // above 1 thins the mid tones
   invert: false,    // dots for the light parts instead of the dark ones
-  opacity: 0.09,    // how faded the whole wallpaper is
+  opacity: 0.05,    // how faded the whole wallpaper is
 });
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];

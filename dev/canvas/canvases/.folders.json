@@ -1,0 +1,15 @@
+{
+  "format": "tio-canvas-folders",
+  "version": 1,
+  "trees": {
+    "canvases": {
+      "folders": [
+        "Prototypes"
+      ],
+      "place": {
+        "prototyping": "Prototypes"
+      },
+      "order": {}
+    }
+  }
+}

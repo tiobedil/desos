@@ -54,14 +54,27 @@ export default [
     },
   }),
   command({
-    name: "canvas.delete", summary: "Deletes a canvas folder with every board in it (only git can bring it back).", ui: "Right-click a canvas in the Canvas app, Delete",
-    args: { id: { type: "string", required: true } }, returns: "{ id }",
+    name: "canvas.delete", summary: "Deletes a canvas folder with every board in it. It is kept aside for a week: canvas.restore with the `restore` this returns brings it back, in the folder it was in.", ui: "Right-click a canvas in the Canvas app, Delete (Command-Z brings it back)",
+    args: { id: { type: "string", required: true } }, returns: "{ id, restore, folder }",
     async run(ctx, args) {
       other(ctx, args.id, "deleted");
-      await guard(() => need(ctx).remove(args.id));
+      const folder = folderOf(cleanTree((await ctx.canvasFolders?.read())?.trees?.[CANVASES]), args.id);
+      const { restore } = await guard(() => need(ctx).remove(args.id));
       // A canvas made later with the same id must not land in the folder this one was in.
       if (ctx.canvasFolders) await ctx.canvasFolders.edit(async trees => ({ trees: { ...trees, [CANVASES]: forgetItems(trees[CANVASES], (await need(ctx).list()).map(canvas => canvas.id)) } }));
-      return { id: args.id };
+      return { id: args.id, restore, folder };
+    },
+  }),
+  command({
+    name: "canvas.restore", summary: "Brings back a deleted canvas, with every board, under its own id. It goes back in `folder` when that folder is still there (the top otherwise).", ui: "Command-Z in the Canvas app after Delete",
+    args: { restore: { type: "string", required: true, description: "what canvas.delete returned as `restore`" }, folder: { type: "string", description: "the folder of canvases to put it in; canvas.delete returned the one it was in" } },
+    returns: "{ id, name, folder }",
+    async run(ctx, args) {
+      const made = await guard(() => need(ctx).restore(args.restore));
+      const tree = cleanTree((await ctx.canvasFolders?.read())?.trees?.[CANVASES]);
+      const folder = args.folder && tree.folders.includes(args.folder) ? args.folder : "";
+      await place(ctx, made.id, folder);
+      return { ...made, folder };
     },
   }),
   command({

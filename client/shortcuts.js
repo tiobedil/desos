@@ -94,6 +94,7 @@ const sections = [
     ['Delete a chosen folder (what it holds moves up)', [['backspace'], ['Delete']]],
     ['Put into a folder, or into a new order', [[{ g: 'Drag onto a folder, or between two' }]]],
     ['Clear the search, then the choice', [['Esc']]],
+    ['Undo, Redo a change to folders or canvases', [['mod', 'Z'], ['mod', 'shift', 'Z']]],
   ]],
   ['Layers', [
     ['Bring forward', [['mod', ']']]],

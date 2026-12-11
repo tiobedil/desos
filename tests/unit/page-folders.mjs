@@ -121,7 +121,35 @@ try {
   await cli("do", "canvasFolder.delete", "--path", "Clients");
   assert.equal((await cli("do", "canvas.list")).json.results[0].canvases.find(canvas => canvas.id === "shop").folder, "Acme", "deleting a folder keeps the canvases");
   assert.equal(JSON.parse(await readFile(path.join(dir, "dev/canvas/canvases/.folders.json"), "utf8")).format, "tio-canvas-folders");
+
+  // Undo and Redo on the home screen: a whole tree set back, refused when it changed since; a deleted canvas brought back.
+  const treeNow = async () => JSON.parse(await readFile(path.join(dir, "dev/canvas/canvases/.folders.json"), "utf8")).trees.canvases;
+  const before = await treeNow();
+  await cli("do", "canvasFolder.create", "--path", "Undo me");
+  const after = await treeNow();
+  assert.equal((await cli("do", "canvasFolder.set", "--tree", JSON.stringify(before), "--expect", JSON.stringify(after))).code, 0, "undo sets the tree back");
+  assert.deepEqual((await treeNow()).folders, before.folders);
+  const refused = await cli("do", "canvasFolder.set", "--tree", JSON.stringify(after), "--expect", JSON.stringify(after));
+  assert.equal(refused.code, 1, "a tree that changed since is never written over");
+  assert.match(JSON.stringify(refused.json), /changed since then/);
+  assert.equal((await cli("do", "canvasFolder.set", "--tree", JSON.stringify(after), "--expect", JSON.stringify({ ...before, order: { ...before.order } }))).code, 0, "the same tree written in another key order is the same tree");
+  const pagesBefore = (await file()).trees.production;
+  await run([{ command: "pageFolder.create", in: "production", path: "Temp" }]);
+  await run([{ command: "pageFolder.set", in: "production", tree: pagesBefore, expect: (await file()).trees.production }]);
+  assert.deepEqual((await file()).trees.production.folders, pagesBefore.folders, "pageFolder.set too");
+  await assert.rejects(() => run([{ command: "pageFolder.set", in: "production", tree: pagesBefore, expect: { folders: ["Nope"] } }]), /changed since then/);
+  const gone = (await cli("do", "canvas.delete", "--id", "shop")).json.results[0];
+  assert.equal(gone.folder, "Acme", "a delete says where the canvas was");
+  assert.match(gone.restore, /^shop~[a-f0-9]{8}$/);
+  assert.equal(await readFile(path.join(dir, "dev/canvas/canvases/.trash/.gitignore"), "utf8"), "*\n", "the trash keeps itself out of git");
+  assert.ok(!(await cli("do", "canvas.list")).json.results[0].canvases.some(canvas => canvas.id === "shop"), "a deleted canvas is not listed");
+  const back = (await cli("do", "canvas.restore", "--restore", gone.restore, "--folder", gone.folder)).json.results[0];
+  assert.deepEqual([back.id, back.name, back.folder], ["shop", "Shop", "Acme"], "it comes back, in its folder");
+  assert.equal((await cli("do", "canvas.restore", "--restore", gone.restore)).code, 1, "only once");
+  const again = (await cli("do", "canvas.delete", "--id", "shop")).json.results[0];
+  await cli("do", "canvas.create", "--name", "Shop");
+  assert.match(JSON.stringify((await cli("do", "canvas.restore", "--restore", again.restore)).json), /exists again/, "never over a canvas with the same id");
 } finally {
   await rm(dir, { recursive: true, force: true });
 }
-console.log("PASS page folders: per kind, states of a page, nested batch, no kind change, rename/move/order/delete, forgotten pages, two writers, canvas folders");
+console.log("PASS page folders: per kind, states of a page, nested batch, no kind change, rename/move/order/delete, forgotten pages, two writers, canvas folders, undo by set, delete and restore");

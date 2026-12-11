@@ -3,10 +3,10 @@
 // dragged into folders or into a new order. What it lists and what opening one does come from its `source` (canvas-app.js,
 // page-manager.js). Every change is a command (src/document/commands/folders.js), the same an agent runs.
 // The logic without the DOM is in files-model.js.
-import { h, Icon, Button, Input, Field, SegmentedControl, Dialog, DialogBody, DialogFooter, Menu, MenuItem, openDialog, menuKeys } from '../ui/index.js';
+import { h, Icon, Button, Input, SegmentedControl, Dialog, DialogBody, DialogFooter, Menu, MenuItem, openDialog, menuKeys } from '../ui/index.js';
 import { marked } from '../ui/spotlight.js';
-import { cleanFolderName, joinPath, nameOf, parentOf } from '../folder-tree.js';
-import { entriesAt, searchEntries, entryId, dropCommands, canDropInto, createHistory, createChoice, stepIndex, folderChoices } from './files-model.js';
+import { cleanFolderName, joinPath, nameOf, parentOf, treeKey } from '../folder-tree.js';
+import { entriesAt, searchEntries, entryId, dropCommands, canDropInto, createHistory, createChoice, createUndo, stepIndex, folderChoices } from './files-model.js';
 
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const samePlace = (a, b) => a.space === b.space && a.folder === b.folder;
@@ -27,6 +27,8 @@ const DRAG_START = 5;
  *   source.empty(place, query)     what an empty list says
  *   source.spaces                  the sidebar: [{ id, label, icon }], or none
  *   source.version()               a cheap fingerprint; when it changes, the list loads again
+ * Every change made here can be undone (Command-Z) and redone (Command-Shift-Z): a change of folders is set back as a whole
+ * tree, refused when someone changed it since. The source adds steps of its own with `remember({ label, undo, redo })`.
  * defaultView ('grid' or 'list') is how it shows until the person picks the other one (kept in this browser under viewKey).
  */
 export function FileBrowser({ id, label, source, run, say, viewKey, defaultView = 'grid' }) {
@@ -34,10 +36,11 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   try { const kept = localStorage.getItem(viewKey); if (kept === 'list' || kept === 'grid') view = kept; } catch { /* a courtesy only */ }
   const history = createHistory(place, samePlace);
   const choice = createChoice();
+  const steps = createUndo();
 
   // ---- The toolbar (in the window's title bar) ----
-  const back = Button({ variant: 'ghost', icon: 'chevron-left', label: 'Back', tooltip: true, shortcut: 'mod+[', className: 'fm-nav' });
-  const forward = Button({ variant: 'ghost', icon: 'chevron-right', label: 'Forward', tooltip: true, shortcut: 'mod+]', className: 'fm-nav' });
+  const back = Button({ variant: 'ghost', icon: 'arrow-left', label: 'Back', tooltip: true, shortcut: 'mod+[', className: 'fm-nav' });
+  const forward = Button({ variant: 'ghost', icon: 'arrow-right', label: 'Forward', tooltip: true, shortcut: 'mod+]', className: 'fm-nav' });
   const crumbs = h('ol', { class: 'os-crumbs', 'aria-label': 'Where you are' });
   const newFolder = Button({ variant: 'ghost', icon: 'folder-plus', label: 'New folder', tooltip: true, className: 'fm-new-folder' });
   const searchWrap = Input({ id: `${id}-search`, icon: 'search', type: 'search', placeholder: 'Search', 'aria-label': `Search ${label}`, autocomplete: 'off', spellcheck: false });
@@ -57,20 +60,14 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     ...source.spaces.map(space => h('button', { type: 'button', class: 'fm-space', dataset: { space: space.id } }, Icon(space.icon), h('span', {}, space.label), h('span', { class: 'fm-space-count' })))) : null;
   const el = h('div', { class: 'fm', id, dataset: { view, sidebar: sidebar ? 'true' : 'false' } }, ...(sidebar ? [sidebar] : []), h('div', { class: 'fm-main' }, content, status));
 
-  // ---- Dialogs: a name, Move to ----
-  const nameInput = Input({ id: `${id}-name`, maxlength: 100, autocomplete: 'off', spellcheck: false });
-  const nameError = h('p', { class: 'fm-error', role: 'alert', hidden: true });
-  const nameSave = Button({ id: `${id}-name-save`, variant: 'primary', type: 'submit', form: `${id}-name-form`, dataset: { align: 'end' } }, 'Save');
-  const nameDialog = Dialog({ id: `${id}-name-dialog`, title: 'Name', size: 'fit', returnFocus: () => list },
-    DialogBody({ padded: true }, h('form', { id: `${id}-name-form`, class: 'fm-name-form', novalidate: true }, Field({ label: 'Name' }, nameInput), nameError)),
-    DialogFooter({}, Button({ id: `${id}-name-cancel`, onClick: () => nameDialog.close() }, 'Cancel'), nameSave));
+  // ---- Dialogs: Move to (a name is typed in place, see "Names") ----
   const moveList = h('div', { class: 'fm-move-list', role: 'listbox', 'aria-label': 'Folders', tabIndex: 0 });
   const moveSave = Button({ id: `${id}-move-save`, variant: 'primary', dataset: { align: 'end' } }, 'Move here');
   const moveDialog = Dialog({ id: `${id}-move-dialog`, title: 'Move to', size: 'fit', returnFocus: () => list },
     DialogBody({}, moveList), DialogFooter({}, Button({ onClick: () => moveDialog.close() }, 'Cancel'), moveSave));
   const menu = Menu({ id: `${id}-menu`, label: `${label} actions`, popover: 'manual', className: 'fm-menu' });
   menuKeys(menu, { onEscape: () => closeMenu(true) });
-  document.body.append(nameDialog, moveDialog, menu);
+  document.body.append(moveDialog, menu);
 
   // ---- Drawing ----
   const editable = () => source.editable?.() !== false;
@@ -95,7 +92,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     const badge = !folder && item.badge ? h('span', { class: 'fm-badge', dataset: { tooltip: item.badge.tooltip ?? '' } }, Icon(item.badge.icon), h('span', {}, item.badge.text)) : null;
     return h('div', { class: 'fm-entry', role: 'option', id: `${id}-entry-${entries.indexOf(entry)}`, dataset: { id: key, kind: entry.kind }, 'aria-selected': String(choice.has(key)), 'aria-label': `${folder ? 'Folder ' : ''}${name}` },
       picture,
-      h('span', { class: 'fm-text' }, h('span', { class: 'fm-name' }, ...marked(name, entry.range)), where, h('span', { class: 'fm-meta' }, meta)),
+      h('span', { class: 'fm-text' }, h('span', { class: 'fm-name' }, ...(editing?.key === key ? [editing.input] : marked(name, entry.range))), where, h('span', { class: 'fm-meta' }, meta)),
       h('span', { class: 'fm-badge-slot' }, badge));
   }
   function image(item) {
@@ -103,7 +100,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     img.addEventListener('error', () => img.replaceWith(Icon(item.icon ?? 'document')), { once: true });
     return img;
   }
-  let active = null;
+  let active = null, editing = null, drawing = false;
   function render() {
     compute();
     choice.keep(ids());
@@ -115,7 +112,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     for (const button of source.actions ?? []) button.disabled = !editable();
     // The path: each folder on it opens it, and takes a drop.
     const path = source.crumbs(place);
-    crumbs.replaceChildren(...path.map((crumb, index) => h('li', {}, h('button', { type: 'button', class: 'os-crumb', dataset: { place: JSON.stringify(crumb.place) }, 'aria-current': index === path.length - 1 ? 'location' : undefined }, crumb.label))));
+    crumbs.replaceChildren(...path.map((crumb, index) => h('li', {}, ...(index ? [Icon('chevron-right', { className: 'os-crumb-sep' })] : []), h('button', { type: 'button', class: 'os-crumb', dataset: { place: JSON.stringify(crumb.place) }, 'aria-current': index === path.length - 1 ? 'location' : undefined }, crumb.label))));
     if (sidebar) for (const button of sidebar.querySelectorAll('.fm-space')) {
       const mine = button.dataset.space === place.space || place.space.startsWith('states:') && source.spaceOf?.(place.space) === button.dataset.space;
       button.toggleAttribute('data-current', mine); button.setAttribute('aria-current', mine ? 'page' : 'false');
@@ -123,12 +120,15 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     }
     const note = source.notice?.();
     notice.hidden = !note; notice.textContent = note ?? '';
+    drawing = true;
     list.replaceChildren(...entries.map(tile));
+    drawing = false;
     list.hidden = !entries.length;
     empty.hidden = Boolean(entries.length);
     if (!entries.length) empty.replaceChildren(...[].concat(source.empty(place, query)));
     list.setAttribute('aria-label', `${label}: ${path.map(crumb => crumb.label).join(' / ')}`);
     showChoice();
+    if (editing) { if (entries.some(entry => entryId(entry) === editing.key)) { if (document.activeElement !== editing.input && !editing.busy) editing.input.focus({ preventScroll: true }); } else editing = null; }
   }
   function showChoice() {
     for (const node of list.children) {
@@ -181,7 +181,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   // A picture is never dragged by the browser itself: the drag below carries a small label, the same for every file.
   el.addEventListener('dragstart', event => event.preventDefault());
   list.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || event.target.closest('.fm-rename')) return;
     const node = event.target.closest('.fm-entry');
     const modifiers = { add: event.metaKey || event.ctrlKey, range: event.shiftKey };
     if (!node) { if (!modifiers.add && !modifiers.range) { choice.clear(); active = null; showChoice(); } return; }
@@ -197,6 +197,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     if (choice.ids.size > 1) { choice.click(ids(), node.dataset.id); showChoice(); }
   });
   list.addEventListener('dblclick', event => {
+    if (event.target.closest('.fm-rename')) return;
     const node = event.target.closest('.fm-entry');
     if (!node || event.metaKey || event.ctrlKey || event.shiftKey) return;
     const entry = entries.find(item => entryId(item) === node.dataset.id);
@@ -251,59 +252,116 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   }
 
   // ---- Commands ----
+  // A change of folders is kept as the tree before and after it, so Undo sets the old tree back (refused when it changed since).
+  const LABELS = { create: 'the new folder', rename: 'the rename', move: 'the move', put: 'the move', order: 'the new order', delete: 'the folder delete' };
   async function send(commands, done) {
     if (!commands.length) return true;
+    const at = { ...place }, { group, args } = source.scope(at.space), before = source.tree(at.space);
     try {
       const answer = await run(commands);
       await refresh();
+      const after = source.tree(at.space);
+      if (treeKey(before) !== treeKey(after)) {
+        const set = (tree, expect) => run([{ command: `${group}.set`, ...args, tree, expect }]);
+        // A drop is a put and an order together: it is still "the move".
+        const kinds = new Set(commands.map(entry => entry.command.split('.').pop()));
+        const label = kinds.has('delete') ? LABELS.delete : kinds.size === 1 ? LABELS[[...kinds][0]] ?? 'the change' : 'the move';
+        remember({ label, place: at, undo: () => set(before, after), redo: () => set(after, before) });
+      }
       if (done) say(typeof done === 'function' ? done(answer) : done);
       return answer;
     } catch (error) { say(error.message, { error: true }); await refresh().catch(() => {}); return false; }
   }
+
+  // ---- Undo, Redo ----
+  /** Adds a step: `undo()` and `redo()` run its commands and throw when they cannot (a change since); `label` says what it was. */
+  function remember({ label, undo, redo, place: at = place }) { steps.push({ label, undo, redo, place: { ...at } }); }
+  let stepping = false;
+  async function step(direction) {
+    if (stepping || !editable()) return;
+    const next = steps.take(direction);
+    if (!next) { say(direction === 'undo' ? 'Nothing to undo.' : 'Nothing to redo.'); return; }
+    stepping = true;
+    try {
+      // The change was made in another list of this window: go there, so you see it come back.
+      if (next.place.space !== place.space && source.has?.(next.place.space)) go(next.place);
+      await next[direction]();
+      steps.done(next, direction);
+      await refresh();
+      say(`${direction === 'undo' ? 'Undid' : 'Redid'} ${next.label}.`);
+    } catch (error) {
+      // What is on disk is not what the step remembers any more: older steps would not fit either.
+      steps.clear();
+      say(error.message, { error: true });
+      await refresh().catch(() => {});
+    } finally { stepping = false; }
+  }
   const scope = () => source.scope(place.space);
   const folderCommand = (name, args) => ({ command: `${scope().group}.${name}`, ...scope().args, ...args });
 
-  /** A name for something new or a new name: one small dialog. Resolves with the name, or null when cancelled. */
-  let naming = null;
-  function askName({ title, value, action, check }) {
-    nameDialog.querySelector(`#${id}-name-dialog-title`).textContent = title;
-    nameSave.textContent = action;
-    nameInput.value = value; nameError.hidden = true;
-    openDialog(nameDialog); nameInput.focus(); nameInput.select();
-    return new Promise(resolve => { naming = { resolve, check }; });
-  }
-  nameDialog.addEventListener('close', () => { naming?.resolve(null); naming = null; });
-  nameInput.addEventListener('input', () => { nameError.hidden = true; });
-  nameDialog.querySelector(`#${id}-name-form`).addEventListener('submit', async event => {
-    event.preventDefault();
-    const problem = naming?.check?.(nameInput.value);
-    if (problem) { nameError.textContent = problem; nameError.hidden = false; nameInput.focus(); return; }
-    const value = nameInput.value, pending = naming; naming = null;
-    nameDialog.close(); pending?.resolve(value);
-  });
+  // ---- Names: typed in place ----
   const folderNameProblem = value => cleanFolderName(value) ? '' : 'Give the folder a name (a "/" cannot be part of it).';
+
+  /**
+   * Turns the name of `entry` into a field you type in, right where it is. Enter (or leaving the field) saves it, Escape
+   * puts the old name back. `check(name)` returns a problem to show (and keep editing) or ''; `save(name)` does the work.
+   */
+  function edit(entry, { value, check, save }) {
+    stopEditing();
+    const key = entryId(entry);
+    const input = h('input', { class: 'fm-rename', type: 'text', maxlength: 100, value, autocomplete: 'off', spellcheck: false, 'aria-label': 'Name' });
+    editing = { key, input, busy: false };
+    const finish = async ({ keep }) => {
+      if (!editing || editing.input !== input || editing.busy) return;
+      const name = input.value.trim();
+      if (!keep || name === value) { stopEditing(); return; }
+      const problem = check(name);
+      if (problem) { if (keep === 'enter') { say(problem, { error: true }); input.focus(); } else stopEditing(); return; }
+      editing.busy = true; input.disabled = true;
+      try { await save(name); } finally { if (editing?.input === input) stopEditing(); }
+    };
+    input.addEventListener('keydown', event => {
+      event.stopPropagation();
+      if (event.key === 'Enter') { event.preventDefault(); finish({ keep: 'enter' }); }
+      else if (event.key === 'Escape') { event.preventDefault(); finish({ keep: false }); }
+    });
+    input.addEventListener('blur', () => { if (!drawing && !editing?.busy) finish({ keep: 'blur' }); });
+    active = key; choice.set([key]);
+    render();
+    input.focus({ preventScroll: true }); input.select();
+  }
+  function stopEditing() {
+    if (!editing) return;
+    const hadFocus = document.activeElement === editing.input;
+    editing = null;
+    render();
+    if (hadFocus) list.focus({ preventScroll: true });
+  }
 
   async function makeFolder() {
     if (!editable()) return;
-    const name = await askName({ title: 'New folder', value: 'New folder', action: 'Create', check: folderNameProblem });
-    if (name === null) return;
-    const answer = await send([folderCommand('create', { path: joinPath(searching() ? '' : place.folder, cleanFolderName(name)) })]);
-    if (answer) { const made = answer.results[0].path; active = `folder:${made}`; choice.set([active]); showChoice(); say(`Made the folder “${nameOf(made)}”.`); }
+    const answer = await send([folderCommand('create', { path: joinPath(searching() ? '' : place.folder, 'New folder') })]);
+    if (!answer) return;
+    // The folder is there with a name of its own; the name is already open to type over.
+    const made = answer.results[0].path, entry = entries.find(item => entryId(item) === `folder:${made}`);
+    if (entry) renameFolder(entry); else { active = `folder:${made}`; choice.set([active]); showChoice(); }
   }
   newFolder.addEventListener('click', makeFolder);
 
-  async function rename(entry) {
-    if (entry.kind !== 'folder') { source.rename?.(entry, { done: refresh }); return; }
-    const name = await askName({ title: 'Rename folder', value: entry.name, action: 'Rename', check: folderNameProblem });
-    if (name === null || cleanFolderName(name) === entry.name) return;
-    const answer = await send([folderCommand('rename', { path: entry.path, name: cleanFolderName(name) })]);
-    if (answer) {
+  function renameFolder(entry) {
+    edit(entry, { value: entry.name, check: folderNameProblem, save: async name => {
+      const answer = await send([folderCommand('rename', { path: entry.path, name: cleanFolderName(name) })]);
+      if (!answer) return;
       const to = answer.results[0].path;
       // Inside the folder that was renamed: stay there, under its new name.
       if (place.folder === entry.path || place.folder.startsWith(`${entry.path}/`)) { place = { ...place, folder: to + place.folder.slice(entry.path.length) }; history.replace(place); render(); }
       active = `folder:${to}`; choice.set([active]); showChoice();
       say(`Renamed to “${nameOf(to)}”.`);
-    }
+    } });
+  }
+  function rename(entry) {
+    if (entry.kind === 'folder') renameFolder(entry);
+    else source.rename?.(entry, { edit });
   }
 
   async function removeFolders(folders) {
@@ -391,6 +449,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   }
   function closeMenu(refocus = false) { if (menu.matches(':popover-open')) menu.hidePopover(); if (refocus) list.focus({ preventScroll: true }); }
   el.addEventListener('contextmenu', event => {
+    if (event.target.closest('.fm-rename')) return;
     if (!list.contains(event.target) && !content.contains(event.target)) return;
     event.preventDefault();
     const node = event.target.closest('.fm-entry');
@@ -497,7 +556,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     render();
   }
   async function poll() {
-    if (document.hidden || dragging || nameDialog.open || moveDialog.open) return;
+    if (document.hidden || dragging || editing || moveDialog.open) return;
     const next = await source.version?.().catch(() => null);
     if (next && next !== version) { await refresh().catch(() => {}); }
   }
@@ -508,7 +567,11 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     focus() { (list.hidden ? search : list).focus({ preventScroll: true }); },
     refresh,
     render,
-    close() { clearInterval(timer); nameDialog.remove(); moveDialog.remove(); menu.remove(); ghost?.remove(); },
+    rename,
+    remember,
+    /** Undo ('undo') or Redo ('redo') the last change made in this window. The home screen sends Command-Z here. */
+    step,
+    close() { clearInterval(timer); moveDialog.remove(); menu.remove(); ghost?.remove(); },
     get place() { return place; },
     go,
   };

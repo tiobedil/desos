@@ -8,7 +8,7 @@ import { emptyTree, cleanTree, folderOf } from '../folder-tree.js';
 import { FileBrowser } from './files.js';
 import { NO_RESULTS } from '../ui/spotlight-model.js';
 
-const SPACES = [{ id: 'production', label: 'Production', icon: 'desktop' }, { id: 'prototype', label: 'Prototypes', icon: 'sparkles' }];
+const SPACES = [{ id: 'production', label: 'Production', icon: 'globe' }, { id: 'prototype', label: 'Prototypes', icon: 'flask' }];
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 export function PageManager({ say, storageKey, run }) {
