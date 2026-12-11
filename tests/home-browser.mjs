@@ -11,7 +11,7 @@ import { findChrome, launchChrome } from "../src/capture.js";
 
 if (!(await findChrome())) { console.log("SKIP the home screen in a browser: no Chrome or Chromium on this computer"); process.exit(0); }
 const shots = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
-const root = await mkdtemp(path.join(tmpdir(), "tio-home-"));
+const root = await mkdtemp(path.join(tmpdir(), "desos-home-"));
 await mkdir(path.join(root, "dev/canvas/states/login"), { recursive: true });
 const page = (id, kind, title) => `{ id: '${id}', kind: '${kind}', title: '${title}', src: '/${id}.html', x: 0, y: 0, width: 800, height: 600, preset: 'custom' }`;
 await writeFile(path.join(root, "dev/canvas/pages.js"), `export const pages = [
@@ -24,7 +24,7 @@ const host = createCanvasHost({ root });
 const server = await startStandalone(host);
 let chrome;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const own = { "x-tio-canvas": "1", "content-type": "application/json" };
+const own = { "x-desos": "1", "content-type": "application/json" };
 const api = async (method, url, body) => {
   const response = await fetch(`${server.url}/canvas/api${url}`, { method, headers: own, body: body === undefined ? undefined : JSON.stringify(body) });
   return response.status === 204 ? null : response.json();
@@ -65,6 +65,7 @@ try {
   // ---- The Add pages panel: page folders unfold in place ----
   await send("Page.navigate", { url: `${server.url}/canvas/?canvas=${canvas.id}&board=${boardId}` });
   await until("the canvas is ready", () => evaluate("document.body.hasAttribute('data-ready')"));
+  assert.equal(await evaluate("document.title"), "desOS - Home test", "an open canvas names the tab desOS - and its name");
   const rows = () => evaluate(`[...document.querySelectorAll('#add-pages-list .ui-spotlight-row')].map(row => '  '.repeat(Number(row.dataset.depth ?? 0)) + (row.dataset.folder ? row.querySelector('.ui-spotlight-title').textContent + '/' + (row.getAttribute('aria-expanded') === 'true' ? '-' : '+') : row.querySelector('.ui-spotlight-title').textContent) + (row.querySelector('.ui-spotlight-path:not([hidden])') ? ' @' + row.querySelector('.ui-spotlight-path').textContent : ''))`);
   await key("k", "KeyK", 75, 4);
   await until("the panel opens", () => evaluate("document.querySelector('#add-pages').matches(':popover-open')"));
@@ -100,6 +101,16 @@ try {
   await until("the home screen is ready", () => evaluate("document.body.hasAttribute('data-ready')"));
   const box = selector => evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r ? { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) } : null; })()`);
   assert.equal(await evaluate("document.querySelectorAll('.os-window').length"), 0, "no window is open at load");
+
+  // The wallpaper follows a resize with a transform at once (no gap, no waiting), then is drawn again at its own dot size.
+  const wallpaper = () => evaluate(`(() => { const c = document.querySelector('.os-wallpaper'), r = c.getBoundingClientRect(); return { covers: r.left <= 0.5 && r.top <= 0.5 && r.right >= innerWidth - 0.5 && r.bottom >= innerHeight - 0.5, scale: Number((c.style.transform.match(/scale\\(([^)]+)\\)/) ?? [])[1]), drawn: c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v !== 0) }; })()`);
+  await until("the wallpaper is drawn", async () => (await wallpaper()).drawn);
+  assert.deepEqual(await wallpaper(), { covers: true, scale: 1, drawn: true }, "drawn at its own size at load");
+  for (const [width, height] of [[1000, 900], [1800, 700], [1440, 900]]) {
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    await until(`the wallpaper covers ${width}x${height} at once`, async () => (await wallpaper()).covers);
+    await until(`the wallpaper is drawn again at ${width}x${height}`, async () => { const now = await wallpaper(); return now.covers && now.scale === 1 && now.drawn; });
+  }
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager", "Settings"], "the dock has the three apps");
   await shot("home-empty");
   const dockLook = await evaluate(`(() => { const dock = getComputedStyle(document.querySelector('.os-dock')), app = document.querySelector('.os-dock-app'), icon = getComputedStyle(app); const bar = document.querySelector('.os-dock-dot').getBoundingClientRect();
@@ -117,6 +128,7 @@ try {
   await until("the Canvas window opens", () => evaluate("Boolean(document.querySelector('#os-window-canvas .fm-entry'))"));
   await click(...await center("#os-dock-pages"));
   await until("the Page Manager opens", () => evaluate("Boolean(document.querySelector('#os-window-pages .fm-entry'))"));
+  assert.equal(await evaluate("document.title"), "desOS", "the home screen is only desOS, whatever windows are open");
   await sleep(300);
   await shot("home-two-windows");
   const front = () => evaluate("document.querySelector('.os-window[data-focused]')?.dataset.app ?? null");
@@ -390,6 +402,10 @@ try {
   const winBox = await box(W);
   await drag([winBox.x + winBox.width - 2, winBox.y + winBox.height - 2], [winBox.x + 600, winBox.y + 400]);
   assert.equal((await box(`${W} .fm-entry`)).width, tile, "a tile is the same size in a smaller window");
+  // The picture sits the same distance from the tile's top, left and right, and the two corners curve together.
+  const gaps = await evaluate(`(() => { const e = document.querySelector('${W} .fm-entry[data-kind="item"], ${W} .fm-entry'); const p = e.querySelector('.fm-thumb, .fm-icon'); const a = e.getBoundingClientRect(), b = p.getBoundingClientRect(); return { top: b.top - a.top, left: b.left - a.left, right: a.right - b.right, outer: parseFloat(getComputedStyle(e).borderTopLeftRadius), inner: parseFloat(getComputedStyle(p).borderTopLeftRadius) }; })()`);
+  assert.ok(gaps.top === gaps.left && gaps.left === gaps.right, `equal space on top, left and right: ${JSON.stringify(gaps)}`);
+  assert.equal(gaps.outer, gaps.inner + gaps.left, `the tile's corner is the picture's corner plus the space: ${JSON.stringify(gaps)}`);
   await drag([winBox.x + 598, winBox.y + 398], [winBox.x + winBox.width - 2, winBox.y + winBox.height - 2]);
   assert.equal(await evaluate(`[...document.querySelectorAll('${W} .fm-entry img')].every(img => img.draggable === false)`), true, "no picture is dragged by the browser");
   // A search that finds nothing says so in the same words as every search, without the query.
@@ -445,6 +461,8 @@ try {
   const inner = await evaluate(`(() => { const rows = [...document.querySelectorAll('${C} .fm-entry')]; return rows.map(row => row.querySelector('.fm-twisty').getBoundingClientRect().left); })()`);
   assert.ok(inner[1] - inner[0] >= 16, "a row inside a folder sits further in");
   assert.equal(await evaluate(`document.querySelectorAll('${C} .fm-twisty').length`), 2, "every row has its place for the arrow");
+  const metaLefts2 = await evaluate(`[...document.querySelectorAll('${C} .fm-entry .fm-meta')].map(m => Math.round(m.getBoundingClientRect().left))`);
+  assert.ok(metaLefts2.length === 2 && new Set(metaLefts2).size === 1, `the columns line up at every level: ${metaLefts2}`);
   await shot("canvas-app-unfolded");
   await click(...await center(fold));
   await until("the folder folds", async () => (await canvasNames()).join() === "Clients/");

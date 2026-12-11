@@ -13,8 +13,16 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'The tool is now called desOS everywhere you can see it: the tab title, the canvas files you export and the messages. Everything you saved before keeps working.',
+    items: [
+      { type: 'improved', text: 'The browser tab says desOS on the home screen and "desOS - " and the canvas name when a canvas is open.' },
+      { type: 'improved', text: 'Folders on the home screen are solid now, in a lighter shade of the accent colour, and Production has a new globe icon.' },
+      { type: 'improved', text: 'In the Canvas app, Import canvas file is the first button in the toolbar.' },
+      { type: 'faster', text: 'The home screen wallpaper now follows the window smoothly while you resize it, instead of waiting and then jumping.' },
+      { type: 'fixed', text: 'In the list, the columns line up for rows inside a folder too, not only for the top level.' },
+      { type: 'improved', text: 'Tiles in the Canvas app and Page Manager keep the same space on the top, left and right of the picture, and the picture and tile corners now curve together.' },
+      { type: 'improved', text: 'The name is desOS everywhere: the tab title, the files you export (they now start with desos-) and the texts in the app.' },
+    ],
   },
   {
     version: '2.1.0',
@@ -27,7 +35,7 @@ export const entries = [
   {
     version: '2.0.0',
     date: '2026-12-11T08:50:48.105Z',
-    summary: 'Tio Canvas opens on a home screen now: a desktop with three apps in its dock, Canvas for your canvases, Page Manager for the pages of your project and Settings for the theme, the change log and the install guide, each in a window you can move, resize, snap to half the screen, fill the screen with and close. Pages, their states and canvases can be sorted into folders, and the Add pages panel shows the same folders and finds them by name. Command+Z undoes any change to folders or canvases there. The words changed with it: the sheets of a canvas are boards, the web pages of your project are pages, and a frame is a page placed on a board. The order of your boards and folders also survives a commit, a merge and a fresh clone, and the canvas and its files keep each other up to date faster.',
+    summary: 'desOS opens on a home screen now: a desktop with three apps in its dock, Canvas for your canvases, Page Manager for the pages of your project and Settings for the theme, the change log and the install guide, each in a window you can move, resize, snap to half the screen, fill the screen with and close. Pages, their states and canvases can be sorted into folders, and the Add pages panel shows the same folders and finds them by name. Command+Z undoes any change to folders or canvases there. The words changed with it: the sheets of a canvas are boards, the web pages of your project are pages, and a frame is a page placed on a board. The order of your boards and folders also survives a commit, a merge and a fresh clone, and the canvas and its files keep each other up to date faster.',
     items: [
       { type: 'fixed', text: 'A page added to the project no longer shows up by itself on every board of every canvas: it goes on a board only when you (or an agent) put it there.' },
       { type: 'new', text: 'Undo and Redo in Canvas and Page Manager: Command+Z (Ctrl+Z) takes back the last change to folders or canvases, even a deleted canvas, and Command+Shift+Z (Ctrl+Shift+Z) does it again.' },
@@ -182,7 +190,7 @@ export const entries = [
       { type: 'fixed', text: 'Holding Option/Alt to measure now takes a section\'s top side from the bottom of its header, like a screen.' },
       { type: 'fixed', text: 'A section\'s header keeps its bottom edge on the section\'s top, like a screen\'s header: when it gets taller (a description, or a second line while you type) it grows upward and never into the section.' },
       { type: 'improved', text: 'When the canvas file changes and nothing of it is in view (an agent filled an empty canvas), the page zooms out to show everything instead of an empty screen.' },
-      { type: 'new', text: 'An AI agent can now do everything you can do on the canvas, without a browser or a server running: the canvas is kept in one file in the project (canvas.json), and the tio-canvas command line or an MCP server reads and changes it. The open page shows the change within a second.' },
+      { type: 'new', text: 'An AI agent can now do everything you can do on the canvas, without a browser or a server running: the canvas is kept in one file in the project (canvas.json), and the desos command line or an MCP server reads and changes it. The open page shows the change within a second.' },
       { type: 'fixed', text: 'A section\'s outline now wraps its header too, so the header and the box read as one shape.' },
       { type: 'improved', text: 'In dark mode a section\'s outline is a little darker, so it sits quieter on the canvas.' },
       { type: 'new', text: 'Shift+S wraps the selected screens, texts and sections in a new section, with the same padding as double-clicking a section\'s side or corner.' },

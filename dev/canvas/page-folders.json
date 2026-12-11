@@ -1,16 +1,35 @@
 {
-  "format": "tio-canvas-page-folders",
+  "format": "desos-page-folders",
   "version": 1,
   "trees": {
     "production": {
-      "folders": [],
-      "place": {},
+      "folders": [
+        "State test"
+      ],
+      "place": {
+        "login": "State test"
+      },
       "order": {
         "": [
-          "home",
-          "login"
+          "home"
         ]
       }
+    },
+    "prototype": {
+      "folders": [
+        "Canvas"
+      ],
+      "place": {
+        "arrow-straighten": "Canvas",
+        "edge-glow": "Canvas",
+        "empty-components": "Canvas",
+        "layers-resize": "Canvas",
+        "loading-frames": "Canvas",
+        "toolbar-motion": "Canvas",
+        "update-states": "Canvas",
+        "wallpaper-dither": "Canvas"
+      },
+      "order": {}
     }
   }
 }

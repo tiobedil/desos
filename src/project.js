@@ -14,7 +14,7 @@ export const DEFAULT_CONFIG = "dev/canvas/pages.js";
  * the project has one of them and no pages.js, with a warning to rename it. The file is never renamed for the project.
  */
 const LEGACY_CONFIGS = ["dev/canvas/frames.js", "dev/canvas/screens.js"];
-export const DEFAULT_STORAGE_KEY = "tio-canvas:v1";
+export const DEFAULT_STORAGE_KEY = "desos:v1";
 
 /**
  * Where a project keeps what is its own: the list of pages and of components
@@ -85,8 +85,8 @@ export async function loadProject(project, { scan = true } = {}) {
   validateScreens(pages);
   const warnings = [];
   const file = path.relative(project.root, project.configFile) || project.configFile;
-  if (path.basename(project.configFile) !== path.basename(DEFAULT_CONFIG) && LEGACY_CONFIGS.some(legacy => path.resolve(project.root, legacy) === project.configFile)) warnings.push(`${file} is the old name of the list of pages: rename it to ${DEFAULT_CONFIG} (pages were called frames before tio-canvas 2.0).`);
-  if (module.pages === undefined) warnings.push(`${file} exports "${module.frames !== undefined ? "frames" : "screens"}": rename it to "pages" (pages were called frames before tio-canvas 2.0).`);
+  if (path.basename(project.configFile) !== path.basename(DEFAULT_CONFIG) && LEGACY_CONFIGS.some(legacy => path.resolve(project.root, legacy) === project.configFile)) warnings.push(`${file} is the old name of the list of pages: rename it to ${DEFAULT_CONFIG} (pages were called frames before 2.0).`);
+  if (module.pages === undefined) warnings.push(`${file} exports "${module.frames !== undefined ? "frames" : "screens"}": rename it to "pages" (pages were called frames before 2.0).`);
   warnOnce(warnings);
   const listed = module.components ?? [];
   validateComponents(listed);

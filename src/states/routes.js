@@ -28,7 +28,7 @@ const cookieNames = header => String(header ?? "").split(";").map(part => part.s
 function failurePage(message, canvas) {
   return `<!doctype html><meta charset="utf-8"><title>State</title><body style="font:14px/1.5 system-ui;padding:24px;color:#444">
 <p><strong>This state could not start.</strong></p><p>${escapeHtml(message)}</p>
-<script>window.__tioCanvasState=${jsonInHtml({ ok: false, error: message })};${canvas ? `parent!==window&&parent.postMessage(Object.assign({type:'tio-canvas:state'},window.__tioCanvasState),${jsonInHtml(canvas)});` : ""}</script></body>`;
+<script>window.__desosState=${jsonInHtml({ ok: false, error: message })};${canvas ? `parent!==window&&parent.postMessage(Object.assign({type:'desos:state'},window.__desosState),${jsonInHtml(canvas)});` : ""}</script></body>`;
 }
 
 /**
@@ -67,8 +67,8 @@ export async function stateRoute(project, request, response, { screens }) {
     `${STATE_COOKIE}=${encodeURIComponent(id)}; Path=/; SameSite=Lax`,
   ];
   response.writeHead(200, html({ "set-cookie": cookies })).end(`<!doctype html><meta charset="utf-8"><title>${escapeHtml(recipe.title)}</title>
-<body style="margin:0;font:13px/1.5 system-ui;color:#888"><p id="tio-canvas-state-status" style="padding:16px"></p>
-<script type="application/json" id="tio-canvas-state">${jsonInHtml({ state: id, canvas, start, recipe })}</script>
+<body style="margin:0;font:13px/1.5 system-ui;color:#888"><p id="desos-state-status" style="padding:16px"></p>
+<script type="application/json" id="desos-state">${jsonInHtml({ state: id, canvas, start, recipe })}</script>
 <script type="module" src="/canvas/state/boot.js"></script></body>`);
   return true;
 }

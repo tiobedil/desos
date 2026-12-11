@@ -8,7 +8,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-const dir = await mkdtemp(path.join(tmpdir(), "tio-mcp-"));
+const dir = await mkdtemp(path.join(tmpdir(), "desos-mcp-"));
 await mkdir(path.join(dir, "dev/canvas"), { recursive: true });
 await writeFile(path.join(dir, "dev/canvas/pages.js"), `export const pages = [{ id: "home", kind: "production", title: "Home", src: "/", x: 160, y: 160, width: 1440, height: 900, preset: "laptop" }];`);
 const child = spawn(process.execPath, [fileURLToPath(new URL("../../bin/desos.mjs", import.meta.url)), "mcp", "--root", dir, "--no-scan"], { stdio: ["pipe", "pipe", "pipe"] });
@@ -41,7 +41,7 @@ try {
   assert.deepEqual([seen.counts.frames, seen.counts.texts, seen.counts.sections], [1, 1, 1]);
   const boardFiles = await readdir(path.join(dir, "dev/canvas/canvases/main/boards"));
   const file = JSON.parse(await readFile(path.join(dir, "dev/canvas/canvases/main/boards", boardFiles.find(name => name.endsWith(".json"))), "utf8"));
-  assert.equal(file.format, "tio-canvas-board", "the agent's work is in a board file of the project");
+  assert.equal(file.format, "desos-board", "the agent's work is in a board file of the project");
   const bad = await call("canvas_do", { commands: [{ command: "frame.add", source: "nope" }] });
   assert.equal(bad.isError, true); assert.match(bad.text, /no page, state or component "nope"/);
   assert.equal(JSON.parse((await call("canvas_do", { commands: [{ command: "object.delete", refs: ["Home"] }], dryRun: true })).text).written, false);

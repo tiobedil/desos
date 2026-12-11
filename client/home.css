@@ -13,7 +13,7 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 
 /* ---- Desktop: the surface colour, with a very faded dither of a photo drawn on it (home/wallpaper.js) ---- */
 .os-desktop { position: fixed; inset: 0; overflow: hidden; background: var(--canvas-surface); }
-.os-wallpaper { position: absolute; inset: 0; display: block; pointer-events: none; }
+.os-wallpaper { position: absolute; left: 0; top: 0; display: block; transform-origin: 0 0; pointer-events: none; }
 .os-windows { position: absolute; inset: 0; pointer-events: none; }
 .os-windows > * { pointer-events: auto; }
 
@@ -147,13 +147,14 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 /* Big pictures */
 .fm[data-view="grid"] .fm-list { display: grid; grid-template-columns: repeat(auto-fill, var(--os-tile)); gap: 12px; align-content: start; justify-content: start; }
 .fm-entry { position: relative; border-radius: 10px; cursor: default; user-select: none; -webkit-user-select: none; }
-.fm[data-view="grid"] .fm-entry { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 8px 8px; text-align: center; }
-.fm[data-view="grid"] .fm-icon, .fm[data-view="grid"] .fm-thumb { width: 100%; aspect-ratio: 4 / 3; display: grid; place-items: center; border-radius: 8px; overflow: hidden; }
+/* A tile's edge is the picture's corner plus the same gap on every side, so the two curves stay concentric. */
+.fm[data-view="grid"] .fm-entry { --tile-gap: 8px; --tile-pic-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: var(--tile-gap); border-radius: calc(var(--tile-pic-radius) + var(--tile-gap)); text-align: center; }
+.fm[data-view="grid"] .fm-icon, .fm[data-view="grid"] .fm-thumb { width: 100%; aspect-ratio: 4 / 3; display: grid; place-items: center; border-radius: var(--tile-pic-radius); overflow: hidden; }
 .fm[data-view="grid"] .fm-thumb { background: var(--canvas-well); box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge); }
 .fm[data-view="grid"] .fm-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .fm[data-view="grid"] .fm-thumb > .ui-icon { width: 36px; height: 36px; color: var(--canvas-muted); }
 .fm[data-view="grid"] .fm-icon .ui-icon { width: 48px; height: 48px; color: var(--canvas-muted); }
-.fm[data-view="grid"] .fm-folder-icon .ui-icon { width: 56px; height: 56px; color: color-mix(in oklch, var(--canvas-accent) 70%, var(--canvas-muted)); }
+.fm[data-view="grid"] .fm-folder-icon .ui-icon { width: 56px; height: 56px; color: color-mix(in oklch, var(--canvas-accent) 62%, white); }
 .fm-text { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
 .fm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; }
 .fm[data-view="grid"] .fm-name { padding: 0 4px; border-radius: 4px; }
@@ -167,7 +168,7 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 .fm-entry mark { padding: 0; background: none; color: var(--canvas-accent); }
 .fm-badge { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px 0 5px; border-radius: 999px; background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-panel)); color: var(--canvas-accent); font-variant-numeric: tabular-nums; font-weight: 600; }
 .fm-badge .ui-icon { width: 13px; height: 13px; }
-.fm[data-view="grid"] .fm-badge-slot { position: absolute; top: 16px; right: 14px; }
+.fm[data-view="grid"] .fm-badge-slot { position: absolute; top: calc(var(--tile-gap) * 2); right: calc(var(--tile-gap) * 2); }
 .fm[data-view="grid"] .fm-badge { box-shadow: 0 1px 2px var(--canvas-drop); }
 .fm[data-view="grid"] .fm-badge-slot:empty { display: none; }
 .fm[data-view="list"] .fm-badge-slot { flex: 0 0 52px; display: flex; justify-content: flex-end; }
@@ -186,11 +187,13 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 .fm[data-view="list"] .fm-thumb { background: var(--canvas-well); box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge); }
 .fm[data-view="list"] .fm-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .fm[data-view="list"] .fm-icon .ui-icon, .fm[data-view="list"] .fm-thumb > .ui-icon { width: 18px; height: 18px; color: var(--canvas-muted); }
-.fm[data-view="list"] .fm-folder-icon .ui-icon { color: color-mix(in oklch, var(--canvas-accent) 70%, var(--canvas-muted)); }
+.fm[data-view="list"] .fm-folder-icon .ui-icon { color: color-mix(in oklch, var(--canvas-accent) 62%, white); }
 .fm[data-view="list"] .fm-text { flex: 1; flex-direction: row; align-items: baseline; gap: 12px; }
 .fm[data-view="list"] .fm-name { flex: 1 1 auto; }
 .fm[data-view="list"] .fm-where { flex: 0 1 30%; }
-.fm[data-view="list"] .fm-meta { flex: 0 0 34%; text-align: left; }
+/* The column is a share of the whole list, not of the text beside the arrow, so a row inside a folder lines up with the rest. */
+.fm[data-view="list"] .fm-list { container-type: inline-size; }
+.fm[data-view="list"] .fm-meta { flex: 0 0 30cqw; text-align: left; }
 
 .fm-drop-line { position: absolute; z-index: 3; border-radius: 2px; background: var(--canvas-accent); pointer-events: none; }
 .fm-drop-line[data-axis="row"] { height: 2px; }

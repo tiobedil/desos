@@ -9,14 +9,14 @@ import { startStandalone } from "../src/standalone.js";
 import { findChrome, launchChrome } from "../src/capture.js";
 
 if (!(await findChrome())) { console.log("SKIP sync in a browser: no Chrome or Chromium on this computer"); process.exit(0); }
-const root = await mkdtemp(path.join(tmpdir(), "tio-sync-"));
+const root = await mkdtemp(path.join(tmpdir(), "desos-sync-"));
 await mkdir(path.join(root, "dev/canvas"), { recursive: true });
 await writeFile(path.join(root, "dev/canvas/screens.js"), "export const screens = [{ id: 'home', kind: 'production', title: 'Home', src: '/', x: 0, y: 0, width: 800, height: 600, preset: 'custom' }];\n");
 const host = createCanvasHost({ root });
 const server = await startStandalone(host);
 let chrome;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const own = { "x-tio-canvas": "1", "content-type": "application/json" };
+const own = { "x-desos": "1", "content-type": "application/json" };
 const api = async (method, url, body) => {
   const response = await fetch(`${server.url}/canvas/api${url}`, { method, headers: own, body: body === undefined ? undefined : JSON.stringify(body) });
   return response.status === 204 ? null : response.json();

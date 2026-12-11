@@ -144,7 +144,8 @@ export function CanvasApp({ say, storageKey, run }) {
       return out;
     },
     scope: () => ({ group: 'canvasFolder', args: {} }),
-    actions: [newCanvas, importButton],
+    actionsFirst: [importButton],
+    actions: [newCanvas],
     open(entry, place, { newTab } = {}) {
       if (newTab) window.open(editorUrl(entry.item.id), '_blank', 'noopener');
       else location.assign(editorUrl(entry.item.id));

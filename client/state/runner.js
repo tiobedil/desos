@@ -2,7 +2,7 @@
 // the frame opens). It goes on where it stopped when a step opens another page, then hands the frame to the canvas:
 // it reports the result and loads the bridge, which tells the canvas the frame is ready. From then on the page is
 // the person's to use; only the frame's refresh button starts the state again.
-const KEY = 'tio-canvas-state';
+const KEY = 'desos-state';
 const canvas = `${location.protocol}//canvas.localhost${location.port ? `:${location.port}` : ''}`;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -115,10 +115,10 @@ async function run(step) {
 }
 
 function finish(result) {
-  window.__tioCanvasState = result;
-  if (parent !== window) parent.postMessage({ type: 'tio-canvas:state', ...result }, canvas);
+  window.__desosState = result;
+  if (parent !== window) parent.postMessage({ type: 'desos:state', ...result }, canvas);
   // The bridge (pan, zoom, shortcuts) talks to the canvas, which is another host.
-  globalThis.__tioCanvasHost = canvas;
+  globalThis.__desosHost = canvas;
   if (parent !== window) import('/canvas/bridge.js');
 }
 

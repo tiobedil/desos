@@ -5,7 +5,7 @@ description: Mandatory for any work on the states of desos pages (a page shown i
 
 # States of pages (desos)
 
-**Words** (they changed in tio-canvas 2.0; trust these over an older note): a **page** is one of the project's own web
+**Words** (they changed in 2.0; trust these over an older note): a **page** is one of the project's own web
 pages, listed in `dev/canvas/pages.js` (it was called a "frame" before 2.0). A **state** is a page in one state. A
 **canvas** holds **boards** (a board was called a "page" before 2.0), and a **frame** is a page, state or component put on
 a board. So a **state frame** is a state put on a board.
@@ -99,7 +99,7 @@ Use them; never write the board files by hand. Every command prints JSON; `ok: f
    the server). **When the project's framework or data layer is not covered** (another HTTP client such as axios,
    a backend that is not Node, a database read, a data cache that keeps one state frame's answer for another such as
    Next.js `force-cache`), you must make it work for that project yourself, in development only and without
-   changing what production does (for example a dev-only adapter that reads the `tio-canvas-state` cookie of the
+   changing what production does (for example a dev-only adapter that reads the `desos-state` cookie of the
    request and answers from the recipe), and prove it with `state check --base`. Never leave a state that only works
    in the browser half without saying so.
 6. **Check it**: `npx desos state check --base <dev server address>` (the dev server must be running with the

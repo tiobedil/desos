@@ -2,9 +2,9 @@
 // held, puts in what the recipe says (localStorage, sessionStorage; the server already set the cookies), starts the
 // service worker that answers with the recipe's mocks, and goes on to the page. The refresh button of the frame
 // loads this page again, so the frame is back in its state however it was used.
-const data = JSON.parse(document.getElementById('tio-canvas-state').textContent);
+const data = JSON.parse(document.getElementById('desos-state').textContent);
 const { recipe, state, canvas, start } = data;
-const show = text => { document.getElementById('tio-canvas-state-status').textContent = text; };
+const show = text => { document.getElementById('desos-state-status').textContent = text; };
 
 async function wipe() {
   try { localStorage.clear(); } catch {}
@@ -28,7 +28,7 @@ async function worker() {
     const channel = new MessageChannel();
     const timer = setTimeout(() => reject(new Error('The service worker did not answer.')), 5000);
     channel.port1.onmessage = () => { clearTimeout(timer); resolve(); };
-    registration.active.postMessage({ type: 'tio-canvas:recipe', recipe, state }, [channel.port2]);
+    registration.active.postMessage({ type: 'desos:recipe', recipe, state }, [channel.port2]);
   });
 }
 
@@ -37,12 +37,12 @@ try {
   for (const [key, value] of Object.entries(recipe.localStorage)) localStorage.setItem(key, value);
   for (const [key, value] of Object.entries(recipe.sessionStorage)) sessionStorage.setItem(key, value);
   // What the step runner needs on every page of the frame: the recipe, how far it got, and the canvas to report to.
-  sessionStorage.setItem('tio-canvas-state', JSON.stringify({ state, canvas, steps: recipe.steps, step: 0, done: false }));
+  sessionStorage.setItem('desos-state', JSON.stringify({ state, canvas, steps: recipe.steps, step: 0, done: false }));
   await worker();
   location.replace(start);
 } catch (error) {
   show(`This state could not start: ${error?.message ?? error}`);
   const result = { ok: false, error: `This state could not start: ${error?.message ?? error}` };
-  window.__tioCanvasState = result;
-  if (parent !== window && canvas) parent.postMessage({ type: 'tio-canvas:state', ...result }, canvas);
+  window.__desosState = result;
+  if (parent !== window && canvas) parent.postMessage({ type: 'desos:state', ...result }, canvas);
 }

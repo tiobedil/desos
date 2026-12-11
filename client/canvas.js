@@ -50,7 +50,7 @@ import { createToolbarDock } from './toolbar-dock.js';
 import { treeOrder, layerRows, descendants } from './section-tree.js';
 
 // The onboarding tour is gone; its saved "seen" mark is of no use any more.
-try{localStorage.removeItem('tio-canvas:onboarding');}catch{}
+try{localStorage.removeItem('desos:onboarding');}catch{}
 const $ = selector => document.querySelector(selector);
 const viewport = $('#viewport'), world = $('#world'), selection = $('#selection');
 const key = boardKey, MIN_ZOOM_FLOOR = .01;
@@ -101,7 +101,7 @@ function applyScreenTheme(entry){
   entry.element.toggleAttribute('data-theme-switch',true);requestAnimationFrame(()=>requestAnimationFrame(()=>entry.element.removeAttribute('data-theme-switch')));
   if(entry.iframe)entry.iframe.style.colorScheme=entry.dark?'dark':'light';if(entry.dials){entry.dials.dataset.theme=entry.dark?'dark':'light';postComponent(entry);}}
 // What a component frame draws: its props and its theme. The frame asks for them when it is ready (component-ready).
-function postComponent(entry,target=entry.iframe?.contentWindow){target?.postMessage({type:'tio-canvas:component',props:entry.model.props,dark:entry.dark===true,reserve:dialReserve(entry)},frameOrigin(entry));}
+function postComponent(entry,target=entry.iframe?.contentWindow){target?.postMessage({type:'desos:component',props:entry.model.props,dark:entry.dark===true,reserve:dialReserve(entry)},frameOrigin(entry));}
 // The open dials cover the right of the frame. The component is centred in what is left: the frame page keeps this much room free on its right.
 function dialReserve(entry){return entry.model.dialsMinimized?0:rootToken('--canvas-dial-width')+rootToken('--canvas-dial-gap');}
 function syncComponent(entry){
@@ -848,10 +848,10 @@ function notifyInput(entry,force=false) {
   const fullscreen=preview.entry===entry;
   const canArrange=selectedEntries.size>1;
   const state=`${active}:${touch}:${fullscreen}:${canArrange}`;if(!force && entry.inputState===state)return;
-  entry.inputState=state;entry.iframe.contentWindow.postMessage({type:'tio-canvas:input',active,touch,fullscreen,canArrange},frameOrigin(entry));
+  entry.inputState=state;entry.iframe.contentWindow.postMessage({type:'desos:input',active,touch,fullscreen,canArrange},frameOrigin(entry));
 }
 function notify(entry) {
-  entry.iframe?.contentWindow.postMessage({type:'tio-canvas:visibility', visible:entry.visible && !document.hidden}, frameOrigin(entry));
+  entry.iframe?.contentWindow.postMessage({type:'desos:visibility', visible:entry.visible && !document.hidden}, frameOrigin(entry));
 }
 // While a frame's page loads, a glow covers it; when the page is ready it fades away and the page fades in (frame-glow.js).
 const loader=createScreenLoader({
@@ -1373,17 +1373,17 @@ window.addEventListener('message',event=>{
   if(event.origin!==location.origin){
     const owner=isStateOrigin(event.origin,location.origin)&&entries.find(item=>item.stateOrigin===event.origin&&(item.iframe?.contentWindow===event.source||item.pending?.contentWindow===event.source));
     if(!owner)return;
-    if(event.data?.type==='tio-canvas:state'){stateResult(owner,event.data);if(event.data.ok!==true)loader.ready(event.source);return;}
+    if(event.data?.type==='desos:state'){stateResult(owner,event.data);if(event.data.ok!==true)loader.ready(event.source);return;}
   }
-  if(event.data?.type==='tio-canvas:ready'){loader.ready(event.source);return;}
+  if(event.data?.type==='desos:ready'){loader.ready(event.source);return;}
   // A component frame asks for its props as soon as its script runs, which is before a refreshed frame takes over.
-  if(event.data?.type==='tio-canvas:component-error' || event.data?.type==='tio-canvas:component-drawn'){
+  if(event.data?.type==='desos:component-error' || event.data?.type==='desos:component-drawn'){
     const component=components.find(item=>item.id===event.data.id);if(!component)return;
-    if(event.data.type==='tio-canvas:component-drawn'){if(!renderErrors.delete(component.id))return;}
+    if(event.data.type==='desos:component-drawn'){if(!renderErrors.delete(component.id))return;}
     else renderErrors.set(component.id,{title:component.title,module:component.module,message:String(event.data.message??'').slice(0,500)});
     refreshIssues();return;
   }
-  if(event.data?.type==='tio-canvas:component-ready'){
+  if(event.data?.type==='desos:component-ready'){
     const owner=entries.find(item=>item.dials && (item.iframe?.contentWindow===event.source || item.pending?.contentWindow===event.source));
     if(owner)postComponent(owner,event.source);
     return;
@@ -1392,46 +1392,46 @@ window.addEventListener('message',event=>{
   const data=event.data;
   if(document.querySelector('dialog[open]'))return;
   if(preview.entry){
-    if(entry===preview.entry && data?.type==='tio-canvas:preview-pointer')preview.close();
-    if(entry===preview.entry && data?.type==='tio-canvas:preview-escape')preview.close();
+    if(entry===preview.entry && data?.type==='desos:preview-pointer')preview.close();
+    if(entry===preview.entry && data?.type==='desos:preview-escape')preview.close();
     return;
   }
-  if(data?.type==='tio-canvas:context' && [data.x,data.y].every(Number.isFinite))openContext(entry,camera.x+(entry.model.x+data.x)*camera.scale,camera.y+(entry.model.y+data.y)*camera.scale);
-  if(data?.type==='tio-canvas:alt-drag' && [data.screenX,data.screenY].every(Number.isFinite)){
+  if(data?.type==='desos:context' && [data.x,data.y].every(Number.isFinite))openContext(entry,camera.x+(entry.model.x+data.x)*camera.scale,camera.y+(entry.model.y+data.y)*camera.scale);
+  if(data?.type==='desos:alt-drag' && [data.screenX,data.screenY].every(Number.isFinite)){
     if(!selectedEntries.has(entry))select(entry);
     start('move',{...data,altKey:true},entry);
   }
-  if(data?.type==='tio-canvas:contact'){
+  if(data?.type==='desos:contact'){
     if(data.visible===true && [data.x,data.y].every(Number.isFinite)){contactState={entry,x:data.x,y:data.y};renderContact();}
     else if(contactState?.entry===entry)clearContact();
   }
-  if(data?.type==='tio-canvas:arrange')arrangeSelection(data.action);
-  if(data?.type==='tio-canvas:fit-all')fitEntries(fitAll());
-  if(data?.type==='tio-canvas:save')requestSave();
-  if(data?.type==='tio-canvas:fit-selection')fitEntries(fitSelected(),{fullViewport:true});
-  if(data?.type==='tio-canvas:layer' && ['above','below','top','bottom'].includes(data.action))moveLayers(data.action);
-  if(data?.type==='tio-canvas:history' && ['undo','redo'].includes(data.direction))runHistory(data.direction);
-  if(data?.type==='tio-canvas:select'){
+  if(data?.type==='desos:arrange')arrangeSelection(data.action);
+  if(data?.type==='desos:fit-all')fitEntries(fitAll());
+  if(data?.type==='desos:save')requestSave();
+  if(data?.type==='desos:fit-selection')fitEntries(fitSelected(),{fullViewport:true});
+  if(data?.type==='desos:layer' && ['above','below','top','bottom'].includes(data.action))moveLayers(data.action);
+  if(data?.type==='desos:history' && ['undo','redo'].includes(data.direction))runHistory(data.direction);
+  if(data?.type==='desos:select'){
     // Simulated touch can cancel native focus transfer out of a host field.
     // Only blur that host field; never steal focus from a project editor.
     if(document.activeElement?.matches('input,textarea,select,[contenteditable]'))document.activeElement.blur();
     select(entry,data.shift===true);
   }
-  if(data?.type==='tio-canvas:duplicate') { if(!selectedEntries.size)select(entry);duplicateSelection(); }
-  if(data?.type==='tio-canvas:delete') { if(!selectedEntries.size)select(entry);deleteSelection(); }
-  if(data?.type==='tio-canvas:zoom' && [data.x,data.y,data.delta,data.mode].every(Number.isFinite)) {
+  if(data?.type==='desos:duplicate') { if(!selectedEntries.size)select(entry);duplicateSelection(); }
+  if(data?.type==='desos:delete') { if(!selectedEntries.size)select(entry);deleteSelection(); }
+  if(data?.type==='desos:zoom' && [data.x,data.y,data.delta,data.mode].every(Number.isFinite)) {
     // Map iframe viewport coordinates into the host's screen-space camera.
     const m = entry.model;
     wheelZoom(data.delta,data.mode,camera.x+(m.x+data.x)*camera.scale,camera.y+(m.y+data.y)*camera.scale,data.ctrlKey === true ? PINCH_ZOOM_SENSITIVITY : ZOOM_SENSITIVITY);
   }
-  if(data?.type==='tio-canvas:wheel-pan' && [data.dx,data.dy,data.mode].every(Number.isFinite)){
+  if(data?.type==='desos:wheel-pan' && [data.dx,data.dy,data.mode].every(Number.isFinite)){
     const m=entry.model,x=Number.isFinite(data.x)?camera.x+(m.x+data.x)*camera.scale:innerWidth/2,y=Number.isFinite(data.y)?camera.y+(m.y+data.y)*camera.scale:innerHeight/2;
     wheelScroll(data.dx,data.dy,data.mode,data.shiftKey===true,x,y);
   }
-  if(data?.type==='tio-canvas:pan') {start('pan',data);}
-  if(data?.type==='tio-canvas:move') move(data);
-  if(data?.type==='tio-canvas:stop') release();
-  if(data?.type==='tio-canvas:space') document.body.toggleAttribute('data-space',data.down===true);
+  if(data?.type==='desos:pan') {start('pan',data);}
+  if(data?.type==='desos:move') move(data);
+  if(data?.type==='desos:stop') release();
+  if(data?.type==='desos:space') document.body.toggleAttribute('data-space',data.down===true);
 });
 // A fit of the selection centres on the whole viewport, as with the Layers drawer
 // closed; "Fit all" keeps to the area the drawer leaves free.
@@ -1678,6 +1678,7 @@ watchToast({onHide(){toastUndo=null;$('#canvas-toast-undo').hidden=true;}});
 const nameBox=$('#canvas-name');
 function showCanvasName(){
   const full=canvasInfo.name||canvasId;let shown=full;
+  document.title=`desOS - ${full}`;
   if(nameBox.clientWidth>0){const parts=middleParts(full,measurer(nameBox),nameBox.clientWidth);shown=parts.ellipsis?`${parts.head}…${parts.tail}`:full;}
   nameBox.textContent=shown;nameBox.dataset.tooltip=shown===full?'':full;nameBox.setAttribute('aria-label',full);
   if(!nameBox.dataset.tooltip)delete nameBox.dataset.tooltip;

@@ -4,14 +4,18 @@
 //
 // Words: a board was called a "page" before 2.0 (and a "layout" before that). A "page" is now one of the project's own web
 // pages (dev/canvas/pages.js); a page put on a board is a "frame".
-export const FORMAT = 'tio-canvas-board';
+export const FORMAT = 'desos-board';
 // Files saved while boards were called pages, and layouts downloaded from the old Save dialog, are still read.
-export const PAGE_FORMAT = 'tio-canvas-page';
-export const LEGACY_FORMAT = 'tio-canvas-layout';
-const BOARD_FORMATS = [FORMAT, PAGE_FORMAT, LEGACY_FORMAT];
-export const CANVAS_FORMAT = 'tio-canvas-file';
+export const PAGE_FORMAT = 'desos-page';
+export const LEGACY_FORMAT = 'desos-layout';
+// Files written before the package was renamed to desos carry the old format names; they are still read, and the next save writes the new ones.
+const BEFORE_RENAME = { board: 'tio-canvas-board', page: 'tio-canvas-page', layout: 'tio-canvas-layout', file: 'tio-canvas-file', meta: 'tio-canvas-canvas' };
+const BOARD_FORMATS = [FORMAT, PAGE_FORMAT, LEGACY_FORMAT, BEFORE_RENAME.board, BEFORE_RENAME.page, BEFORE_RENAME.layout];
+export const CANVAS_FORMAT = 'desos-file';
+const CANVAS_FORMATS = [CANVAS_FORMAT, BEFORE_RENAME.file];
 // The small file in a canvas's folder that holds its name.
-export const CANVAS_FORMAT_META = 'tio-canvas-canvas';
+export const CANVAS_FORMAT_META = 'desos-canvas';
+export const CANVAS_FORMATS_META = [CANVAS_FORMAT_META, BEFORE_RENAME.meta];
 // The canvas ignores a stored state at this size or larger, so a bigger file could never load.
 export const MAX_STATE_LENGTH = 1000000;
 export const MAX_NAME_LENGTH = 100;
@@ -47,8 +51,8 @@ const stamp = date => {
   return `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}-${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
 };
 
-/** The file name Export gives, from the canvas's name: tio-canvas-<name>-<day>-<time>.json. */
-export const canvasFileName = (name, date = new Date()) => `tio-canvas-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'canvas'}-${stamp(date)}.json`;
+/** The file name Export gives, from the canvas's name: desos-<name>-<day>-<time>.json. */
+export const canvasFileName = (name, date = new Date()) => `desos-${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'canvas'}-${stamp(date)}.json`;
 
 /** The name offered for a new board. */
 export const defaultBoardName = (number = 1) => `Board ${number}`;
@@ -93,7 +97,7 @@ export function parseCanvasFile(text) {
   }
   // A canvas file from before 2.0 lists its boards as `pages`.
   const listed = isObject(file) ? (Array.isArray(file.boards) ? file.boards : file.pages) : null;
-  if (!isObject(file) || file.format !== CANVAS_FORMAT || !Array.isArray(listed)) return { error: 'This file could not be loaded. It may not be a canvas file saved from this canvas tool.' };
+  if (!isObject(file) || !CANVAS_FORMATS.includes(file.format) || !Array.isArray(listed)) return { error: 'This file could not be loaded. It may not be a canvas file saved from this canvas tool.' };
   if (!listed.length) return { error: 'This canvas file has no boards.' };
   if (listed.length > 500) return { error: 'This canvas file has too many boards.' };
   const boards = [];

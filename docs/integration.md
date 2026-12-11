@@ -110,6 +110,11 @@ and write the same files.
   renamed `boards/` the first time the canvas is read, and a `pages/` folder that shows up again (a colleague still on 1.x) is merged
   in without overwriting anything. Old board files are read as they are and saved in the new format on their next change. A project
   from before canvases (one `canvas.json` and a `layouts/` folder) is moved, once, into a canvas called Main.
+- **From before the rename to desos.** Files written while the package was called tio-canvas carry the format names `tio-canvas-board`,
+  `tio-canvas-canvas`, `tio-canvas-file`, `tio-canvas-folders` and `tio-canvas-page-folders`. They are read as they are and saved with
+  the `desos-` names on their next change. The browser keys that started with `tio-canvas:` are copied once to `desos:`, and the
+  environment variables `TIO_CANVAS_ROOT`, `TIO_CANVAS_CONFIG`, `TIO_CANVAS_STATES` and `TIO_CANVAS_STATE_DEBUG` still work
+  next to the `DESOS_` ones. The state cookie is now `desos-state` (an adapter in your project that reads it must use the new name).
 - **Reloading.** The folder is inside your watched directory, so a board being saved looks like a change to `watchTargets()`;
   skip paths under `canvas.project.canvasesDir` (and the thumbnails folder and `page-folders.json`) in your watcher.
 
@@ -123,13 +128,13 @@ its buttons and fields included. There is no minimize. Any of them can be open a
 other one only brings it to the front. Which windows are open, where each was, and how it was snapped, is remembered in the browser: a reload opens them again.
 
 - **Canvas** lists the canvases like a file manager, in folders. Folders of canvases are kept in `canvases/.folders.json`
-  (`{ "format": "tio-canvas-folders", "version": 1, "trees": { "canvases": { "folders": [...], "place": { "<canvas id>": "<folder>" }, "order": {...} } } }`).
+  (`{ "format": "desos-folders", "version": 1, "trees": { "canvases": { "folders": [...], "place": { "<canvas id>": "<folder>" }, "order": {...} } } }`).
   Opening a canvas (double click) leaves the home screen; the browser's Back button comes back.
 - **Page Manager** sorts the project's pages into folders, separately for Production and for Prototypes, as deep as you like, and
   the states of each page into folders of their own inside that page. It never deletes a page and never moves one between
   production and prototype. A new page starts at the top of its kind until it is put in a folder. The folders are kept in
   `dev/canvas/page-folders.json` beside the pages file (pass `pageFolders: 'some/file.json'` to `createCanvasHost` to put it
-  elsewhere): `{ "format": "tio-canvas-page-folders", "version": 1, "trees": { "production": {...}, "prototype": {...},
+  elsewhere): `{ "format": "desos-page-folders", "version": 1, "trees": { "production": {...}, "prototype": {...},
   "states:<page id>": {...} } }`, each tree `{ "folders": [...], "place": { "<id>": "<folder>" }, "order": {...} }`. Page ids
   never change because of folders. Commit the file.
 - The Add pages panel (Cmd+K on a board) shows the same folders: they unfold in place, a search that matches a folder's name shows
@@ -188,7 +193,7 @@ canvas follow these rules; copy them into the project's `AGENTS.md` (or
 
 - Every prototype is a prototype page, shown as a frame on the canvas. Never start
   a separate server, port or standalone page for it, and never hand the user a URL
-  outside /canvas. (Words: a page was called a "frame" before tio-canvas 2.0, and
+  outside /canvas. (Words: a page was called a "frame" before 2.0, and
   the list was `frames.js`.)
 - Put its files in the project's prototype folder (create `dev/prototypes/` if
   there is none), served by the project's own dev server in development only.
@@ -209,7 +214,7 @@ When an agent should also arrange the canvas (sections, arrows, positions), add 
 ```md
 ## Canvas (desos)
 
-- Words: a canvas holds boards (a board was a "page" before tio-canvas 2.0); a page is one of this project's web pages in `dev/canvas/pages.js` (a "frame" before 2.0); a frame is a page, state or component put on a board.
+- Words: a canvas holds boards (a board was a "page" before 2.0); a page is one of this project's web pages in `dev/canvas/pages.js` (a "frame" before 2.0); a frame is a page, state or component put on a board.
 - Change the canvas only with `npx desos do ...` (or the MCP tools); never edit the board files in `dev/canvas/canvases/` or `dev/canvas/page-folders.json` by hand.
 - Run `npx desos describe` first, and `npx desos schema` to see every command. A batch is all or nothing.
 - Leave `x` and `y` out so things land beside the others (the middle of an empty canvas); read the `warnings` in a result when you do give them. Never scatter things or push them to the edges.
@@ -252,7 +257,7 @@ NODE_OPTIONS="--import @tiodihan/desos/state-preload" next dev     # or nuxt dev
 ```
 
 It answers a server-side `fetch` from the recipe only while the server handles a request of a state frame (it carries the
-cookie `tio-canvas-state`); every other request goes out as usual. It covers servers on Node that use `fetch`. Another HTTP
+cookie `desos-state`); every other request goes out as usual. It covers servers on Node that use `fetch`. Another HTTP
 client, a backend that is not Node, a direct database read or a data cache shared between requests needs a dev-only
 adapter in the project; the skill tells the agent to build it and prove it with `desos state check --base`.
 

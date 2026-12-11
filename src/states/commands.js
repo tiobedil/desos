@@ -72,7 +72,7 @@ async function runInBrowser(base, states, pageOf) {
       let result = null;
       while (!result && Date.now() - started < 30000) {
         await new Promise(resolve => setTimeout(resolve, 150));
-        const value = await chrome.send("Runtime.evaluate", { expression: "JSON.stringify(window.__tioCanvasState ?? null)", returnByValue: true }).catch(() => null);
+        const value = await chrome.send("Runtime.evaluate", { expression: "JSON.stringify(window.__desosState ?? null)", returnByValue: true }).catch(() => null);
         const parsed = value?.result?.value ? JSON.parse(value.result.value) : null;
         if (parsed) result = parsed;
       }

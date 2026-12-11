@@ -416,7 +416,7 @@ export function createSections({ snapView = () => undefined, viewport, world, ca
     if (reshape(event)) return;
     if (event.key.toLowerCase() === 's' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) setTool('section');
   });
-  document.addEventListener('tio-canvas:tool', event => { tool = event.detail;if (tool !== 'cursor') chosen.clear();schedule(); });
+  document.addEventListener('desos:tool', event => { tool = event.detail;if (tool !== 'cursor') chosen.clear();schedule(); });
   // The ... menu: show or hide the title and the description of the section it was opened from.
   const paintToggle = (item, on) => { item.setAttribute('aria-checked', String(on));item.querySelector('.ui-switch').setAttribute('aria-checked', String(on)); };
   function openMenu(id, button) {

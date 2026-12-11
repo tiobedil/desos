@@ -2,7 +2,7 @@
 
 export const STATE_PREFIX = "state:";
 /** The cookie that tells the dev server (and the server-side mocks) which state a request of a state frame is for. */
-export const STATE_COOKIE = "tio-canvas-state";
+export const STATE_COOKIE = "desos-state";
 /** The host the canvas is opened on when a project has states; every state frame is a host under it. */
 export const CANVAS_HOST = "canvas.localhost";
 

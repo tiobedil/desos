@@ -89,7 +89,7 @@ export async function renderCanvas(options, picture = {}) {
       // This browser starts empty: give it the camera, and mark it as in step so it does not save a board of its own.
       const key = viewKey;
       await send("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem(${JSON.stringify(`${key}:synced`)},'1');if(!localStorage.getItem(${JSON.stringify(key)}))localStorage.setItem(${JSON.stringify(key)},${JSON.stringify(JSON.stringify({ version: 1, camera }))});}catch{}` });
-      await send("Page.navigate", { url: `${base}/canvas/?canvas=${encodeURIComponent(canvas.id)}&board=${encodeURIComponent(board.id)}&tio-canvas-picture` });
+      await send("Page.navigate", { url: `${base}/canvas/?canvas=${encodeURIComponent(canvas.id)}&board=${encodeURIComponent(board.id)}&desos-picture` });
       let ready = false;
       for (let attempt = 0; attempt < 150 && !ready; attempt++) {
         await sleep(100);
@@ -100,7 +100,7 @@ export async function renderCanvas(options, picture = {}) {
       await send("Runtime.evaluate", { expression: `(async()=>{const s=document.createElement('style');s.textContent=${JSON.stringify(css)};document.head.append(s);const t0=Date.now();while(Date.now()-t0<20000){const f=[...document.querySelectorAll('iframe')];if(f.every(x=>{try{return x.contentDocument?.readyState==='complete'}catch{return true}}))break;await new Promise(r=>setTimeout(r,200));}await document.fonts.ready;await new Promise(r=>setTimeout(r,900));return true})()`, awaitPromise: true, returnByValue: true });
       const { data } = await send("Page.captureScreenshot", { format: "png" });
       const png = Buffer.from(data, "base64");
-      const file = picture.out ? path.resolve(picture.out) : path.join(tmpdir(), "tio-canvas", `canvas-${Date.now()}.png`);
+      const file = picture.out ? path.resolve(picture.out) : path.join(tmpdir(), "desos", `canvas-${Date.now()}.png`);
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, png);
       return { path: file, png, ...size, region, camera, source };

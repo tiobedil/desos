@@ -335,7 +335,7 @@ let flow;
 
 // ---- Boards, canvases and undo ----
 {
-  const dir = await mkdtemp(path.join(tmpdir(), "tio-doc-boards-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "desos-doc-boards-"));
   try {
     const { createCanvasStore } = await import("../../src/canvases.js");
     const emptyState = () => toState(createModel(null, project));

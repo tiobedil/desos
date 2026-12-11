@@ -61,16 +61,20 @@ export function drawWallpaper(canvas, image, settings, { width, height, color, r
   context.clearRect(0, 0, width, height);
   context.fillStyle = color;
   const ink = inkMap(image, cols, rows, s);
-  const path = new Path2D();
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const amount = ink[y * cols + x];
-    if (amount <= 0.01) continue;
-    const left = x * cell, top = y * cell;
-    if (s.shape === 'bayer') { if (amount > (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16) path.rect(left, top, cell, cell); }
-    else if (s.shape === 'noise') { if (amount > grain(x, y)) path.rect(left, top, cell, cell); }
-    else if (s.shape === 'dots') { const r = Math.sqrt(amount) * cell * 0.62; path.moveTo(left + cell / 2 + r, top + cell / 2); path.arc(left + cell / 2, top + cell / 2, r, 0, Math.PI * 2); }
-    else if (s.shape === 'squares') { const side = Math.sqrt(amount) * cell; path.rect(left + (cell - side) / 2, top + (cell - side) / 2, side, side); }
-    else { const thick = amount * cell; path.rect(left, top + (cell - thick) / 2, cell, thick); }
+  // One path for the whole screen is too big for some graphics cards (nothing is drawn), so it is filled a few rows at a time.
+  let path = new Path2D();
+  for (let y = 0; y < rows; y++) {
+    if (y % 16 === 0 && y > 0) { context.fill(path); path = new Path2D(); }
+    for (let x = 0; x < cols; x++) {
+      const amount = ink[y * cols + x];
+      if (amount <= 0.01) continue;
+      const left = x * cell, top = y * cell;
+      if (s.shape === 'bayer') { if (amount > (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16) path.rect(left, top, cell, cell); }
+      else if (s.shape === 'noise') { if (amount > grain(x, y)) path.rect(left, top, cell, cell); }
+      else if (s.shape === 'dots') { const r = Math.sqrt(amount) * cell * 0.62; path.moveTo(left + cell / 2 + r, top + cell / 2); path.arc(left + cell / 2, top + cell / 2, r, 0, Math.PI * 2); }
+      else if (s.shape === 'squares') { const side = Math.sqrt(amount) * cell; path.rect(left + (cell - side) / 2, top + (cell - side) / 2, side, side); }
+      else { const thick = amount * cell; path.rect(left, top + (cell - thick) / 2, cell, thick); }
+    }
   }
   context.fill(path);
 }
@@ -78,33 +82,59 @@ export function drawWallpaper(canvas, image, settings, { width, height, color, r
 /**
  * Puts the wallpaper in `host` (it fills it) and keeps it right as the window resizes and the theme changes.
  * Returns { update(settings), destroy() }.
+ *
+ * The dither is drawn for the whole photo, not only the part on screen. Where that photo sits in the box (the cover scale and the
+ * focus) is then only a move and a scale, so while the window is being resized the drawn canvas is moved and scaled with a CSS
+ * transform, every frame, without drawing again. A short pause after the last resize draws it again at the exact dot size.
  */
 export function mountWallpaper(host, settings = {}) {
-  let current = { ...WALLPAPER_DEFAULTS, ...settings }, image = null, frame = 0;
+  let current = { ...WALLPAPER_DEFAULTS, ...settings }, image = null, drawFrame = 0, moveFrame = 0, settleTimer = 0, drawnScale = 1;
   const canvas = document.createElement('canvas');
   canvas.className = 'os-wallpaper';
   canvas.setAttribute('aria-hidden', 'true');
   host.prepend(canvas);
+  /** Where the photo sits in a box of this size: its scale and the top left corner (the same as background-size: cover, zoomed). */
+  const place = (width, height) => {
+    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight) * current.zoom;
+    return { scale, x: (width - image.naturalWidth * scale) * current.focusX / 100, y: (height - image.naturalHeight * scale) * current.focusY / 100 };
+  };
+  const size = () => { const box = host.getBoundingClientRect(); return { width: Math.max(1, Math.round(box.width)), height: Math.max(1, Math.round(box.height)) }; };
+  /** Moves and scales what is drawn to the box's size now. */
+  const move = () => {
+    if (!image) return;
+    const { width, height } = size(), at = place(width, height), grow = at.scale / drawnScale;
+    canvas.style.transform = `translate(${at.x}px, ${at.y}px) scale(${grow})`;
+    return grow;
+  };
   const draw = () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
+    cancelAnimationFrame(drawFrame);
+    drawFrame = requestAnimationFrame(() => {
       if (!image) return;
-      const box = host.getBoundingClientRect();
+      const { width, height } = size(), at = place(width, height);
       const color = getComputedStyle(host).getPropertyValue('--canvas-text').trim() || '#333';
       // Light dots on a dark surface mark the light parts, so the photo never shows as its negative.
       const dark = document.documentElement.hasAttribute('data-dark');
-      drawWallpaper(canvas, image, { ...current, invert: dark ? !current.invert : current.invert }, { width: Math.max(1, Math.round(box.width)), height: Math.max(1, Math.round(box.height)), color });
+      drawnScale = at.scale;
+      drawWallpaper(canvas, image, { ...current, zoom: 1, focusX: 0, focusY: 0, invert: dark ? !current.invert : current.invert },
+        { width: Math.round(image.naturalWidth * at.scale), height: Math.round(image.naturalHeight * at.scale), color });
+      move();
     });
   };
   loadWallpaper().then(loaded => { image = loaded; draw(); }).catch(() => canvas.remove());
-  let resizeTimer = 0;
-  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(draw, 80); };
-  addEventListener('resize', onResize);
+  const resized = new ResizeObserver(() => {
+    cancelAnimationFrame(moveFrame);
+    moveFrame = requestAnimationFrame(() => {
+      const grow = move();
+      // The dots grew or shrank with the photo: once the resizing stops, draw them again at their own size.
+      if (grow !== undefined && Math.abs(grow - 1) > 0.01) { clearTimeout(settleTimer); settleTimer = setTimeout(draw, 200); }
+    });
+  });
+  resized.observe(host);
   // The dots take the theme's text colour: draw again when light or dark mode changes.
   const theme = new MutationObserver(() => setTimeout(draw, 300));
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dark'] });
   return {
     update(next) { current = { ...current, ...next }; draw(); },
-    destroy() { removeEventListener('resize', onResize); theme.disconnect(); canvas.remove(); },
+    destroy() { resized.disconnect(); theme.disconnect(); cancelAnimationFrame(drawFrame); cancelAnimationFrame(moveFrame); clearTimeout(settleTimer); canvas.remove(); },
   };
 }

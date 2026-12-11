@@ -5,7 +5,7 @@ It reads and edits the canvas through commands. The canvas is one file in your p
 
 ## Words
 
-These names changed in tio-canvas 2.0. Read them before you trust an older note, prompt or memory:
+These names changed in 2.0. Read them before you trust an older note, prompt or memory:
 
 | Word | What it is | Before 2.0 |
 | --- | --- | --- |
@@ -61,8 +61,8 @@ npx desos do canvas.restore --restore checkout-flow~1a2b3c4d --folder Clients   
 
 - `in` names the list: `production`, `prototype`, or `states:<page id>` for the states of one page. In a page's states list a state
   is named by its name alone (`wrong-password`); elsewhere as `<page>/<name>`.
-- Folders are names only, kept in `dev/canvas/page-folders.json` (format `tio-canvas-page-folders`) and
-  `dev/canvas/canvases/.folders.json` (`tio-canvas-folders`). A page id, a state's recipe file and a canvas never change when they
+- Folders are names only, kept in `dev/canvas/page-folders.json` (format `desos-page-folders`) and
+  `dev/canvas/canvases/.folders.json` (`desos-folders`). A page id, a state's recipe file and a canvas never change when they
   move, so frames on boards keep working.
 - Deleting a folder deletes nothing in it: what it held moves up one level. `rename`, `move`, `order` and `delete` work the same in
   both groups.

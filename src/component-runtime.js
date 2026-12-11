@@ -34,7 +34,7 @@ export function startComponent({ id, config, definition: found, exports, react, 
     // React reports a failed render while it is still rendering; it can only be unmounted after.
     if (reactRoot) setTimeout(show); else show();
     // The canvas lists it with the other things to check, so it is seen without opening every frame.
-    if (parent !== window) parent.postMessage({ type: "tio-canvas:component-error", id, message: String(error?.message ?? error).slice(0, 500) }, location.origin);
+    if (parent !== window) parent.postMessage({ type: "desos:component-error", id, message: String(error?.message ?? error).slice(0, 500) }, location.origin);
   }
 
   function draw() {
@@ -50,7 +50,7 @@ export function startComponent({ id, config, definition: found, exports, react, 
       else if (react && output !== null && typeof output === "object") (reactRoot ??= react.createRoot(root)).render(output);
       else root.textContent = output == null ? "" : String(output);
       // React reports a failed render on its own (window error); a drawing that held clears the notice.
-      if (parent !== window) setTimeout(() => { if (!root.querySelector('[role="alert"]')) parent.postMessage({ type: "tio-canvas:component-drawn", id }, location.origin); }, 300);
+      if (parent !== window) setTimeout(() => { if (!root.querySelector('[role="alert"]')) parent.postMessage({ type: "desos:component-drawn", id }, location.origin); }, 300);
     } catch (error) { fail(error); }
   }
 
@@ -66,7 +66,7 @@ export function startComponent({ id, config, definition: found, exports, react, 
   }
 
   window.addEventListener("message", event => {
-    if (event.source !== parent || event.origin !== location.origin || event.data?.type !== "tio-canvas:component") return;
+    if (event.source !== parent || event.origin !== location.origin || event.data?.type !== "desos:component") return;
     props = componentProps(controls, event.data.props);
     setTheme(event.data.dark === true);
     // Room the open dials cover on the right: the component is centred in what is left.
@@ -90,6 +90,6 @@ export function startComponent({ id, config, definition: found, exports, react, 
     });
     return;
   }
-  parent.postMessage({ type: "tio-canvas:component-ready" }, location.origin);
+  parent.postMessage({ type: "desos:component-ready" }, location.origin);
   setTimeout(() => { if (!drawn) draw(); }, 400);
 }

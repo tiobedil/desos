@@ -1,14 +1,14 @@
 // The service worker of a state frame (served at /canvas/api/state/sw.js, after the text of match.js). It answers the
 // frame's requests that the recipe mocks, and adds the step runner to every page the frame opens. Everything else
 // goes to the network untouched. Each state frame is a host of its own, so each has its own worker and recipe.
-const STORE = 'tio-canvas-state', KEY = '/__tio-canvas-state/recipe';
+const STORE = 'desos-state', KEY = '/__desos-state/recipe';
 const RUNNER = '<script type="module" src="/canvas/state/runner.js"></script>';
 let recipe = null;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('message', event => {
-  if (event.data?.type !== 'tio-canvas:recipe') return;
+  if (event.data?.type !== 'desos:recipe') return;
   recipe = event.data.recipe;
   event.waitUntil((async () => {
     const cache = await caches.open(STORE);

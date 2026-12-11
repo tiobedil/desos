@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { openCanvas } from "../../src/document/index.js";
 import { main } from "../../src/cli.js";
-import { createFolderFile, PAGE_FOLDERS_FORMAT } from "../../src/folder-file.js";
+import { createFolderFile, parseFolderFile, PAGE_FOLDERS_FORMAT, CANVAS_FOLDERS_FORMAT } from "../../src/folder-file.js";
 import { createFolder } from "../../client/folder-tree.js";
 
-const dir = await mkdtemp(path.join(tmpdir(), "tio-page-folders-"));
+const dir = await mkdtemp(path.join(tmpdir(), "desos-page-folders-"));
 const page = (id, kind) => `{ id: "${id}", kind: "${kind}", title: "${id[0].toUpperCase()}${id.slice(1)}", src: "/${id}", x: 0, y: 0, width: 800, height: 600, preset: "custom" }`;
 const recipe = title => `export default { title: ${JSON.stringify(title)}, steps: [] };\n`;
 try {
@@ -120,7 +120,7 @@ try {
   assert.deepEqual((await cli("do", "canvasFolder.list")).json.results[0].folders, ["Clients", "Clients/Acme", "Clients/Old"]);
   await cli("do", "canvasFolder.delete", "--path", "Clients");
   assert.equal((await cli("do", "canvas.list")).json.results[0].canvases.find(canvas => canvas.id === "shop").folder, "Acme", "deleting a folder keeps the canvases");
-  assert.equal(JSON.parse(await readFile(path.join(dir, "dev/canvas/canvases/.folders.json"), "utf8")).format, "tio-canvas-folders");
+  assert.equal(JSON.parse(await readFile(path.join(dir, "dev/canvas/canvases/.folders.json"), "utf8")).format, "desos-folders");
 
   // Undo and Redo on the home screen: a whole tree set back, refused when it changed since; a deleted canvas brought back.
   const treeNow = async () => JSON.parse(await readFile(path.join(dir, "dev/canvas/canvases/.folders.json"), "utf8")).trees.canvases;
@@ -149,6 +149,11 @@ try {
   const again = (await cli("do", "canvas.delete", "--id", "shop")).json.results[0];
   await cli("do", "canvas.create", "--name", "Shop");
   assert.match(JSON.stringify((await cli("do", "canvas.restore", "--restore", again.restore)).json), /exists again/, "never over a canvas with the same id");
+  // A folder file written before the rename (format tio-canvas-*) is still read; a file of another format is not.
+  const tree = { folders: ["A"], place: { home: "A" }, order: {} };
+  assert.deepEqual(Object.keys(parseFolderFile(JSON.stringify({ format: "tio-canvas-page-folders", version: 1, trees: { production: tree } }), PAGE_FOLDERS_FORMAT)), ["production"]);
+  assert.deepEqual(Object.keys(parseFolderFile(JSON.stringify({ format: "tio-canvas-folders", version: 1, trees: { canvases: tree } }), CANVAS_FOLDERS_FORMAT)), ["canvases"]);
+  assert.deepEqual(parseFolderFile(JSON.stringify({ format: "tio-canvas-folders", version: 1, trees: { canvases: tree } }), PAGE_FOLDERS_FORMAT), {});
 } finally {
   await rm(dir, { recursive: true, force: true });
 }

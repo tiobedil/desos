@@ -37,6 +37,6 @@ export function mockResponseParts(mock) {
   if (body === undefined || body === null) body = "";
   else if (typeof body !== "string") { body = JSON.stringify(body); if (!lower.includes("content-type")) headers["content-type"] = "application/json; charset=utf-8"; }
   else if (!lower.includes("content-type")) headers["content-type"] = "text/plain; charset=utf-8";
-  headers["x-tio-canvas-mock"] = "1";
+  headers["x-desos-mock"] = "1";
   return { status: mock.status || 200, headers, body, delay: Math.max(0, Math.min(10000, Number(mock.delay) || 0)) };
 }

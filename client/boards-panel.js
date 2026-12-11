@@ -8,7 +8,7 @@ import { call, ApiError, canvasUrl, boardUrl } from './canvas-api.js';
 import { listRows, customKids, allFolders, parentOf, nameOf, joinPath, within, renamedPath } from './boards-tree.js';
 import { createBoardHistory } from './board-history.js';
 
-const VIEW_KEY = 'tio-canvas:boards-view';
+const VIEW_KEY = 'desos:boards-view';
 const BOARD = 'board:', FOLDER = 'folder:';
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const readOpen = () => { try { const stored = JSON.parse(localStorage.getItem(VIEW_KEY)); return Array.isArray(stored?.open) ? stored.open.filter(path => typeof path === 'string') : []; } catch { return []; } };
@@ -86,7 +86,7 @@ export function createBoardsPanel({ canvasId, currentId, listing, refresh, openB
   const failed = error => { if (!(error instanceof ApiError)) throw error; say(error.message); };
   const settle = async () => { try { await refresh(); } catch (error) { if (!(error instanceof ApiError)) throw error; } sync(); };
   const history = createBoardHistory({
-    storage, key: `tio-canvas:board-history:${canvasId}`, session, edits, changed: historyChanged,
+    storage, key: `desos:board-history:${canvasId}`, session, edits, changed: historyChanged,
     apply: (op, direction) => applyOp(op, direction),
     go: answer => answer.home ? goHome(answer.home) : openBoard(answer.goto, { note: answer.note }),
   });

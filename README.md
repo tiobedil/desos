@@ -1,14 +1,14 @@
-# Tio Canvas: design your website in code, on an infinite canvas
+# desOS: design your website in code, on an infinite canvas
 
-[![npm version](https://img.shields.io/npm/v/@tiodihan/desos)](https://www.npmjs.com/package/@tiodihan/desos)
-[![license: MIT](https://img.shields.io/npm/l/@tiodihan/desos)](LICENSE)
-[![node](https://img.shields.io/node/v/@tiodihan/desos)](https://nodejs.org)
+[![npm version](https://img.shields.io/npm/v/@tiodihan/desos?cacheSeconds=3600)](https://www.npmjs.com/package/@tiodihan/desos)
+[![license: MIT](https://img.shields.io/npm/l/@tiodihan/desos?cacheSeconds=3600)](LICENSE)
+[![node](https://img.shields.io/node/v/@tiodihan/desos?cacheSeconds=3600)](https://nodejs.org)
 
 > **Renamed.** This package was `@tio-canvas/canvas` with the command `tio-canvas`. It is now `@tiodihan/desos` with the command
 > `desos`. Updating the old package installs the new one, and the old command keeps working. Nothing in your project has to change.
 
 **See every page, screen size and component state of your website at once, as
-the real, working thing.** Tio Canvas is a development tool for designing and
+the real, working thing.** desOS is a development tool for designing and
 reviewing in code: it puts your actual pages on a Figma-style infinite canvas
 that you can zoom, arrange and annotate, right next to your code editor. It runs
 only on your own computer. Your visitors never see it.
@@ -175,7 +175,7 @@ thumbnails, and working on the package itself are covered in
 
 ## Questions people ask
 
-**What is Tio Canvas?**
+**What is desOS?**
 A private, development-only canvas that lays out the pages and components of
 your website on one infinite board, as real working frames, so you can design,
 compare and review in code.

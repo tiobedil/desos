@@ -37,9 +37,9 @@ dev/canvas/
       pages/<page-id>.json   one page: its state (what canvas.json holds today)
 ```
 
-- `canvas.json` (index): `{ format: "tio-canvas-file", version: 1, name, tree: [ { type: "page", id, name } | { type: "folder", id, name, children: [...] } ] }`.
+- `canvas.json` (index): `{ format: "desos-file", version: 1, name, tree: [ { type: "page", id, name } | { type: "folder", id, name, children: [...] } ] }`.
   Page names, folders and order live here, so renaming or moving a page never rewrites its page file, and listing needs no page read.
-- Page file: `{ format: "tio-canvas-page", version: 1, id, state }`; `state` is the current canvas state without the personal view data.
+- Page file: `{ format: "desos-page", version: 1, id, state }`; `state` is the current canvas state without the personal view data.
 - Names in files are ids (stable), never the display name, so a rename is a one-line diff and not a git rename.
 - No global index of canvases: the list is the folders in `canvases/`. Two people adding canvases never touch the same file.
 - Written like today: temporary file, then rename. Keys in a fixed order so a change is a small diff.
@@ -62,7 +62,7 @@ dev/canvas/
 - Structure changes (create, rename, move, reorder, delete a page or folder) are small operations on the index applied by the server, not "replace the whole index", so two tabs renaming different pages do not conflict. The server applies them one at a time per canvas.
 - A page deleted while another tab shows it: that tab says so and switches to the first page. A canvas deleted: the tab goes to the home page with a message.
 - Two tabs on the same page behave as today (live follow, loads a change once nothing is being dragged or typed).
-- Undo in the browser stays in memory, one stack per page for as long as the tab lives. The history for commands (`tio-canvas undo`) is per page.
+- Undo in the browser stays in memory, one stack per page for as long as the tab lives. The history for commands (`desos undo`) is per page.
 
 ## HTTP API (`layoutsApi` keeps being the one entry point, so a host needs no change)
 

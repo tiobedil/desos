@@ -1,6 +1,7 @@
 // The canvas reads its pages and components from here. `project.js` is not a
 // file of the package: the development server serves the project's own config in
 // its place (and a build writes it), so both lists always belong to the project.
+import './legacy-storage.js';
 import * as project from './project.js';
 import { screenKinds, presets, validateScreens, validateComponents } from './registry.js';
 // `screens` is the list of pages (`pages`; `frames` before 2.0, `screens` before that), under the name the canvas code uses.

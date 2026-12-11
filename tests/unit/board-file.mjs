@@ -13,8 +13,8 @@ for (const [name, input] of [['not JSON', 'nope'], ['a JSON array', '[]'], ['no 
 const single = parseCanvasFile(JSON.stringify({ format: LEGACY_FORMAT, version: 1, name: 'Old layout', state }));
 assert.deepEqual([single.name, single.boards.length, single.boards[0].name], ['Old layout', 1, 'Old layout']);
 assert.deepEqual(parseBoardFile(JSON.stringify({ format: LEGACY_FORMAT, version: 1, id: 'lay-0a1b2c3d', name: 'Old', createdAt: 'x', createdBy: '', state })), { state, id: 'lay-0a1b2c3d', name: 'Old', createdAt: 'x', createdBy: '' }, 'an old layout file still reads as a board');
-assert.equal(canvasFileName('Checkout flow!', new Date(2026, 11, 7, 10, 49, 52)), 'tio-canvas-checkout-flow-07-12-2026-10-49-52.json');
-assert.equal(canvasFileName('!!!', new Date(2026, 0, 2, 15, 4, 9)), 'tio-canvas-canvas-02-01-2026-15-04-09.json', 'Zero-padded, 24-hour clock');
+assert.equal(canvasFileName('Checkout flow!', new Date(2026, 11, 7, 10, 49, 52)), 'desos-checkout-flow-07-12-2026-10-49-52.json');
+assert.equal(canvasFileName('!!!', new Date(2026, 0, 2, 15, 4, 9)), 'desos-canvas-02-01-2026-15-04-09.json', 'Zero-padded, 24-hour clock');
 assert.match('checkout-flow', CANVAS_ID); for (const bad of ['Main', '-x', 'a/b', '', 'x'.repeat(61)]) assert.doesNotMatch(bad, CANVAS_ID, `${bad} is not a canvas id`);
 for (const [name, input] of [
   ['not JSON', 'nope'],

@@ -51,7 +51,7 @@ const kinds = issues => issues.map(issue => issue.kind).sort();
 
 // Without TypeScript: components are still found, but with no dials, and the canvas says so.
 {
-  const root = await mkdtemp(path.join(tmpdir(), 'tio-canvas-scan-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'desos-scan-'));
   try {
     await cp(fixture, root, { recursive: true });
     const { autoComponents, componentIssues } = await load(root);
@@ -80,14 +80,14 @@ const kinds = issues => issues.map(issue => issue.kind).sort();
 }
 
 await assert.rejects(async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'tio-canvas-scan-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'desos-scan-'));
   try { await writeFile(path.join(root, 'screens.js'), `export const screens = [];\nexport const componentDirs = 'src';\n`); await loadProject(resolveProject({ root, config: 'screens.js' })); }
   finally { await rm(root, { recursive: true, force: true }); }
 }, /componentDirs/);
 
 // An empty project says where it looked.
 {
-  const root = await mkdtemp(path.join(tmpdir(), 'tio-canvas-scan-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'desos-scan-'));
   try {
     await writeFile(path.join(root, 'screens.js'), 'export const screens = [];\n');
     const { componentScan } = await loadProject(resolveProject({ root, config: 'screens.js' }));

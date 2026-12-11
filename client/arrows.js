@@ -88,7 +88,7 @@ export function createArrows({ snapView = () => undefined, viewport, world, came
     document.body.dataset.canvasTool = tool;
     cursorButton.setAttribute('aria-pressed', String(tool === 'cursor'));sectionButton.setAttribute('aria-pressed', String(tool === 'section'));arrowButton.setAttribute('aria-pressed', String(tool === 'arrow'));textButton.setAttribute('aria-pressed', String(tool === 'text'));
     if (tool === 'arrow' || tool === 'text' || tool === 'section') { clearScreens();chosen.clear();chosenDecisions.clear(); }
-    document.dispatchEvent(new CustomEvent('tio-canvas:tool', { detail: tool }));
+    document.dispatchEvent(new CustomEvent('desos:tool', { detail: tool }));
     schedule();
   }
   cursorButton.onclick = () => setTool('cursor');sectionButton.onclick = () => setTool('section');arrowButton.onclick = () => setTool('arrow');

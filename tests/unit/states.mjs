@@ -21,7 +21,7 @@ assert.equal(recipe.mocks[0].method, "POST");
 assert.deepEqual(recipe.sessionStorage, {});
 for (const [bad, message] of [
   [null, /export default an object/], [{}, /needs a title/], [{ title: "x", oops: 1 }, /unknown field "oops"/],
-  [{ title: "x", start: "login" }, /start must be a path/], [{ title: "x", cookies: { "tio-canvas-state": "x" } }, /not a cookie name/],
+  [{ title: "x", start: "login" }, /start must be a path/], [{ title: "x", cookies: { "desos-state": "x" } }, /not a cookie name/],
   [{ title: "x", mocks: [{ url: "api" }] }, /url must be a path/], [{ title: "x", mocks: [{ url: "/a", status: 42 }] }, /status/],
   [{ title: "x", steps: [{ fill: "Email" }] }, /fill needs a value/], [{ title: "x", steps: [{ click: "A", fill: "B" }] }, /exactly one/],
   [{ title: "x", steps: [{ wait: 99999 }] }, /0 to 5000/], [{ title: "x", steps: [{ goto: "x" }] }, /goto needs a path/], [{ title: "x", preset: "custom" }, /preset/],
@@ -67,7 +67,7 @@ assert.equal(parseStateId("login/error"), null);
 }
 
 // ---- A project with states ----
-const dir = await mkdtemp(path.join(tmpdir(), "tio-states-"));
+const dir = await mkdtemp(path.join(tmpdir(), "desos-states-"));
 try {
   await mkdir(path.join(dir, "dev/canvas/states/login"), { recursive: true });
   await mkdir(path.join(dir, "dev/canvas/states/_shared"), { recursive: true });
@@ -146,7 +146,7 @@ export default { title: "Wrong password", mocks: [{ method: "POST", url: "/api/l
   const boot = await answer("/canvas/api/state/boot?state=state%3Alogin%2Ferror&canvas=http%3A%2F%2Fcanvas.localhost%3A4400");
   assert.equal(boot.status, 200);
   assert.deepEqual(boot.headers["set-cookie"].slice(0, 2), ["old=; Path=/; Max-Age=0", "session=; Path=/; Max-Age=0"], "every cookie the frame had goes");
-  assert.match(boot.headers["set-cookie"].at(-1), /^tio-canvas-state=state%3Alogin%2Ferror; Path=\//);
+  assert.match(boot.headers["set-cookie"].at(-1), /^desos-state=state%3Alogin%2Ferror; Path=\//);
   assert.match(boot.body, /"start":"\/login"/, "without start the state opens its page");
   assert.match(boot.body, /"canvas":"http:\/\/canvas.localhost:4400"/);
   const foreign = await answer("/canvas/api/state/boot?state=state%3Alogin%2Ferror&canvas=http%3A%2F%2Fevil.example");

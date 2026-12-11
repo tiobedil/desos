@@ -8,7 +8,7 @@ import { createCanvasStore } from "../../src/canvases.js";
 import { BoardError } from "../../src/boards.js";
 import { canvasFile, parseCanvasFile, projectBoardFile } from "../../client/board-file.js";
 
-const root = await mkdtemp(path.join(tmpdir(), "tio-canvases-"));
+const root = await mkdtemp(path.join(tmpdir(), "desos-canvases-"));
 const empty = () => ({ version: 1, removedSources: ["home"], order: [], screens: {} });
 const state = { version: 1, order: ["a"], texts: [{ id: "t" }], arrows: [], screens: { a: { x: 0 } } };
 let server;
@@ -64,7 +64,7 @@ try {
   const extra = await s.boards.create({ name: "Extra", state });
   await s.boards.setOrder("", [extra.id, "Flows/", base.id]);
   const text = await store.exportFile(src.id);
-  assert.equal(JSON.parse(text).format, "tio-canvas-file");
+  assert.equal(JSON.parse(text).format, "desos-file");
   assert.equal(parseCanvasFile(text).boards.length, 3);
   const imported = await store.importFile(text, { name: "Copy of source" });
   assert.equal(imported.boards, 3);
@@ -74,7 +74,7 @@ try {
   assert.deepEqual(list.order[""], [extra.id, "Flows/", base.id], "the order survives, ids and all");
   assert.equal((await i.boards.read(login.id)).state.texts.length, 1, "the contents survive");
   await assert.rejects(store.importFile("{ nope"), error => error.status === 422);
-  await assert.rejects(store.importFile(JSON.stringify({ format: "tio-canvas-file", version: 1, boards: [] })), error => error.status === 422 && /no boards/.test(error.message));
+  await assert.rejects(store.importFile(JSON.stringify({ format: "desos-file", version: 1, boards: [] })), error => error.status === 422 && /no boards/.test(error.message));
   assert.equal((await readdir(dir)).filter(name => name.startsWith(".")).length, 0, "no staging folder is left");
   // A single board file (or an old layout) imports as a canvas of one board.
   const legacyLayout = JSON.stringify({ format: "tio-canvas-layout", version: 1, id: "lay-0a0b0c0d", name: "Old layout", createdAt: "2026-01-01T00:00:00Z", createdBy: "x", state });
@@ -142,7 +142,7 @@ try {
     });
     outgoing.on("error", reject); outgoing.end(data);
   });
-  const own = { "x-tio-canvas": "1" };
+  const own = { "x-desos": "1" };
   const API = "/canvas/api/canvases";
   assert.equal((await call("GET", "/canvas/canvas.js")).status, 404, "other paths fall through to the host");
   assert.deepEqual((await call("GET", API)).body, { canvases: [], folder: path.join("dev", "canvas", "canvases"), tree: { folders: [], place: {}, order: {} } });
@@ -213,7 +213,7 @@ try {
   assert.equal((await call("DELETE", boardUrl(boardA), { headers: own })).status, 204);
   // Export and import over HTTP; a canvas deleted.
   const exported = await call("GET", `${API}/web/export`);
-  assert.equal(exported.body.format, "tio-canvas-file");
+  assert.equal(exported.body.format, "desos-file");
   const made = await call("POST", API, { body: { file: JSON.stringify(exported.body), name: "Web 2" }, headers: own });
   assert.equal(made.status, 201); assert.equal(made.body.id, "web-2");
   assert.equal((await call("PATCH", `${API}/web-2`, { body: { name: "Other" }, headers: own })).body.name, "Other");
@@ -255,7 +255,7 @@ try {
   const oldBoard = await (await upgraded.open("shop")).boards.read("pg-0a0b0c0d");
   assert.deepEqual([oldBoard.name, oldBoard.folder, oldBoard.state.order], ["Page 1", "Flows", ["a"]], "an old page file reads as a board, in its folder, id kept");
   await (await upgraded.open("shop")).boards.rename("pg-0a0b0c0d", "Start");
-  assert.equal(JSON.parse(await readFile(path.join(before2, "shop", "boards", "Flows", "pg-0a0b0c0d.json"), "utf8")).format, "tio-canvas-board", "the next write keeps it in the new format");
+  assert.equal(JSON.parse(await readFile(path.join(before2, "shop", "boards", "Flows", "pg-0a0b0c0d.json"), "utf8")).format, "desos-board", "the next write keeps it in the new format");
   // A pages/ folder that comes back (a colleague still on 1.x) is merged into boards/ without overwriting anything.
   await mkdir(path.join(before2, "shop", "pages"), { recursive: true });
   await writeFile(path.join(before2, "shop", "pages", "pg-11112222.json"), JSON.stringify({ ...oldPage, id: "pg-11112222", name: "From 1.x" }));

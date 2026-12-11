@@ -35,7 +35,7 @@ export let connected = false;
 
 const POLL_MS = 1000, PUSH_MS = 250, RETRY_MS = 1000;
 // A picture taken by `desos screenshot` only looks: it never writes the file (its tab measures things and would correct them).
-const LOOK_ONLY = query.has('tio-canvas-picture');
+const LOOK_ONLY = query.has('desos-picture');
 
 /** True when this board started from a file that differs from what the browser had (or reloaded because the file changed). */
 export let updatedFromFile = false;

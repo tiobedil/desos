@@ -4,7 +4,7 @@ import { h, CopyButton } from './ui/index.js';
 // prompt for a coding agent that adds them or finds out why they do not show.
 export const addPagesPrompt = `This project uses the @tiodihan/desos package, and its canvas lists no pages. Help me add them, or find out why they do not show. (A page is one of this project's own web pages; on the canvas, a page put on a board is shown in a frame.)
 
-1. Open dev/canvas/pages.js (or the file the dev server passes as "config" to createCanvasHost; before tio-canvas 2.0 it was dev/canvas/frames.js, which should be renamed). It must stay a standalone ES module that imports nothing.
+1. Open dev/canvas/pages.js (or the file the dev server passes as "config" to createCanvasHost; before 2.0 it was dev/canvas/frames.js, which should be renamed). It must stay a standalone ES module that imports nothing.
 2. If I already have pages that do not show up, find the cause before adding anything. Check that this is the file the dev server loads, that it exports "pages", that it has no syntax error or import, that every entry has a "kind" of "production" or "prototype", that every "id" is unique, that every "src" opens in the browser, and that the dev server was restarted. Tell me what was wrong.
 3. Otherwise add one entry to "pages" for each real page of this project: id (stable and unique), kind, title, src (for example /about.html), x, y, width, height and preset. The format is in node_modules/@tiodihan/desos/docs/integration.md, section "Use it in a project".
 4. Reload /canvas, open a canvas, press Cmd+K and confirm every page is listed. Tell me what you changed.`;

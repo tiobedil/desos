@@ -1,10 +1,10 @@
 // Server-side mocks for state frames. Load it into the project's dev server, in development only:
 //   NODE_OPTIONS="--import @tiodihan/desos/state-preload" next dev      (or nuxt dev, astro dev, vite, ...)
-// Every request of a state frame carries the cookie tio-canvas-state=<state>. While the dev server answers such a request,
+// Every request of a state frame carries the cookie desos-state=<state>. While the dev server answers such a request,
 // a `fetch` it makes (to an API, a CMS, its own routes) gets the recipe's mock when one matches; anything else goes out
 // as usual. Requests of ordinary frames and of the real site are never touched. Works in any server that runs on Node
 // and serves with node:http (Next.js, Nuxt/Nitro, SvelteKit, Astro, Remix, Vite...), worker threads included.
-// The project is found from the current folder; TIO_CANVAS_ROOT, TIO_CANVAS_CONFIG and TIO_CANVAS_STATES change that.
+// The project is found from the current folder; DESOS_ROOT, DESOS_CONFIG and DESOS_STATES change that.
 import http from "node:http";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { resolveProject } from "../project.js";
@@ -12,10 +12,12 @@ import { loadRecipe } from "./store.js";
 import { parseStateId, STATE_COOKIE } from "./recipe.js";
 import { findMock, mockResponseParts } from "../../client/state/match.js";
 
-const project = resolveProject({ root: process.env.TIO_CANVAS_ROOT || process.cwd(), config: process.env.TIO_CANVAS_CONFIG || undefined, states: process.env.TIO_CANVAS_STATES || undefined });
-const debug = process.env.TIO_CANVAS_STATE_DEBUG ? (...parts) => console.error("[desos state]", ...parts) : () => {};
+// The names before the rename (TIO_CANVAS_*) still work.
+const env = name => process.env[`DESOS_${name}`] || process.env[`TIO_CANVAS_${name}`] || undefined;
+const project = resolveProject({ root: env("ROOT") || process.cwd(), config: env("CONFIG"), states: env("STATES") });
+const debug = env("STATE_DEBUG") ? (...parts) => console.error("[desos state]", ...parts) : () => {};
 const current = new AsyncLocalStorage();
-const MARK = Symbol.for("tio-canvas.state-preload");
+const MARK = Symbol.for("desos.state-preload");
 
 /** The state a request is for, from its cookie, or null. */
 function stateOf(request) {

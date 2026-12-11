@@ -1,4 +1,4 @@
-export const storageKey = 'tio-canvas:demo:v1';
+export const storageKey = 'desos:demo:v1';
 export const pages = [
   { id: 'home', kind: 'production', title: 'Home',
     src: '/home.html', x: 160, y: 160, width: 1440, height: 900, preset: 'laptop' },

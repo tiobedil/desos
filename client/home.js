@@ -1,6 +1,7 @@
 // The home screen (/canvas/ without a canvas in the address): a desktop (a faded dithered photo, home/wallpaper.js) with a dock of three apps, Canvas (every canvas of
 // the project), Page Manager (the project's pages and their states, in folders) and Settings (theme, change log, install guide). No window is open when it loads; each
 // app opens in a window that moves, resizes and closes (home/windows.js). Desktop only: a phone gets the device notice.
+import './legacy-storage.js';
 import { h, Icon } from './ui/index.js';
 import './tooltip.js';
 import { call, API } from './canvas-api.js';
@@ -10,8 +11,8 @@ import { PageManager } from './home/page-manager.js';
 import { SettingsApp } from './home/settings-app.js';
 import { mountWallpaper } from './home/wallpaper.js';
 
-document.title = 'Tio Canvas';
-let storageKey = 'tio-canvas';
+document.title = 'desOS';
+let storageKey = 'desos';
 try { storageKey = (await import('./project.js')).storageKey ?? storageKey; } catch { /* the default key */ }
 
 // ---- A short message at the bottom, above the dock ----
@@ -22,7 +23,7 @@ function say(text, { error = false } = {}) {
   toast.textContent = text; toast.hidden = !text; toast.dataset.tone = error ? 'error' : 'info';
   if (text) toastTimer = setTimeout(() => { toast.hidden = true; }, error ? 8000 : 4000);
 }
-try { const notice = sessionStorage.getItem('tio-canvas:notice'); sessionStorage.removeItem('tio-canvas:notice'); if (notice) setTimeout(() => say(notice), 0); } catch { /* a courtesy only */ }
+try { const notice = sessionStorage.getItem('desos:notice'); sessionStorage.removeItem('desos:notice'); if (notice) setTimeout(() => say(notice), 0); } catch { /* a courtesy only */ }
 
 /** The project's commands (canvas.*, canvasFolder.*, pageFolder.*), run by the dev server: the same an agent runs. */
 const run = commands => call('POST', `${API}/commands`, { commands });
@@ -64,7 +65,6 @@ const windows = createDesktop({
   originOf: id => { const box = dockButtons.get(id)?.getBoundingClientRect(); return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null; },
   onChange({ open, front }) {
     for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id)); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
-    document.title = front ? `${apps.find(app => app.id === front).title} · Tio Canvas` : 'Tio Canvas';
   },
 });
 windows.reopen();

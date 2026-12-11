@@ -1,4 +1,4 @@
-// The command line: `tio-canvas <command>`. Everything an agent or a person can do on the canvas, from a terminal,
+// The command line: `desos <command>`. Everything an agent or a person can do on the canvas, from a terminal,
 // with nothing running: the commands read and write the canvas file of the project (src/document).
 import { readFile } from "node:fs/promises";
 import { openCanvas, DocumentError, documentCommands } from "./document/index.js";

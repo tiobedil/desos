@@ -11,8 +11,10 @@ import { randomBytes, createHash } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { cleanTree } from "../client/folder-tree.js";
 
-export const PAGE_FOLDERS_FORMAT = "tio-canvas-page-folders";
-export const CANVAS_FOLDERS_FORMAT = "tio-canvas-folders";
+export const PAGE_FOLDERS_FORMAT = "desos-page-folders";
+export const CANVAS_FOLDERS_FORMAT = "desos-folders";
+// Files written before the package was renamed to desos carry the old names; they are still read, and the next change writes the new one.
+const BEFORE_RENAME = { [PAGE_FOLDERS_FORMAT]: "tio-canvas-page-folders", [CANVAS_FOLDERS_FORMAT]: "tio-canvas-folders" };
 const hashOf = text => createHash("sha256").update(text).digest("hex").slice(0, 16);
 const isEmpty = tree => !tree.folders.length && !Object.keys(tree.place).length && !Object.keys(tree.order).length;
 
@@ -20,7 +22,7 @@ const isEmpty = tree => !tree.folders.length && !Object.keys(tree.place).length 
 export function parseFolderFile(text, format) {
   let value;
   try { value = JSON.parse(text); } catch { return {}; }
-  if (!value || typeof value !== "object" || value.format !== format || !value.trees || typeof value.trees !== "object") return {};
+  if (!value || typeof value !== "object" || (value.format !== format && value.format !== BEFORE_RENAME[format]) || !value.trees || typeof value.trees !== "object") return {};
   const trees = {};
   for (const [name, tree] of Object.entries(value.trees)) if (typeof name === "string" && name) trees[name] = cleanTree(tree);
   return trees;

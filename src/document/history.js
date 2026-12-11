@@ -12,7 +12,7 @@ const LIMIT = 50;
 /** `key` names the board: "<canvas id>/<board id>". */
 const where = (project, key) => {
   const id = createHash("sha256").update(`${project.canvasesDir}\0${key}`).digest("hex").slice(0, 12);
-  return path.join(project.root, "node_modules", ".cache", "tio-canvas", `history-${id}.json`);
+  return path.join(project.root, "node_modules", ".cache", "desos", `history-${id}.json`);
 };
 const hashOfState = state => hashOf(documentText(state));
 
@@ -26,7 +26,7 @@ export function createHistory(project, key) {
       await writeFile(temporary, JSON.stringify(value)); await rename(temporary, file).catch(async () => { await rm(temporary, { force: true }); throw new Error("history"); });
     } catch {
       // The project's node_modules may be read-only: keep the history in the temporary folder instead of failing a command over it.
-      const fallback = path.join(tmpdir(), "tio-canvas", path.basename(file));
+      const fallback = path.join(tmpdir(), "desos", path.basename(file));
       await mkdir(path.dirname(fallback), { recursive: true }); await writeFile(fallback, JSON.stringify(value));
     }
   };

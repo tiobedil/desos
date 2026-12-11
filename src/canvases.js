@@ -6,7 +6,7 @@
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
-import { CANVAS_ID, CANVAS_FORMAT_META, cleanName, canvasFile, defaultBoardName, parseCanvasFile, parseBoardFile, portableState } from "../client/board-file.js";
+import { CANVAS_ID, CANVAS_FORMAT_META, CANVAS_FORMATS_META, cleanName, canvasFile, defaultBoardName, parseCanvasFile, parseBoardFile, portableState } from "../client/board-file.js";
 import { createBoardStore, BoardError, MAX_FOLDER_DEPTH } from "./boards.js";
 import { listRows } from "../client/boards-tree.js";
 
@@ -32,7 +32,7 @@ export function createCanvasStore({ dir, root, emptyState, legacy, author }) {
   async function readMeta(id) {
     let meta;
     try { meta = JSON.parse(await readFile(path.join(dir, id, META), "utf8")); } catch { return null; }
-    if (!meta || meta.format !== CANVAS_FORMAT_META || typeof meta.name !== "string" || !cleanName(meta.name)) return null;
+    if (!meta || !CANVAS_FORMATS_META.includes(meta.format) || typeof meta.name !== "string" || !cleanName(meta.name)) return null;
     return { id, name: cleanName(meta.name), createdAt: typeof meta.createdAt === "string" ? meta.createdAt : undefined, createdBy: typeof meta.createdBy === "string" ? meta.createdBy : "" };
   }
   async function writeMeta(id, meta) {

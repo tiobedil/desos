@@ -1,4 +1,4 @@
-// The words of tio-canvas, and the names they replaced. Read this before you trust an old note, an old prompt or your own memory.
+// The words of desos, and the names they replaced. Read this before you trust an old note, an old prompt or your own memory.
 //
 //   canvas   a file you open from the home screen: a folder in the project (dev/canvas/canvases/<id>/) holding boards.
 //   board    one sheet of a canvas (like a page in Figma), with its frames, texts, sections and arrows; one file each in
@@ -21,7 +21,7 @@ export const RENAMED_COMMANDS = Object.freeze({
   "folder.create": "boardFolder.create", "folder.rename": "boardFolder.rename", "folder.move": "boardFolder.move", "folder.delete": "boardFolder.delete",
 });
 
-export const BOARD_WAS_PAGE = "Boards were called pages before tio-canvas 2.0; a \"page\" is now one of the project's own web pages (dev/canvas/pages.js).";
+export const BOARD_WAS_PAGE = "Boards were called pages before 2.0; a \"page\" is now one of the project's own web pages (dev/canvas/pages.js).";
 
 /** The refusal for a command that does not exist, naming its new name when it was renamed. */
 export function unknownCommand(name, where = "`desos schema`") {

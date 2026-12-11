@@ -1,8 +1,9 @@
+import './legacy-storage.js';
 import { h, Section, Switch } from './ui/index.js';
 
 // Settings kept on this device, not in a layout: they follow the person's hardware, so they are
 // shared by every project opened in this browser.
-const KEY = 'tio-canvas:settings';
+const KEY = 'desos:settings';
 const values = { horizontalScrollZoom: false };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));

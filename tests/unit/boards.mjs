@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createBoardStore, BoardError } from "../../src/boards.js";
 
-const root = await mkdtemp(path.join(tmpdir(), "tio-boards-"));
+const root = await mkdtemp(path.join(tmpdir(), "desos-boards-"));
 const state = { version: 1, camera: { x: 1, y: 2, scale: 1 }, layersWidth: 320, order: ["a", "b"], texts: [{ id: "t" }], arrows: [], screens: { a: { x: 0 } } };
 try {
   // ---- The store ----

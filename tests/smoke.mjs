@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createCanvasHost, copyCanvas, loadProject } from "../src/index.js";
 
-const root = await mkdtemp(path.join(tmpdir(), "tio-canvas-"));
+const root = await mkdtemp(path.join(tmpdir(), "desos-"));
 try {
   await mkdir(path.join(root, "dev/canvas/thumbnails"), { recursive: true });
   const screen = (id, extra = "") => `{ id: '${id}', kind: 'production', title: 'T', src: '/', x: 0, y: 0, width: 800, height: 600, preset: 'custom'${extra} }`;
@@ -16,14 +16,14 @@ try {
   assert.equal(host.locate("/canvas/canvas.js").directory, host.clientDir);
   assert.equal(host.locate("/canvas/project.js").directory, host.project.projectDir);
   assert.equal(host.locate("/canvas/thumbnails/home.webp").directory, host.project.thumbnailsDir);
-  assert.match(await host.projectModule(), /export const storageKey = "tio-canvas:v1"/);
+  assert.match(await host.projectModule(), /export const storageKey = "desos:v1"/);
 
   assert.equal(await host.ensureThumbnail("/canvas/thumbnails/home.webp", "http://x"), true, "an existing thumbnail is left alone");
   assert.equal(await host.ensureThumbnail("/canvas/thumbnails/nobody.webp", "http://x"), false, "no thumbnail is made for a screen that does not exist");
   assert.equal(await host.ensureThumbnail("/canvas/canvas.js", "http://x"), false, "only thumbnails are made");
 
   await writeFile(path.join(root, "dev/canvas/screens.js"), `export const screens = [${screen("home")}];\nexport const storageKey = 'mine:v1';\n`);
-  assert.doesNotMatch(await host.projectModule(), /tio-canvas:v1/);
+  assert.doesNotMatch(await host.projectModule(), /desos:v1/);
 
   const url = (query) => new URL(`http://x/${query}`);
   assert.equal(host.pageScripts(url(""), {}).bridge, "");

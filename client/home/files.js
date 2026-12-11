@@ -22,7 +22,8 @@ const DRAG_START = 5;
  *   source.open(entry, place, { newTab })   what opening an item does; returns a place to go into, or nothing
  *   source.itemMenu(entries, place)  [{ id, label, icon, danger?, run() }] for chosen items (Open is added before them)
  *   source.emptyMenu(place)        [{ id, label, icon, run() }] for a right-click on the empty part of the list
- *   source.actions                 toolbar buttons of its own (New canvas, Import)
+ *   source.actionsFirst            toolbar buttons of its own that sit before New folder (Import)
+ *   source.actions                 toolbar buttons of its own that sit after it (New canvas)
  *   source.editable()              false when there is no dev server: nothing can change
  *   source.empty(place, query)     what an empty list says
  *   source.spaces                  the sidebar: [{ id, label, icon }], or none
@@ -47,7 +48,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   const search = searchWrap.querySelector('input');
   const viewToggle = h('div', { class: 'fm-view', role: 'radiogroup', 'aria-label': 'Show as' },
     ...[['grid', 'grid', 'Big pictures'], ['list', 'list', 'List']].map(([value, icon, name]) => Button({ variant: 'ghost', icon, label: name, tooltip: true, role: 'radio', dataset: { value }, className: 'fm-view-option' })));
-  const toolbar = h('div', { class: 'fm-toolbar' }, h('div', { class: 'fm-history' }, back, forward), crumbs, h('div', { class: 'fm-actions' }, newFolder, ...(source.actions ?? []), viewToggle), searchWrap);
+  const toolbar = h('div', { class: 'fm-toolbar' }, h('div', { class: 'fm-history' }, back, forward), crumbs, h('div', { class: 'fm-actions' }, ...(source.actionsFirst ?? []), newFolder, ...(source.actions ?? []), viewToggle), searchWrap);
 
   // ---- The list ----
   const notice = h('div', { class: 'fm-notice', role: 'status', hidden: true });
@@ -101,7 +102,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
 
   function tile(entry) {
     const key = entryId(entry), folder = entry.kind === 'folder', item = entry.item;
-    const picture = folder ? h('span', { class: 'fm-icon fm-folder-icon' }, Icon('folder'))
+    const picture = folder ? h('span', { class: 'fm-icon fm-folder-icon' }, Icon('folder-fill'))
       : item.thumbnail ? h('span', { class: 'fm-thumb' }, image(item)) : h('span', { class: 'fm-icon' }, Icon(item.icon ?? 'document'));
     const name = folder ? entry.name : item.title;
     const meta = folder ? plural(entry.count, 'item') : item.meta ?? '';
@@ -133,7 +134,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     for (const option of viewToggle.querySelectorAll('[role="radio"]')) option.setAttribute('aria-checked', String(option.dataset.value === view));
     back.disabled = !history.canBack; forward.disabled = !history.canForward;
     newFolder.hidden = !editable();
-    for (const button of source.actions ?? []) button.disabled = !editable();
+    for (const button of [...(source.actionsFirst ?? []), ...(source.actions ?? [])]) button.disabled = !editable();
     // The path: each folder on it opens it, and takes a drop.
     const path = source.crumbs(place);
     crumbs.replaceChildren(...path.map((crumb, index) => h('li', {}, ...(index ? [Icon('chevron-right', { className: 'os-crumb-sep' })] : []), h('button', { type: 'button', class: 'os-crumb', dataset: { place: JSON.stringify(crumb.place) }, 'aria-current': index === path.length - 1 ? 'location' : undefined }, crumb.label))));

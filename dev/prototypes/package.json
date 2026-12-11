@@ -1,5 +1,5 @@
 {
-  "name": "tio-canvas-prototypes",
+  "name": "desos-prototypes",
   "private": true,
   "description": "Throwaway prototypes for the canvas itself. Not part of the published package.",
   "type": "module",

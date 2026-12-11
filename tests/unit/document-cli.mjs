@@ -6,7 +6,7 @@ import { main, parseArgs, commandsFrom } from "../../src/cli.js";
 import { createTools, handle } from "../../src/mcp.js";
 import { regionFor, cameraFor } from "../../src/render.js";
 
-const dir = await mkdtemp(path.join(tmpdir(), "tio-cli-"));
+const dir = await mkdtemp(path.join(tmpdir(), "desos-cli-"));
 try {
   await mkdir(path.join(dir, "dev/canvas"), { recursive: true });
   await writeFile(path.join(dir, "dev/canvas/pages.js"), `export const pages = [{ id: "home", kind: "production", title: "Home", src: "/home.html", x: 160, y: 160, width: 1440, height: 900, preset: "laptop" }];
@@ -53,7 +53,7 @@ export const components = [{ id: "card", title: "Card", module: "./card.js", con
   assert.equal(added.code, 0); assert.equal(added.json.written, true); assert.equal(added.json.results[0].as, "a");
   const boardFile = path.join(dir, "dev/canvas/canvases/main/boards", `${added.json.board.id}.json`);
   const file = JSON.parse(await readFile(boardFile, "utf8"));
-  assert.equal(file.format, "tio-canvas-board"); assert.equal(Object.keys(file.state.screens).length, 1, "the board file is written in the canvas's folder, beside the config");
+  assert.equal(file.format, "desos-board"); assert.equal(Object.keys(file.state.screens).length, 1, "the board file is written in the canvas's folder, beside the config");
   assert.equal((await run("do", "board.create", "--name", "Second")).code, 0);
   assert.equal((await run("do", "frame.add", "--source", "home", "--board", "Second", "--x", "10", "--y", "10")).code, 0);
   assert.equal((await run("describe", "--board", "Second")).json.counts.frames, 1, "--board names the board a command works on");

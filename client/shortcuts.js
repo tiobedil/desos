@@ -180,5 +180,5 @@ function sync() {
   toggle.setValue(kind);
 }
 toggle.addEventListener('change', event => setPlatform(event.detail));
-window.addEventListener('tio-canvas:platform', sync);
+window.addEventListener('desos:platform', sync);
 sync();

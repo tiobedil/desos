@@ -58,7 +58,7 @@ function localProblem(request, write) {
   if (write) {
     const origin = request.headers.origin;
     if (origin && origin !== `http://${host}`) return "That request did not come from the canvas.";
-    if (request.headers["x-tio-canvas"] !== "1") return "That request did not come from the canvas.";
+    if (request.headers["x-desos"] !== "1") return "That request did not come from the canvas.";
   }
   return null;
 }
@@ -79,7 +79,7 @@ export function stateFrames(screens, states, origin) {
   const { port, protocol } = new URL(origin);
   return states.filter(state => !state.error).map(state => {
     const source = stateSource(state, screens.find(screen => screen.id === state.page));
-    return { id: stateThumbnailId(state.id), width: source.width, height: source.height, done: "window.__tioCanvasState !== undefined",
+    return { id: stateThumbnailId(state.id), width: source.width, height: source.height, done: "window.__desosState !== undefined",
       src: bootUrl({ protocol, port, instance: `thumbnail-${state.page}-${state.name}`, state: state.id }) };
   });
 }

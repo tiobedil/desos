@@ -83,7 +83,7 @@ put on a board. `src/document/words.js` holds them.)
 
 ## This is a package
 
-Tio Canvas is an npm package installed in many projects. Nothing may depend on this repository's folders.
+desOS is an npm package installed in many projects. Nothing may depend on this repository's folders.
 
 - New logic lives in `src/` or `bin/` (and `client/`), and is reachable from `package.json` (`exports`, `files`). No import
   from `dev/`, `tests/` or `scripts/` in shipped code.

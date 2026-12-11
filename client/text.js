@@ -389,7 +389,7 @@ export function createTexts({ snapView = () => undefined, viewport, world, camer
     if (event.key.toLowerCase() === 't' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.target.closest?.('input,textarea,select,[contenteditable],.icon-options')) setTool('text');
     if (!editing && chosen.size && !event.target.closest?.('input,textarea,select,[contenteditable],.icon-options,dialog') && hotkey(event)) event.preventDefault();
   });
-  document.addEventListener('tio-canvas:tool', event => {
+  document.addEventListener('desos:tool', event => {
     tool = event.detail; if (editing) finishEdit();
     schedule();
   });

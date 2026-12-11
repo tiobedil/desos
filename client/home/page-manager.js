@@ -8,7 +8,7 @@ import { emptyTree, cleanTree, folderOf } from '../folder-tree.js';
 import { FileBrowser } from './files.js';
 import { NO_RESULTS } from '../ui/spotlight-model.js';
 
-const SPACES = [{ id: 'production', label: 'Production', icon: 'globe' }, { id: 'prototype', label: 'Prototypes', icon: 'flask' }];
+const SPACES = [{ id: 'production', label: 'Production', icon: 'global' }, { id: 'prototype', label: 'Prototypes', icon: 'flask' }];
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 export function PageManager({ say, storageKey, run }) {
@@ -98,7 +98,7 @@ export function PageManager({ say, storageKey, run }) {
       if (page) return [h('strong', {}, 'This folder is empty'), h('p', {}, 'Drag states onto a folder, or use Move to.')];
       if (place.folder) return [h('strong', {}, 'This folder is empty'), h('p', {}, 'Drag pages here, or right-click a page and choose Move to.')];
       return [h('strong', {}, place.space === 'prototype' ? 'No prototypes yet' : 'No pages yet'),
-        h('p', {}, `Pages are listed in ${data.config} with kind: '${place.space}'. An agent adds them with tio-canvas; they show here and in the Add pages panel of every canvas.`)];
+        h('p', {}, `Pages are listed in ${data.config} with kind: '${place.space}'. An agent adds them with desos; they show here and in the Add pages panel of every canvas.`)];
     },
     version: async () => connected ? (await call('GET', `${API}/pages/version`)).version : 'static',
   };
