@@ -27,7 +27,7 @@ export function createSources({ screens = [], components = [], states = [] }) {
   for (const state of states) { const page = screens.find(item => item.id === state.page); if (page && !state.error) sources.set(state.id, stateSource(state, page)); }
   for (const component of components) {
     const id = componentSourceId(component.id);
-    sources.set(id, { id, kind: "component", title: component.title, group: component.group ?? "Components", src: `/canvas/component.html?component=${encodeURIComponent(component.id)}`,
+    sources.set(id, { id, kind: "component", title: component.title, group: component.group ?? "Components", src: `/desos/component.html?component=${encodeURIComponent(component.id)}`,
       x: 0, y: 0, width: component.width ?? 1100, height: component.height ?? 600, preset: "custom" });
     controls.set(id, normalizeControls(component.controls));
   }

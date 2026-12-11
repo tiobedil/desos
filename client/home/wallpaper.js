@@ -2,7 +2,7 @@
 // text colour over its surface colour, so it follows light and dark mode (in dark mode the dots mark the light parts). Tuned in dev/prototypes/wallpaper-dither.jsx,
 // which uses this same file: change WALLPAPER_DEFAULTS there, then here.
 
-export const WALLPAPER_URL = '/canvas/home/wallpaper.jpg';
+export const WALLPAPER_URL = '/desos/home/wallpaper.jpg';
 /** How a dot is drawn: an ordered (Bayer) pattern, random grain, or a halftone of circles, squares or lines. */
 export const DITHER_SHAPES = ['bayer', 'noise', 'dots', 'squares', 'lines'];
 export const WALLPAPER_DEFAULTS = Object.freeze({

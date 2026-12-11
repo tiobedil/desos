@@ -143,23 +143,31 @@ try {
     outgoing.on("error", reject); outgoing.end(data);
   });
   const own = { "x-desos": "1" };
-  const API = "/canvas/api/canvases";
-  assert.equal((await call("GET", "/canvas/canvas.js")).status, 404, "other paths fall through to the host");
+  const API = "/desos/api/canvases";
+  assert.equal((await call("GET", "/desos/canvas.js")).status, 404, "other paths fall through to the host");
+  // The old address /canvas redirects to /desos, keeping the rest of the path and the query.
+  const moved = async (method, url) => { const response = await new Promise((resolve, reject) => { const outgoing = httpRequest({ host: "127.0.0.1", port, method, path: url }, resolve); outgoing.on("error", reject); outgoing.end(); }); response.resume(); return [response.statusCode, response.headers.location]; };
+  assert.deepEqual(await moved("GET", "/canvas"), [302, "/desos/"]);
+  assert.deepEqual(await moved("GET", "/canvas/"), [302, "/desos/"]);
+  assert.deepEqual(await moved("GET", "/canvas/?canvas=main&board=b1"), [302, "/desos/?canvas=main&board=b1"]);
+  assert.deepEqual(await moved("GET", "/canvas/api/pages"), [302, "/desos/api/pages"]);
+  assert.deepEqual(await moved("POST", "/canvas/api/commands"), [307, "/desos/api/commands"]);
+  assert.equal((await call("GET", "/canvases/x")).status, 404, "a path that only starts with the same letters is not redirected");
   assert.deepEqual((await call("GET", API)).body, { canvases: [], folder: path.join("dev", "canvas", "canvases"), tree: { folders: [], place: {}, order: {} } });
 
   // The home screen's apps: the Page Manager's listing, and the project commands they run.
-  const listing = (await call("GET", "/canvas/api/pages")).body;
-  assert.deepEqual(listing.pages.map(item => [item.id, item.kind, item.thumbnail]), [["home", "production", "/canvas/thumbnails/home.webp"]]);
+  const listing = (await call("GET", "/desos/api/pages")).body;
+  assert.deepEqual(listing.pages.map(item => [item.id, item.kind, item.thumbnail]), [["home", "production", "/desos/thumbnails/home.webp"]]);
   assert.deepEqual([listing.states, listing.trees, listing.config], [[], {}, path.join("dev", "canvas", "screens.js")]);
   assert.equal(listing.warnings.length, 2, "an old config says so to the Page Manager too");
-  const version = (await call("GET", "/canvas/api/pages/version")).body.version;
-  assert.equal((await call("POST", "/canvas/api/commands", { body: { commands: [{ command: "pageFolder.create", in: "production", path: "Flows" }] } })).status, 403, "a change needs the canvas header");
-  const folderMade = await call("POST", "/canvas/api/commands", { body: { commands: [{ command: "pageFolder.create", in: "production", path: "Flows" }, { command: "pageFolder.put", items: ["home"], folder: "Flows" }] }, headers: own });
+  const version = (await call("GET", "/desos/api/pages/version")).body.version;
+  assert.equal((await call("POST", "/desos/api/commands", { body: { commands: [{ command: "pageFolder.create", in: "production", path: "Flows" }] } })).status, 403, "a change needs the canvas header");
+  const folderMade = await call("POST", "/desos/api/commands", { body: { commands: [{ command: "pageFolder.create", in: "production", path: "Flows" }, { command: "pageFolder.put", items: ["home"], folder: "Flows" }] }, headers: own });
   assert.equal(folderMade.status, 200); assert.equal(folderMade.body.results[0].path, "Flows");
-  assert.deepEqual((await call("GET", "/canvas/api/pages")).body.trees.production.place, { home: "Flows" });
-  assert.notEqual((await call("GET", "/canvas/api/pages/version")).body.version, version, "the version moves when the folders change");
-  assert.equal((await call("POST", "/canvas/api/commands", { body: { commands: [{ command: "frame.add", source: "home" }] }, headers: own })).status, 400, "a board's commands do not run here");
-  assert.equal((await call("POST", "/canvas/api/commands", { body: { commands: [{ command: "pageFolder.put", items: ["home"], folder: "Nope" }] }, headers: own })).status, 422, "a refusal is a 422 with words");
+  assert.deepEqual((await call("GET", "/desos/api/pages")).body.trees.production.place, { home: "Flows" });
+  assert.notEqual((await call("GET", "/desos/api/pages/version")).body.version, version, "the version moves when the folders change");
+  assert.equal((await call("POST", "/desos/api/commands", { body: { commands: [{ command: "frame.add", source: "home" }] }, headers: own })).status, 400, "a board's commands do not run here");
+  assert.equal((await call("POST", "/desos/api/commands", { body: { commands: [{ command: "pageFolder.put", items: ["home"], folder: "Nope" }] }, headers: own })).status, 422, "a refusal is a 422 with words");
   await rm(path.join(root, "dev/canvas/page-folders.json"));
   assert.equal((await call("POST", API, { body: { name: "Web" } })).status, 403, "a change needs the canvas header");
   assert.equal((await call("POST", API, { body: { name: "Web" }, headers: { ...own, origin: "http://evil.example" } })).status, 403, "another site's origin");
@@ -222,7 +230,7 @@ try {
   assert.equal((await call("DELETE", `${API}/web-2`, { headers: own })).status, 204);
   assert.equal((await call("GET", `${API}/web-2`)).status, 404);
   assert.equal((await call("PUT", API, { headers: own })).status, 405);
-  assert.ok(Array.isArray((await call("GET", "/canvas/api/schema")).body));
+  assert.ok(Array.isArray((await call("GET", "/desos/api/schema")).body));
 
   // ---- The events stream: the board is told the moment its boards folder changes ----
   const heard = [];

@@ -15,7 +15,7 @@ async function wipe() {
 
 async function worker() {
   if (!('serviceWorker' in navigator)) throw new Error('This browser has no service workers, so the mocks cannot run.');
-  const registration = await navigator.serviceWorker.register('/canvas/api/state/sw.js', { scope: '/' });
+  const registration = await navigator.serviceWorker.register('/desos/api/state/sw.js', { scope: '/' });
   await registration.update().catch(() => {});
   const active = () => registration.active && registration.active.state === 'activated';
   if (!active()) await new Promise(resolve => {

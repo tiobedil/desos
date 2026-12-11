@@ -13,14 +13,14 @@ try {
   await writeFile(path.join(root, "dev/canvas/thumbnails/gone.webp"), "b");
 
   const host = createCanvasHost({ root });
-  assert.equal(host.locate("/canvas/canvas.js").directory, host.clientDir);
-  assert.equal(host.locate("/canvas/project.js").directory, host.project.projectDir);
-  assert.equal(host.locate("/canvas/thumbnails/home.webp").directory, host.project.thumbnailsDir);
+  assert.equal(host.locate("/desos/canvas.js").directory, host.clientDir);
+  assert.equal(host.locate("/desos/project.js").directory, host.project.projectDir);
+  assert.equal(host.locate("/desos/thumbnails/home.webp").directory, host.project.thumbnailsDir);
   assert.match(await host.projectModule(), /export const storageKey = "desos:v1"/);
 
-  assert.equal(await host.ensureThumbnail("/canvas/thumbnails/home.webp", "http://x"), true, "an existing thumbnail is left alone");
-  assert.equal(await host.ensureThumbnail("/canvas/thumbnails/nobody.webp", "http://x"), false, "no thumbnail is made for a screen that does not exist");
-  assert.equal(await host.ensureThumbnail("/canvas/canvas.js", "http://x"), false, "only thumbnails are made");
+  assert.equal(await host.ensureThumbnail("/desos/thumbnails/home.webp", "http://x"), true, "an existing thumbnail is left alone");
+  assert.equal(await host.ensureThumbnail("/desos/thumbnails/nobody.webp", "http://x"), false, "no thumbnail is made for a screen that does not exist");
+  assert.equal(await host.ensureThumbnail("/desos/canvas.js", "http://x"), false, "only thumbnails are made");
 
   await writeFile(path.join(root, "dev/canvas/screens.js"), `export const screens = [${screen("home")}];\nexport const storageKey = 'mine:v1';\n`);
   assert.doesNotMatch(await host.projectModule(), /desos:v1/);
@@ -43,8 +43,8 @@ try {
   await writeFile(path.join(root, "widget.css"), `b { color: rgb(1, 2, 3); }\n`);
   const component = `{ id: 'widget', title: 'Widget', module: '../../widget.js', export: 'Widget', framework: 'dom', controls: { label: 'Hi' } }`;
   await writeFile(path.join(root, "dev/canvas/screens.js"), `export const screens = [${screen("home")}];\nexport const components = [${component}];\n`);
-  assert.equal(host.locate("/canvas/components/widget.js").component, "widget");
-  assert.equal(host.locate("/canvas/components/../secret.js").component, undefined, "only a plain component id is a component");
+  assert.equal(host.locate("/desos/components/widget.js").component, "widget");
+  assert.equal(host.locate("/desos/components/../secret.js").component, undefined, "only a plain component id is a component");
   assert.equal((await loadProject(host.project)).components.length, 1);
   const script = await host.componentModule("widget");
   assert.match(script, /startComponent/, "the frame script carries the runtime");
@@ -79,7 +79,7 @@ try {
   await writeFile(path.join(root, "dev/canvas/screens.js"), `export const screens = [${screen("home")}];\nexport const components = [${component}];\n`);
   await host.projectModule();
   await writeFile(path.join(root, "dev/canvas/thumbnails/component-widget.webp"), "c");
-  assert.equal(await host.ensureThumbnail("/canvas/thumbnails/component-widget.webp", "http://x"), true, "a component picture newer than its source is kept");
+  assert.equal(await host.ensureThumbnail("/desos/thumbnails/component-widget.webp", "http://x"), true, "a component picture newer than its source is kept");
   const shipped = path.join(root, "out-components");
   await copyCanvas({ root, target: shipped });
   assert.match(await readFile(path.join(shipped, "project.js"), "utf8"), /export const components = \[\{"id":"widget"/);

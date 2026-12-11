@@ -1,4 +1,4 @@
-// The one script /canvas/ loads. A canvas to edit is named in the address (`?canvas=<id>`); without one this is the home page,
+// The one script /desos/ loads. A canvas to edit is named in the address (`?canvas=<id>`); without one this is the home page,
 // where canvases are listed, made and opened. The editor's own styles load only when the editor does, so the home page stays small.
 const editing = new URLSearchParams(location.search).has('canvas');
 // A project with states opens the canvas on canvas.localhost: each state frame is a host under it, which keeps its
@@ -12,5 +12,5 @@ const style = href => new Promise(resolve => {
   link.rel = 'stylesheet'; link.href = href; link.onload = link.onerror = resolve;
   document.head.append(link);
 });
-await style(editing ? '/canvas/canvas.css' : '/canvas/home.css');
+await style(editing ? '/desos/canvas.css' : '/desos/home.css');
 await import(editing ? './canvas.js' : './home.js');

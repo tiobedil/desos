@@ -5,8 +5,8 @@
 // same-origin documents, which is what makes that possible.
 function injectBridge(frame) {
   const doc=frame.contentDocument;
-  if(!doc?.body || [...doc.scripts].some(script=>script.src.endsWith('/canvas/bridge.js')))return;
-  const script=doc.createElement('script');script.type='module';script.src='/canvas/bridge.js';doc.body.append(script);
+  if(!doc?.body || [...doc.scripts].some(script=>script.src.endsWith('/desos/bridge.js')))return;
+  const script=doc.createElement('script');script.type='module';script.src='/desos/bridge.js';doc.body.append(script);
 }
 // onLoading(entry) runs when a first frame starts loading (not on a refresh, which keeps the old frame in view) and onDispose(entry)
 // when the frame goes away before it is ready.

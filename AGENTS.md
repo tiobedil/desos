@@ -64,7 +64,7 @@ Every commit that lands on `main` publishes a new npm version (see
 ## Prototypes
 
 Every prototype is a prototype page of this repository's own canvas (`pnpm dev`, then
-/canvas/), shown as a frame on a board. Never a separate server, port, or standalone page.
+/desos/), shown as a frame on a board. Never a separate server, port, or standalone page.
 (Words, since 2.0: a **page** is one of the project's web pages in `dev/canvas/pages.js`, a
 "frame" before; a **board** is a sheet of a canvas, a "page" before; a **frame** is only a page
 put on a board. `src/document/words.js` holds them.)

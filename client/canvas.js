@@ -59,10 +59,10 @@ const minScale = () => Math.max(MIN_ZOOM_FLOOR, Math.min(innerWidth / extent.wid
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const finite = (n, fallback, min, max) => Number.isFinite(n) ? clamp(n, min, max) : fallback;
 // A component is a source like a page: it is added from the picker and can be on
-// the canvas many times. Its frame shows /canvas/component.html, has no device
+// the canvas many times. Its frame shows /desos/component.html, has no device
 // preset (it is always resized by hand) and carries its dials inside, on the right.
 const componentSources = components.map(component => ({ id: componentSourceId(component.id), kind: 'component', title: component.title, group: component.group ?? 'Components',
-  src: `/canvas/component.html?component=${encodeURIComponent(component.id)}`, x: 0, y: 0, width: component.width ?? 1100, height: component.height ?? 600, preset: 'custom' }));
+  src: `/desos/component.html?component=${encodeURIComponent(component.id)}`, x: 0, y: 0, width: component.width ?? 1100, height: component.height ?? 600, preset: 'custom' }));
 const componentControls = new Map(components.map(component => [componentSourceId(component.id), normalizeControls(component.controls)]));
 // The states of the pages (src/states), nested under their page in the Add pages panel. A state frame shows its
 // page on a host of its own (s-….canvas.localhost), put into the state by its recipe; see client/state/.
@@ -70,7 +70,7 @@ const stateSources = states.filter(state => screens.some(screen => screen.id ===
 const sources = [...screens, ...componentSources, ...stateSources];
 const isComponent = model => model.kind === 'component';
 const isState = model => model.kind === 'state';
-const thumbnailOf = id => `/canvas/thumbnails/${encodeURIComponent(id.startsWith('component:') ? componentThumbnailId(id.slice('component:'.length)) : id.startsWith('state:') ? stateThumbnailId(id) : id)}.webp`;
+const thumbnailOf = id => `/desos/thumbnails/${encodeURIComponent(id.startsWith('component:') ? componentThumbnailId(id.slice('component:'.length)) : id.startsWith('state:') ? stateThumbnailId(id) : id)}.webp`;
 // Where the canvas talks to a frame's page: its own origin for a state frame, this one for every other frame.
 const frameOrigin = entry => entry.stateOrigin ?? location.origin;
 const rootToken = name => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
@@ -1528,7 +1528,7 @@ const componentGroups=[...new Set(componentSources.map(source=>source.group))];
 // agent may have moved pages since). A published copy has no server: it keeps what it was built with.
 let liveFolders=pageFolders;
 function refreshFolders(){
-  fetch('/canvas/api/pages',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(body=>{
+  fetch('/desos/api/pages',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(body=>{
     if(!body?.trees||JSON.stringify(body.trees)===JSON.stringify(liveFolders))return;
     liveFolders=body.trees;addPanel.refresh();
   }).catch(()=>{});
@@ -1549,7 +1549,7 @@ const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeh
     {id:'components',label:'Components',noun:['component','components'],
       groups:componentGroups.map(group=>({id:group,label:group})),
       items:componentSources.map(source=>({id:source.id,group:source.group,title:source.title})),
-      thumbnail:item=>`/canvas/thumbnails/${encodeURIComponent(componentThumbnailId(item.id.slice('component:'.length)))}.webp`,
+      thumbnail:item=>`/desos/thumbnails/${encodeURIComponent(componentThumbnailId(item.id.slice('component:'.length)))}.webp`,
       count:id=>entries.filter(entry=>sourceOf(entry)===id).length,
       empty:emptyComponents(componentScan),
       // What the scan could not settle: one notice, one prompt that covers all of it.

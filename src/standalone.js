@@ -1,5 +1,5 @@
 // A small server for the canvas alone, for when a program needs to look at it and the project's own dev server is not
-// running: it serves /canvas (the page, the project's config, components, the canvases API). The project's
+// running: it serves /desos (the page, the project's config, components, the canvases API). The project's
 // pages are not served here, so a page's frame is empty; components are drawn, they come from the canvas host.
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -13,8 +13,8 @@ export async function startStandalone(host) {
     try {
       const pathname = decodeURIComponent(new URL(request.url, "http://x").pathname);
       if (await host.layoutsApi(request, response)) return;
-      if (pathname === "/canvas") { response.writeHead(302, { location: "/canvas/" }).end(); return; }
-      if (!pathname.startsWith("/canvas/")) { response.writeHead(404, { "content-type": "text/plain" }).end("This is the canvas alone; the project's pages are not served here."); return; }
+      if (pathname === "/desos") { response.writeHead(302, { location: "/desos/" }).end(); return; }
+      if (!pathname.startsWith("/desos/")) { response.writeHead(404, { "content-type": "text/plain" }).end("This is the canvas alone; the project's pages are not served here."); return; }
       const { directory, localPath, project, component } = host.locate(pathname);
       if (component) { response.writeHead(200, { "content-type": TYPES[".js"] }).end(await host.componentModule(component)); return; }
       if (project) { response.writeHead(200, { "content-type": TYPES[".js"] }).end(await host.projectModule()); return; }

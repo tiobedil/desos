@@ -1,6 +1,6 @@
 // The canvases, their boards and folders, as the dev server serves them (src/server.js, canvasesRoute). One small place that
 // talks to it, shared by the editor, the Boards section of the panel and the home page.
-export const API = '/canvas/api';
+export const API = '/desos/api';
 
 /** A refusal in words, with the HTTP status; `unavailable` is true when there is no dev server to talk to (a static site, another machine). */
 export class ApiError extends Error {
@@ -25,4 +25,4 @@ export async function call(method, url, body, { keepalive = false } = {}) {
 export const canvasUrl = canvas => `${API}/canvases/${encodeURIComponent(canvas)}`;
 export const boardUrl = (canvas, board) => `${canvasUrl(canvas)}/boards/${encodeURIComponent(board)}`;
 /** The address of the editor for a board. */
-export const editorUrl = (canvas, board) => `/canvas/?canvas=${encodeURIComponent(canvas)}${board ? `&board=${encodeURIComponent(board)}` : ''}`;
+export const editorUrl = (canvas, board) => `/desos/?canvas=${encodeURIComponent(canvas)}${board ? `&board=${encodeURIComponent(board)}` : ''}`;

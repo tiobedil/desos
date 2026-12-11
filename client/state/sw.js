@@ -1,8 +1,8 @@
-// The service worker of a state frame (served at /canvas/api/state/sw.js, after the text of match.js). It answers the
+// The service worker of a state frame (served at /desos/api/state/sw.js, after the text of match.js). It answers the
 // frame's requests that the recipe mocks, and adds the step runner to every page the frame opens. Everything else
 // goes to the network untouched. Each state frame is a host of its own, so each has its own worker and recipe.
 const STORE = 'desos-state', KEY = '/__desos-state/recipe';
-const RUNNER = '<script type="module" src="/canvas/state/runner.js"></script>';
+const RUNNER = '<script type="module" src="/desos/state/runner.js"></script>';
 let recipe = null;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -25,7 +25,7 @@ async function currentRecipe() {
   return recipe;
 }
 
-const ownPath = url => url.origin === self.location.origin && url.pathname.startsWith('/canvas/');
+const ownPath = url => url.origin === self.location.origin && url.pathname.startsWith('/desos/');
 
 async function mocked(mock) {
   const { status, headers, body, delay } = mockResponseParts(mock);

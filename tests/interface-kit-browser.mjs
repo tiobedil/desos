@@ -29,7 +29,7 @@ try {
   const click = async (x, y) => { await mouse('mousePressed', x, y, 1); await mouse('mouseReleased', x, y, 0); };
   const drag = async (x, y, targetX, targetY) => { await mouse('mousePressed', x, y, 1); await mouse('mouseMoved', targetX, targetY, 1); await mouse('mouseReleased', targetX, targetY, 0); };
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: `${base}/canvas/?canvas=${process.env.CANVAS_ID ?? "main"}` }); await sleep(1800);
+  await send('Page.navigate', { url: `${base}/desos/?canvas=${process.env.CANVAS_ID ?? "main"}` }); await sleep(1800);
   await evaluate(`document.querySelector('[data-id="web-page-timewarp"] .screen-fullscreen').click()`); await sleep(2200);
   const doc = `document.querySelector('.screen[data-fullscreen] iframe').contentDocument`;
   const shadow = `[...${doc}.querySelectorAll('[data-interface-kit]')].find(e=>e.shadowRoot).shadowRoot`;
@@ -50,7 +50,7 @@ try {
   const picked = await evaluate(`${doc}.querySelector('.rail-profile p').style.color`);
   if (picked === color || !picked) throw new Error(`Color area did not apply a new color: ${picked}`);
   console.log('Hex picker and color area: passed');
-  await send('Page.navigate', { url: `${base}/canvas/?canvas=${process.env.CANVAS_ID ?? "main"}` }); await sleep(1800);
+  await send('Page.navigate', { url: `${base}/desos/?canvas=${process.env.CANVAS_ID ?? "main"}` }); await sleep(1800);
   await evaluate(`document.querySelector('[data-id="web-page-timewarp"] .screen-fullscreen').click()`); await sleep(2200);
   await evaluate(`document.querySelector('.screen[data-fullscreen] iframe').contentDocument.querySelector('.dialkit-panel-header .dialkit-folder-header-top').click()`); await sleep(800);
   const checkCorners = async () => {

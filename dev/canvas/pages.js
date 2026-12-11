@@ -32,7 +32,7 @@ const icons = ['plus', 'search', 'theme', 'refresh', 'fullscreen', 'duplicate', 
 const dom = (group, id, title, controls, render, size = {}) => ({ id, title, group, module: ui, framework: 'dom', controls, render, ...size });
 
 export const componentPreview = {
-  styles: ['/canvas/ui/tokens.css', '/canvas/ui/ui.css', '/canvas/canvas.css'],
+  styles: ['/desos/ui/tokens.css', '/desos/ui/ui.css', '/desos/canvas.css'],
   // The canvas chrome switches theme with [data-dark] on the root.
   theme(dark, doc) { doc.documentElement.toggleAttribute('data-dark', dark); },
 };

@@ -60,7 +60,7 @@ The package does not own a server. Your dev server asks it where things are:
 import { createCanvasHost } from '@tiodihan/desos/server';
 const canvas = createCanvasHost({ root, config: 'dev/canvas/pages.js' });
 
-// For a request under /canvas:
+// For a request under /desos:
 const { directory, localPath, project, component } = canvas.locate(pathname);   // which file to read
 //   if (project) send `await canvas.projectModule()` as text/javascript instead of the file
 //   if (component) send `await canvas.componentModule(component)` as text/javascript instead of the file
@@ -81,10 +81,12 @@ for (const dir of canvas.watchTargets()) watch(dir, { recursive: true }, notify)
 A project holds canvases and a canvas holds boards (like the pages of a design file). Each canvas is a folder in `canvases/` beside
 your pages file (`dev/canvas/canvases/<canvas>/`; pass `canvases: 'some/folder'` to `createCanvasHost` to put it elsewhere):
 `canvas.json` holds its name and `boards/` holds one file per board (`bd-<id>.json`; boards made before 2.0 keep their `pg-<id>`).
-`/canvas/` is the home screen (see below); `/canvas/?canvas=<id>&board=<id>` opens one board (an old `&page=<id>` link still
+`/desos/` is the home screen (see below); `/desos/?canvas=<id>&board=<id>` opens one board (an old `&page=<id>` link still
 works). Several tabs can be open on the same canvas, each on its own board, and stay in step.
-`canvas.layoutsApi(request, response)` answers everything under `/canvas/api/` (see [docs/agents.md](agents.md) for the routes),
-and resolves `true` when it did, so call it first in your request handler. The browser and the `desos` command line read
+`canvas.layoutsApi(request, response)` answers everything under `/desos/api/` (see [docs/agents.md](agents.md) for the routes),
+and resolves `true` when it did, so call it first in your request handler. It also redirects the old address: `/canvas` and everything
+under it (the query too) go to `/desos`, so an old link or bookmark still works. Earlier versions served the canvas at `/canvas`: a host
+written then checks `pathname.startsWith('/canvas/')` before it serves a file, and must check `/desos` instead. The browser and the `desos` command line read
 and write the same files.
 
 - **Folders are real folders.** People can make folders in the Boards section of the panel and move boards between them. They are
@@ -98,7 +100,7 @@ and write the same files.
   What the file does not list comes after, in the default order, and entries for things that are gone are ignored, so a merge or a
   hand edit cannot break the list. Commit it with the boards.
 - **A canvas keeps at least one board.** Deleting the last board is refused; deleting a canvas moves its folder into `<canvases>/.trash/` (ignored by git), where it waits a week for Undo or `canvas.restore`.
-- **Export and import.** `GET .../canvases/<id>/export` is the whole canvas as one file; `POST /canvas/api/canvases` with `{ file }`
+- **Export and import.** `GET .../canvases/<id>/export` is the whole canvas as one file; `POST /desos/api/canvases` with `{ file }`
   imports one (an export from before 2.0, which lists `pages`, imports too).
 - **Commit the folder.** The canvas never runs git. Do not put `canvases/` in `.gitignore`.
 - **Only on this computer.** The API accepts only a connection from this machine, opened as `localhost` (or `canvas.localhost`), and
@@ -120,7 +122,7 @@ and write the same files.
 
 ### The home screen: Canvas and Page Manager
 
-`/canvas/` with no canvas named is the home screen: a desktop (a very faded, dithered photo in the canvas colours, drawn by
+`/desos/` with no canvas named is the home screen: a desktop (a very faded, dithered photo in the canvas colours, drawn by
 `client/home/wallpaper.js`) with a dock of three apps (Canvas, Page Manager, and Settings with the theme, the change log and the install guide). Each opens in a 900 × 600 window that can be moved, resized, closed, snapped to
 the left or right half (drag it until the pointer touches that edge) and made full screen, edge to edge above the dock (the green
 button, or a double click on the title bar; leaving it puts a snapped window back in its half). The whole title bar moves a window,
@@ -160,7 +162,7 @@ The Add pages panel and the Page Manager show a small picture of each page and e
 1 KB, 96px on the short side; a component's file is `component-<id>.webp`). The dev server makes a missing one by itself the first time the
 canvas asks for it, so a page you add to `pages.js` gets its thumbnail on the
 next load. A component's picture is also made again once its source file is newer
-than the picture; a page's stays until you refresh it with `desos thumbnails`. Pass the request to the host before you serve a file under `/canvas`:
+than the picture; a page's stays until you refresh it with `desos thumbnails`. Pass the request to the host before you serve a file under `/desos`:
 
 ```js
 await canvas.ensureThumbnail(pathname, `http://${request.headers.host}`);
@@ -193,7 +195,7 @@ canvas follow these rules; copy them into the project's `AGENTS.md` (or
 
 - Every prototype is a prototype page, shown as a frame on the canvas. Never start
   a separate server, port or standalone page for it, and never hand the user a URL
-  outside /canvas. (Words: a page was called a "frame" before 2.0, and
+  outside /desos. (Words: a page was called a "frame" before 2.0, and
   the list was `frames.js`.)
 - Put its files in the project's prototype folder (create `dev/prototypes/` if
   there is none), served by the project's own dev server in development only.
@@ -204,7 +206,7 @@ canvas follow these rules; copy them into the project's `AGENTS.md` (or
   `pageFolder.put`; otherwise it stays at the top of Prototypes.
 - Put tuning controls (for example DialKit sliders) inside the prototype page,
   so they work in its frame on the canvas.
-- Before saying it is ready, open /canvas, put it on a board and check it loads.
+- Before saying it is ready, open /desos, put it on a board and check it loads.
   Tell the user if the dev server must restart to pick up the new page.
 - Never link a prototype from a public page or ship it in the production build.
 ```
@@ -218,7 +220,7 @@ When an agent should also arrange the canvas (sections, arrows, positions), add 
 - Change the canvas only with `npx desos do ...` (or the MCP tools); never edit the board files in `dev/canvas/canvases/` or `dev/canvas/page-folders.json` by hand.
 - Run `npx desos describe` first, and `npx desos schema` to see every command. A batch is all or nothing.
 - Leave `x` and `y` out so things land beside the others (the middle of an empty canvas); read the `warnings` in a result when you do give them. Never scatter things or push them to the edges.
-- Check the result before saying it is done: open `/canvas/` on the running dev server with your browser tool (Playwright or similar) and take a screenshot, or run `npx desos screenshot --out canvas.png` (add `--base <dev server address>` to draw the real pages) and look at it.
+- Check the result before saying it is done: open `/desos/` on the running dev server with your browser tool (Playwright or similar) and take a screenshot, or run `npx desos screenshot --out canvas.png` (add `--base <dev server address>` to draw the real pages) and look at it.
 - Commit the changed board files (and `page-folders.json`) with the change that made them.
 - To put pages in folders (the home screen's Page Manager), use the `pageFolder.*` commands. Never delete a page or move it between production and prototype to tidy up: only an explicit request does that, by editing `dev/canvas/pages.js`.
 ```
@@ -238,7 +240,7 @@ A **state** is the page in one of them. Put on a board it is a **state frame**, 
   A person unfolds a page's states in the Add pages panel and places them like any page, and sorts them into folders in the
   Page Manager (folders never change a state's id or its recipe file). Prototypes can have states too;
   `desos state promote` moves them to production once the prototype's code is merged.
-- **Each frame is a browser of its own.** With states, the canvas opens on `http://canvas.localhost:<port>/canvas/` (it moves
+- **Each frame is a browser of its own.** With states, the canvas opens on `http://canvas.localhost:<port>/desos/` (it moves
   there by itself) and each state frame on `http://s-<id>.canvas.localhost:<port>/`: its cookies, storage and service worker
   are its own, and the same state can be placed many times. Browsers send `*.localhost` to this computer by themselves. Your dev
   server must accept those host names: Vite, Next.js and Nuxt do; for webpack-dev-server or another server with an allowed-hosts
@@ -248,7 +250,7 @@ A **state** is the page in one of them. Put on a board it is a **state frame**, 
 - **Light with many.** A state frame starts its page only once the view holds still and the frame is big enough to see, and
   only a dozen keep a live page at a time; the rest show a picture of their state (made like the other thumbnails).
 
-`canvas.layoutsApi` answers `/canvas/api/state/...` (the boot page and the service worker), so a host needs no change for
+`canvas.layoutsApi` answers `/desos/api/state/...` (the boot page and the service worker), so a host needs no change for
 the browser side. Mocks reach the page's own requests in the browser always. For the dev server's own requests (Next.js
 server components, Nuxt/Nitro, SvelteKit or Remix loaders, Astro pages), start it with the preload, in development only:
 
@@ -417,7 +419,7 @@ Without `theme`, the frame's theme button sets `color-scheme`, toggles the
 ### 4. Serve them
 
 One more branch in your dev server (see the snippet in "Serve it from your dev
-server"): a request for `/canvas/components/<id>.js` is answered with
+server"): a request for `/desos/components/<id>.js` is answered with
 `await canvas.componentModule(id)`. `locate()` names the id as `component`.
 
 The script is built on request with esbuild, from your project: JSX and
@@ -442,7 +444,7 @@ pnpm install
 pnpm test        # unit tests and a smoke test of the server and build helpers
 ```
 
-`client/` is served at `/canvas/`. Its files are the canvas exactly as it ran
+`client/` is served at `/desos/`. Its files are the canvas exactly as it ran
 inside `tio-web` (the commit it was extracted from is in the first commit
 message), with two changes: `screens.js` now reads `project.js` and
 `registry.js`, and `canvas.js` takes its storage key from the project.

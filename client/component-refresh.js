@@ -46,7 +46,7 @@ export function watchComponents(known, onChange, { every = 3000 } = {}) {
     if (busy || document.visibilityState !== 'visible' || Date.now() - last < every) return;
     busy = true; last = Date.now();
     try {
-      const project = await import(`/canvas/project.js?check=${Date.now()}`);
+      const project = await import(`/desos/project.js?check=${Date.now()}`);
       const now = [...(project.components ?? []), ...(project.autoComponents ?? [])].map(item => item?.id).filter(id => typeof id === 'string');
       const changes = componentChanges(known, now);
       if (changes.added.length || changes.removed.length) onChange(changes);
