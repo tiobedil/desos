@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '2.0.0',
+    date: '2026-12-11T08:50:48.105Z',
     summary: 'Tio Canvas opens on a home screen now: a desktop with three apps in its dock, Canvas for your canvases, Page Manager for the pages of your project and Settings for the theme, the change log and the install guide, each in a window you can move, resize, snap to half the screen, fill the screen with and close. Pages, their states and canvases can be sorted into folders, and the Add pages panel shows the same folders and finds them by name. Command+Z undoes any change to folders or canvases there. The words changed with it: the sheets of a canvas are boards, the web pages of your project are pages, and a frame is a page placed on a board. The order of your boards and folders also survives a commit, a merge and a fresh clone, and the canvas and its files keep each other up to date faster.',
     items: [
       { type: 'fixed', text: 'A page added to the project no longer shows up by itself on every board of every canvas: it goes on a board only when you (or an agent) put it there.' },
