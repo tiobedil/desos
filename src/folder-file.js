@@ -64,10 +64,21 @@ export function createFolderFile({ file, format }) {
     },
     /** One tree by name (an empty one when it has none). */
     async tree(name) { return (await api.read()).trees[name] ?? cleanTree(null); },
+    /** The file's text as it is now (null when there is none), to put back with restore() if a batch fails later on. */
+    snapshot: () => readFile(file, "utf8").catch(() => null),
+    /** Puts back a snapshot: the text, or no file at all. */
+    restore(text) {
+      const run = async () => {
+        const release = await lock(`${file}.lock`);
+        try { if (text === null) await rm(file, { force: true }); else await writeFile(file, text); } finally { await release(); }
+      };
+      const done = queue.then(run, run);
+      queue = done.catch(() => {});
+      return done;
+    },
     /**
-     * Changes the trees: `change(trees)` returns the new trees (or edits them in place) and may throw a refusal. Edits in this
-     * process run one at a time; a change made by another process in between makes it read again and run `change` once more.
-     * Returns what `change` returned last, and the new hash.
+     * Changes the trees: `change(trees)` returns { trees, ... } and may throw a refusal. It runs while this process holds the
+     * lock file, so another process's edit never lands in between. Returns what `change` returned, and the new hash.
      */
     edit(change) {
       const run = async () => {

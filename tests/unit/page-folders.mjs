@@ -41,6 +41,15 @@ try {
   assert.deepEqual(saved.trees.prototype.folders, ["Onboarding", "Onboarding/Variant A", "Onboarding/Variant B"]);
   assert.deepEqual(saved.trees.prototype.place, { "onboard-a": "Onboarding/Variant A", "onboard-b": "Onboarding/Variant A", "onboard-c": "Onboarding/Variant B", "onboard-d": "Onboarding/Variant B" });
   assert.equal(saved.trees.production, undefined, "an untouched list is not written");
+  const envelope = await doc.apply([{ command: "pageFolder.create", in: "production", path: "Kept" }]);
+  assert.deepEqual([envelope.changed, envelope.written, "trees" in envelope.results[0]], [true, true, false], "a folder command says it wrote, without dumping every tree");
+  assert.deepEqual([(await doc.apply([{ command: "pageFolder.list" }])).written], [false], "a list writes nothing");
+  await assert.rejects(doc.apply([{ command: "pageFolder.delete", in: "production", path: "Kept" }], { dryRun: true }), /dry run cannot preview pageFolder\.delete/);
+  // A batch is all or nothing: a refusal in command 2 puts back what command 1 wrote.
+  const text = await readFile(path.join(dir, "dev/canvas/page-folders.json"), "utf8");
+  await assert.rejects(run([{ command: "pageFolder.create", in: "production", path: "Lost" }, { command: "pageFolder.put", items: ["nope"], folder: "" }]), /not a page/);
+  assert.equal(await readFile(path.join(dir, "dev/canvas/page-folders.json"), "utf8"), text, "the folder from command 1 is gone again");
+  await run([{ command: "pageFolder.delete", in: "production", path: "Kept" }]);
 
   // A page never moves between production and prototype, and a page of one kind never goes in the other kind's folder.
   await assert.rejects(run([{ command: "pageFolder.put", items: ["home"], folder: "Onboarding", in: "prototype" }]), /production page; folders cannot move it to prototype/);

@@ -79,7 +79,7 @@ const editTree = (ctx, store, name, items, change) => guard(() => store.edit(tre
   const result = change(Object.keys(before.place).length ? forgetItems(before, items.map(item => item.id)) : before);
   return { ...result, trees: { ...trees, [name]: result.tree } };
 }));
-const answer = ({ tree, hash, ...rest }, extra = {}) => ({ ...rest, ...extra });
+const answer = ({ tree, trees, hash, ...rest }, extra = {}) => ({ ...rest, ...extra });
 
 const inArg = { type: "string", required: true, description: "which list: \"production\", \"prototype\", or \"states:<page id>\" for the states of one page" };
 const pathArg = description => ({ type: "string", required: true, description });

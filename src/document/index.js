@@ -15,6 +15,9 @@ import { refuseOldBoardOption, unknownCommand } from "./words.js";
 import { commandByName, PROJECT_GROUPS } from "./commands/index.js";
 import { createFolderFile, PAGE_FOLDERS_FORMAT, CANVAS_FOLDERS_FORMAT } from "../folder-file.js";
 import path from "node:path";
+
+/** Project commands that only read. */
+const READ_ONLY = new Set(["canvas.list", "canvas.export", "canvasFolder.list", "pageFolder.list"]);
 import { createModel, toState } from "./model.js";
 import { createHistory } from "./history.js";
 import { runCommands } from "./run.js";
@@ -97,8 +100,17 @@ export function createCanvasDocument(project, loaded) {
       for (const entry of Array.isArray(commands) ? commands : []) if (typeof entry?.command === "string" && !commandByName.has(entry.command)) throw unknownCommand(entry.command, "`schema`");
       // The project commands (canvas.*, canvasFolder.*, pageFolder.*) work on the project, not on a board: they run before any canvas exists.
       if (Array.isArray(commands) && commands.length && commands.every(entry => typeof entry?.command === "string" && PROJECT_GROUPS.has(entry.command.split(".")[0]))) {
-        const outcome = await runCommands(null, modelProject, commands, { zoom, scope: { canvases, emptyState, pageFolders, canvasFolders } });
-        return { results: outcome.results, changed: false, written: false };
+        // They write files as they run, so a dry run cannot preview them, and a batch that fails puts the folder files back.
+        const writes = commands.filter(entry => !READ_ONLY.has(entry.command));
+        if (dryRun && writes.length) throw new DocumentError(`A dry run cannot preview ${writes[0].command}: canvas.*, canvasFolder.* and pageFolder.* commands write files as they run. Run it without --dry-run, or read the result first with canvas.list, canvasFolder.list or pageFolder.list.`);
+        const before = await Promise.all([pageFolders.snapshot(), canvasFolders.snapshot()]);
+        let outcome;
+        try { outcome = await runCommands(null, modelProject, commands, { zoom, scope: { canvases, emptyState, pageFolders, canvasFolders } }); }
+        catch (error) {
+          if (writes.some(entry => !entry.command.startsWith("canvas."))) await Promise.all([pageFolders.restore(before[0]), canvasFolders.restore(before[1])]);
+          throw error;
+        }
+        return { results: outcome.results, changed: writes.length > 0, written: writes.length > 0 };
       }
       const found = await target(options), { canvas, board, history } = found;
       const outcome = await runCommands(board.state, modelProject, commands, {
