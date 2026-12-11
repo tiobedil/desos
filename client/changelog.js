@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '2.1.0',
+    date: '2026-12-11T10:45:31.840Z',
     summary: 'The package has a new name: it is now @tiodihan/desos and its command is desos. Nothing else changes: your canvases, pages and states stay as they are, and the old tio-canvas package and command keep working by pointing at the new one.',
     items: [
       { type: 'improved', text: 'The package is now called @tiodihan/desos and its command is desos; updating the old package installs the new one and the tio-canvas command still works.' },
