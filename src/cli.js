@@ -7,8 +7,15 @@ import { unknownCommand, refuseOldBoardOption, RENAMED_COMMANDS } from "./docume
 
 const USAGE = `tio-canvas: work on the canvases of this project. Nothing has to be running.
 
+Words (they changed in 2.0, so read them before trusting an older note):
+  canvas   a file you open from the home screen, holding boards
+  board    one sheet of a canvas, like a page in Figma (called a "page" before 2.0)
+  page     one of the project's own web pages, listed in dev/canvas/pages.js, production or prototype (a "frame" before 2.0)
+  state    a page shown in one state, from a recipe in dev/canvas/states/<page>/
+  frame    a page, state or component put on a board (only that is a frame)
+
   tio-canvas describe                 what is on a board of a canvas, as JSON (every object has a "ref"), and the board list
-  tio-canvas sources                  the frames and components that can be put on it
+  tio-canvas sources                  the pages, states and components that can be put on it as frames
   tio-canvas schema [command]         every command with its arguments (or one)
   tio-canvas do <command> [--arg value ...]
   tio-canvas do '<json>'              a command or a list of commands, all or nothing; "-" reads stdin, --file reads a file
@@ -16,16 +23,18 @@ const USAGE = `tio-canvas: work on the canvases of this project. Nothing has to 
                                       a picture of the canvas (needs Chrome, Chromium or Edge; --base draws the real pages)
   tio-canvas mcp                      serve the canvas to an AI agent over MCP (stdio)
   tio-canvas thumbnails ...           make the pictures of pages and components
-  tio-canvas state <action> ...       the states of the frames (agents only; read \`tio-canvas skill states\` first):
+  tio-canvas state <action> ...       the states of the pages (agents only; read \`tio-canvas skill states\` first):
       state list                      every state, its recipe file and where it is placed
-      state add <frame> <name> --title "Wrong password" [--start /login] [--from recipe.mjs] [--replace]
-      state remove <frame> <name>
-      state promote <prototype frame> <production frame>
-      state check [<frame>/<name>] [--base http://localhost:3000]
+      state add <page> <name> --title "Wrong password" [--start /login] [--from recipe.mjs] [--replace]
+      state remove <page> <name>
+      state promote <prototype page> <production page>
+      state check [<page>/<name>] [--base http://localhost:3000]
   tio-canvas skill states [--install] the skill for working with states (--install points .agents/skills and .claude/skills at it)
 
-A canvas is a file you open, and holds boards. Every command works on one board: --canvas and --board name it (by id or by name).
-Left out, the only canvas is used, and its first board. canvas.* and board.* commands make, rename, move and delete canvases and boards.
+Every command that changes what is on a board works on one board: --canvas and --board name it (by id or by name). Left out,
+the only canvas is used, and its first board. canvas.* and board.* commands make, rename, move and delete canvases and boards;
+canvasFolder.* sorts canvases into folders and pageFolder.* sorts pages and states into folders (the home screen's Canvas and
+Page Manager). No command deletes a page or moves it between production and prototype: that is an edit of pages.js.
 
 Options: --canvas <id|name>  --board <id|name>  --root <dir>  --config <file>  --canvases <dir>  --dry-run  --zoom <n>  --no-scan
 Examples:

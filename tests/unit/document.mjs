@@ -77,7 +77,7 @@ let state = null;
     assert.equal(p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height, false, "a screen goes to a free place");
   }
   state = r.state;
-  await fails(state, [{ command: "frame.add", source: "nope" }], /no frame or component "nope"/);
+  await fails(state, [{ command: "frame.add", source: "nope" }], /no page, state or component "nope"/);
   await fails(state, [{ command: "frame.add", source: "home", x: 79990, y: 10 }], /leave the canvas/);
   await fails(state, [{ command: "frame.add", source: "button", props: { variant: "huge" } }], /must be one of "secondary", "primary"/);
   await fails(state, [{ command: "frame.add", source: "button", props: { nope: 1 } }], /no prop "nope"/);

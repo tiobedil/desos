@@ -53,13 +53,13 @@ export async function stateRoute(project, request, response, { screens }) {
   let recipe;
   try {
     if (!parsed) throw new Error(`"${id}" is not a state.`);
-    recipe = await loadRecipe(project, parsed.frame, parsed.name);
+    recipe = await loadRecipe(project, parsed.page, parsed.name);
   } catch (error) {
     response.writeHead(200, html({})).end(failurePage(error?.message ?? String(error), canvas));
     return true;
   }
-  const frame = (await screens()).find(screen => screen.id === parsed.frame);
-  const start = recipe.start ?? frame?.src ?? "/";
+  const page = (await screens()).find(screen => screen.id === parsed.page);
+  const start = recipe.start ?? page?.src ?? "/";
   // Every cookie the frame had goes (HttpOnly ones too, which the page cannot see), then the recipe's are set.
   const cookies = [
     ...cookieNames(request.headers.cookie).map(cookie => `${cookie}=; Path=/; Max-Age=0`),

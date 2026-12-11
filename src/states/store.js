@@ -1,12 +1,12 @@
-// The states of a project, as files: `<states folder>/<frame id>/<state name>.mjs`, one recipe each, and
+// The states of a project, as files: `<states folder>/<page id>/<state name>.mjs`, one recipe each, and
 // `<states folder>/_shared/` for fixtures (realistic data several recipes import). The states folder sits beside the
-// frames file (dev/canvas/states/) unless the project names another. Only agents write here, with `tio-canvas state`.
+// pages file (dev/canvas/states/) unless the project names another. Only agents write here, with `tio-canvas state`.
 import path from "node:path";
 import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 import { normalizeRecipe, RecipeError, STATE_NAME, RECIPE_EXTENSION, stateId } from "./recipe.js";
 
-const FRAME_FOLDER = /^[a-z0-9][a-z0-9-]*$/;
+const PAGE_FOLDER = /^[a-z0-9][a-z0-9-]*$/;
 
 /**
  * A recipe file, read afresh: bundled with what it imports (so a changed fixture counts at once) and run.
@@ -28,23 +28,23 @@ export async function readRecipeFile(file, root = path.dirname(file)) {
   return normalizeRecipe(module.default, where);
 }
 
-export const recipeFile = (project, frame, name) => path.join(project.statesDir, frame, `${name}${RECIPE_EXTENSION}`);
+export const recipeFile = (project, page, name) => path.join(project.statesDir, page, `${name}${RECIPE_EXTENSION}`);
 
 /**
- * Every state of the project: [{ id, frame, name, file, title, description?, preset?, recipe }] or, for a recipe that
- * cannot be read, [{ id, frame, name, file, error }]. Sorted by frame, then name. A project without the folder has none.
+ * Every state of the project: [{ id, page, name, file, title, description?, preset?, recipe }] or, for a recipe that
+ * cannot be read, [{ id, page, name, file, error }]. Sorted by page, then name. A project without the folder has none.
  */
 export async function listStates(project) {
   let folders;
   try { folders = await readdir(project.statesDir, { withFileTypes: true }); } catch { return []; }
   const files = [];
-  for (const folder of folders.filter(item => item.isDirectory() && FRAME_FOLDER.test(item.name)).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const folder of folders.filter(item => item.isDirectory() && PAGE_FOLDER.test(item.name)).sort((a, b) => a.name.localeCompare(b.name))) {
     const names = (await readdir(path.join(project.statesDir, folder.name))).filter(file => file.endsWith(RECIPE_EXTENSION) && STATE_NAME.test(file.slice(0, -RECIPE_EXTENSION.length))).sort();
-    for (const file of names) files.push({ frame: folder.name, name: file.slice(0, -RECIPE_EXTENSION.length), full: path.join(project.statesDir, folder.name, file) });
+    for (const file of names) files.push({ page: folder.name, name: file.slice(0, -RECIPE_EXTENSION.length), full: path.join(project.statesDir, folder.name, file) });
   }
   // Read side by side: each is a small bundle of its own.
-  const found = await Promise.all(files.map(async ({ frame, name, full }) => {
-    const base = { id: stateId(frame, name), frame, name, file: path.relative(project.root, full) };
+  const found = await Promise.all(files.map(async ({ page, name, full }) => {
+    const base = { id: stateId(page, name), page, name, file: path.relative(project.root, full) };
     try {
       const recipe = await readRecipeFile(full, project.root);
       return { ...base, title: recipe.title, ...(recipe.description ? { description: recipe.description } : {}), ...(recipe.preset ? { preset: recipe.preset } : {}), recipe };
@@ -54,16 +54,16 @@ export async function listStates(project) {
 }
 
 /** One state's recipe, or a RecipeError when there is none or it cannot be read. */
-export async function loadRecipe(project, frame, name) {
-  if (!FRAME_FOLDER.test(frame ?? "") || !STATE_NAME.test(name ?? "")) throw new RecipeError(`There is no state "${frame}/${name}".`);
-  const file = recipeFile(project, frame, name);
-  try { await stat(file); } catch { throw new RecipeError(`There is no state "${frame}/${name}" (${path.relative(project.root, file)}).`); }
+export async function loadRecipe(project, page, name) {
+  if (!PAGE_FOLDER.test(page ?? "") || !STATE_NAME.test(name ?? "")) throw new RecipeError(`There is no state "${page}/${name}".`);
+  const file = recipeFile(project, page, name);
+  try { await stat(file); } catch { throw new RecipeError(`There is no state "${page}/${name}" (${path.relative(project.root, file)}).`); }
   return readRecipeFile(file, project.root);
 }
 
 /** The starting text of a new recipe: valid as it stands, to be filled in by the agent. */
-export function recipeTemplate({ title, start, frameTitle }) {
-  return `// State of the frame "${frameTitle}". Shown on the canvas as its own frame: the real page, put into this state.
+export function recipeTemplate({ title, start, pageTitle }) {
+  return `// State of the page "${pageTitle}". Shown on the canvas as a frame of its own: the real page, put into this state.
 // \`tio-canvas skill states\` explains every field. Check it with \`tio-canvas state check\`.
 export default {
   title: ${JSON.stringify(title)},
@@ -79,28 +79,28 @@ export default {
 `;
 }
 
-export async function writeRecipe(project, frame, name, text) {
-  if (!FRAME_FOLDER.test(frame) || !STATE_NAME.test(name)) throw new RecipeError("A state name uses lowercase letters, digits and dashes.");
-  const file = recipeFile(project, frame, name);
+export async function writeRecipe(project, page, name, text) {
+  if (!PAGE_FOLDER.test(page) || !STATE_NAME.test(name)) throw new RecipeError("A state name uses lowercase letters, digits and dashes.");
+  const file = recipeFile(project, page, name);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, text);
   return file;
 }
 
-export async function removeRecipe(project, frame, name) {
-  const file = recipeFile(project, frame, name);
+export async function removeRecipe(project, page, name) {
+  const file = recipeFile(project, page, name);
   await rm(file);
-  // The frame's folder goes once it holds no state.
+  // The page's folder goes once it holds no state.
   const left = await readdir(path.dirname(file)).catch(() => []);
   if (!left.length) await rm(path.dirname(file), { recursive: true, force: true });
   return file;
 }
 
-/** Moves every state of one frame to another (promote): refuses a name the target already has. Returns the names moved. */
+/** Moves every state of one page to another (promote): refuses a name the target already has. Returns the names moved. */
 export async function moveStates(project, from, to) {
   const source = path.join(project.statesDir, from), target = path.join(project.statesDir, to);
   const files = (await readdir(source).catch(() => [])).filter(file => file.endsWith(RECIPE_EXTENSION));
-  if (!files.length) throw new RecipeError(`The frame "${from}" has no states.`);
+  if (!files.length) throw new RecipeError(`The page "${from}" has no states.`);
   await mkdir(target, { recursive: true });
   const taken = new Set(await readdir(target));
   const clash = files.filter(file => taken.has(file));

@@ -1,7 +1,7 @@
 // What an agent does with states: `tio-canvas state <action>` and the MCP tools state_<action>. There is no button for any
-// of this on the canvas, on purpose: which states a frame has, and whether a prototype's states move to production,
+// of this on the canvas, on purpose: which states a page has, and whether a prototype's states move to production,
 // is decided by an agent following the skill (`tio-canvas skill states`). Placing a state frame on a board is a
-// frame.add like any other (its source is "state:<frame>/<name>").
+// frame.add like any other (its source is "state:<page>/<name>").
 import path from "node:path";
 import { readFile, stat, writeFile as write } from "node:fs/promises";
 import { resolveProject, loadProject } from "../project.js";
@@ -20,7 +20,7 @@ const wrap = async work => {
 async function open(options) {
   const project = resolveProject(options);
   const loaded = await loadProject(project, { scan: false });
-  return { project, loaded, frameOf: id => loaded.screens.find(screen => screen.id === id) };
+  return { project, loaded, pageOf: id => loaded.screens.find(screen => screen.id === id) };
 }
 
 /** Every placed frame of these states, on every board of every canvas: [{ canvas, board, ref, source }]. */
@@ -36,7 +36,7 @@ async function placed(project, loaded, ids) {
   return found;
 }
 
-/** Points the placed frames of one frame's states at another frame's (promote), on every board. Returns how many changed. */
+/** Points the placed frames of one page's states at another page's (promote), on every board. Returns how many changed. */
 async function repoint(project, loaded, from, to, names) {
   const doc = createCanvasDocument(project, loaded), map = new Map(names.map(name => [stateId(from, name), stateId(to, name)]));
   let count = 0;
@@ -53,7 +53,7 @@ async function repoint(project, loaded, from, to, names) {
 }
 
 /** Runs states in a headless browser against the dev server at `base`; [{ id, ok, error?, ms }]. */
-async function runInBrowser(base, states, frameOf) {
+async function runInBrowser(base, states, pageOf) {
   const { launchChrome } = await import("../capture.js");
   const origin = new URL(base);
   try { await fetch(origin, { signal: AbortSignal.timeout(3000) }); }
@@ -64,9 +64,9 @@ async function runInBrowser(base, states, frameOf) {
   const results = [];
   try {
     for (const state of states) {
-      const source = stateSource(state, frameOf(state.frame));
+      const source = stateSource(state, pageOf(state.page));
       await chrome.send("Emulation.setDeviceMetricsOverride", { width: source.width, height: source.height, deviceScaleFactor: 1, mobile: false });
-      const url = bootUrl({ protocol: origin.protocol, port: origin.port, instance: `check-${state.frame}-${state.name}`, state: state.id });
+      const url = bootUrl({ protocol: origin.protocol, port: origin.port, instance: `check-${state.page}-${state.name}`, state: state.id });
       const started = Date.now();
       await chrome.send("Page.navigate", { url });
       let result = null;
@@ -82,48 +82,48 @@ async function runInBrowser(base, states, frameOf) {
   return results;
 }
 
-const frameArgs = {
-  frame: { type: "string", required: true, description: "the id of a frame in frames.js (production or prototype)" },
+const pageArgs = {
+  page: { type: "string", required: true, description: "the id of a page in pages.js (production or prototype)" },
   name: { type: "string", required: true, description: "the state's name: lowercase letters, digits and dashes, like wrong-password" },
 };
 
 export const stateActions = [
   {
     name: "list",
-    summary: "Lists the states of the project: their frame, title, recipe file, whether the recipe can be read, and where they are placed on the canvases.",
+    summary: "Lists the states of the project: their page, title, recipe file, whether the recipe can be read, and where they are placed on the canvases.",
     args: {},
     async run(options) {
       const { project, loaded } = await open(options);
       const all = await listStates(project);
       const where = await placed(project, loaded, all.map(state => state.id));
-      return { folder: path.relative(project.root, project.statesDir), states: all.map(({ recipe, ...state }) => ({ ...state, frameKind: loaded.screens.find(screen => screen.id === state.frame)?.kind ?? "missing", placed: where.filter(item => item.source === state.id).map(({ source, ...item }) => item) })) };
+      return { folder: path.relative(project.root, project.statesDir), states: all.map(({ recipe, ...state }) => ({ ...state, pageKind: loaded.screens.find(screen => screen.id === state.page)?.kind ?? "missing", placed: where.filter(item => item.source === state.id).map(({ source, ...item }) => item) })) };
     },
   },
   {
     name: "add",
-    summary: "Makes a new state of a frame: writes its recipe file (from `source`, the text of the recipe module, or a template to fill in) and checks it. It is then in the Add frames panel, nested under its frame; frame.add with source \"state:<frame>/<name>\" places it.",
-    args: { ...frameArgs, title: { type: "string", description: "what the state frame is called on the canvas, like \"Wrong password\" (needed without source)" },
-      start: { type: "string", description: "the path the state starts on; the frame's own page when left out" },
+    summary: "Makes a new state of a page: writes its recipe file (from `source`, the text of the recipe module, or a template to fill in) and checks it. It is then in the Add pages panel, nested under its page; frame.add with source \"state:<frame>/<name>\" places it.",
+    args: { ...pageArgs, title: { type: "string", description: "what the state frame is called on the canvas, like \"Wrong password\" (needed without source)" },
+      start: { type: "string", description: "the path the state starts on; the page's own address when left out" },
       source: { type: "string", description: "the whole recipe module (export default { ... }); the command line also takes --from <file>" },
       replace: { type: "boolean", description: "overwrite a state that already has this name" } },
     async run(options, args) {
-      const { project, frameOf } = await open(options);
-      const frame = frameOf(args.frame);
-      if (!frame) throw new DocumentError(`There is no frame "${args.frame}" in ${path.relative(project.root, project.configFile)}. States belong to a frame of the project.`);
+      const { project, pageOf } = await open(options);
+      const page = pageOf(args.page);
+      if (!page) throw new DocumentError(`There is no page "${args.page}" in ${path.relative(project.root, project.configFile)}. States belong to a page of the project.`);
       if (!STATE_NAME.test(args.name ?? "")) throw new DocumentError("A state name uses lowercase letters, digits and dashes, like wrong-password.");
-      const file = recipeFile(project, args.frame, args.name);
-      if (!args.replace && await stat(file).then(() => true, () => false)) throw new DocumentError(`"${args.frame}/${args.name}" exists (${path.relative(project.root, file)}). Edit that file, or pass replace.`);
+      const file = recipeFile(project, args.page, args.name);
+      if (!args.replace && await stat(file).then(() => true, () => false)) throw new DocumentError(`"${args.page}/${args.name}" exists (${path.relative(project.root, file)}). Edit that file, or pass replace.`);
       if (args.source === undefined && !args.title) throw new DocumentError("Give the state a title (what the canvas calls it), or the whole recipe as source.");
-      const text = args.source ?? recipeTemplate({ title: args.title, start: args.start ?? frame.src, frameTitle: frame.title });
+      const text = args.source ?? recipeTemplate({ title: args.title, start: args.start ?? page.src, pageTitle: page.title });
       const previous = await readFile(file, "utf8").catch(() => null);
-      await writeRecipe(project, args.frame, args.name, text);
+      await writeRecipe(project, args.page, args.name, text);
       try {
         const recipe = await readRecipeFile(file, project.root);
-        return { id: stateId(args.frame, args.name), title: recipe.title, file: path.relative(project.root, file), steps: recipe.steps.length, mocks: recipe.mocks.length,
+        return { id: stateId(args.page, args.name), title: recipe.title, file: path.relative(project.root, file), steps: recipe.steps.length, mocks: recipe.mocks.length,
           next: args.source === undefined ? "Fill in cookies, localStorage, mocks and steps in the file, then run `tio-canvas state check --base <dev server>`." : "Run `tio-canvas state check --base <dev server>` to see it reach its state." };
       } catch (error) {
         // A recipe that cannot be read is not kept: the folder never holds a broken state.
-        if (previous === null) await removeRecipe(project, args.frame, args.name); else await write(file, previous);
+        if (previous === null) await removeRecipe(project, args.page, args.name); else await write(file, previous);
         throw new DocumentError(`The recipe was not kept. ${error.message}`);
       }
     },
@@ -131,26 +131,26 @@ export const stateActions = [
   {
     name: "remove",
     summary: "Deletes a state's recipe. Its frames on the canvases stay where they are as removed frames (shown faded) until the state comes back or they are deleted.",
-    args: { ...frameArgs },
+    args: { ...pageArgs },
     async run(options, args) {
       const { project, loaded } = await open(options);
-      await loadRecipe(project, args.frame, args.name).catch(error => { if (!(error instanceof RecipeError) || /There is no state/.test(error.message)) throw error; });
-      const where = await placed(project, loaded, [stateId(args.frame, args.name)]);
-      const file = await removeRecipe(project, args.frame, args.name);
-      return { removed: stateId(args.frame, args.name), file: path.relative(project.root, file), placed: where.map(({ source, ...item }) => item) };
+      await loadRecipe(project, args.page, args.name).catch(error => { if (!(error instanceof RecipeError) || /There is no state/.test(error.message)) throw error; });
+      const where = await placed(project, loaded, [stateId(args.page, args.name)]);
+      const file = await removeRecipe(project, args.page, args.name);
+      return { removed: stateId(args.page, args.name), file: path.relative(project.root, file), placed: where.map(({ source, ...item }) => item) };
     },
   },
   {
     name: "promote",
-    summary: "Moves every state of a prototype frame to the production frame its code was merged into, and points the placed state frames on every canvas board at the production states. Do it only after the prototype's code is in the production page.",
-    args: { from: { type: "string", required: true, description: "the prototype frame whose states move" }, to: { type: "string", required: true, description: "the production frame that now has the prototype's code" } },
+    summary: "Moves every state of a prototype page to the production page its code was merged into, and points the placed state frames on every canvas board at the production states. Do it only after the prototype's code is in the production page.",
+    args: { from: { type: "string", required: true, description: "the prototype page whose states move" }, to: { type: "string", required: true, description: "the production page that now has the prototype's code" } },
     async run(options, args) {
-      const { project, loaded, frameOf } = await open(options);
-      const from = frameOf(args.from), to = frameOf(args.to);
-      if (!from) throw new DocumentError(`There is no frame "${args.from}".`);
-      if (!to) throw new DocumentError(`There is no frame "${args.to}".`);
-      if (from.kind !== "prototype") throw new DocumentError(`"${args.from}" is a ${from.kind} frame. Only a prototype's states are promoted.`);
-      if (to.kind !== "production") throw new DocumentError(`"${args.to}" is a ${to.kind} frame. States are promoted to a production frame.`);
+      const { project, loaded, pageOf } = await open(options);
+      const from = pageOf(args.from), to = pageOf(args.to);
+      if (!from) throw new DocumentError(`There is no page "${args.from}".`);
+      if (!to) throw new DocumentError(`There is no page "${args.to}".`);
+      if (from.kind !== "prototype") throw new DocumentError(`"${args.from}" is a ${from.kind} page. Only a prototype's states are promoted.`);
+      if (to.kind !== "production") throw new DocumentError(`"${args.to}" is a ${to.kind} page. States are promoted to a production page.`);
       const names = await moveStates(project, args.from, args.to);
       const repointed = await repoint(project, loaded, args.from, args.to, names);
       return { moved: names.map(name => stateId(args.to, name)), repointed, next: "Run `tio-canvas state check --base <dev server>`: the steps now run on the production page." };
@@ -159,19 +159,19 @@ export const stateActions = [
   {
     name: "check",
     summary: "Checks recipes. Without base it reads every recipe (or the ones named) and reports what is wrong. With base (the running dev server) it also opens each state in a headless browser, runs its steps and reports whether it reached its state.",
-    args: { state: { type: "string", description: "one state, \"<frame>/<name>\"; all of them when left out" }, base: { type: "string", description: "the address of the running dev server, such as http://localhost:3000" } },
+    args: { state: { type: "string", description: "one state, \"<page>/<name>\"; all of them when left out" }, base: { type: "string", description: "the address of the running dev server, such as http://localhost:3000" } },
     async run(options, args) {
-      const { project, frameOf } = await open(options);
+      const { project, pageOf } = await open(options);
       let all = await listStates(project);
       if (args.state) {
         const wanted = parseStateId(args.state.startsWith("state:") ? args.state : `state:${args.state}`);
-        all = all.filter(state => wanted && state.frame === wanted.frame && state.name === wanted.name);
+        all = all.filter(state => wanted && state.page === wanted.page && state.name === wanted.name);
         if (!all.length) throw new DocumentError(`There is no state "${args.state}".`);
       }
-      const results = all.map(state => state.error ? { id: state.id, ok: false, error: state.error } : !frameOf(state.frame) ? { id: state.id, ok: false, error: `Its frame "${state.frame}" is not in frames.js.` } : { id: state.id, ok: true });
+      const results = all.map(state => state.error ? { id: state.id, ok: false, error: state.error } : !pageOf(state.page) ? { id: state.id, ok: false, error: `Its page "${state.page}" is not in pages.js.` } : { id: state.id, ok: true });
       if (args.base) {
         const runnable = all.filter((state, index) => results[index].ok);
-        for (const run of await runInBrowser(args.base, runnable, frameOf)) Object.assign(results.find(item => item.id === run.id), run);
+        for (const run of await runInBrowser(args.base, runnable, pageOf)) Object.assign(results.find(item => item.id === run.id), run);
       }
       return { ok: results.every(item => item.ok), ran: Boolean(args.base), states: results };
     },

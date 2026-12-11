@@ -64,9 +64,9 @@ const finite = (n, fallback, min, max) => Number.isFinite(n) ? clamp(n, min, max
 const componentSources = components.map(component => ({ id: componentSourceId(component.id), kind: 'component', title: component.title, group: component.group ?? 'Components',
   src: `/canvas/component.html?component=${encodeURIComponent(component.id)}`, x: 0, y: 0, width: component.width ?? 1100, height: component.height ?? 600, preset: 'custom' }));
 const componentControls = new Map(components.map(component => [componentSourceId(component.id), normalizeControls(component.controls)]));
-// The states of the frames (src/states), nested under their frame in the Add frames panel. A state frame shows its frame's
+// The states of the pages (src/states), nested under their page in the Add pages panel. A state frame shows its
 // page on a host of its own (s-….canvas.localhost), put into the state by its recipe; see client/state/.
-const stateSources = states.filter(state => screens.some(screen => screen.id === state.frame)).map(state => stateSource(state, screens.find(screen => screen.id === state.frame)));
+const stateSources = states.filter(state => screens.some(screen => screen.id === state.page)).map(state => stateSource(state, screens.find(screen => screen.id === state.page)));
 const sources = [...screens, ...componentSources, ...stateSources];
 const isComponent = model => model.kind === 'component';
 const isState = model => model.kind === 'state';
@@ -1521,9 +1521,9 @@ const seenComponents=createSeen(storageKey,componentSources.map(source=>source.i
 let componentChanges=null;
 watchComponents(components.map(component=>component.id),changes=>{componentChanges=changes;$('#add .ui-badge').hidden=false;});
 const componentGroups=[...new Set(componentSources.map(source=>source.group))];
-const addPanel=Spotlight({id:'add-pages',label:'Add frames and components',placeholder:'Search',trigger:$('#add'),
+const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeholder:'Search',trigger:$('#add'),
   tabs:[
-    {id:'pages',label:'Frames',noun:['frame','frames'],
+    {id:'pages',label:'Pages',noun:['page','pages'],
       groups:Object.entries(screenKinds).map(([id,label])=>({id,label})),
       // A frame's states follow it, nested and folded: the frame's row says how many it has and unfolds them.
       items:screens.flatMap(source=>[{id:source.id,group:source.kind,title:source.title},

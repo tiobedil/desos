@@ -23,7 +23,7 @@ export async function copyCanvas({ target, ...options }) {
   await cp(CLIENT, target, { recursive: true });
   // The canvas page needs what a component is called and which dials it has; its
   // render function travels inside the component's own script instead.
-  await writeFile(path.join(target, "project.js"), `export const frames = ${JSON.stringify(screens)};\nexport const components = ${JSON.stringify(components)};\nexport const storageKey = ${JSON.stringify(storageKey)};\n`);
+  await writeFile(path.join(target, "project.js"), `export const pages = ${JSON.stringify(screens)};\nexport const components = ${JSON.stringify(components)};\nexport const storageKey = ${JSON.stringify(storageKey)};\n`);
   // One pass for all of them: what they share (React above all) ships once, in components/chunks/.
   for (const file of await bundleComponents(project, { components, wrapper: componentWrapper })) {
     await mkdir(path.dirname(path.join(target, "components", file.path)), { recursive: true });

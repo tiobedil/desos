@@ -34,3 +34,6 @@ export function unknownCommand(name, where = "`tio-canvas schema`") {
 export function refuseOldBoardOption(options) {
   if (options?.page !== undefined && options.page !== null) throw new DocumentError(`"page" (--page) named a board; it is now "board" (--board). ${BOARD_WAS_PAGE}`);
 }
+
+/** The words in one paragraph, for an agent reading a tool's description. */
+export const WORDS = "Words: a canvas holds boards; a board is one sheet of it (called a \"page\" before 2.0). A page is one of the project's own web pages, production or prototype, listed in dev/canvas/pages.js (called a \"frame\" before 2.0), and a state is a page in one state. A frame is a page, state or component put on a board.";

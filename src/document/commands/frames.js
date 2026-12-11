@@ -9,7 +9,7 @@ import { command } from "./define.js";
 
 const sourceOf = screen => screen.sourceId ?? screen.id;
 
-/** Which frame or component a word means: its id, "component:<id>", the component's id, or a title when exactly one has it. */
+/** Which page, state or component a word means: its id, "component:<id>", the component's id, or a title when exactly one has it. */
 export function resolveSource(model, word) {
   const { sources } = model;
   if (sources.has(word)) return sources.get(word);
@@ -17,8 +17,8 @@ export function resolveSource(model, word) {
   if (sources.has(`state:${word}`)) return sources.get(`state:${word}`);
   const byTitle = [...sources.values()].filter(source => source.title.toLowerCase() === word.toLowerCase());
   if (byTitle.length === 1) return byTitle[0];
-  if (byTitle.length > 1) throw new DocumentError(`"${word}" is the title of more than one frame or component: ${byTitle.map(source => source.id).join(", ")}. Use the id.`);
-  throw new DocumentError(`This project has no frame or component "${word}". \`sources\` lists them.`);
+  if (byTitle.length > 1) throw new DocumentError(`"${word}" is the title of more than one page, state or component: ${byTitle.map(source => source.id).join(", ")}. Use the id.`);
+  throw new DocumentError(`This project has no page, state or component "${word}". \`sources\` lists them.`);
 }
 
 const nextNumber = (model, sourceId) => {
@@ -42,14 +42,14 @@ export function checkProps(model, screen, props) {
 export default [
   command({
     name: "frame.add",
-    summary: "Puts one of the project's frames (a web page) or a component on the board as a new frame. Without x and y it goes beside what is already there (to the right of `near` when given), or in the middle of an empty canvas, never on top of something. With x and y it goes there, and the result carries `warnings` when that overlaps something or is far from everything.",
-    ui: "Add frame (Command+K), then click the canvas",
+    summary: "Puts one of the project's pages (its own web pages, production or prototype), a state of one, or a component on the board as a new frame. Without x and y it goes beside what is already there (to the right of `near` when given), or in the middle of an empty canvas, never on top of something. With x and y it goes there, and the result carries `warnings` when that overlaps something or is far from everything.",
+    ui: "Add pages and components (Command+K), then click the canvas",
     args: {
-      source: { type: "string", required: true, description: "a frame id or title, a component id or title, or a state (\"state:<frame>/<name>\" or \"<frame>/<name>\"; `sources` lists them)" },
+      source: { type: "string", required: true, description: "a page id or title, a component id or title, or a state (\"state:<page>/<name>\" or \"<page>/<name>\"; `sources` lists them)" },
       x: { type: "integer", description: "left edge in canvas pixels" }, y: { type: "integer", description: "top edge in canvas pixels" },
       preset: { type: "string", enum: Object.keys(presets), description: "a device size; a component is always custom" },
       width: { type: "integer", min: MIN_SCREEN_SIZE, max: MAX_SCREEN_SIZE }, height: { type: "integer", min: MIN_SCREEN_SIZE, max: MAX_SCREEN_SIZE },
-      name: { type: "string", description: "a title of its own instead of the frame's source title" },
+      name: { type: "string", description: "a title of its own instead of the title of its page or component" },
       props: { type: "object", description: "a component's dial values, by prop name" },
       section: { type: "ref", description: "a section to put it in (otherwise the section its middle falls in)" },
       near: { type: "ref", description: "without x and y: put it to the right of this object" },

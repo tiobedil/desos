@@ -26,10 +26,10 @@ function stateOf(request) {
 
 // A recipe is read again after a second, so an edit counts on the next refresh without reading it for every fetch.
 const recipes = new Map();
-function recipeOf({ frame, name }) {
-  const key = `${frame}/${name}`, hit = recipes.get(key);
+function recipeOf({ page, name }) {
+  const key = `${page}/${name}`, hit = recipes.get(key);
   if (hit && Date.now() - hit.at < 1000) return hit.recipe;
-  const recipe = loadRecipe(project, frame, name).catch(error => { debug(`cannot read ${key}: ${error.message}`); return null; });
+  const recipe = loadRecipe(project, page, name).catch(error => { debug(`cannot read ${key}: ${error.message}`); return null; });
   recipes.set(key, { at: Date.now(), recipe });
   return recipe;
 }
@@ -54,7 +54,7 @@ if (!globalThis[MARK]) {
       const method = init?.method ?? (typeof input === "object" && !(input instanceof URL) ? input?.method : undefined) ?? "GET";
       const recipe = await recipeOf(state);
       const mock = recipe && findMock(recipe.mocks, method, url, null);
-      debug(`${state.frame}/${state.name}: ${method} ${url} -> ${mock ? `mock ${mock.status}` : "network"}`);
+      debug(`${state.page}/${state.name}: ${method} ${url} -> ${mock ? `mock ${mock.status}` : "network"}`);
       if (!mock) return realFetch.call(this, input, init);
       const { status, headers, body, delay } = mockResponseParts(mock);
       if (delay) await new Promise(resolve => setTimeout(resolve, delay));

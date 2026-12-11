@@ -11,7 +11,8 @@ import { createCanvasStore } from "../canvases.js";
 import { BoardError } from "../boards.js";
 import { listRows } from "../../client/boards-tree.js";
 import { DocumentError } from "./format.js";
-import { refuseOldBoardOption } from "./words.js";
+import { refuseOldBoardOption, unknownCommand } from "./words.js";
+import { commandByName } from "./commands/index.js";
 import { createModel, toState } from "./model.js";
 import { createHistory } from "./history.js";
 import { runCommands } from "./run.js";
@@ -76,7 +77,7 @@ export function createCanvasDocument(project, loaded) {
       const found = await target(options);
       return { ...where(found), ...describeCanvas(createModel(found.board.state, modelProject), { zoom: options.zoom }), boards: (await found.canvas.boards.list()).boards.map(({ id, name, folder }) => ({ id, name, folder })) };
     },
-    /** The frames and components that can be put on the board. */
+    /** The pages, states and components that can be put on the board as frames. */
     async sources(options = {}) { const { board } = await target(options); return describeSources(createModel(board.state, modelProject)); },
     schema: () => schemaOf(),
     /** { canvas, board, state, hash } of one board. */
@@ -87,6 +88,8 @@ export function createCanvasDocument(project, loaded) {
      */
     async apply(commands, options = {}) {
       const { dryRun = false, zoom } = options;
+      // A name that is not a command (an old one, say) is refused before anything is opened, with its new name when it has one.
+      for (const entry of Array.isArray(commands) ? commands : []) if (typeof entry?.command === "string" && !commandByName.has(entry.command)) throw unknownCommand(entry.command, "`schema`");
       // The canvas commands (canvas.list, canvas.create ...) work on the project, not on a board: they run before any canvas exists.
       if (Array.isArray(commands) && commands.length && commands.every(entry => typeof entry?.command === "string" && entry.command.startsWith("canvas."))) {
         const outcome = await runCommands(null, modelProject, commands, { zoom, scope: { canvases, emptyState } });
@@ -109,7 +112,7 @@ export function createCanvasDocument(project, loaded) {
 }
 
 /**
- * Opens the canvases of the project at `root` (its config, by default dev/canvas/frames.js).
+ * Opens the canvases of the project at `root` (its config, by default dev/canvas/pages.js).
  * Options: root, config, canvases (the folder of canvases), thumbnails, scan (look for components; default true).
  */
 export async function openCanvas(options = {}) {

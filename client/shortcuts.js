@@ -65,12 +65,12 @@ const sections = [
     ['Reorder frames', [[{ g: 'Drag a center dot' }]]],
     ['Cancel reorder drag', [['Esc']]],
   ]],
-  ['Add frames and components', [
+  ['Add pages and components', [
     ['Open or close the panel', [['mod', 'K']]],
-    ['Switch between Frames and Components', [['Tab']]],
+    ['Switch between Pages and Components', [['Tab']]],
     ['Move the highlight', [['↑'], ['↓']]],
     ['Select a range of results', [['shift', '↑'], ['shift', '↓']]],
-    ['Show or hide a frame\u2019s states (empty search)', [['→'], ['←']]],
+    ['Show or hide a page\u2019s states (empty search)', [['→'], ['←']]],
     ['Add what is selected in this tab, or the highlighted row', [['Enter']]],
     ['Clear the selection, then the search, then close', [['Esc']]],
     ['Place what you picked, where you click the canvas', [[click]]],

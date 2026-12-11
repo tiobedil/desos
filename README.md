@@ -27,7 +27,7 @@ you. These are the problems this tool exists to solve:
 | Screenshots pasted into a design tool go stale the moment the code changes. | The frames are the real pages, not pictures, so they always show your latest code (a frame refreshes on its own button, or with your dev server's reload). |
 | Nobody can see how the pages connect, so user flows live in someone's head. | Draw arrows, decisions and notes between the real frames, and group them into titled sections. |
 | Every state of a component (variants, disabled, loading, dark mode) needs its own story or test page. | A component frame comes with a control for every prop the canvas finds. Flip them and watch. |
-| Reviews turn into "which page did you mean?" and a pile of screenshots. | Pages are saved in your project as you work. Anyone on the branch opens the same canvas and sees the same boards. |
+| Reviews turn into "which page did you mean?" and a pile of screenshots. | Boards are saved in your project as you work. Anyone on the branch opens the same canvas and sees the same boards. |
 | Dark mode and responsive bugs are found late. | Switch one frame, or all of them, to dark mode with one click. |
 | A design tool is one more thing to keep in sync with the code. | There is nothing to sync. The canvas reads your project directly. |
 
@@ -49,9 +49,12 @@ you. These are the problems this tool exists to solve:
   them with straight or elbow arrows that stay attached when things move. Add
   text, and decision diamonds for branching flows. Perfect for user flows,
   site maps and design reviews.
-- **Canvases and pages.** A project holds canvases, and a canvas holds pages, like a design file. Each page is its own
-  board in its own file, in folders that are real folders in your repository, so a team shares them through git. Open one
-  canvas in two tabs, one on each page, and both stay in step. Export a whole canvas as one file.
+- **Canvases and boards.** A project holds canvases, and a canvas holds boards, like the pages of a design file. Each
+  board has its own file, in folders that are real folders in your repository, so a team shares them through git. Open one
+  canvas in two tabs, one on each board, and both stay in step. Export a whole canvas as one file.
+- **A home screen like a desktop.** The home screen has a dock with two apps, Canvas and Page Manager, each in a window
+  you can move and resize. Canvas lists your canvases like files, in folders. Page Manager sorts your production and
+  prototype pages, and the states of each page, into folders, so a project with hundreds of pages stays easy to search.
 - **Agents can use it too.** The canvas lives in files in your project, and an AI agent can read and change all of it from the
   command line or over MCP, with nothing running. See [Letting an AI agent work on the canvas](docs/agents.md).
 - **Prototypes on the same board.** Try an idea as a frame next to the real
@@ -60,7 +63,7 @@ you. These are the problems this tool exists to solve:
   signed in and signed out, each in its own frame beside the others. Each one
   is the real page driven into that state with realistic mock data, so a change
   to the page shows in all of them. Your AI agent sets them up. See
-  [States of frames](docs/integration.md#6-states-of-frames).
+  [States of pages](docs/integration.md#6-states-of-pages).
 - **Dark mode, per frame or for everything.**
 - **Built-in guide.** More → Guide explains every shortcut and hidden gesture, and
   More → Hotkeys lists them all.
@@ -95,11 +98,11 @@ Install the @tio-canvas/canvas package in this project as a development tool.
 
 1. Add it as a dev dependency with this project's package manager: @tio-canvas/canvas.
 2. Read node_modules/@tio-canvas/canvas/docs/integration.md and follow its "Use it in a project" section.
-3. Create dev/canvas/frames.js listing the real pages of this project, each one a frame (id, kind, title, src, x, y, width, height, preset). Give storageKey a name unique to this project. The file must not import anything.
+3. Create dev/canvas/pages.js exporting "pages": the real pages of this project, one entry each (id, kind, title, src, x, y, width, height, preset). Give storageKey a name unique to this project. The file must not import anything.
 4. Wire the dev server: serve the package client at /canvas with createCanvasHost from "@tio-canvas/canvas/server" (locate, projectModule, pageScripts, interfaceKitBundle, watchTargets, layoutsApi). Do this for development only.
 5. Do not link /canvas from any public page, and do not publish it unless I ask.
 6. Copy the rules block from the "Prototypes" section of that integration.md into this project's AGENTS.md (or CLAUDE.md), and follow it for every prototype.
-7. Start the dev server, open /canvas, and confirm every frame loads. Tell me the URL and anything you could not verify.
+7. Start the dev server, open /canvas, put every page on a board, and confirm each one loads. Tell me the URL and anything you could not verify.
 ```
 
 ### Option 2: Install it yourself
@@ -130,8 +133,8 @@ WordPress, use Option 1.
 5. **Download two files** and put them in the same folder as your `index.html`
    (open each link, then save the page with the same name):
    - [`canvas-server.mjs`](https://raw.githubusercontent.com/tiobedil/tio-canvas/main/client/templates/canvas-server.mjs) starts your site with the canvas.
-   - [`canvas-frames.mjs`](https://raw.githubusercontent.com/tiobedil/tio-canvas/main/client/templates/canvas-frames.mjs) lists the pages the canvas shows.
-6. **Tell the canvas which pages to show.** Open `canvas-frames.mjs` in a text
+   - [`canvas-pages.mjs`](https://raw.githubusercontent.com/tiobedil/tio-canvas/main/client/templates/canvas-pages.mjs) lists the pages the canvas can show.
+6. **Tell the canvas which pages to show.** Open `canvas-pages.mjs` in a text
    editor (Notepad, or a free editor such as Visual Studio Code; not Word). Each
    block between `{` and `}` is one page. Change `src` to the address of your
    page, for example `/about.html`. Copy a whole block to add another page.
@@ -144,7 +147,7 @@ WordPress, use Option 1.
 8. **Open the canvas.** Go to <http://localhost:4400/canvas/> in your browser.
    To stop it, click the Terminal and press Ctrl+C.
 
-If a page shows "Not found", its `src` in `canvas-frames.mjs` does not match a
+If a page shows "Not found", its `src` in `canvas-pages.mjs` does not match a
 real file name. If you see a red error in the Terminal, read the last line: it
 names the file and the problem. Still stuck? Use Option 1.
 
@@ -202,10 +205,19 @@ No account. It runs on your computer. Checking for a newer version is the only
 thing that asks the network, and only on your machine.
 
 **How do I share a canvas with my team?**
-Commit it. A canvas is a folder of page files in your project (`dev/canvas/canvases/`),
-so anyone on the branch opens `/canvas/`, picks the canvas and sees the same pages.
-There is nothing to save: pages keep themselves. To send one canvas outside the
+Commit it. A canvas is a folder of board files in your project (`dev/canvas/canvases/`),
+so anyone on the branch opens `/canvas/`, picks the canvas and sees the same boards.
+There is nothing to save: boards keep themselves. To send one canvas outside the
 project, use More, then Export canvas file.
+
+**I used version 1. Where did pages and frames go?**
+Version 2 renamed two things. What a canvas holds is now a **board** (it was a
+page). Your website's own pages, listed in `dev/canvas/pages.js`, are now
+**pages** (they were frames, in `dev/canvas/frames.js`). A **frame** is only a
+page, state or component put on a board. Your files move by themselves: a
+canvas's `pages/` folder becomes `boards/` the first time it opens, and an old
+`frames.js` keeps working, with a note in the terminal to rename it to
+`pages.js` and its `frames` list to `pages`.
 
 ## License
 

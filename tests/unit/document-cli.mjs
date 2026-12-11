@@ -9,7 +9,7 @@ import { regionFor, cameraFor } from "../../src/render.js";
 const dir = await mkdtemp(path.join(tmpdir(), "tio-cli-"));
 try {
   await mkdir(path.join(dir, "dev/canvas"), { recursive: true });
-  await writeFile(path.join(dir, "dev/canvas/frames.js"), `export const frames = [{ id: "home", kind: "production", title: "Home", src: "/home.html", x: 160, y: 160, width: 1440, height: 900, preset: "laptop" }];
+  await writeFile(path.join(dir, "dev/canvas/pages.js"), `export const pages = [{ id: "home", kind: "production", title: "Home", src: "/home.html", x: 160, y: 160, width: 1440, height: 900, preset: "laptop" }];
 export const components = [{ id: "card", title: "Card", module: "./card.js", controls: { title: "Hi", wide: false } }];`);
   const common = ["--root", dir, "--no-scan"];
   const run = async (...argv) => {
@@ -41,7 +41,7 @@ export const components = [{ id: "card", title: "Card", module: "./card.js", con
   assert.equal(empty.code, 0, empty.err); assert.equal(empty.json.counts.frames, 0, "a new canvas has an empty board");
   assert.deepEqual([empty.json.canvas, empty.json.board.name, empty.json.boards.length], [{ id: "main", name: "Main" }, "Board 1", 1], "describe says which canvas and board it read");
   const sources = await run("sources");
-  assert.deepEqual(sources.json.map(item => [item.id, item.type]), [["home", "frame"], ["component:card", "component"]]);
+  assert.deepEqual(sources.json.map(item => [item.id, item.type]), [["home", "page"], ["component:card", "component"]]);
   const schema = await run("schema");
   assert.ok(schema.json.length > 30 && schema.json.every(item => item.summary && item.args)); 
   assert.equal((await run("schema", "frame.add")).json.name, "frame.add"); assert.ok((await run("schema", "arrow")).json.length >= 3, "a group");

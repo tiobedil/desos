@@ -74,9 +74,9 @@ export function componentFrames(components) {
 export function stateFrames(screens, states, origin) {
   const { port, protocol } = new URL(origin);
   return states.filter(state => !state.error).map(state => {
-    const source = stateSource(state, screens.find(screen => screen.id === state.frame));
+    const source = stateSource(state, screens.find(screen => screen.id === state.page));
     return { id: stateThumbnailId(state.id), width: source.width, height: source.height, done: "window.__tioCanvasState !== undefined",
-      src: bootUrl({ protocol, port, instance: `thumbnail-${state.frame}-${state.name}`, state: state.id }) };
+      src: bootUrl({ protocol, port, instance: `thumbnail-${state.page}-${state.name}`, state: state.id }) };
   });
 }
 

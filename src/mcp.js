@@ -5,7 +5,7 @@
 //   claude mcp add tio-canvas -- npx tio-canvas mcp
 import { openCanvas, DocumentError, documentCommands } from "./document/index.js";
 import { describeCommand } from "./document/commands/define.js";
-import { unknownCommand, RENAMED_COMMANDS } from "./document/words.js";
+import { unknownCommand, RENAMED_COMMANDS, WORDS } from "./document/words.js";
 import { createInterface } from "node:readline";
 import { readFile } from "node:fs/promises";
 import { stateActions, runStateAction } from "./states/commands.js";
@@ -28,13 +28,13 @@ export function createTools(options) {
   return [
     {
       name: "canvas_describe",
-      description: "Reads what is on a board of a canvas: every frame, text, section, arrow and decision with its ref, place and size (canvas pixels), the section holding it, and the Layers order, plus the canvas's board list. Read this before changing anything, and after, to check the result.",
+      description: WORDS + " Reads what is on a board of a canvas: every frame, text, section, arrow and decision with its ref, place and size (canvas pixels), the section holding it, and the Layers order, plus the canvas's board list. Read this before changing anything, and after, to check the result.",
       inputSchema: { type: "object", properties: { ...place, zoom } },
       run: async args => (await canvas()).describe({ canvas: args.canvas, board: args.board, page: args.page, zoom: args.zoom }),
     },
     {
       name: "canvas_sources",
-      description: "Lists the web pages and components of the project that can be put on a board of the canvas as frames (frame.add takes their id), with the props a component has and how many are on the board now.",
+      description: "Lists the pages (the project's own web pages, production and prototype), their states and the components that can be put on a board of the canvas as frames (frame.add takes their id), with the props a component has and how many are on the board now.",
       inputSchema: { type: "object", properties: { ...place } },
       run: async args => (await canvas()).sources({ canvas: args.canvas, board: args.board, page: args.page }),
     },
@@ -50,7 +50,7 @@ export function createTools(options) {
     },
     {
       name: "canvas_do",
-      description: `Runs commands on one board of a canvas, saved in the project's board file; whoever has that board open sees the change at once. canvas.* and board.* commands make, rename, move and delete canvases and boards. A batch is all or nothing. Each command is { "command": "<name>", ...arguments, "as": "<name>" }; "as" names what the command made so a later command can write "$name" for it. Objects are named by their ref (frame:<id>, text:<id>, section:<id>, arrow:<id>, decision:<id>), by id, or by title when only one has it. Sizes and places are canvas pixels (the canvas is 80000 by 45000).\n\nCommands:\n${summary}\n\nCall canvas_schema for the arguments of a command.`,
+      description: `${WORDS} Runs commands on one board of a canvas, saved in the project's board file; whoever has that board open sees the change at once. canvas.* and board.* commands make, rename, move and delete canvases and boards. A batch is all or nothing. Each command is { "command": "<name>", ...arguments, "as": "<name>" }; "as" names what the command made so a later command can write "$name" for it. Objects are named by their ref (frame:<id>, text:<id>, section:<id>, arrow:<id>, decision:<id>), by id, or by title when only one has it. Sizes and places are canvas pixels (the canvas is 80000 by 45000).\n\nCommands:\n${summary}\n\nCall canvas_schema for the arguments of a command.`,
       inputSchema: {
         type: "object", required: ["commands"],
         properties: {
@@ -74,10 +74,10 @@ export function createTools(options) {
       image: true,
       run: async args => { const { renderCanvas } = await import("./render.js"); return renderCanvas(options, args); },
     },
-    // States of frames (src/states): only agents make them, following the skill, which state_skill prints.
+    // States of pages (src/states): only agents make them, following the skill, which state_skill prints.
     {
       name: "state_skill",
-      description: "Prints the skill for the states of frames (a frame shown on the canvas in one state: empty, filled, an error, signed in or out). Mandatory: read it and follow it before any other state_ tool, and before changing a page that has states.",
+      description: "Prints the skill for the states of pages (a page shown in one state: empty, filled, an error, signed in or out, put on a board as a frame). Mandatory: read it and follow it before any other state_ tool, and before changing a page that has states.",
       inputSchema: { type: "object", properties: {} },
       run: async () => readFile(SKILLS.states, "utf8"),
     },

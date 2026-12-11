@@ -38,11 +38,11 @@ export function describeCanvas(model, { zoom = 1 } = {}) {
   };
 }
 
-/** The frames (the project's web pages) and components the project offers, and how many of each are on the board. */
+/** The pages (the project's own web pages), their states and the components the project offers, and how many of each are on the board as frames. */
 export function describeSources(model) {
-  const onCanvas = id => model.frames.filter(screen => (screen.sourceId ?? screen.id) === id).length;
+  const onBoard = id => model.frames.filter(screen => (screen.sourceId ?? screen.id) === id).length;
   return [...model.sources.values()].map(source => ({
-    id: source.id, title: source.title, type: model.controls.has(source.id) ? "component" : source.kind === "state" ? "state" : "frame", group: source.group ?? (source.kind === "state" ? source.parentKind : source.kind), onCanvas: onCanvas(source.id),
+    id: source.id, title: source.title, type: model.controls.has(source.id) ? "component" : source.kind === "state" ? "state" : "page", group: source.group ?? (source.kind === "state" ? source.parentKind : source.kind), onBoard: onBoard(source.id),
     ...(source.kind === "state" ? { stateOf: source.parent } : {}),
     ...(source.width ? { width: source.width, height: source.height } : {}), ...(source.preset ? { preset: source.preset } : {}),
     ...(model.controls.has(source.id) ? { props: Object.fromEntries(model.controls.get(source.id).map(control => [control.name, { type: control.type, default: control.value, ...(control.options ? { options: control.options.map(option => option.value) } : {}), ...(control.min !== undefined ? { min: control.min } : {}), ...(control.max !== undefined ? { max: control.max } : {}) }])) } : {}),

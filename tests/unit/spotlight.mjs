@@ -66,7 +66,7 @@ assert.equal(state.active, 'c', 'keep leaves a surviving highlight');
 state.keep(['x', 'y']);
 assert.equal(state.active, 'x', 'keep resets when the highlighted row is gone');
 import { addPagesPrompt } from '../../client/pages-empty.js';
-assert.match(addPagesPrompt, /frames\.js/);
+assert.match(addPagesPrompt, /pages\.js/);
 assert.match(addPagesPrompt, /docs\/integration\.md/);
 assert.match(addPagesPrompt, /do not show/);
 console.log('PASS spotlight model: search by title or group, range selection, hidden selection');

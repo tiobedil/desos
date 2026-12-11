@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const dir = await mkdtemp(path.join(tmpdir(), "tio-mcp-"));
 await mkdir(path.join(dir, "dev/canvas"), { recursive: true });
-await writeFile(path.join(dir, "dev/canvas/frames.js"), `export const frames = [{ id: "home", kind: "production", title: "Home", src: "/", x: 160, y: 160, width: 1440, height: 900, preset: "laptop" }];`);
+await writeFile(path.join(dir, "dev/canvas/pages.js"), `export const pages = [{ id: "home", kind: "production", title: "Home", src: "/", x: 160, y: 160, width: 1440, height: 900, preset: "laptop" }];`);
 const child = spawn(process.execPath, [fileURLToPath(new URL("../../bin/tio-canvas.mjs", import.meta.url)), "mcp", "--root", dir, "--no-scan"], { stdio: ["pipe", "pipe", "pipe"] });
 const watchdog = setTimeout(() => { child.kill("SIGKILL"); console.error("FAIL: the MCP server did not answer in time"); process.exit(1); }, 30000);
 let stderr = "", done = false; child.on("exit", code => { if (code && !done) { console.error(`FAIL: the MCP server exited with ${code}: ${stderr}`); process.exit(1); } });
@@ -43,7 +43,7 @@ try {
   const file = JSON.parse(await readFile(path.join(dir, "dev/canvas/canvases/main/boards", boardFiles.find(name => name.endsWith(".json"))), "utf8"));
   assert.equal(file.format, "tio-canvas-board", "the agent's work is in a board file of the project");
   const bad = await call("canvas_do", { commands: [{ command: "frame.add", source: "nope" }] });
-  assert.equal(bad.isError, true); assert.match(bad.text, /no frame or component "nope"/);
+  assert.equal(bad.isError, true); assert.match(bad.text, /no page, state or component "nope"/);
   assert.equal(JSON.parse((await call("canvas_do", { commands: [{ command: "object.delete", refs: ["Home"] }], dryRun: true })).text).written, false);
   assert.equal(JSON.parse((await call("canvas_schema", { command: "arrow" })).text).length >= 3, true);
   const shot = await call("canvas_screenshot", { width: 900, height: 600 });

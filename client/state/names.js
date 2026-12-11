@@ -6,12 +6,12 @@ export const STATE_COOKIE = "tio-canvas-state";
 /** The host the canvas is opened on when a project has states; every state frame is a host under it. */
 export const CANVAS_HOST = "canvas.localhost";
 
-export const stateId = (frame, name) => `${STATE_PREFIX}${frame}/${name}`;
-/** { frame, name } of "state:<frame>/<name>", or null. */
+export const stateId = (page, name) => `${STATE_PREFIX}${page}/${name}`;
+/** { page, name } of "state:<page>/<name>", or null. */
 export function parseStateId(id) {
   if (typeof id !== "string" || !id.startsWith(STATE_PREFIX)) return null;
-  const [frame, name, ...rest] = id.slice(STATE_PREFIX.length).split("/");
-  return frame && name && !rest.length ? { frame, name } : null;
+  const [page, name, ...rest] = id.slice(STATE_PREFIX.length).split("/");
+  return page && name && !rest.length ? { page, name } : null;
 }
 
 /**

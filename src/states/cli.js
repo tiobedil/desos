@@ -13,7 +13,7 @@ const OWN = new Set(["title", "start", "from", "replace", "base"]);
 export async function stateArgs(action, words, flags) {
   const args = {};
   const two = (a, b) => { if (words[0] !== undefined) args[a] = words[0]; if (words[1] !== undefined) args[b] = words[1]; };
-  if (action === "add" || action === "remove") two("frame", "name");
+  if (action === "add" || action === "remove") two("page", "name");
   else if (action === "promote") two("from", "to");
   else if (action === "check" && words[0] !== undefined) args.state = words[0];
   if (words.length > (action === "check" ? 1 : action === "list" ? 0 : 2)) throw new DocumentError(`Unexpected "${words.at(-1)}". \`tio-canvas help\` shows how to write state ${action}.`);
@@ -29,7 +29,7 @@ export async function stateArgs(action, words, flags) {
 /** A pointer an agent's skill folder holds: short, so it never goes stale; the skill itself comes from the installed package. */
 export const skillStub = name => `---
 name: tio-canvas-${name}
-description: Mandatory for any work on the states of tio-canvas frames (a frame shown in one state - empty, filled, error, signed in or out - on the canvas), for adding, changing, checking, removing or promoting them, and for any change to a page that has states. Read the full procedure from the installed package before acting.
+description: Mandatory for any work on the states of tio-canvas pages (a page shown in one state - empty, filled, error, signed in or out - as a frame on the canvas), for adding, changing, checking, removing or promoting them, and for any change to a page that has states. Read the full procedure from the installed package before acting.
 ---
 
 # tio-canvas ${name}

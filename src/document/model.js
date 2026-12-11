@@ -23,8 +23,8 @@ export const titleFor = source => source.title;
 export function createSources({ screens = [], components = [], states = [] }) {
   const sources = new Map(), controls = new Map();
   for (const page of screens) sources.set(page.id, { ...page });
-  // A state of a frame (src/states) is a source of its own, nested under its frame: "state:<frame>/<name>".
-  for (const state of states) { const frame = screens.find(page => page.id === state.frame); if (frame && !state.error) sources.set(state.id, stateSource(state, frame)); }
+  // A state of a page (src/states) is a source of its own, nested under its page: "state:<page>/<name>".
+  for (const state of states) { const page = screens.find(item => item.id === state.page); if (page && !state.error) sources.set(state.id, stateSource(state, page)); }
   for (const component of components) {
     const id = componentSourceId(component.id);
     sources.set(id, { id, kind: "component", title: component.title, group: component.group ?? "Components", src: `/canvas/component.html?component=${encodeURIComponent(component.id)}`,

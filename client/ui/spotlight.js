@@ -19,7 +19,7 @@ export function marked(text, range) {
  * A search panel that floats above the toolbar (like macOS Spotlight) and adds
  * several of a list of items at once. No scrim: the canvas behind stays usable.
  *
- *   const spotlight = Spotlight({ id: 'add-pages', label: 'Add frames', trigger: button,
+ *   const spotlight = Spotlight({ id: 'add-pages', label: 'Add pages', trigger: button,
  *     groups: [{ id: 'production', label: 'Production' }],
  *     items: [{ id, group, title }],
  *     thumbnail: item => url, count: item => n, remaining: () => slots left,
@@ -27,7 +27,7 @@ export function marked(text, range) {
  *   document.body.append(spotlight)
  *
  * Several lists share one panel as tabs: pass `tabs` in place of groups and items.
- *   tabs: [{ id: 'pages', label: 'Frames', noun: ['frame', 'frames'], groups, items, thumbnail, count, empty, banner, isNew, nested }]
+ *   tabs: [{ id: 'pages', label: 'Pages', noun: ['page', 'pages'], groups, items, thumbnail, count, empty, banner, isNew, nested }]
  * An item with a `parent` is nested under that item: the parent's row has a pill that counts them (`nested` names
  * them, ['state', 'states']) and unfolds them, one level in. A query that finds a nested item unfolds its parent.
  * With an empty query, Right and Left unfold and fold the highlighted row.

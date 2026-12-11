@@ -70,7 +70,7 @@ function tools() {
         Button({ id: 'tool-arrow-kind', className: 'tool-kind', icon: 'chevron-up', iconOnly: true, label: 'Arrow types', tooltip: 'Arrow types', 'aria-haspopup': 'menu', 'aria-controls': 'arrow-kind-menu', 'aria-expanded': 'false', popovertarget: 'arrow-kind-menu' })),
       tool('tool-text', 'text', 'Text tool', 'Text', 't', false),
       Divider(),
-      Button({ id: 'add', variant: 'primary', icon: 'plus', label: 'Add frames and components', tooltip: true, shortcut: 'mod+k', iconOnly: true }, Badge({ hidden: true }))),
+      Button({ id: 'add', variant: 'primary', icon: 'plus', label: 'Add pages and components', tooltip: true, shortcut: 'mod+k', iconOnly: true }, Badge({ hidden: true }))),
     // Undo and Redo sit just left of the zoom controls, in the bottom right corner.
     h('div', { id: 'corner-tools' },
     Toolbar({ as: 'nav', id: 'history-tools', label: 'History controls' },
@@ -85,7 +85,7 @@ function tools() {
 }
 
 function layersDrawer() {
-  return Panel({ as: 'aside', id: 'layers', className: 'layers-drawer', 'aria-label': 'Frames' },
+  return Panel({ as: 'aside', id: 'layers', className: 'layers-drawer', 'aria-label': 'Boards and layers' },
     // The title bar names the canvas (cut in the middle when it does not fit, canvas.js). It stays in search mode too, so its buttons
     // (the menu, and the one that collapses the panel and so ends the search) keep working.
     Header({ title: [h('span', { id: 'canvas-name', class: 'layers-name' }), h('span', { id: 'frames-count', hidden: true }, '0')], titleId: 'layers-title' },
