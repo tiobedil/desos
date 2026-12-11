@@ -17,7 +17,7 @@ const CONTROLS = 'button, input, a, [role="radio"], .os-crumbs [data-place], .ui
  *   const desktop = createDesktop({ layer, apps, storageKey, room: () => ({ width, height, margin, bottom }), onChange })
  *   desktop.open(id)   opens it, or brings it to the front when it is open already
  */
-export function createDesktop({ layer, apps, storageKey, room, onChange = () => {} }) {
+export function createDesktop({ layer, apps, storageKey, room, originOf = () => null, onChange = () => {} }) {
   const stack = createStack();
   const open = new Map();
   const saveKey = `${storageKey}:home-windows`;
@@ -52,7 +52,9 @@ export function createDesktop({ layer, apps, storageKey, room, onChange = () => 
   }
   function place(win, frame) {
     win.frame = frame;
+    // The place is also in two properties, so the appear and disappear animations (home.css) keep the window where it is.
     Object.assign(win.el.style, { transform: `translate(${frame.x}px, ${frame.y}px)`, width: `${frame.width}px`, height: `${frame.height}px` });
+    win.el.style.setProperty('--os-x', `${frame.x}px`); win.el.style.setProperty('--os-y', `${frame.y}px`);
   }
   function arrange() {
     stack.order.forEach((id, index) => {
@@ -76,7 +78,18 @@ export function createDesktop({ layer, apps, storageKey, room, onChange = () => 
     if (moveFocus && (was !== id || !win.el.contains(document.activeElement))) (win.app.focus ?? (() => win.el.focus({ preventScroll: true })))();
   }
 
-  function create(app) {
+  /** Plays an appear or disappear animation on a window; `done` runs when it ends. It grows from, and shrinks to, the app's dock icon. */
+  function animate(win, kind, done = () => {}) {
+    const at = originOf(win.id);
+    if (at) win.el.style.transformOrigin = `${at.x - win.frame.x}px ${at.y - win.frame.y}px`;
+    win.el.dataset.animating = kind;
+    let over = false;
+    const finish = event => { if (event?.target && event.target !== win.el) return; if (over) return; over = true; clearTimeout(timer); win.el.removeEventListener('animationend', finish); if (win.el.dataset.animating === kind) delete win.el.dataset.animating; done(); };
+    const timer = setTimeout(finish, 400);
+    win.el.addEventListener('animationend', finish);
+  }
+
+  function create(app, { animated = false } = {}) {
     const index = apps.indexOf(app);
     const title = h('span', { class: 'os-title', id: `os-title-${app.id}` }, app.title);
     const close = h('button', { type: 'button', class: 'os-close', 'aria-label': `Close ${app.title}`, 'data-tooltip': 'Close' });
@@ -97,6 +110,7 @@ export function createDesktop({ layer, apps, storageKey, room, onChange = () => 
     place(win, clampFrame(kept ?? defaultFrame(room(), index), room()));
     if (kept?.mode) { win.beforeFull = kept.beforeFull ?? null; setMode(win, kept.mode, kept.restore); }
     win.app = app.mount(win) ?? {};
+    if (animated) animate(win, 'in');
 
     close.addEventListener('click', () => closeWindow(app.id));
     // Full screen and back: back to the half it was snapped to, if it was, or to its own frame.
@@ -185,7 +199,10 @@ export function createDesktop({ layer, apps, storageKey, room, onChange = () => 
     const win = open.get(id);
     if (!win) return;
     win.app.close?.();
-    win.el.remove(); open.delete(id); stack.remove(id);
+    open.delete(id); stack.remove(id);
+    // It is gone for everything but the eye: out of the way of the next press, and its id free for a window opened again at once.
+    win.el.inert = true; win.el.removeAttribute('id'); win.el.dataset.closing = '';
+    animate(win, 'out', () => win.el.remove());
     arrange();
     const next = open.get(stack.front);
     if (next) (next.app.focus ?? (() => next.el.focus({ preventScroll: true })))();
@@ -215,7 +232,7 @@ export function createDesktop({ layer, apps, storageKey, room, onChange = () => 
     open(id) {
       const app = apps.find(item => item.id === id);
       if (!app) return;
-      if (!open.has(id)) create(app);
+      if (!open.has(id)) create(app, { animated: true });
       focusWindow(id);
     },
     close: closeWindow,

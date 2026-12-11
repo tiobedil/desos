@@ -157,6 +157,8 @@ export const parity = {
   "Delete a chosen folder (what it holds moves up)": by("pageFolder.delete", "canvasFolder.delete"),
   "Put into a folder, or into a new order": by("pageFolder.put", "pageFolder.move", "pageFolder.order", "canvasFolder.put", "canvasFolder.move", "canvasFolder.order"),
   "Clear the search, then the choice": view("the search and the choice are one person's view"),
+  "Unfold folders in a list": view("which folders are unfolded in a window is one person's view; canvasFolder.list and pageFolder.list return the whole tree"),
+  "Choose several files with a box": view("choosing files in a window is one person's view; folder and canvas commands take several paths at once"),
   "Canvas and Page Manager": view("windows on the home screen are one person's view; canvas.list and pageFolder.list read what they show"),
   "Open a canvas": by("canvas.list", "canvas.rename", "canvas.duplicate", "canvas.delete", "canvas.export"),
   "Folders for canvases": by("canvasFolder.list", "canvasFolder.create", "canvasFolder.rename", "canvasFolder.move", "canvasFolder.delete", "canvasFolder.put"),

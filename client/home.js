@@ -33,7 +33,7 @@ const browsers = new Map();
 const apps = [
   { id: 'canvas', title: 'Canvas', icon: 'canvas', make: () => CanvasApp({ say, storageKey, run }) },
   { id: 'pages', title: 'Page Manager', icon: 'folder', make: () => PageManager({ say, storageKey, run }) },
-  { id: 'settings', title: 'Settings', icon: 'sliders', make: () => SettingsApp({ storageKey }) },
+  { id: 'settings', title: 'Settings', icon: 'gear', make: () => SettingsApp({ storageKey }) },
 ].map(app => ({
   ...app,
   mount(win) {
@@ -60,6 +60,8 @@ await import('./device-gate.js');
 const room = () => ({ width: innerWidth, height: innerHeight, margin: 24, bottom: dock.offsetHeight + 24 });
 const windows = createDesktop({
   layer, apps, storageKey, room,
+  // The dock icon a window grows from and shrinks to.
+  originOf: id => { const box = dockButtons.get(id)?.getBoundingClientRect(); return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null; },
   onChange({ open, front }) {
     for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id)); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
     document.title = front ? `${apps.find(app => app.id === front).title} · Tio Canvas` : 'Tio Canvas';

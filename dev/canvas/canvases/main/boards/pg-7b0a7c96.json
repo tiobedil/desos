@@ -28,7 +28,8 @@
       "layers-resize",
       "edge-glow",
       "toolbar-motion",
-      "loading-frames"
+      "loading-frames",
+      "wallpaper-dither"
     ],
     "instances": [
       {

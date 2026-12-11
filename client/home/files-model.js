@@ -15,6 +15,27 @@ export function entriesAt(tree, items, folder) {
 }
 
 /**
+ * The rows of a list in which folders unfold: what sits in `folder`, and under each folder in `open` (a Set of paths) what
+ * sits in it, one level deeper. Rows are as entriesAt, plus `depth` (0 at the top) and `in` (the folder a row sits in).
+ */
+export function rowsAt(tree, items, folder, open) {
+  const rows = [];
+  const walk = (at, depth) => {
+    for (const entry of entriesAt(tree, items, at)) {
+      rows.push({ ...entry, depth, in: at });
+      if (entry.kind === 'folder' && open.has(entry.path)) walk(entry.path, depth + 1);
+    }
+  };
+  walk(folder, 0);
+  return rows;
+}
+
+/** The open folders after `from` was renamed or moved to `to`: it and everything under it keep their state under the new path. */
+export function reopenAs(open, from, to) {
+  return new Set([...open].map(path => path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : path));
+}
+
+/**
  * What a search finds in every folder: the same rules as the Add pages panel (letters in order; a folder whose name matches
  * brings everything in it). Entries as entriesAt, plus `in` (the folder it sits in, "" at the top) and `range` to mark.
  */
@@ -128,6 +149,15 @@ export function createChoice() {
     /** Drops what is not on screen any more. */
     keep(ids) { chosen = new Set([...chosen].filter(id => ids.includes(id))); if (!ids.includes(anchor)) anchor = null; },
   };
+}
+
+/**
+ * Drag select: the ids of the `items` ({ id, left, top, right, bottom }) a box touches. `from` and `to` are the two corners
+ * of the box, in any order, in the same space as the items.
+ */
+export function marqueeHits(from, to, items) {
+  const left = Math.min(from.x, to.x), right = Math.max(from.x, to.x), top = Math.min(from.y, to.y), bottom = Math.max(from.y, to.y);
+  return items.filter(item => item.left < right && item.right > left && item.top < bottom && item.bottom > top).map(item => item.id);
 }
 
 /**

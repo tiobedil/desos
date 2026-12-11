@@ -43,6 +43,9 @@ try {
   chrome = await launchChrome();
   const { send } = chrome;
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  // Windows only fade while the tests click on them, so they stay where they are; one test below turns the full animation on.
+  const motion = value => send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] });
+  await motion("reduce");
   // Any error a page throws fails the test at the next check.
   await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__errors = []; addEventListener('error', e => window.__errors.push(String(e.message))); addEventListener('unhandledrejection', e => window.__errors.push(String(e.reason?.stack ?? e.reason)));" });
   const evaluate = async expression => {
@@ -53,7 +56,7 @@ try {
   const until = async (what, test, ms = 6000) => {
     const stop = Date.now() + ms;
     while (Date.now() < stop) { if (await test().catch(() => false)) return; await sleep(20); }
-    throw new Error(`Timed out: ${what}. Page errors: ${JSON.stringify(await evaluate("window.__errors").catch(() => null))}`);
+    throw new Error(`Timed out: ${what}. Page errors: ${JSON.stringify(await evaluate("window.__errors").catch(() => null))}. Notice: ${JSON.stringify(await evaluate("document.querySelector('.os-toast')?.textContent").catch(() => null))}`);
   };
   const key = async (name, code, keyCode, modifiers = 0) => { await send("Input.dispatchKeyEvent", { type: "keyDown", key: name, code, windowsVirtualKeyCode: keyCode, modifiers, ...(name === "Enter" ? { text: "\r" } : {}) }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: name, code, windowsVirtualKeyCode: keyCode, modifiers }); };
   const shot = async name => { if (!shots) return; const { data } = await send("Page.captureScreenshot", { format: "png" }); await mkdir(shots, { recursive: true }); await writeFile(path.join(shots, `${name}.png`), Buffer.from(data, "base64")); };
@@ -160,7 +163,7 @@ try {
   await shot("home-moved");
   // Close: the other window comes forward.
   await click(...await center("#os-window-pages .os-close"));
-  assert.equal(await evaluate("document.querySelectorAll('.os-window').length"), 1, "the close button closes it");
+  await until("the close button closes it", () => evaluate("document.querySelectorAll('.os-window:not([data-closing])').length === 1 && document.querySelectorAll('.os-window').length === 1"));
   assert.equal(await front(), "canvas", "and the other comes forward");
   await send("Page.reload", {});
   await until("the home screen is ready again", () => evaluate("document.body.hasAttribute('data-ready')"));
@@ -288,6 +291,21 @@ try {
   await type("Marketing");
   await key("Enter", "Enter", 13);
   await until("the folder is renamed", async () => (await names()).includes("Marketing/"));
+  // Drag select: a box from bare space, up and to the left, chooses what it touches; the box goes away when the mouse is released.
+  const area = await box(`${W} .fm-content`);
+  const total = (await names()).length;
+  await drag([area.x + area.width - 24, area.y + area.height - 24], [area.x + 24, area.y + 24], { steps: 12 });
+  assert.equal(await evaluate(`document.querySelectorAll('${W} .fm-entry[aria-selected="true"]').length`), total, "the box chose everything it touched");
+  assert.equal(await evaluate(`document.querySelectorAll('${W} .fm-marquee').length`), 0, "the box is gone after the release");
+  await click(area.x + area.width - 24, area.y + area.height - 24);
+  assert.equal(await evaluate(`document.querySelectorAll('${W} .fm-entry[aria-selected="true"]').length`), 0, "a press on bare space chooses nothing");
+  const firstTile = await box(`${W} .fm-entry`);
+  await drag([area.x + area.width - 24, area.y + area.height - 24], [firstTile.x + firstTile.width - 6, firstTile.y + firstTile.height - 6], { steps: 12 });
+  assert.equal(await evaluate(`document.querySelectorAll('${W} .fm-entry[aria-selected="true"]').length`) > 0, true, "a small box chooses what it touches");
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('${W} .fm-entry[data-active]') ?? document.querySelector('${W} .fm-entry')).boxShadow`), "none", "a drag select shows no focus ring");
+  await key("ArrowRight", "ArrowRight", 39);
+  assert.notEqual(await evaluate(`getComputedStyle(document.querySelector('${W} .fm-entry[data-active]')).boxShadow`), "none", "an arrow key shows it");
+  await click(area.x + area.width - 24, area.y + area.height - 24);
   assert.ok((await pagesOnDisk()).production.folders.includes("Marketing") && !(await pagesOnDisk()).production.folders.includes("New folder"), "kept in page-folders.json");
   // Drag Home onto Marketing: it goes in.
   await drag(await entry("Home"), await entry("Folder Marketing"));
@@ -415,7 +433,21 @@ try {
   await until("the folder is made", async () => (await canvasNames()).includes("Clients/"));
   await drag(await canvasEntry2("Home test"), await canvasEntry2("Folder Clients"));
   await until("the canvas moves into the folder", async () => (await api("GET", "/canvases")).tree.place[canvas.id] === "Clients");
-  assert.deepEqual(await canvasNames(), ["Clients/"]);
+  await until("the list shows only the folder", async () => (await canvasNames()).join() === "Clients/");
+  // In the list, a folder unfolds with its arrow only: its rows appear further in, the folder is not chosen, and the arrow turns.
+  const fold = `${C} .fm-entry[aria-label="Folder Clients"] .fm-twisty`;
+  assert.equal(await evaluate(`document.querySelector('${fold}').dataset.fold`), "closed");
+  assert.equal(await evaluate(`document.querySelector('${fold} .ui-icon').dataset.icon`), "chevron-down", "folded: the arrow points down");
+  await click(...await center(fold));
+  await until("the folder unfolds", async () => (await canvasNames()).join() === "Clients/,Home test");
+  assert.equal(await evaluate(`document.querySelector('${fold} .ui-icon').dataset.icon`), "chevron-up", "unfolded: the arrow points up");
+  assert.equal(await evaluate(`document.querySelectorAll('${C} .fm-entry[aria-selected="true"]').length`), 0, "the arrow does not choose the folder");
+  const inner = await evaluate(`(() => { const rows = [...document.querySelectorAll('${C} .fm-entry')]; return rows.map(row => row.querySelector('.fm-twisty').getBoundingClientRect().left); })()`);
+  assert.ok(inner[1] - inner[0] >= 16, "a row inside a folder sits further in");
+  assert.equal(await evaluate(`document.querySelectorAll('${C} .fm-twisty').length`), 2, "every row has its place for the arrow");
+  await shot("canvas-app-unfolded");
+  await click(...await center(fold));
+  await until("the folder folds", async () => (await canvasNames()).join() === "Clients/");
   await click(...await canvasEntry2("Folder Clients"), { count: 2 });
   await until("inside Clients", async () => (await canvasNames()).join() === "Home test");
   await click(...await canvasEntry2("Home test"), { button: "right" });
@@ -502,6 +534,15 @@ try {
   await until("the search clears", () => evaluate(`document.querySelectorAll('${S} .fm-space').length === 3`));
   await type("zzzz");
   await until("a search that finds nothing says so", () => evaluate(`document.querySelector('${S} .settings-app-none')?.textContent === 'No resultsTry a different search.'`));
+  // Windows appear and disappear: they grow out of their dock icon and shrink back into it.
+  await motion("no-preference");
+  await click(...await center(`${S} .os-close`));
+  assert.equal(await evaluate("document.querySelector('.os-window[data-closing]')?.dataset.animating"), "out", "a closing window plays its animation first");
+  await until("it is gone when the animation ends", () => evaluate("!document.querySelector('.os-window[data-closing]') && !document.querySelector('#os-window-settings')"));
+  await click(...await center("#os-dock-settings"));
+  assert.deepEqual(await evaluate("(() => { const w = document.querySelector('#os-window-settings'); return [w.dataset.animating, getComputedStyle(w).animationName, w.style.transformOrigin !== '']; })()"), ["in", "os-window-in", true], "an opening window grows out of its dock icon");
+  await until("the animation ends", () => evaluate("!document.querySelector('#os-window-settings').dataset.animating"));
+  await motion("reduce");
   console.log("Settings: General (theme mode, preference), Change log, Install, Back, search, dark mode kept");
   assert.deepEqual(await evaluate("window.__errors"), [], "no page threw");
   // Desktop only: a phone-sized window gets the device notice over the home screen.

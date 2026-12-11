@@ -2,7 +2,7 @@
 // and the Page Manager (client/home/files-model.js).
 import assert from 'node:assert/strict';
 import { defaultFrame, clampFrame, moveFrame, resizeFrame, createStack, readFrames, snapFrame, snapSide, unsnapFrame, MIN_WIDTH, MIN_HEIGHT, KEEP_VISIBLE } from '../../client/home/windows-model.js';
-import { entriesAt, searchEntries, entryId, reorderKeys, dropCommands, canDropInto, createHistory, createChoice, createUndo, stepIndex, folderChoices } from '../../client/home/files-model.js';
+import { entriesAt, searchEntries, entryId, reorderKeys, dropCommands, canDropInto, createHistory, createChoice, createUndo, stepIndex, folderChoices, marqueeHits, rowsAt, reopenAs } from '../../client/home/files-model.js';
 
 // ---- Windows ----
 const view = { width: 1440, height: 900, margin: 24, bottom: 96 };
@@ -42,6 +42,13 @@ const tree = { folders: ['Auth', 'Auth/Recovery', 'Archive'], place: { login: 'A
 const shape = entries => entries.map(entry => entry.kind === 'folder' ? `${entry.path}/(${entry.count})` : entry.key);
 assert.deepEqual(shape(entriesAt(tree, items, '')), ['home', 'Auth/(3)', 'Archive/(0)'], 'the order kept, then the rest');
 assert.deepEqual(shape(entriesAt(tree, items, 'Auth')), ['Auth/Recovery/(1)', 'login', 'signup'], 'a folder lists folders first');
+// A list in which folders unfold: the rows of an open folder follow it, one level further in, and say which folder they sit in.
+const rowShape = rows => rows.map(row => `${row.depth}:${row.in}:${row.kind === 'folder' ? row.path + '/' : row.key}`);
+assert.deepEqual(rowShape(rowsAt(tree, items, '', new Set())), ['0::home', '0::Auth/', '0::Archive/'], 'nothing open: one level');
+assert.deepEqual(rowShape(rowsAt(tree, items, '', new Set(['Auth']))), ['0::home', '0::Auth/', '1:Auth:Auth/Recovery/', '1:Auth:login', '1:Auth:signup', '0::Archive/'], 'an open folder shows its rows right below it');
+assert.deepEqual(rowShape(rowsAt(tree, items, '', new Set(['Auth', 'Auth/Recovery']))).slice(2, 4), ['1:Auth:Auth/Recovery/', '2:Auth/Recovery:reset'], 'and folders inside it unfold the same way');
+assert.deepEqual(rowShape(rowsAt(tree, items, '', new Set(['Auth/Recovery']))), ['0::home', '0::Auth/', '0::Archive/'], 'a folder inside one that is folded stays out of sight');
+assert.deepEqual([...reopenAs(new Set(['Auth', 'Auth/Recovery', 'Other']), 'Auth', 'Account')].sort(), ['Account', 'Account/Recovery', 'Other'], 'a renamed folder stays open, with what was open inside it');
 const states = [{ id: 'state:login/empty', key: 'empty', title: 'Empty' }, { id: 'state:login/wrong', key: 'wrong', title: 'Wrong password' }];
 const stateEntries = entriesAt({ folders: ['Error'], place: { wrong: 'Error' }, order: {} }, states, '');
 assert.deepEqual(stateEntries.map(entry => entry.kind === 'folder' ? entry.path : entry.item.id), ['Error', 'state:login/empty'], 'states sit in the tree by their name and keep their own item');
@@ -100,6 +107,11 @@ choice.click(ids, 'c');
 assert.deepEqual([...choice.ids], ['c'], 'a click chooses only that one');
 choice.keep(['a', 'b']);
 assert.equal(choice.ids.size, 0, 'what left the screen is not chosen');
+// Drag select: a box in any direction picks what it touches, and only that.
+const cells = [{ id: 'a', left: 0, top: 0, right: 100, bottom: 100 }, { id: 'b', left: 120, top: 0, right: 220, bottom: 100 }, { id: 'c', left: 0, top: 120, right: 100, bottom: 220 }];
+assert.deepEqual(marqueeHits({ x: 90, y: 90 }, { x: 130, y: 10 }, cells), ['a', 'b'], 'a box touching two cells picks both');
+assert.deepEqual(marqueeHits({ x: 230, y: 230 }, { x: 10, y: 110 }, cells), ['c'], 'drawn up and to the left it is the same box');
+assert.deepEqual(marqueeHits({ x: 100, y: 0 }, { x: 120, y: 100 }, cells), [], 'a box in the gap touches nothing');
 assert.deepEqual([stepIndex(0, 'ArrowRight', 10, 4), stepIndex(1, 'ArrowDown', 10, 4), stepIndex(8, 'ArrowDown', 10, 4), stepIndex(2, 'ArrowUp', 10, 4), stepIndex(-1, 'ArrowDown', 10, 4), stepIndex(3, 'ArrowRight', 10, 1), stepIndex(3, 'End', 10, 4)],
   [1, 5, 9, 0, 0, 3, 9], 'arrows walk a grid; a list ignores left and right');
 console.log('PASS home model: windows open, move, resize and stay on screen; folders list, search, drag, Back and Forward, choosing');

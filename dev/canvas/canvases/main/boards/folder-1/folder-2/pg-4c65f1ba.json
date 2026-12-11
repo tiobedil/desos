@@ -30,8 +30,7 @@
       "arrow:ec8f40d7-a701-4189-ab22-8e653ea848e3",
       "arrow:46e98cf9-346b-4ddd-9440-92c3382006be",
       "arrow:d7744630-dadb-416d-847b-b7bd58d42a7b",
-      "arrow:18019bb5-ea3d-4052-81cb-9b3dc0d7494a",
-      "screen:wallpaper-dither"
+      "arrow:18019bb5-ea3d-4052-81cb-9b3dc0d7494a"
     ],
     "arrows": [
       {
@@ -402,8 +401,7 @@
       "9acbe429-82d6-46e1-8530-b3aa31c8b6d1",
       "79a90463-2f1a-4c43-a3b1-aba57c66e24b",
       "07711012-203b-46c9-b8fe-c871880ae8ff",
-      "25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1",
-      "wallpaper-dither"
+      "25d79ea3-5c7b-40f7-a725-e2c1dd79f5a1"
     ],
     "removedSources": [
       "home",
@@ -415,7 +413,8 @@
       "layers-resize",
       "edge-glow",
       "toolbar-motion",
-      "loading-frames"
+      "loading-frames",
+      "wallpaper-dither"
     ],
     "instances": [
       {
@@ -563,14 +562,6 @@
         "height": 900,
         "preset": "laptop",
         "title": "Home"
-      },
-      "wallpaper-dither": {
-        "x": 9980,
-        "y": 1160,
-        "width": 1440,
-        "height": 900,
-        "preset": "laptop",
-        "title": "Wallpaper dither"
       }
     }
   }
