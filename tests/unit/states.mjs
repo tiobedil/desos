@@ -46,22 +46,22 @@ assert.ok(isStateOrigin(`http://${label}.canvas.localhost:4400`, "http://canvas.
 assert.ok(!isStateOrigin(`http://${label}.canvas.localhost:4401`, "http://canvas.localhost:4400"), "another port is not this canvas");
 assert.ok(!isStateOrigin("http://evil.example:4400", "http://canvas.localhost:4400"));
 assert.equal(new URL(bootUrl({ port: "4400", instance: "x", state: "state:login/error", canvasOrigin: "http://canvas.localhost:4400" })).searchParams.get("state"), "state:login/error");
-assert.deepEqual(parseStateId("state:login/error"), { frame: "login", name: "error" });
+assert.deepEqual(parseStateId("state:login/error"), { page: "login", name: "error" });
 assert.equal(parseStateId("login/error"), null);
 
-// ---- Nested rows in the Add frames panel ----
+// ---- Nested rows in the Add pages panel ----
 {
   const groups = [{ id: "production", label: "Production" }];
   const items = [{ id: "login", group: "production", title: "Sign in" }, { id: "state:login/error", group: "production", title: "Wrong password", parent: "login" }, { id: "state:login/empty", group: "production", title: "Empty", parent: "login" }, { id: "home", group: "production", title: "Home" }];
   const rows = (query, open) => searchGroups(groups, items, query, open).flatMap(group => group.items.map(entry => `${entry.item.id}:${entry.depth}${entry.children ? (entry.open ? "+" : "-") : ""}`));
   assert.deepEqual(rows(""), ["login:0-", "home:0"], "states start folded");
   assert.deepEqual(rows("", new Set(["login"])), ["login:0+", "state:login/error:1", "state:login/empty:1", "home:0"]);
-  assert.deepEqual(rows("wrong"), ["login:0+", "state:login/error:1"], "a found state shows under its frame");
-  assert.deepEqual(rows("wrong", new Set(["login"])), ["login:0+", "state:login/error:1"], "an unfolded frame shows only the states a search finds");
+  assert.deepEqual(rows("wrong"), ["login:0+", "state:login/error:1"], "a found state shows under its page");
+  assert.deepEqual(rows("wrong", new Set(["login"])), ["login:0+", "state:login/error:1"], "an unfolded page shows only the states a search finds");
   const counts = query => searchGroups(groups, items, query, new Set(["login"])).flatMap(group => group.items).find(entry => entry.item.id === "login").children;
-  assert.equal(counts("wrong"), 1, "the frame's pill counts the states the search finds");
+  assert.equal(counts("wrong"), 1, "the page's pill counts the states the search finds");
   assert.equal(counts(""), 2);
-  assert.deepEqual(rows("sign", new Set(["login"])), ["login:0+", "state:login/error:1", "state:login/empty:1"], "a frame found by its own title keeps all its states");
+  assert.deepEqual(rows("sign", new Set(["login"])), ["login:0+", "state:login/error:1", "state:login/empty:1"], "a page found by its own title keeps all its states");
   assert.deepEqual(rows("sign"), ["login:0-"], "folded until unfolded");
   assert.equal(counts("sign"), 2);
 }
@@ -71,7 +71,7 @@ const dir = await mkdtemp(path.join(tmpdir(), "tio-states-"));
 try {
   await mkdir(path.join(dir, "dev/canvas/states/login"), { recursive: true });
   await mkdir(path.join(dir, "dev/canvas/states/_shared"), { recursive: true });
-  await writeFile(path.join(dir, "dev/canvas/frames.js"), `export const frames = [
+  await writeFile(path.join(dir, "dev/canvas/pages.js"), `export const pages = [
   { id: "login", kind: "production", title: "Sign in", src: "/login", x: 0, y: 0, width: 393, height: 852, preset: "iphone-16" },
   { id: "login-v2", kind: "prototype", title: "Sign in v2", src: "/proto/login", x: 600, y: 0, width: 1440, height: 900, preset: "laptop" },
 ];`);
@@ -85,7 +85,7 @@ export default { title: "Wrong password", mocks: [{ method: "POST", url: "/api/l
   assert.match(found[0].error, /step 1: click needs text/);
   assert.equal(found[1].recipe.mocks[0].body.error, "No Ana Wijaya", "a recipe reads its shared fixtures");
 
-  // The canvas model offers the state as a source, nested under its frame, sized like it.
+  // The canvas model offers the state as a source, nested under its page, sized like it.
   const doc = await openCanvas({ root: dir, scan: false });
   await doc.apply([{ command: "canvas.create", name: "Main" }]);
   const sources = await doc.sources();
@@ -101,18 +101,18 @@ export default { title: "Wrong password", mocks: [{ method: "POST", url: "/api/l
   const options = { root: dir };
   const listed = await runStateAction("list", options);
   assert.equal(listed.states.find(state => state.id === "state:login/error").placed.length, 2);
-  await assert.rejects(() => runStateAction("add", options, { frame: "nope", name: "x", title: "X" }), /no frame "nope"/);
-  await assert.rejects(() => runStateAction("add", options, { frame: "login", name: "Bad Name", title: "X" }), /lowercase/);
-  await assert.rejects(() => runStateAction("add", options, { frame: "login", name: "error", title: "X" }), /exists/);
-  await assert.rejects(() => runStateAction("add", options, { frame: "login", name: "x", source: "export default { steps: 1 }" }), /was not kept.*needs a title/);
+  await assert.rejects(() => runStateAction("add", options, { page: "nope", name: "x", title: "X" }), /no page "nope"/);
+  await assert.rejects(() => runStateAction("add", options, { page: "login", name: "Bad Name", title: "X" }), /lowercase/);
+  await assert.rejects(() => runStateAction("add", options, { page: "login", name: "error", title: "X" }), /exists/);
+  await assert.rejects(() => runStateAction("add", options, { page: "login", name: "x", source: "export default { steps: 1 }" }), /was not kept.*needs a title/);
   await assert.rejects(() => stat(path.join(dir, "dev/canvas/states/login/x.mjs")), "a recipe that cannot be read is not kept");
-  const made = await runStateAction("add", options, { frame: "login-v2", name: "filled", title: "Filled" });
+  const made = await runStateAction("add", options, { page: "login-v2", name: "filled", title: "Filled" });
   assert.equal(made.id, "state:login-v2/filled");
-  assert.match(await readFile(path.join(dir, made.file), "utf8"), /start: "\/proto\/login"/, "the template starts on the frame's page");
+  assert.match(await readFile(path.join(dir, made.file), "utf8"), /start: "\/proto\/login"/, "the template starts on the page's address");
   const checked = await runStateAction("check", options);
   assert.equal(checked.ok, false);
   assert.deepEqual(checked.states.filter(state => !state.ok).map(state => state.id), ["state:login/broken"]);
-  await runStateAction("remove", options, { frame: "login", name: "broken" });
+  await runStateAction("remove", options, { page: "login", name: "broken" });
 
   // Promote: the prototype's states move to production, and the placed frames follow.
   await (await openCanvas({ root: dir, scan: false })).apply([{ command: "frame.add", source: "login-v2/filled" }]);
@@ -147,7 +147,7 @@ export default { title: "Wrong password", mocks: [{ method: "POST", url: "/api/l
   assert.equal(boot.status, 200);
   assert.deepEqual(boot.headers["set-cookie"].slice(0, 2), ["old=; Path=/; Max-Age=0", "session=; Path=/; Max-Age=0"], "every cookie the frame had goes");
   assert.match(boot.headers["set-cookie"].at(-1), /^tio-canvas-state=state%3Alogin%2Ferror; Path=\//);
-  assert.match(boot.body, /"start":"\/login"/, "without start the state opens its frame's page");
+  assert.match(boot.body, /"start":"\/login"/, "without start the state opens its page");
   assert.match(boot.body, /"canvas":"http:\/\/canvas.localhost:4400"/);
   const foreign = await answer("/canvas/api/state/boot?state=state%3Alogin%2Ferror&canvas=http%3A%2F%2Fevil.example");
   assert.match(foreign.body, /"canvas":null/, "only this canvas is reported to");

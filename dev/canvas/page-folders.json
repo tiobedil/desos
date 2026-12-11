@@ -1,0 +1,16 @@
+{
+  "format": "tio-canvas-page-folders",
+  "version": 1,
+  "trees": {
+    "production": {
+      "folders": [],
+      "place": {},
+      "order": {
+        "": [
+          "home",
+          "login"
+        ]
+      }
+    }
+  }
+}

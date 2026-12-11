@@ -1,11 +1,11 @@
 // What the document layer shares: the refusal that carries words for the person (or agent) who asked, and the hash that
-// tells whether a state changed. A page's file is written by the page store (src/pages.js).
+// tells whether a state changed. A board's file is written by the board store (src/boards.js).
 //
-// Nothing here touches the page or the network: it runs in the dev server and in the command line.
+// Nothing here touches the DOM or the network: it runs in the dev server and in the command line.
 import { createHash } from "node:crypto";
-import { portableState } from "../../client/page-file.js";
+import { portableState } from "../../client/board-file.js";
 
-/** Where a project from before pages kept its canvas: one file beside the config. It is moved into the canvases folder, once. */
+/** Where a project from before boards kept its canvas: one file beside the config. It is moved into the canvases folder, once. */
 export const DEFAULT_DOCUMENT = "canvas.json";
 
 /** A refusal in words for the person (or agent) who asked. */

@@ -1,8 +1,8 @@
 {
-  "format": "tio-canvas-page",
+  "format": "tio-canvas-board",
   "version": 1,
   "id": "pg-4c65f1ba",
-  "name": "Page 1",
+  "name": "Board 1",
   "createdAt": "2026-12-09T18:17:21.018Z",
   "createdBy": "tiobedil",
   "state": {
@@ -210,7 +210,7 @@
       {
         "id": "ec8f40d7-a701-4189-ab22-8e653ea848e3",
         "start": {
-          "x": 34327.7117907851,
+          "x": 34327.71,
           "y": 23320
         },
         "end": {
@@ -232,12 +232,12 @@
       {
         "id": "46e98cf9-346b-4ddd-9440-92c3382006be",
         "start": {
-          "x": 36161.92555060226,
-          "y": 23417.961570119358
+          "x": 36161.93,
+          "y": 23417.96
         },
         "end": {
           "x": 36863,
-          "y": 23507.80261179596,
+          "y": 23417.961570119358,
           "binding": {
             "objectId": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
             "side": "left",
@@ -263,7 +263,7 @@
         "id": "d7744630-dadb-416d-847b-b7bd58d42a7b",
         "start": {
           "x": 36899,
-          "y": 23471.80261179596,
+          "y": 23381.961570119358,
           "binding": {
             "objectId": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
             "side": "top",
@@ -290,7 +290,7 @@
         "id": "18019bb5-ea3d-4052-81cb-9b3dc0d7494a",
         "start": {
           "x": 36899,
-          "y": 23543.80261179596,
+          "y": 23453.961570119358,
           "binding": {
             "objectId": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
             "side": "bottom",
@@ -335,7 +335,7 @@
       {
         "id": "de77fc26-b7b4-4ad3-b9f4-fb4fc7a3fe2a",
         "x": 36899,
-        "y": 23507.80261179596,
+        "y": 23417.961570119358,
         "width": 56,
         "height": 56,
         "text": ""
@@ -413,7 +413,8 @@
       "layers-resize",
       "edge-glow",
       "toolbar-motion",
-      "loading-frames"
+      "loading-frames",
+      "wallpaper-dither"
     ],
     "instances": [
       {

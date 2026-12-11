@@ -59,16 +59,16 @@ export function cameraFor(region, { width, height }, margin = 40, scale) {
 }
 
 /**
- * Takes the picture. Options: { width, height, region, refs, scale, base, chrome (keep the panels), out, canvas, page }.
+ * Takes the picture. Options: { width, height, region, refs, scale, base, chrome (keep the panels), out, canvas, board }.
  * Returns { path, png (Buffer), width, height, region, camera, source }.
  */
 export async function renderCanvas(options, picture = {}) {
   const project = resolveProject(options), loaded = await loadProject(project, { scan: options.scan !== false });
   const doc = createCanvasDocument(project, loaded);
-  const { state, canvas, page } = await doc.read({ canvas: picture.canvas, page: picture.page });
+  const { state, canvas, board } = await doc.read({ canvas: picture.canvas, board: picture.board, page: picture.page });
   const description = describeCanvas(createModel(state, { ...project, screens: loaded.screens, components: loaded.components }));
-  // This browser starts empty and keeps its view of the page under this key (see client/document-sync.js).
-  const viewKey = `${loaded.storageKey}:${canvas.id}:${page.id}`;
+  // This browser starts empty and keeps its view of the board under this key (see client/document-sync.js).
+  const viewKey = `${loaded.storageKey}:${canvas.id}:${board.id}`;
   const size = { width: picture.width ?? 1600, height: picture.height ?? 1000 };
   const region = regionFor(description, picture);
   if (!region) throw new DocumentError(picture.refs ? "None of those objects is on the canvas." : "The canvas is empty: there is nothing to take a picture of.");
@@ -86,10 +86,10 @@ export async function renderCanvas(options, picture = {}) {
       cleanups.push(chrome.stop);
       const { send } = chrome;
       await send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: picture.density ?? 1, mobile: false });
-      // This browser starts empty: give it the camera, and mark it as in step so it does not save a page of its own.
+      // This browser starts empty: give it the camera, and mark it as in step so it does not save a board of its own.
       const key = viewKey;
       await send("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem(${JSON.stringify(`${key}:synced`)},'1');if(!localStorage.getItem(${JSON.stringify(key)}))localStorage.setItem(${JSON.stringify(key)},${JSON.stringify(JSON.stringify({ version: 1, camera }))});}catch{}` });
-      await send("Page.navigate", { url: `${base}/canvas/?canvas=${encodeURIComponent(canvas.id)}&page=${encodeURIComponent(page.id)}&tio-canvas-picture` });
+      await send("Page.navigate", { url: `${base}/canvas/?canvas=${encodeURIComponent(canvas.id)}&board=${encodeURIComponent(board.id)}&tio-canvas-picture` });
       let ready = false;
       for (let attempt = 0; attempt < 150 && !ready; attempt++) {
         await sleep(100);
@@ -114,7 +114,7 @@ export async function screenshotCommand({ flags, options, print }) {
   if (region && (region.length !== 4 || region.some(Number.isNaN))) throw new DocumentError("--region is x,y,width,height in canvas pixels.");
   const { png: _png, ...result } = await renderCanvas(options, {
     width: number("width"), height: number("height"), scale: number("scale"), density: number("density"), out: flags.out ? String(flags.out) : undefined, base: flags.base ? String(flags.base).replace(/\/$/, "") : undefined,
-    canvas: flags.canvas ? String(flags.canvas) : undefined, page: flags.page ? String(flags.page) : undefined, refs: flags.refs ? String(flags.refs).split(",") : undefined, region: region ? { x: region[0], y: region[1], width: region[2], height: region[3] } : undefined, chrome: flags.chrome === true,
+    canvas: flags.canvas ? String(flags.canvas) : undefined, board: flags.board ? String(flags.board) : undefined, page: flags.page, refs: flags.refs ? String(flags.refs).split(",") : undefined, region: region ? { x: region[0], y: region[1], width: region[2], height: region[3] } : undefined, chrome: flags.chrome === true,
   });
   print({ ok: true, ...result });
   return 0;

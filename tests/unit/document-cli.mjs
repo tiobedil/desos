@@ -9,7 +9,7 @@ import { regionFor, cameraFor } from "../../src/render.js";
 const dir = await mkdtemp(path.join(tmpdir(), "tio-cli-"));
 try {
   await mkdir(path.join(dir, "dev/canvas"), { recursive: true });
-  await writeFile(path.join(dir, "dev/canvas/frames.js"), `export const frames = [{ id: "home", kind: "production", title: "Home", src: "/home.html", x: 160, y: 160, width: 1440, height: 900, preset: "laptop" }];
+  await writeFile(path.join(dir, "dev/canvas/pages.js"), `export const pages = [{ id: "home", kind: "production", title: "Home", src: "/home.html", x: 160, y: 160, width: 1440, height: 900, preset: "laptop" }];
 export const components = [{ id: "card", title: "Card", module: "./card.js", controls: { title: "Hi", wide: false } }];`);
   const common = ["--root", dir, "--no-scan"];
   const run = async (...argv) => {
@@ -38,10 +38,10 @@ export const components = [{ id: "card", title: "Card", module: "./card.js", con
   assert.deepEqual((await run("do", "canvas.list")).json.results[0].canvases, [], "canvas commands run before any canvas exists");
   assert.equal((await run("do", "canvas.create", "--name", "Main")).json.results[0].id, "main");
   const empty = await run("describe");
-  assert.equal(empty.code, 0, empty.err); assert.equal(empty.json.counts.frames, 0, "a new canvas has an empty page");
-  assert.deepEqual([empty.json.canvas, empty.json.page.name, empty.json.pages.length], [{ id: "main", name: "Main" }, "Page 1", 1], "describe says which canvas and page it read");
+  assert.equal(empty.code, 0, empty.err); assert.equal(empty.json.counts.frames, 0, "a new canvas has an empty board");
+  assert.deepEqual([empty.json.canvas, empty.json.board.name, empty.json.boards.length], [{ id: "main", name: "Main" }, "Board 1", 1], "describe says which canvas and board it read");
   const sources = await run("sources");
-  assert.deepEqual(sources.json.map(item => [item.id, item.type]), [["home", "frame"], ["component:card", "component"]]);
+  assert.deepEqual(sources.json.map(item => [item.id, item.type]), [["home", "page"], ["component:card", "component"]]);
   const schema = await run("schema");
   assert.ok(schema.json.length > 30 && schema.json.every(item => item.summary && item.args)); 
   assert.equal((await run("schema", "frame.add")).json.name, "frame.add"); assert.ok((await run("schema", "arrow")).json.length >= 3, "a group");
@@ -51,14 +51,14 @@ export const components = [{ id: "card", title: "Card", module: "./card.js", con
   assert.equal(dry.json.written, false); assert.equal(dry.json.changed, true); assert.equal((await run("describe")).json.counts.frames, 0, "a dry run writes nothing");
   const added = await run("do", "frame.add", "--source", "home", "--x", "200", "--y", "300", "--as", "a");
   assert.equal(added.code, 0); assert.equal(added.json.written, true); assert.equal(added.json.results[0].as, "a");
-  const pageFile = path.join(dir, "dev/canvas/canvases/main/pages", `${added.json.page.id}.json`);
-  const file = JSON.parse(await readFile(pageFile, "utf8"));
-  assert.equal(file.format, "tio-canvas-page"); assert.equal(Object.keys(file.state.screens).length, 1, "the page file is written in the canvas's folder, beside the config");
-  assert.equal((await run("do", "page.create", "--name", "Second")).code, 0);
-  assert.equal((await run("do", "frame.add", "--source", "home", "--page", "Second", "--x", "10", "--y", "10")).code, 0);
-  assert.equal((await run("describe", "--page", "Second")).json.counts.frames, 1, "--page names the page a command works on");
-  assert.equal((await run("describe")).json.counts.frames, 1, "the first page is the default, and the other is untouched");
-  const unknown = await run("describe", "--page", "Nope"); assert.equal(unknown.code, 1); assert.match(unknown.errJson.error, /no page "Nope"/);
+  const boardFile = path.join(dir, "dev/canvas/canvases/main/boards", `${added.json.board.id}.json`);
+  const file = JSON.parse(await readFile(boardFile, "utf8"));
+  assert.equal(file.format, "tio-canvas-board"); assert.equal(Object.keys(file.state.screens).length, 1, "the board file is written in the canvas's folder, beside the config");
+  assert.equal((await run("do", "board.create", "--name", "Second")).code, 0);
+  assert.equal((await run("do", "frame.add", "--source", "home", "--board", "Second", "--x", "10", "--y", "10")).code, 0);
+  assert.equal((await run("describe", "--board", "Second")).json.counts.frames, 1, "--board names the board a command works on");
+  assert.equal((await run("describe")).json.counts.frames, 1, "the first board is the default, and the other is untouched");
+  const unknown = await run("describe", "--board", "Nope"); assert.equal(unknown.code, 1); assert.match(unknown.errJson.error, /no board "Nope"/);
   assert.equal((await run("do", "canvas.create", "--name", "Other")).code, 0);
   const many = await run("describe"); assert.equal(many.code, 1); assert.match(many.errJson.error, /2 canvases; say which one/, "with several canvases one must be named");
   assert.equal((await run("describe", "--canvas", "Main")).code, 0, "a canvas can be named by its name");
@@ -81,9 +81,9 @@ export const components = [{ id: "card", title: "Card", module: "./card.js", con
 
   // undo through the command line
   assert.equal((await run("do", "text.create", "--x", "5", "--y", "5", "--text", "later")).code, 0);
-  assert.equal((await run("do", "page.undo")).code, 0);
+  assert.equal((await run("do", "board.undo")).code, 0);
   assert.equal((await run("describe")).json.counts.texts, 0, "undo through the command line");
-  assert.equal((await run("do", "page.redo")).code, 0);
+  assert.equal((await run("do", "board.redo")).code, 0);
   assert.equal((await run("describe")).json.counts.texts, 1);
 
   // ---- MCP ----

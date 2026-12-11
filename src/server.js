@@ -1,14 +1,18 @@
 import path from "node:path";
-import { access, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolveProject, loadProject, DEFAULT_STORAGE_KEY } from "./project.js";
 import { createCapturer } from "./capture.js";
 import { componentThumbnailId } from "../client/registry.js";
 import { componentWatchDirs, resolveModule } from "./component-scan.js";
 import { componentErrorModule } from "./component-bundle.js";
-import { PageError } from "./pages.js";
-import { defaultPageName } from "../client/page-file.js";
+import { BoardError } from "./boards.js";
+import { defaultBoardName } from "../client/board-file.js";
 import { createCanvasDocument } from "./document/index.js";
+import { PROJECT_GROUPS } from "./document/commands/index.js";
+import { cleanTree } from "../client/folder-tree.js";
+import { createFolderFile, PAGE_FOLDERS_FORMAT } from "./folder-file.js";
 import { DocumentError } from "./document/format.js";
 import { stateRoute, STATE_PATH } from "./states/routes.js";
 import { bootUrl, CANVAS_HOST } from "./states/recipe.js";
@@ -30,19 +34,19 @@ const reply = (response, status, body) => {
 };
 
 async function readJson(request) {
-  if (!/^application\/json\b/i.test(request.headers["content-type"] ?? "")) throw new PageError(415, "Send JSON.");
+  if (!/^application\/json\b/i.test(request.headers["content-type"] ?? "")) throw new BoardError(415, "Send JSON.");
   let size = 0;
   const chunks = [];
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new PageError(413, "This page is too large to save.");
+    if (size > MAX_BODY) throw new BoardError(413, "This board is too large to save.");
     chunks.push(chunk);
   }
-  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new PageError(400, "That is not valid JSON."); }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new BoardError(400, "That is not valid JSON."); }
 }
 
 /**
- * Pages are files in the project, so only the person at this computer may touch
+ * Boards are files in the project, so only the person at this computer may touch
  * them: the connection and the Host header must both be this machine (the Host
  * check stops a page on another site from reaching the dev server by rebinding its
  * name), and a change must come from the canvas page itself.
@@ -74,9 +78,9 @@ export function componentFrames(components) {
 export function stateFrames(screens, states, origin) {
   const { port, protocol } = new URL(origin);
   return states.filter(state => !state.error).map(state => {
-    const source = stateSource(state, screens.find(screen => screen.id === state.frame));
+    const source = stateSource(state, screens.find(screen => screen.id === state.page));
     return { id: stateThumbnailId(state.id), width: source.width, height: source.height, done: "window.__tioCanvasState !== undefined",
-      src: bootUrl({ protocol, port, instance: `thumbnail-${state.frame}-${state.name}`, state: state.id }) };
+      src: bootUrl({ protocol, port, instance: `thumbnail-${state.page}-${state.name}`, state: state.id }) };
   });
 }
 
@@ -98,7 +102,7 @@ export function stateFrames(screens, states, origin) {
  *                            before serving /canvas/thumbnails/<id>.webp: makes it
  *                            when the screen has none yet (see below)
  *   layoutsApi(request, response)
- *                            answers /canvas/api/..., where the canvases, their pages
+ *                            answers /canvas/api/..., where the canvases, their boards
  *                            and folders are kept in the project; resolves true when it answered
  *
  * Nothing here ships: a production build is `copyCanvas` in ./build.js.
@@ -133,33 +137,60 @@ export function createCanvasHost(options = {}) {
 
   const canvasDocument = async () => createCanvasDocument(project, await recent());
 
-  /** `page` and `canvas` ids come from the address; the store refuses anything that is not one. */
+  /**
+   * What the Page Manager shows: every page of the project (read afresh, an agent may have just added one), every state, and
+   * the folder trees. The config is imported without scanning for components, so it stays quick.
+   */
+  async function pagesListing() {
+    const loaded = await loadProject(project, { scan: false });
+    const doc = createCanvasDocument(project, loaded);
+    const { trees, hash } = await doc.pageFolders.read();
+    const pages = loaded.screens.map(page => ({ id: page.id, title: page.title, kind: page.kind, src: page.src, preset: page.preset, width: page.width, height: page.height, thumbnail: `/canvas/thumbnails/${encodeURIComponent(page.id)}.webp` }));
+    const states = loaded.states.map(({ id, page, name, title, description, error }) => ({ id, page, name, title: title ?? name, ...(description ? { description } : {}), ...(error ? { error } : {}), thumbnail: `/canvas/thumbnails/${encodeURIComponent(stateThumbnailId(id))}.webp` }));
+    const kept = Object.fromEntries(Object.entries(trees).map(([name, tree]) => [name, cleanTree(tree)]));
+    return { pages, states, trees: kept, hash, warnings: loaded.warnings ?? [], config: path.relative(project.root, project.configFile), file: path.relative(project.root, project.pageFoldersFile) };
+  }
+  /** A cheap fingerprint of what the Page Manager shows, so an open window can ask every few seconds without reading it all. */
+  async function pagesVersion() {
+    const parts = [];
+    const add = async file => { const info = await stat(file).catch(() => null); parts.push(`${file}:${info ? `${info.size}:${info.mtimeMs}` : "-"}`); };
+    await add(project.configFile); await add(project.pageFoldersFile);
+    const walk = async folder => { for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) { const full = path.join(folder, entry.name); if (entry.isDirectory()) await walk(full); else await add(full); } };
+    await walk(project.statesDir);
+    return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 16);
+  }
+
+  /** `board` and `canvas` ids come from the address; the store refuses anything that is not one. */
   const part = value => decodeURIComponent(value);
 
   /**
-   * The canvases over HTTP: the list, one canvas, its pages and folders, and each page's contents. The page keeps the page
+   * The canvases over HTTP: the list, one canvas, its boards and folders, and each board's contents. The tab keeps the board
    * it shows in step with its file, and a tool can run commands (see src/document).
-   *   GET    /canvas/api/canvases                       { canvases, folder }
+   *   GET    /canvas/api/canvases                       { canvases, folder, tree }  (tree: the folders of canvases)
    *   POST   /canvas/api/canvases                       { name } makes one; { file, name? } makes one from an exported file
-   *   GET    /canvas/api/canvases/<c>                   { id, name, pages, folders, order, unreadable, folder }
+   *   GET    /canvas/api/canvases/<c>                   { id, name, boards, folders, order, unreadable, folder }
    *   PATCH  /canvas/api/canvases/<c>                   { name }
    *   DELETE /canvas/api/canvases/<c>
    *   POST   /canvas/api/canvases/<c>/duplicate         { name? }
    *   GET    /canvas/api/canvases/<c>/export            the whole canvas as one file (JSON)
-   *   GET    /canvas/api/canvases/<c>/version           { pages: { <id>: hash }, structure }  (cheap: the page asks every second)
-   *   POST   /canvas/api/canvases/<c>/pages             { name, state?, folder? } adds a page (empty unless a state is given)
-   *   POST   /canvas/api/canvases/<c>/pages/restore     { id, name, folder, createdAt, createdBy, state } puts a deleted page back as it was
-   *   GET    /canvas/api/canvases/<c>/pages/<p>         the page: name, folder, state, hash
-   *   PUT    /canvas/api/canvases/<c>/pages/<p>         { state, base } keeps the state; base is the hash the writer last saw. 409 when the page changed since.
-   *   PATCH  /canvas/api/canvases/<c>/pages/<p>         { name?, folder? } renames it, moves it, or both
-   *   DELETE /canvas/api/canvases/<c>/pages/<p>
-   *   POST   /canvas/api/canvases/<c>/pages/<p>/duplicate    { name? }
-   *   POST   /canvas/api/canvases/<c>/pages/<p>/commands     { commands, dryRun?, zoom? }  runs commands, as `tio-canvas do` does
-   *   GET    /canvas/api/canvases/<c>/pages/<p>/describe | /sources
+   *   GET    /canvas/api/canvases/<c>/version           { boards: { <id>: hash }, structure }  (cheap: the canvas tab asks every second)
+   *   GET    /canvas/api/canvases/<c>/events            a stream (server-sent events): "changed" the moment a board, folder or the order changes on disk
+   *   POST   /canvas/api/canvases/<c>/boards             { name, state?, folder? } adds a board (empty unless a state is given)
+   *   POST   /canvas/api/canvases/<c>/boards/restore     { id, name, folder, createdAt, createdBy, state } puts a deleted board back as it was
+   *   GET    /canvas/api/canvases/<c>/boards/<b>         the board: name, folder, state, hash
+   *   PUT    /canvas/api/canvases/<c>/boards/<b>         { state, base } keeps the state; base is the hash the writer last saw. 409 when the board changed since.
+   *   PATCH  /canvas/api/canvases/<c>/boards/<b>         { name?, folder? } renames it, moves it, or both
+   *   DELETE /canvas/api/canvases/<c>/boards/<b>
+   *   POST   /canvas/api/canvases/<c>/boards/<b>/duplicate    { name? }
+   *   POST   /canvas/api/canvases/<c>/boards/<b>/commands     { commands, dryRun?, zoom? }  runs commands, as `tio-canvas do` does
+   *   GET    /canvas/api/canvases/<c>/boards/<b>/describe | /sources
    *   POST   /canvas/api/canvases/<c>/folders           { parent?, name, exact? }
    *   PATCH  /canvas/api/canvases/<c>/folders/<path>    { name?, parent? }
-   *   DELETE /canvas/api/canvases/<c>/folders/<path>    deletes the folder; its pages and folders move up. { path, parent, pages, folders }
+   *   DELETE /canvas/api/canvases/<c>/folders/<path>    deletes the folder; its boards and folders move up. { path, parent, boards, folders }
    *   PUT    /canvas/api/canvases/<c>/order             { folder, keys }
+   *   POST   /canvas/api/commands                       { commands } runs canvas.*, canvasFolder.* and pageFolder.* commands (the home screen)
+   *   GET    /canvas/api/pages                          { pages, states, trees, hash, warnings, version }: what the Page Manager shows
+   *   GET    /canvas/api/pages/version                  { version }: changes when pages.js, a state or the page folders change
    *   GET    /canvas/api/schema
    * A folder's path is its names joined by "/", percent-encoded as one piece.
    */
@@ -168,82 +199,108 @@ export function createCanvasHost(options = {}) {
     const segments = rest.split("/").filter(Boolean).map(part);
     const [first, canvasId, sub, ...tail] = segments;
     if (first === "schema" && method === "GET") { reply(response, 200, doc.schema()); return; }
-    if (first !== "canvases") throw new PageError(404, "That is not something the canvases can do.");
+    // The home screen's apps change the project through the same commands an agent runs (canvas.*, canvasFolder.*, pageFolder.*).
+    if (first === "commands" && method === "POST") {
+      const body = await readJson(request) ?? {};
+      const commands = Array.isArray(body.commands) ? body.commands : [];
+      if (!commands.length || !commands.every(entry => typeof entry?.command === "string" && PROJECT_GROUPS.has(entry.command.split(".")[0]))) throw new BoardError(400, "Only canvas.*, canvasFolder.* and pageFolder.* commands run here; a board's commands go to its own address.");
+      const fresh = createCanvasDocument(project, await loadProject(project, { scan: false }));
+      reply(response, 200, await fresh.apply(commands));
+      return;
+    }
+    if (first === "pages" && method === "GET") {
+      if (canvasId === "version") reply(response, 200, { version: await pagesVersion() });
+      else if (canvasId === undefined) reply(response, 200, { ...(await pagesListing()), version: await pagesVersion() });
+      else throw new BoardError(404, "That is not something the pages can do.");
+      return;
+    }
+    if (first !== "canvases") throw new BoardError(404, "That is not something the canvases can do.");
     if (canvasId === undefined) {
-      if (method === "GET") reply(response, 200, { canvases: await store.list(), folder: path.relative(project.root, store.dir) });
+      if (method === "GET") reply(response, 200, { canvases: await store.list(), folder: path.relative(project.root, store.dir), tree: cleanTree((await doc.canvasFolders.read()).trees.canvases) });
       else if (method === "POST") {
         const body = await readJson(request) ?? {};
         reply(response, 201, typeof body.file === "string" ? await store.importFile(body.file, { name: body.name }) : await store.create({ name: body.name }));
-      } else throw new PageError(405, "That is not something the canvases can do.");
+      } else throw new BoardError(405, "That is not something the canvases can do.");
       return;
     }
     const canvas = await store.open(canvasId);
     if (sub === undefined) {
-      if (method === "GET") reply(response, 200, { id: canvas.id, name: canvas.name, ...(await canvas.pages.list()), folder: path.relative(project.root, path.join(store.dir, canvas.id)) });
+      if (method === "GET") reply(response, 200, { id: canvas.id, name: canvas.name, ...(await canvas.boards.list()), folder: path.relative(project.root, path.join(store.dir, canvas.id)) });
       else if (method === "PATCH") reply(response, 200, await store.rename(canvasId, (await readJson(request) ?? {}).name));
       else if (method === "DELETE") { await store.remove(canvasId); reply(response, 204); }
-      else throw new PageError(405, "That is not something the canvases can do.");
+      else throw new BoardError(405, "That is not something the canvases can do.");
       return;
     }
     if (sub === "duplicate" && method === "POST") { reply(response, 201, await store.duplicate(canvasId, { name: (await readJson(request) ?? {}).name })); return; }
     if (sub === "export" && method === "GET") { reply(response, 200, JSON.parse(await store.exportFile(canvasId))); return; }
-    if (sub === "version" && method === "GET") { reply(response, 200, await canvas.pages.versions()); return; }
+    if (sub === "version" && method === "GET") { reply(response, 200, await canvas.boards.versions()); return; }
+    if (sub === "events" && method === "GET") {
+      // The canvas is told the moment something in its boards folder changes; it then asks /version what. A stream that never ends,
+      // so the tab need not wait for its next look. Anything that cannot hold it open (a proxy) falls back to those looks.
+      response.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store, no-transform", connection: "keep-alive", "x-accel-buffering": "no" });
+      response.write("retry: 1000\n\n");
+      const stop = canvas.boards.watch(() => response.write("data: changed\n\n"));
+      const beat = setInterval(() => response.write(": still here\n\n"), 15000);
+      const done = () => { clearInterval(beat); stop(); };
+      request.on("close", done); response.on("error", done);
+      return;
+    }
     if (sub === "order" && method === "PUT") {
       const body = await readJson(request) ?? {};
-      reply(response, 200, { order: await canvas.pages.setOrder(typeof body.folder === "string" ? body.folder : "", body.keys) });
+      reply(response, 200, { order: await canvas.boards.setOrder(typeof body.folder === "string" ? body.folder : "", body.keys) });
       return;
     }
     if (sub === "folders") {
       const folder = tail.length ? tail.join("/") : null;
-      if (folder === null && method === "POST") reply(response, 201, await canvas.pages.createFolder(await readJson(request) ?? {}));
+      if (folder === null && method === "POST") reply(response, 201, await canvas.boards.createFolder(await readJson(request) ?? {}));
       else if (folder !== null && method === "PATCH") {
         const body = await readJson(request) ?? {};
         let result = { path: folder };
-        if (body.name !== undefined) result = await canvas.pages.renameFolder(result.path, body.name);
-        if (body.parent !== undefined) result = await canvas.pages.moveFolder(result.path, body.parent);
+        if (body.name !== undefined) result = await canvas.boards.renameFolder(result.path, body.name);
+        if (body.parent !== undefined) result = await canvas.boards.moveFolder(result.path, body.parent);
         reply(response, 200, result);
       } else if (folder !== null && method === "DELETE") reply(response, 200, await store.removeFolder(canvasId, folder));
-      else throw new PageError(405, "That is not something pages can do.");
+      else throw new BoardError(405, "That is not something boards can do.");
       return;
     }
-    if (sub !== "pages") throw new PageError(404, "That is not something the canvases can do.");
-    const [pageId, action] = tail;
-    if (pageId === undefined) {
-      if (method !== "POST") throw new PageError(405, "That is not something pages can do.");
+    if (sub !== "boards") throw new BoardError(404, "That is not something the canvases can do.");
+    const [boardId, action] = tail;
+    if (boardId === undefined) {
+      if (method !== "POST") throw new BoardError(405, "That is not something boards can do.");
       const body = await readJson(request) ?? {};
       let name = body.name;
       if (typeof name !== "string" || !name.trim()) {
-        const taken = new Set((await canvas.pages.list()).pages.map(page => page.name));
-        for (let n = taken.size + 1; ; n++) if (!taken.has(defaultPageName(n))) { name = defaultPageName(n); break; }
+        const taken = new Set((await canvas.boards.list()).boards.map(board => board.name));
+        for (let n = taken.size + 1; ; n++) if (!taken.has(defaultBoardName(n))) { name = defaultBoardName(n); break; }
       }
-      reply(response, 201, await canvas.pages.create({ name, state: body.state ?? doc.emptyState(), folder: body.folder ?? "" }));
+      reply(response, 201, await canvas.boards.create({ name, state: body.state ?? doc.emptyState(), folder: body.folder ?? "" }));
       return;
     }
-    if (pageId === "restore" && method === "POST") { const body = await readJson(request) ?? {}; reply(response, 201, await canvas.pages.restore(body.id, body)); return; }
+    if (boardId === "restore" && method === "POST") { const body = await readJson(request) ?? {}; reply(response, 201, await canvas.boards.restore(body.id, body)); return; }
     if (action === undefined) {
-      if (method === "GET") reply(response, 200, await canvas.pages.read(pageId));
+      if (method === "GET") reply(response, 200, await canvas.boards.read(boardId));
       else if (method === "PUT") {
         const body = await readJson(request) ?? {};
-        try { reply(response, 200, { hash: await canvas.pages.writeState(pageId, body.state, { base: body.base ?? undefined }) }); }
-        catch (error) { if (error instanceof PageError && error.status === 409) { reply(response, 409, { error: error.message, hash: error.details?.hash }); return; } throw error; }
+        try { reply(response, 200, { hash: await canvas.boards.writeState(boardId, body.state, { base: body.base ?? undefined }) }); }
+        catch (error) { if (error instanceof BoardError && error.status === 409) { reply(response, 409, { error: error.message, hash: error.details?.hash }); return; } throw error; }
       } else if (method === "PATCH") {
         const body = await readJson(request) ?? {};
         let result = null;
-        if (body.name !== undefined) result = await canvas.pages.rename(pageId, body.name);
-        if (body.folder !== undefined) result = await canvas.pages.move(pageId, body.folder);
-        reply(response, 200, result ?? await canvas.pages.read(pageId).then(({ state, ...summary }) => summary));
-      } else if (method === "DELETE") { await store.removePage(canvasId, pageId); reply(response, 204); }
-      else throw new PageError(405, "That is not something pages can do.");
+        if (body.name !== undefined) result = await canvas.boards.rename(boardId, body.name);
+        if (body.folder !== undefined) result = await canvas.boards.move(boardId, body.folder);
+        reply(response, 200, result ?? await canvas.boards.read(boardId).then(({ state, ...summary }) => summary));
+      } else if (method === "DELETE") { await store.removeBoard(canvasId, boardId); reply(response, 204); }
+      else throw new BoardError(405, "That is not something boards can do.");
       return;
     }
-    if (action === "duplicate" && method === "POST") { reply(response, 201, await canvas.pages.duplicate(pageId, { name: (await readJson(request) ?? {}).name })); return; }
-    const options = { canvas: canvasId, page: pageId };
+    if (action === "duplicate" && method === "POST") { reply(response, 201, await canvas.boards.duplicate(boardId, { name: (await readJson(request) ?? {}).name })); return; }
+    const options = { canvas: canvasId, board: boardId };
     if (action === "commands" && method === "POST") {
       const body = await readJson(request) ?? {};
       reply(response, 200, await doc.apply(body.commands, { ...options, dryRun: body.dryRun === true, zoom: body.zoom }));
     } else if (action === "describe" && method === "GET") reply(response, 200, await doc.describe(options));
     else if (action === "sources" && method === "GET") reply(response, 200, await doc.sources(options));
-    else throw new PageError(405, "That is not something pages can do.");
+    else throw new BoardError(405, "That is not something boards can do.");
   }
 
   return {
@@ -271,7 +328,9 @@ export function createCanvasHost(options = {}) {
       const source = await readFile(project.configFile, "utf8");
       const { autoComponents, componentIssues, componentScan, states } = await load();
       const storage = DEFAULT_STORAGE_EXPORT.test(source) ? "" : `export const storageKey = ${JSON.stringify(DEFAULT_STORAGE_KEY)};\n`;
-      return `${source}\n${storage}export const autoComponents = ${JSON.stringify(autoComponents)};\nexport const componentIssues = ${JSON.stringify(componentIssues)};\nexport const componentScan = ${JSON.stringify(componentScan)};\nexport const states = ${JSON.stringify(states.map(({ recipe, file, ...state }) => state))};\n`;
+      // The page folders (the Page Manager's), so the Add pages panel shows the same folders.
+      const folders = (await createFolderFile({ file: project.pageFoldersFile, format: PAGE_FOLDERS_FORMAT }).read()).trees;
+      return `${source}\n${storage}export const autoComponents = ${JSON.stringify(autoComponents)};\nexport const componentIssues = ${JSON.stringify(componentIssues)};\nexport const componentScan = ${JSON.stringify(componentScan)};\nexport const states = ${JSON.stringify(states.map(({ recipe, file, ...state }) => state))};\nexport const pageFolders = ${JSON.stringify(folders)};\n`;
     },
 
     /** `bridge` goes into every framed screen; `tools` only into one framed by the canvas itself. */
@@ -314,7 +373,7 @@ export function createCanvasHost(options = {}) {
     },
 
     /**
-     * The canvases, their pages and folders, over HTTP (see `canvasesRoute` above for the routes). Pass every request to it before the
+     * The canvases, their boards and folders, over HTTP (see `canvasesRoute` above for the routes). Pass every request to it before the
      * rest: it answers everything under /canvas/api/ and resolves true when it did, false for any other path, so the host goes on to serve the file.
      * (It keeps the name it had when saved layouts were all it served, so a host needs no change.)
      */
@@ -331,11 +390,11 @@ export function createCanvasHost(options = {}) {
       const write = request.method !== "GET";
       try {
         const problem = localProblem(request, write);
-        if (problem) throw new PageError(403, problem);
+        if (problem) throw new BoardError(403, problem);
         await canvasesRoute(request, response, pathname.slice(API_PATH.length));
       } catch (error) {
         if (error instanceof DocumentError) reply(response, 422, { error: error.message, ...(error.index !== undefined ? { index: error.index } : {}) });
-        else if (!(error instanceof PageError)) { console.error(error); reply(response, 500, { error: "The canvas could not be kept. Check the canvas folder." }); }
+        else if (!(error instanceof BoardError)) { console.error(error); reply(response, 500, { error: "The canvas could not be kept. Check the canvas folder." }); }
         else reply(response, error.status, { error: error.message });
       }
       return true;

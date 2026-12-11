@@ -1,7 +1,7 @@
 import './boot.js';
-import { push as pushDocument, updatedFromFile, pageKey, canvasId, pageId, pages as pagesListing, canvas as canvasInfo, onPages, openPage, goHome, refreshPages, connected as serverConnected } from './document-sync.js';
+import { push as pushDocument, flush as flushDocument, holdWhile, updatedFromFile, boardKey, canvasId, boardId, boards as boardsListing, canvas as canvasInfo, onBoards, openBoard, goHome, refreshBoards, connected as serverConnected } from './document-sync.js';
 import { call as callServer, canvasUrl } from './canvas-api.js';
-import { canvasFileName } from './page-file.js';
+import { canvasFileName } from './board-file.js';
 import { middleParts, measurer } from './middle-ellipsis.js';
 import './tooltip.js';
 import './shortcuts.js';
@@ -12,7 +12,7 @@ import {renderInstallGuide} from './install-guide.js';
 import {version} from './version.js';
 import {compareVersions,fetchLatestVersion,isLocalHost} from './update-check.js';
 import {renderUpdate,renderUpdateMessage} from './update-guide.js';
-import {createPagesPanel} from './pages-panel.js';
+import {createBoardsPanel} from './boards-panel.js';
 import {watchToast} from './toast.js';
 import './device-gate.js';
 import { Button, DialPanel, menuKeys, openDialog, closeSelectMenus, positionSelectMenus } from './ui/index.js';
@@ -33,7 +33,7 @@ import { createLayerSearch } from './layers-search.js';
 import { layerShortcut, reorderLevels, dropLayers } from './layer-order.js';
 import { createScreenLoader } from './screen-loader.js';
 import { showFrameGlow } from './frame-glow.js';
-import { screens, components, componentIssues as scanIssues, componentScan, states, presets, screenKinds, storageKey } from './screens.js';
+import { screens, components, componentIssues as scanIssues, componentScan, states, presets, screenKinds, storageKey, pageFolders } from './screens.js';
 import { componentSourceId, componentThumbnailId, normalizeControls, componentProps, stateSource, stateThumbnailId } from './registry.js';
 import { bootUrl, isStateOrigin } from './state/names.js';
 import { Icon } from './ui/icons.js';
@@ -53,7 +53,7 @@ import { treeOrder, layerRows, descendants } from './section-tree.js';
 try{localStorage.removeItem('tio-canvas:onboarding');}catch{}
 const $ = selector => document.querySelector(selector);
 const viewport = $('#viewport'), world = $('#world'), selection = $('#selection');
-const key = pageKey, MIN_ZOOM_FLOOR = .01;
+const key = boardKey, MIN_ZOOM_FLOOR = .01;
 // Zoom out stops where the whole workspace fills the viewport.
 const minScale = () => Math.max(MIN_ZOOM_FLOOR, Math.min(innerWidth / extent.width, innerHeight / extent.height));
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -64,9 +64,9 @@ const finite = (n, fallback, min, max) => Number.isFinite(n) ? clamp(n, min, max
 const componentSources = components.map(component => ({ id: componentSourceId(component.id), kind: 'component', title: component.title, group: component.group ?? 'Components',
   src: `/canvas/component.html?component=${encodeURIComponent(component.id)}`, x: 0, y: 0, width: component.width ?? 1100, height: component.height ?? 600, preset: 'custom' }));
 const componentControls = new Map(components.map(component => [componentSourceId(component.id), normalizeControls(component.controls)]));
-// The states of the frames (src/states), nested under their frame in the Add frames panel. A state frame shows its frame's
+// The states of the pages (src/states), nested under their page in the Add pages panel. A state frame shows its
 // page on a host of its own (s-….canvas.localhost), put into the state by its recipe; see client/state/.
-const stateSources = states.filter(state => screens.some(screen => screen.id === state.frame)).map(state => stateSource(state, screens.find(screen => screen.id === state.frame)));
+const stateSources = states.filter(state => screens.some(screen => screen.id === state.page)).map(state => stateSource(state, screens.find(screen => screen.id === state.page)));
 const sources = [...screens, ...componentSources, ...stateSources];
 const isComponent = model => model.kind === 'component';
 const isState = model => model.kind === 'state';
@@ -229,7 +229,10 @@ function createEntry(definition, loadSaved = true) {
 }
 // A first visit (nothing saved on this device) opens an empty canvas; pages are
 // added from the picker. Saved state lives in this browser's localStorage only.
-const entries = saved.version===1 ? screens.map(definition=>createEntry(definition)) : [];
+// A board shows the pages it holds, never every page of the project: a page added to pages.js later goes on no board until
+// someone puts it there. A board saved by an older version without `order` still shows what it did (all but removedSources).
+const onBoard = Array.isArray(saved.order) ? new Set(saved.order) : null;
+const entries = saved.version===1 ? screens.filter(definition=>!onBoard||onBoard.has(definition.id)).map(definition=>createEntry(definition)) : [];
 // Restore instances only from known local sources, never a stored URL.
 // Copies keep the page's title: no number is added to a name. The count stays only to order the copies; when the
 // original was removed, the lowest saved copy stands in as the first frame.
@@ -253,7 +256,7 @@ if (Array.isArray(saved.instances)) for (const instance of saved.instances.slice
   entries.push(createEntry({ ...source, id: instance.id, sourceId: source.id, number, title: titleFor(source, number) }));
 }
 // A page the project no longer has (deleted, renamed, moved) stays on the canvas as a faded frame
-// with its place and size, never dropped: it is kept in the page when saved, and becomes the
+// with its place and size, never dropped: it is kept in the board when saved, and becomes the
 // real frame again once the page is back. Component frames have their own way (orphans, above).
 if (Array.isArray(saved.order)) for (const id of saved.order.slice(0, 500)) {
   const state = saved.screens?.[id];
@@ -272,7 +275,7 @@ function missingIssues() {
   }
   return [...bySource.values()];
 }
-// Components that failed to draw in a frame on this page, by id: { title, message }.
+// Components that failed to draw in a frame on this board, by id: { title, message }.
 const renderErrors = new Map();
 let componentIssues = [...missingIssues(), ...scanIssues];
 function refreshIssues(){componentIssues=[...missingIssues(),...[...renderErrors].map(([id,error])=>({kind:'render-error',id,...error})),...scanIssues];}
@@ -291,14 +294,14 @@ const layerFolds=new Set(Array.isArray(saved.layerFolds)?saved.layerFolds.filter
 let toastUndo=null;
 function say(message,undo){toastUndo=undo??null;$('#canvas-toast-undo').hidden=!undo;$('#canvas-status').textContent=message;}
 $('#canvas-toast-undo').onclick=()=>{const run=toastUndo;$('#canvas-status').textContent='';run?.();};
-// The Pages section of the panel: this canvas's pages and folders, drawn and handled by the panel like layers.
-// Its Undo and Redo share the buttons with the edits in the page (`history`, below): the newest thing done is undone first.
-const pageSession=Math.random().toString(36).slice(2);
-const pageEdits={depth:()=>history.undoDepth,get canUndo(){return history.canUndo;},get canRedo(){return history.canRedo;},undo:()=>stepEdit('undo'),redo:()=>stepEdit('redo')};
-function expandPages(){if(!layerFolds.has(PAGE_CLOSED))return;layerFolds.delete(PAGE_CLOSED);syncLayers(true);persist();}
-const pagesUi=createPagesPanel({canvasId,currentId:pageId,listing:()=>pagesListing,refresh:refreshPages,openPage,goHome,say,changed:()=>syncLayers(true),expand:expandPages,edits:pageEdits,session:pageSession,historyChanged:()=>updateHistory()});
+// The Boards section of the panel: this canvas's boards and folders, drawn and handled by the panel like layers.
+// Its Undo and Redo share the buttons with the edits in the board (`history`, below): the newest thing done is undone first.
+const boardSession=Math.random().toString(36).slice(2);
+const boardEdits={depth:()=>history.undoDepth,get canUndo(){return history.canUndo;},get canRedo(){return history.canRedo;},undo:()=>stepEdit('undo'),redo:()=>stepEdit('redo')};
+function expandBoards(){if(!layerFolds.has(BOARD_CLOSED))return;layerFolds.delete(BOARD_CLOSED);syncLayers(true);persist();}
+const boardsUi=createBoardsPanel({canvasId,currentId:boardId,listing:()=>boardsListing,refresh:refreshBoards,openBoard,goHome,say,changed:()=>syncLayers(true),expand:expandBoards,edits:boardEdits,session:boardSession,historyChanged:()=>updateHistory()});
 const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollapsed,width:layersWidth,split:layersSplit,
-  pages:{open:(id,options)=>pagesUi.open(id,options),select:ids=>pagesUi.select(ids),menu:(id,x,y)=>pagesUi.menu(id,x,y),remove:id=>pagesUi.remove(id)},
+  boards:{open:(id,options)=>boardsUi.open(id,options),select:ids=>boardsUi.select(ids),menu:(id,x,y)=>boardsUi.menu(id,x,y),remove:id=>boardsUi.remove(id)},
   onResize(value){layersWidth=value;cachedWorkArea=null;schedule();persist();},
   onSplit(value){layersSplit=value;persist();},
   onSelect(id,shift){
@@ -322,7 +325,7 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
   },
   onSelectMany:selectLayers,
   onDrop(ids,target,before,into){
-    if(ids.some(id=>id.startsWith('page:')||id.startsWith('folder:'))){pagesUi.drop(ids,target,before,into);return;}
+    if(ids.some(id=>id.startsWith('board:')||id.startsWith('folder:'))){boardsUi.drop(ids,target,before,into);return;}
     const keys=ids.map(layerKey),targetKey=layerKey(target);
     // Into a section row: inside that section, on top. Beside a row: in the same section as that row.
     const section=into?targetKey.slice(8):sectionTool?.parentOf(targetKey)??null;
@@ -336,12 +339,12 @@ const drawer=createLayerDrawer({root:$('#layers'),presets,collapsed:layersCollap
   onRename:renameLayer,
   onCollapse(value){cameraMotion=null;layersCollapsed=value;cachedWorkArea=null;schedule();persist();},
   onFold(id){
-    if(id.startsWith('folder:')){pagesUi.toggle(id);return;}
-    const section=id===ARROWS_HEAD?ARROWS_OPEN:id===LAYERS_HEAD?LAYERS_CLOSED:id===PAGES_HEAD?PAGE_CLOSED:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();},
-  // The buttons at the end of a heading: fold every section at once (when any is open they all close, and when all are closed they all open), or add a page or a folder.
+    if(id.startsWith('folder:')){boardsUi.toggle(id);return;}
+    const section=id===ARROWS_HEAD?ARROWS_OPEN:id===LAYERS_HEAD?LAYERS_CLOSED:id===BOARDS_HEAD?BOARD_CLOSED:id.slice(8);if(layerFolds.has(section))layerFolds.delete(section);else layerFolds.add(section);syncLayers(true);persist();},
+  // The buttons at the end of a heading: fold every section at once (when any is open they all close, and when all are closed they all open), or add a board or a folder.
   onAction(name){
     if(name==='search'){layerSearch.open();return;}
-    if(name==='new-page'||name==='new-folder'||name==='fold-folders'){pagesUi.action(name);return;}
+    if(name==='new-board'||name==='new-folder'||name==='fold-folders'){boardsUi.action(name);return;}
     const ids=foldableSections();if(ids.some(id=>!layerFolds.has(id)))for(const id of ids)layerFolds.add(id);else for(const id of ids)layerFolds.delete(id);syncLayers(true);persist();
   }
 });
@@ -359,7 +362,7 @@ function searchableLayers(){
 }
 const layerSearch=createLayerSearch({root:$('#layers'),items:searchableLayers,
   enabled:()=>!document.body.hasAttribute('data-fullscreen')&&!document.querySelector('dialog[open]')&&!document.documentElement.hasAttribute('data-device-blocked'),
-  onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;},
+  onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;refreshFolders();},
   onClose(){viewport.focus({preventScroll:true});},
   onChoose(id){selectLayers([id]);fitEntries(fitSelected());}});
 const ARROW_LAYER=2000;
@@ -403,8 +406,8 @@ const isArrowLayer=id=>id.startsWith('arrow:'),isDecisionLayer=id=>id.startsWith
 // The fold at the top of the list that holds every arrow and decision. Its id is also what layerFolds keeps when it is closed.
 // The panel has three sections, each opened and closed by its heading row. What a person chose is kept with the folded
 // sections in layerFolds: Arrows starts closed, so it keeps ARROWS_OPEN once opened; Page and Layers start open, so they keep
-// PAGE_CLOSED and LAYERS_CLOSED once closed. The Pages section is the pages and folders of this canvas (pages-panel.js).
-const PAGES_HEAD='group:pages',ARROWS_HEAD='group:arrows',LAYERS_HEAD='group:layers',ARROWS_OPEN='group:connectors-open',LAYERS_CLOSED='group:layers-closed',PAGE_CLOSED='group:page-closed';
+// BOARD_CLOSED and LAYERS_CLOSED once closed. The Boards section is the boards and folders of this canvas (boards-panel.js).
+const BOARDS_HEAD='group:boards',ARROWS_HEAD='group:arrows',LAYERS_HEAD='group:layers',ARROWS_OPEN='group:connectors-open',LAYERS_CLOSED='group:layers-closed',BOARD_CLOSED='group:board-closed';
 const foldableSections=()=>[...new Set(Object.values(sectionTool?.parents??{}))];
 const layerKey=id=>isTextLayer(id)||isSectionLayer(id)||isArrowLayer(id)||isDecisionLayer(id)?id:`screen:${id}`;
 const currentLayerSelection=()=>[...[...selectedEntries].map(entry=>entry.model.id),...(textTool?.selectedIds??[]).map(id=>`text:${id}`),...(sectionTool?.selectedIds??[]).map(id=>`section:${id}`),...(arrowTool?.selectedIds??[]).map(id=>`arrow:${id}`),...(arrowTool?.selectedDecisionIds??[]).map(id=>`decision:${id}`)];
@@ -475,7 +478,7 @@ function syncLayers(force=false){
   const layerItems=items.splice(0),layersFolded=layerFolds.has(LAYERS_CLOSED),arrowsFolded=!layerFolds.has(ARROWS_OPEN),inside=[];
   for(const id of objectOrder)if(id.startsWith('arrow:')&&arrowInfo.has(id.slice(6))){const arrow=arrowInfo.get(id.slice(6));inside.push({id,kind:'arrow',arrowKind:arrow.kind,title:arrowTitle(arrow),depth:0,parent:null});}
   for(const decision of drawn.decisions)inside.push({id:`decision:${decision.id}`,kind:'decision',title:decisionLayerTitle(decision),depth:0,parent:null});
-  // Bottom first, like every list here: the arrows, their heading, the layers, their heading, then the pages. So the panel reads Pages, Layers, Arrows.
+  // Bottom first, like every list here: the arrows, their heading, the layers, their heading, then the boards. So the panel reads Boards, Layers, Arrows.
   if(inside.length){
     if(!arrowsFolded)items.push(...inside);
     items.push({id:ARROWS_HEAD,kind:'heading',title:'Arrows',depth:0,parent:null,folded:arrowsFolded});
@@ -485,8 +488,8 @@ function syncLayers(force=false){
     const sections=foldableSections(),action=layersFolded||!sections.length?null:sections.some(id=>!layerFolds.has(id))?'collapse':'expand';
     items.push({id:LAYERS_HEAD,kind:'heading',title:'Layers',depth:0,parent:null,folded:layersFolded,actions:[{name:'search',icon:'search',label:'Search layers',shortcut:'mod+f'},...(action?[{name:'fold-all',icon:action==='collapse'?'collapse-all':'expand-all',label:action==='collapse'?'Collapse all sections':'Expand all sections'}]:[])]});
   }
-  items.push(...pagesUi.items(layerFolds.has(PAGE_CLOSED)));
-  const chosen=[...selection,...pagesUi.selected()],signature=JSON.stringify([items,chosen]);
+  items.push(...boardsUi.items(layerFolds.has(BOARD_CLOSED)));
+  const chosen=[...selection,...boardsUi.selected()],signature=JSON.stringify([items,chosen]);
   if(!force && signature===layerSignature)return;
   layerSignature=signature;drawer.update(items,chosen);layerSearch?.refresh();
 }
@@ -570,12 +573,12 @@ function restoreDocument(snapshot) {
 }
 const history=createHistory(captureDocument,restoreDocument);
 function updateHistory() {
-  $('#undo').disabled=!pagesUi.history.canUndo;$('#redo').disabled=!pagesUi.history.canRedo;
+  $('#undo').disabled=!boardsUi.history.canUndo;$('#redo').disabled=!boardsUi.history.canRedo;
 }
-function commitEdit(before) {arrowTool?.follow();if(history.commit(before))pagesUi.history.clearRedo();arrowTool?.settle();updateHistory();persist();}
-// An edit in the page; the steps done to pages and folders (pages-panel.js) take their turn through `pagesUi.history`.
+function commitEdit(before) {arrowTool?.follow();if(history.commit(before))boardsUi.history.clearRedo();arrowTool?.settle();updateHistory();persist();}
+// An edit in the board; the steps done to boards and folders (boards-panel.js) take their turn through `boardsUi.history`.
 function stepEdit(direction) {arrowTool?.cancel();textTool?.cancel();stop();history[direction]();}
-function runHistory(direction) {const done=pagesUi.history[direction]();updateHistory();done.finally(updateHistory);}
+function runHistory(direction) {const done=boardsUi.history[direction]();updateHistory();done.finally(updateHistory);}
 function syncTitle(entry) {
   entry.title.textContent=entry.model.title;entry.title.title=entry.model.title;
   entry.title.setAttribute('aria-label',`Select or move ${entry.model.title}`);
@@ -608,9 +611,9 @@ function beginRename(entry, title=entry.title) {
     syncTitle(entry);syncLayers(true);if(!cancelled)commitEdit(before);
   },{once:true});
 }
-// Renaming a row of the panel: a page or folder, a section (its title) or a frame.
+// Renaming a row of the panel: a board or folder, a section (its title) or a frame.
 function renameLayer(id,label){
-  if(id.startsWith('page:')||id.startsWith('folder:')){pagesUi.rename(id,label);return;}
+  if(id.startsWith('board:')||id.startsWith('folder:')){boardsUi.rename(id,label);return;}
   if(isSectionLayer(id)){beginSectionRename(id.slice(8),label);return;}
   const entry=entries.find(e=>e.model.id===id);if(entry)beginRename(entry,label);
 }
@@ -629,19 +632,21 @@ function beginSectionRename(id,label){
     label.textContent=sectionTool.titleOf(id)??label.textContent;syncLayers(true);schedule();if(changed)commitEdit(before);
   },{once:true});
 }
-function pageState() {
+function boardState() {
     syncObjectOrder();
     return { version: 1, camera, objectOrder, arrows:arrowTool?.capture()??[], decisions:arrowTool?.captureDecisions()??[], texts:textTool?.capture()??[], sections:sectionTool?.capture().sections??[], sectionParents:sectionTool?.capture().parents??{}, order:entries.map(e=>e.model.id),layersCollapsed,layersWidth:layersWidth||undefined,layersSplit:layersSplit??undefined,layerFolds:[...layerFolds].filter(id=>id.startsWith('group:')||sectionTool?.find(id)), removedSources: screens.filter(source => !entries.some(entry => entry.model.id === source.id)).map(source => source.id), instances: [...entries.filter(entry => entry.model.sourceId).map(({model:m}) => ({id:m.id,sourceId:m.sourceId,number:m.number,title:isComponent(m)?sources.find(source=>source.id===m.sourceId)?.title:m.title})), ...orphans.map(orphan => orphan.instance)], screens: Object.fromEntries([...entries.map(({model:m}) => [m.id, { x:m.x,y:m.y,width:m.width,height:m.height,preset:m.preset,name:m.name,title:m.title,props:m.props,dialsMinimized:m.dialsMinimized||undefined }]), ...orphans.map(orphan => [orphan.instance.id, orphan.state])]) };
 }
 function save() {
     if (discardSaves) return;
-    try { const state = pageState(); localStorage.setItem(key, JSON.stringify(state)); pushDocument(state); } catch {}
+    try { const state = boardState(); localStorage.setItem(key, JSON.stringify(state)); pushDocument(state); } catch {}
 }
+// The file is not taken over a change of this canvas that is still waiting its 150ms to be saved.
+holdWhile(()=>Boolean(saveTimer));
 function persist() {
-  clearTimeout(saveTimer); saveTimer = setTimeout(save, 150);
+  clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = 0; save(); }, 150);
 }
 // A change made in the last 150ms would be lost if the tab closed now.
-addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);saveTimer=0;save();}});
+addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);saveTimer=0;save();}flushDocument({leaving:true});});
 function schedule() { if (!frameRequest) frameRequest = requestAnimationFrame(render); }
 // The part of the canvas on screen (right of the left panel), in canvas units: moving things align only to what shows here.
 function snapView(){const left=workArea().left;return{x:(left-camera.x)/camera.scale,y:-camera.y/camera.scale,width:(innerWidth-left)/camera.scale,height:innerHeight/camera.scale};}
@@ -1519,13 +1524,24 @@ const seenComponents=createSeen(storageKey,componentSources.map(source=>source.i
 let componentChanges=null;
 watchComponents(components.map(component=>component.id),changes=>{componentChanges=changes;$('#add .ui-badge').hidden=false;});
 const componentGroups=[...new Set(componentSources.map(source=>source.group))];
-const addPanel=Spotlight({id:'add-pages',label:'Add frames and components',placeholder:'Search',trigger:$('#add'),
+// The page folders as the page loaded them, then as the dev server has them each time the panel opens (the Page Manager or an
+// agent may have moved pages since). A published copy has no server: it keeps what it was built with.
+let liveFolders=pageFolders;
+function refreshFolders(){
+  fetch('/canvas/api/pages',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(body=>{
+    if(!body?.trees||JSON.stringify(body.trees)===JSON.stringify(liveFolders))return;
+    liveFolders=body.trees;addPanel.refresh();
+  }).catch(()=>{});
+}
+const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeholder:'Search',trigger:$('#add'),
   tabs:[
-    {id:'pages',label:'Frames',noun:['frame','frames'],
+    {id:'pages',label:'Pages',noun:['page','pages'],
       groups:Object.entries(screenKinds).map(([id,label])=>({id,label})),
-      // A frame's states follow it, nested and folded: the frame's row says how many it has and unfolds them.
+      // A page's states follow it, nested and folded: the page's row says how many it has and unfolds them. Pages and states
+      // sit in the folders the Page Manager keeps (page-folders.json), which unfold in place.
       items:screens.flatMap(source=>[{id:source.id,group:source.kind,title:source.title},
-        ...stateSources.filter(state=>state.parent===source.id).map(state=>({id:state.id,group:source.kind,title:state.stateTitle,parent:source.id}))]),
+        ...stateSources.filter(state=>state.parent===source.id).map(state=>({id:state.id,key:state.stateName,group:source.kind,title:state.stateTitle,parent:source.id}))]),
+      trees:()=>liveFolders,
       nested:['state','states'],
       thumbnail:item=>thumbnailOf(item.id),
       count:id=>entries.filter(entry=>sourceOf(entry)===id).length,
@@ -1543,7 +1559,7 @@ const addPanel=Spotlight({id:'add-pages',label:'Add frames and components',place
   ],
   remaining:()=>200-sourceCount(),
   enabled:()=>!document.body.hasAttribute('data-fullscreen')&&!document.querySelector('dialog[open]')&&!document.documentElement.hasAttribute('data-device-blocked'),
-  onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;},
+  onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;refreshFolders();},
   onClose(){seenComponents.markAll();viewport.focus({preventScroll:true});},
   // Picking frames does not add them yet: a card follows the pointer until a click on the canvas places them.
   onAdd(ids,tabId){if(sourceCount()+ids.length>200)return false;placer.begin(ids,tabId,null,false);return true;},
@@ -1654,8 +1670,8 @@ $('#install-open').onclick=()=>openGuide($('#install'),()=>renderInstallGuide($(
 $('#undo').onclick=()=>runHistory('undo');
 $('#redo').onclick=()=>runHistory('redo');
 // ---- Pages ------------------------------------------------------------------
-// A page saves itself (document-sync.js keeps its file in step), so there is nothing to save or load: pages-panel.js owns the
-// Pages section of the panel, and picking a page goes to it, in this tab or a new one.
+// A board saves itself (document-sync.js keeps its file in step), so there is nothing to save or load: boards-panel.js owns the
+// Boards section of the panel, and picking a board goes to it, in this tab or a new one.
 const fitAfterLoadKey=`${key}:fit-after-load`;
 watchToast({onHide(){toastUndo=null;$('#canvas-toast-undo').hidden=true;}});
 // The canvas name heads the panel, cut in the middle when it does not fit: the start and the end tell names apart.
@@ -1667,7 +1683,7 @@ function showCanvasName(){
   if(!nameBox.dataset.tooltip)delete nameBox.dataset.tooltip;
 }
 showCanvasName();new ResizeObserver(showCanvasName).observe(nameBox);
-onPages(()=>{showCanvasName();pagesUi.sync();});
+onBoards(()=>{showCanvasName();boardsUi.sync();});
 async function exportCanvas(){
   const status=$('#canvas-status');
   try{
@@ -1680,8 +1696,8 @@ async function exportCanvas(){
 }
 $('#export-canvas').onclick=exportCanvas;
 if(!serverConnected)$('#export-canvas').disabled=true;
-// Cmd+S (Ctrl+S on Windows) has nothing to save, since pages keep themselves; the browser's own "save page" does not open.
-function requestSave(){if(!document.querySelector('dialog[open]'))$('#canvas-status').textContent=serverConnected?'Pages save themselves, so there is nothing to save.':'Changes are kept in this browser only, since there is no dev server.';}
+// Cmd+S (Ctrl+S on Windows) has nothing to save, since boards keep themselves; the browser's own "save page" does not open.
+function requestSave(){if(!document.querySelector('dialog[open]'))$('#canvas-status').textContent=serverConnected?'Boards save themselves, so there is nothing to save.':'Changes are kept in this browser only, since there is no dev server.';}
 window.addEventListener('keydown',event=>{
   if(!((event.metaKey||event.ctrlKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='s'))return;
   event.preventDefault();
@@ -1832,13 +1848,13 @@ sectionTool=createSections({snapView,viewport,world,camera,edgePan,extent,saved:
 syncObjectOrder();
 updateSelection();
 updateHistory();
-// Migrate any fractional geometry from older saved pages on first load.
+// Migrate any fractional geometry from older saved boards on first load.
 persist();
 // The toolbars are plain markup that this module resizes (Fit all appears or goes,
 // the Layers drawer fills with rows). Keep them invisible until that is done, so a
 // reload never paints the markup's first guess and then jumps to the real state.
 requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  // A page without a camera (one kept in the project) opens with everything in view.
+  // A board without a camera (one kept in the project) opens with everything in view.
   try{if(sessionStorage.getItem(fitAfterLoadKey)){sessionStorage.removeItem(fitAfterLoadKey);fitEntries(fitAll(),{animated:false});}}catch{}
   // A browser with no view of its own yet, or one that has just taken a changed canvas file, shows a canvas whose things are
   // all out of sight (an agent put them in the middle of an empty canvas) with them in view, not an empty frame.

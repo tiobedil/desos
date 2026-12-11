@@ -1,6 +1,6 @@
 import { ana, wrongPassword } from "../_shared/people.mjs";
 
-// State of the frame "Sign in": sent with a wrong password; the server refuses it.
+// State of the page "Sign in": sent with a wrong password; the server refuses it.
 export default {
   title: "Wrong password",
   start: "/login.html",

@@ -1,6 +1,6 @@
 import { ana } from "../_shared/people.mjs";
 
-// State of the frame "Sign in": typed in, not sent yet.
+// State of the page "Sign in": typed in, not sent yet.
 export default {
   title: "Filled",
   start: "/login.html",

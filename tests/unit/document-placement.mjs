@@ -34,7 +34,7 @@ const text = many.results.at(-1);
 assert.ok(text.x > 0 && text.y > 0, "a text with no position is placed too");
 
 // Beside what is already there, even at the corner where a project's own pages are.
-const corner = await run({ version: 1, removedSources: [], instances: [], screens: {}, order: [] }, [{ command: "frame.add", source: "phone" }, { command: "frame.add", source: "phone" }]);
+const corner = await run({ version: 1, removedSources: [], instances: [], screens: {}, order: ["home", "phone"] }, [{ command: "frame.add", source: "phone" }, { command: "frame.add", source: "phone" }]);
 assert.ok(corner.results[0].x < 3000 && corner.results[0].y < 3000, "next to the project's own pages, not dragged to the middle");
 assert.ok(corner.results[1].x > corner.results[0].x, "and further along");
 

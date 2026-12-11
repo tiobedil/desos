@@ -13,8 +13,35 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'Tio Canvas opens on a home screen now: a desktop with three apps in its dock, Canvas for your canvases, Page Manager for the pages of your project and Settings for the theme, the change log and the install guide, each in a window you can move, resize, snap to half the screen, fill the screen with and close. Pages, their states and canvases can be sorted into folders, and the Add pages panel shows the same folders and finds them by name. Command+Z undoes any change to folders or canvases there. The words changed with it: the sheets of a canvas are boards, the web pages of your project are pages, and a frame is a page placed on a board. The order of your boards and folders also survives a commit, a merge and a fresh clone, and the canvas and its files keep each other up to date faster.',
+    items: [
+      { type: 'fixed', text: 'A page added to the project no longer shows up by itself on every board of every canvas: it goes on a board only when you (or an agent) put it there.' },
+      { type: 'new', text: 'Undo and Redo in Canvas and Page Manager: Command+Z (Ctrl+Z) takes back the last change to folders or canvases, even a deleted canvas, and Command+Shift+Z (Ctrl+Shift+Z) does it again.' },
+      { type: 'new', text: 'A home screen: the canvas opens on a desktop with a very faded, dithered photo and a dock of three apps, Canvas (indigo), Page Manager (amber) and Settings (grey). Each opens in a 900 × 600 window you can move from anywhere on its title bar, buttons and fields included, resize from any edge or corner and close. A reload opens the same windows again, where you left them.' },
+      { type: 'new', text: 'Windows snap: drag one until the pointer touches the left or right edge and an outline shows the half it will fill. The green button, or a double click on the title bar, fills the screen edge to edge above the dock, and leaving full screen puts a snapped window back in its half.' },
+      { type: 'new', text: 'Page Manager: every page of your project, Production and Prototypes, in folders you make, rename, move and delete. Drag pages into folders or into a new order, or right-click and choose Move to. Deleting a folder never deletes a page.' },
+      { type: 'new', text: 'A page with states shows how many it has in the Page Manager; double-click it to see them and sort them into folders of their own, such as one folder for every error state. Double-click a page without states to open it in a new tab.' },
+      { type: 'new', text: 'Canvases can sit in folders too. The Canvas app opens, opens in a new tab, renames, duplicates, exports, imports and deletes canvases, and a copy stays in the folder of the canvas it came from.' },
+      { type: 'new', text: 'Both apps search every folder at once: a folder whose name matches shows everything in it, and every result says which folder it is in. Show them as big pictures, which keep their size and wrap as the window narrows, or as a list whose columns line up whether a page has states or not (the Canvas app starts as a list).' },
+      { type: 'improved', text: 'New folder makes the folder right away and opens its name for typing, and Rename (a folder or a canvas, from the menu or F2) turns the name into a field in place. Enter saves, Escape cancels, and no dialog opens.' },
+      { type: 'new', text: 'Settings, in the dock: a list on the left (General, Change log, Install in a project) and the one you choose on the right, in a window like the others, with Back, Forward, the path and a search. General holds Dark mode and the sideways scroll setting. They are still in the More menu of a canvas too.' },
+      { type: 'improved', text: 'The list you are on in the Page Manager and the Settings window looks like the open board in the Layers panel of a canvas: a soft grey well with a fine edge.' },
+      { type: 'new', text: 'Drag a box over empty space in the Canvas app or the Page Manager to choose everything it touches, as on the canvas. Shift or Command keeps what was already chosen, and the list scrolls when you drag to its top or bottom edge.' },
+      { type: 'new', text: 'Windows on the home screen grow out of their dock icon when they open and shrink back into it when they close. With reduced motion turned on they only fade.' },
+      { type: 'new', text: 'In the list view of the Canvas app and the Page Manager, folders unfold in place: click the arrow in front of a folder to see what is in it, with its rows a step further in. The arrow points down when the folder is folded and up when it is open. Only the arrow unfolds, a double click still opens the folder, and Right and Left arrow keys unfold and fold the one you are on.' },
+      { type: 'improved', text: 'The Canvas app shows an artboard icon, and Settings in the dock a gear.' },
+      { type: 'improved', text: 'A search that finds nothing says the same thing everywhere: No results, try a different search.' },
+      { type: 'new', text: 'The Add pages panel shows your page folders and each page\u2019s state folders, unfolding in place. Search finds a folder by its name and shows what is in it, and every result says which folders it sits in.' },
+      { type: 'improved', text: 'Clearer words everywhere: the sheets of a canvas are now boards, the web pages of your project are pages, and a frame is a page placed on a board.' },
+      { type: 'improved', text: 'More, then Home screen (it was All canvases, now with a house icon) takes you to the home screen, and your browser\u2019s Back brings you there after opening a canvas.' },
+      { type: 'improved', text: 'On the home screen, the keyboard focus ring on buttons, breadcrumbs, folders and the dock is the same dark outline, and the one around a view button is no longer cut off by its neighbour.' },
+      { type: 'fixed', text: 'Boards and folders keep the order you gave them after a commit, a merge or a fresh clone: a board you put at the bottom no longer jumps to the top.' },
+      { type: 'improved', text: 'The button that brings back the controls of a component frame is now the same white tab as in fullscreen, flush against the right edge of the frame, in the same place whether the frame is selected or not, instead of a dark round button.' },
+      { type: 'faster', text: 'A change made to the board file (by your coding agent, a git checkout or another tab) shows on the canvas within a moment, instead of up to a second later.' },
+      { type: 'fixed', text: 'When the file changes while you are editing, your change and the file\u2019s are merged, so neither one is thrown away. If you both changed the very same value, yours stays.' },
+      { type: 'fixed', text: 'A change you make is no longer lost when the dev server is restarting: it is kept and sent again until it gets through.' },
+      { type: 'fixed', text: 'A change you make in the last moment before closing or leaving the tab still reaches the file.' },
+    ],
   },
   {
     version: '1.1.0',
@@ -418,7 +445,7 @@ const formatDate = value => {
     ? new Date(value).toLocaleDateString('en-GB', options)
     : new Date(`${value}T00:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
 };
-const RELEASES_URL = 'https://github.com/tiobedil/tio-canvas/releases';
+export const RELEASES_URL = 'https://github.com/tiobedil/tio-canvas/releases';
 // The dialog lists the newest releases only; the rest is on GitHub.
 const SHOWN_RELEASES = 7;
 // Each release lists its items grouped by type, in this order, under the type as a heading.

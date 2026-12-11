@@ -3,11 +3,19 @@
 import { readFile } from "node:fs/promises";
 import { openCanvas, DocumentError, documentCommands } from "./document/index.js";
 import { describeCommand } from "./document/commands/define.js";
+import { unknownCommand, refuseOldBoardOption, RENAMED_COMMANDS } from "./document/words.js";
 
 const USAGE = `tio-canvas: work on the canvases of this project. Nothing has to be running.
 
-  tio-canvas describe                 what is on a page of a canvas, as JSON (every object has a "ref"), and the page list
-  tio-canvas sources                  the frames and components that can be put on it
+Words (they changed in 2.0, so read them before trusting an older note):
+  canvas   a file you open from the home screen, holding boards
+  board    one sheet of a canvas, like a page in Figma (called a "page" before 2.0)
+  page     one of the project's own web pages, listed in dev/canvas/pages.js, production or prototype (a "frame" before 2.0)
+  state    a page shown in one state, from a recipe in dev/canvas/states/<page>/
+  frame    a page, state or component put on a board (only that is a frame)
+
+  tio-canvas describe                 what is on a board of a canvas, as JSON (every object has a "ref"), and the board list
+  tio-canvas sources                  the pages, states and components that can be put on it as frames
   tio-canvas schema [command]         every command with its arguments (or one)
   tio-canvas do <command> [--arg value ...]
   tio-canvas do '<json>'              a command or a list of commands, all or nothing; "-" reads stdin, --file reads a file
@@ -15,21 +23,23 @@ const USAGE = `tio-canvas: work on the canvases of this project. Nothing has to 
                                       a picture of the canvas (needs Chrome, Chromium or Edge; --base draws the real pages)
   tio-canvas mcp                      serve the canvas to an AI agent over MCP (stdio)
   tio-canvas thumbnails ...           make the pictures of pages and components
-  tio-canvas state <action> ...       the states of the frames (agents only; read \`tio-canvas skill states\` first):
+  tio-canvas state <action> ...       the states of the pages (agents only; read \`tio-canvas skill states\` first):
       state list                      every state, its recipe file and where it is placed
-      state add <frame> <name> --title "Wrong password" [--start /login] [--from recipe.mjs] [--replace]
-      state remove <frame> <name>
-      state promote <prototype frame> <production frame>
-      state check [<frame>/<name>] [--base http://localhost:3000]
+      state add <page> <name> --title "Wrong password" [--start /login] [--from recipe.mjs] [--replace]
+      state remove <page> <name>
+      state promote <prototype page> <production page>
+      state check [<page>/<name>] [--base http://localhost:3000]
   tio-canvas skill states [--install] the skill for working with states (--install points .agents/skills and .claude/skills at it)
 
-A canvas is a file you open, and holds pages. Every command works on one page: --canvas and --page name it (by id or by name).
-Left out, the only canvas is used, and its first page. canvas.* and page.* commands make, rename, move and delete canvases and pages.
+Every command that changes what is on a board works on one board: --canvas and --board name it (by id or by name). Left out,
+the only canvas is used, and its first board. canvas.* and board.* commands make, rename, move and delete canvases and boards;
+canvasFolder.* sorts canvases into folders and pageFolder.* sorts pages and states into folders (the home screen's Canvas and
+Page Manager). No command deletes a page or moves it between production and prototype: that is an edit of pages.js.
 
-Options: --canvas <id|name>  --page <id|name>  --root <dir>  --config <file>  --canvases <dir>  --dry-run  --zoom <n>  --no-scan
+Options: --canvas <id|name>  --board <id|name>  --root <dir>  --config <file>  --canvases <dir>  --dry-run  --zoom <n>  --no-scan
 Examples:
   tio-canvas do canvas.list
-  tio-canvas do frame.add --source home --x 200 --y 300 --canvas main --page "Page 1"
+  tio-canvas do frame.add --source home --x 200 --y 300 --canvas main --board "Board 1"
   tio-canvas do '[{"command":"frame.add","source":"home","as":"a"},{"command":"section.wrap","refs":["$a"]}]'
 `;
 
@@ -49,7 +59,7 @@ export function parseArgs(argv) {
   return { positional, flags };
 }
 
-const OPTION_NAMES = new Set(["root", "config", "canvases", "canvas", "page", "thumbnails", "dry-run", "zoom", "no-scan", "file", "out", "help", "pretty", "states"]);
+const OPTION_NAMES = new Set(["root", "config", "canvases", "canvas", "board", "thumbnails", "dry-run", "zoom", "no-scan", "file", "out", "help", "pretty", "states"]);
 
 /** A flag's text as the command's argument needs it. */
 function coerce(spec, name, raw) {
@@ -79,7 +89,7 @@ export async function commandsFrom({ positional, flags }, readStdin) {
   }
   if (!first) throw new DocumentError("Say which command to run, or give JSON. `tio-canvas schema` lists the commands.");
   const spec = documentCommands.find(item => item.name === first);
-  if (!spec) throw new DocumentError(`There is no command "${first}". \`tio-canvas schema\` lists them.`);
+  if (!spec) throw unknownCommand(first);
   if (rest.length) throw new DocumentError(`Unexpected "${rest[0]}": arguments are written --name value.`);
   const entry = { command: first };
   for (const [name, raw] of Object.entries(flags)) {
@@ -93,8 +103,8 @@ const canvasOptions = flags => ({
   root: flags.root ? String(flags.root) : undefined, config: flags.config ? String(flags.config) : undefined, canvases: flags.canvases ? String(flags.canvases) : undefined,
   thumbnails: flags.thumbnails ? String(flags.thumbnails) : undefined, states: flags.states ? String(flags.states) : undefined, scan: flags["no-scan"] ? false : true,
 });
-/** Where a command works: the canvas and the page named by --canvas and --page (by id or name). */
-const placeOptions = flags => ({ canvas: flags.canvas ? String(flags.canvas) : undefined, page: flags.page ? String(flags.page) : undefined });
+/** Where a command works: the canvas and the board named by --canvas and --board (by id or name). */
+const placeOptions = flags => (refuseOldBoardOption(flags), { canvas: flags.canvas ? String(flags.canvas) : undefined, board: flags.board ? String(flags.board) : undefined });
 
 /**
  * Runs the command line. `io` = { out(text), err(text), stdin() } so tests can drive it. Returns the exit code.
@@ -110,7 +120,7 @@ export async function main(argv, io = {}) {
     if (command === "schema") {
       const all = documentCommands.map(describeCommand), wanted = rest[0];
       const found = wanted ? all.filter(item => item.name === wanted || item.name.startsWith(`${wanted}.`)) : all;
-      if (!found.length) throw new DocumentError(`There is no command "${wanted}".`);
+      if (!found.length) throw RENAMED_COMMANDS[wanted] ? unknownCommand(wanted) : new DocumentError(`There is no command "${wanted}".`);
       print(wanted && found.length === 1 ? found[0] : found);
       return 0;
     }

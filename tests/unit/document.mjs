@@ -7,7 +7,7 @@ import { createModel, toState } from "../../src/document/model.js";
 import { runCommands } from "../../src/document/run.js";
 import { describeCanvas } from "../../src/document/describe.js";
 import { sanitizeHtml, plainToHtml, htmlToPlain } from "../../src/document/read.js";
-import { createPageStore } from "../../src/pages.js";
+import { createBoardStore } from "../../src/boards.js";
 import { createHistory } from "../../src/document/history.js";
 
 const project = {
@@ -36,6 +36,13 @@ assert.equal(htmlToPlain("<div>one</div><div>two</div>x<br>y"), "one\ntwox\ny");
   const empty = toState(createModel(null, project));
   assert.deepEqual(empty.removedSources, ["home", "sample", "login"], "an empty canvas has every page removed, as a first visit shows");
   assert.deepEqual(norm(toState(createModel(empty, project))), norm(empty));
+  // A page added to pages.js later goes on no board by itself: a board holds only the pages in its order.
+  const withHome = (await ok(empty, [{ command: "frame.add", source: "home" }])).state;
+  const grown = { ...project, screens: [...project.screens, { id: "pricing", kind: "production", title: "Pricing", src: "/pricing.html", x: 0, y: 0, width: 1440, height: 900, preset: "laptop" }] };
+  assert.deepEqual(createModel(withHome, grown).frames.map(frame => frame.sourceId ?? frame.id), ["home"], "a new page is not put on an existing board");
+  assert.deepEqual(createModel(empty, grown).frames.map(frame => frame.id), [], "nor on an empty one");
+  const { order: _order, ...older } = { ...empty, removedSources: ["sample", "login"] };
+  assert.deepEqual(createModel(older, grown).frames.map(frame => frame.id).sort(), ["home", "pricing"], "a board saved without an order keeps the old rule");
   // A state saved by the page: a removed page whose first copy stands in for it, a missing screen, an orphaned component.
   const legacy = {
     version: 1, order: ["c1", "gone", "orph", "login"], removedSources: ["home", "sample"],
@@ -77,7 +84,7 @@ let state = null;
     assert.equal(p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height, false, "a screen goes to a free place");
   }
   state = r.state;
-  await fails(state, [{ command: "frame.add", source: "nope" }], /no frame or component "nope"/);
+  await fails(state, [{ command: "frame.add", source: "nope" }], /no page, state or component "nope"/);
   await fails(state, [{ command: "frame.add", source: "home", x: 79990, y: 10 }], /leave the canvas/);
   await fails(state, [{ command: "frame.add", source: "button", props: { variant: "huge" } }], /must be one of "secondary", "primary"/);
   await fails(state, [{ command: "frame.add", source: "button", props: { nope: 1 } }], /no prop "nope"/);
@@ -326,38 +333,38 @@ let flow;
   await fails(r.state, [{ command: "text.create", x: 1, y: 1, text: "a", as: "x" }, { command: "object.delete", refs: ["$y"] }], /Nothing was named \$y/);
 }
 
-// ---- Pages, canvases and undo ----
+// ---- Boards, canvases and undo ----
 {
-  const dir = await mkdtemp(path.join(tmpdir(), "tio-doc-pages-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "tio-doc-boards-"));
   try {
     const { createCanvasStore } = await import("../../src/canvases.js");
     const emptyState = () => toState(createModel(null, project));
     const canvases = createCanvasStore({ dir: path.join(dir, "canvases"), root: dir, emptyState, author: async () => "Tio" });
     const { id: canvasId } = await canvases.create({ name: "Flow" });
-    const pages = (await canvases.open(canvasId)).pages;
-    const home = (await pages.list()).pages[0];
-    const scope = { canvases, pages, canvasId, pageId: home.id, pageFolder: "", emptyState };
+    const boards = (await canvases.open(canvasId)).boards;
+    const home = (await boards.list()).boards[0];
+    const scope = { canvases, boards, canvasId, boardId: home.id, boardFolder: "", emptyState };
     const run2 = (commands, state = null) => runCommands(state, project, commands, { scope });
-    const made = await run2([{ command: "page.create", name: "Second" }, { command: "page.create", name: "Third" }]);
+    const made = await run2([{ command: "board.create", name: "Second" }, { command: "board.create", name: "Third" }]);
     assert.deepEqual(made.results.map(result => result.name), ["Second", "Third"]);
-    assert.deepEqual((await pages.read(made.results[0].id)).state.removedSources, ["home", "sample", "login"], "a new page is empty");
-    await run2([{ command: "page.rename", id: made.results[0].id, name: "Opening" }, { command: "folder.create", name: "My flows" }, { command: "page.move", id: made.results[0].id, folder: "My-flows" }]);
-    assert.deepEqual((await pages.list()).pages.map(item => [item.name, item.folder]).sort(), [["Opening", "My-flows"], ["Page 1", ""], ["Third", ""]], "page.rename, folder.create (spaces take dashes) and page.move");
-    const listed = await run2([{ command: "page.list" }]);
-    assert.equal(listed.results[0].pages.length, 3, "page.list shows the pages");
-    const dup = await run2([{ command: "page.duplicate", id: made.results[0].id }]);
+    assert.deepEqual((await boards.read(made.results[0].id)).state.removedSources, ["home", "sample", "login"], "a new board is empty");
+    await run2([{ command: "board.rename", id: made.results[0].id, name: "Opening" }, { command: "boardFolder.create", name: "My flows" }, { command: "board.move", id: made.results[0].id, folder: "My-flows" }]);
+    assert.deepEqual((await boards.list()).boards.map(item => [item.name, item.folder]).sort(), [["Board 1", ""], ["Opening", "My-flows"], ["Third", ""]], "board.rename, boardFolder.create (spaces take dashes) and board.move");
+    const listed = await run2([{ command: "board.list" }]);
+    assert.equal(listed.results[0].boards.length, 3, "board.list shows the boards");
+    const dup = await run2([{ command: "board.duplicate", id: made.results[0].id }]);
     assert.equal(dup.results[0].name, "Opening copy"); assert.equal(dup.results[0].folder, "My-flows");
-    await run2([{ command: "page.order", keys: [made.results[1].id, "My-flows/", home.id] }]);
-    assert.deepEqual((await pages.list()).order[""].slice(0, 2), [made.results[1].id, "My-flows/"], "page.order saves the order of a folder");
-    await run2([{ command: "folder.create", name: "Archive" }, { command: "folder.rename", path: "Archive", name: "Old stuff" }, { command: "folder.move", path: "Old-stuff", parent: "My-flows" }]);
-    assert.ok((await pages.list()).folders.includes("My-flows/Old-stuff"), "folder.rename and folder.move");
-    await run2([{ command: "folder.delete", path: "My-flows/Old-stuff" }, { command: "page.delete", id: made.results[1].id }]);
-    assert.ok(!(await pages.list()).folders.includes("My-flows/Old-stuff"), "folder.delete"); assert.ok(!(await pages.list()).pages.some(item => item.id === made.results[1].id), "page.delete");
-    await assert.rejects(() => run2([{ command: "page.delete", id: home.id }]), /running on that page/, "a batch does not delete the page it runs on");
-    await assert.rejects(() => run2([{ command: "page.delete", id: "pg-00000000" }]), /does not exist/);
-    await assert.rejects(() => runCommands(null, project, [{ command: "page.create", name: "x" }], {}), /not available/);
-    const cleared = await run2([{ command: "frame.add", source: "home", x: 100, y: 100 }, { command: "page.clear" }, { command: "text.create", x: 1, y: 1, text: "after" }]);
-    assert.deepEqual([cleared.model.frames.length, cleared.model.texts.length], [0, 1], "page.clear empties the page, later commands go on from there");
+    await run2([{ command: "board.order", keys: [made.results[1].id, "My-flows/", home.id] }]);
+    assert.deepEqual((await boards.list()).order[""].slice(0, 2), [made.results[1].id, "My-flows/"], "board.order saves the order of a folder");
+    await run2([{ command: "boardFolder.create", name: "Archive" }, { command: "boardFolder.rename", path: "Archive", name: "Old stuff" }, { command: "boardFolder.move", path: "Old-stuff", parent: "My-flows" }]);
+    assert.ok((await boards.list()).folders.includes("My-flows/Old-stuff"), "folder.rename and folder.move");
+    await run2([{ command: "boardFolder.delete", path: "My-flows/Old-stuff" }, { command: "board.delete", id: made.results[1].id }]);
+    assert.ok(!(await boards.list()).folders.includes("My-flows/Old-stuff"), "folder.delete"); assert.ok(!(await boards.list()).boards.some(item => item.id === made.results[1].id), "board.delete");
+    await assert.rejects(() => run2([{ command: "board.delete", id: home.id }]), /running on that board/, "a batch does not delete the board it runs on");
+    await assert.rejects(() => run2([{ command: "board.delete", id: "pg-00000000" }]), /does not exist/);
+    await assert.rejects(() => runCommands(null, project, [{ command: "board.create", name: "x" }], {}), /not available/);
+    const cleared = await run2([{ command: "frame.add", source: "home", x: 100, y: 100 }, { command: "board.clear" }, { command: "text.create", x: 1, y: 1, text: "after" }]);
+    assert.deepEqual([cleared.model.frames.length, cleared.model.texts.length], [0, 1], "board.clear empties the board, later commands go on from there");
     // Canvas commands.
     const c2 = await run2([{ command: "canvas.create", name: "Web" }, { command: "canvas.list" }]);
     assert.equal(c2.results[0].id, "web"); assert.deepEqual(c2.results[1].canvases.map(item => item.id), ["flow", "web"]);
@@ -368,22 +375,22 @@ let flow;
     await run2([{ command: "canvas.delete", id: "web" }]);
     assert.ok(!(await canvases.list()).some(item => item.id === "web"));
 
-    // Undo: only over what the commands did, and never over somebody else's edit. Every page has its own.
+    // Undo: only over what the commands did, and never over somebody else's edit. Every board has its own.
     const doc = { ...project, root: dir, canvasesDir: path.join(dir, "canvases") };
-    const history = createHistory(doc, "flow/page-a");
+    const history = createHistory(doc, "flow/board-a");
     const one = await runCommands(null, doc, [{ command: "frame.add", source: "home", x: 100, y: 100 }]);
     await history.record(toState(createModel(null, doc)), one.state);
     const two = await runCommands(one.state, doc, [{ command: "text.create", x: 1, y: 1, text: "two" }], { history });
     await history.record(one.state, two.state);
-    const undone = await runCommands(two.state, doc, [{ command: "page.undo" }], { history });
+    const undone = await runCommands(two.state, doc, [{ command: "board.undo" }], { history });
     assert.deepEqual([undone.model.frames.length, undone.model.texts.length], [1, 0], "undo goes back over the last batch");
-    const redone = await runCommands(undone.state, doc, [{ command: "page.redo" }], { history });
+    const redone = await runCommands(undone.state, doc, [{ command: "board.redo" }], { history });
     assert.equal(redone.model.texts.length, 1, "redo does it again");
-    await assert.rejects(() => runCommands(redone.state, doc, [{ command: "page.redo" }], { history }), /nothing to redo/);
+    await assert.rejects(() => runCommands(redone.state, doc, [{ command: "board.redo" }], { history }), /nothing to redo/);
     const edited = { ...redone.state, texts: [] };
-    await assert.rejects(() => runCommands(edited, doc, [{ command: "page.undo" }], { history }), /would lose that/, "an edit made in between is not undone over");
-    const other = createHistory(doc, "flow/page-b");
-    await assert.rejects(() => runCommands(two.state, doc, [{ command: "page.undo" }], { history: other }), /nothing to undo/, "another page's history is its own");
+    await assert.rejects(() => runCommands(edited, doc, [{ command: "board.undo" }], { history }), /would lose that/, "an edit made in between is not undone over");
+    const other = createHistory(doc, "flow/board-b");
+    await assert.rejects(() => runCommands(two.state, doc, [{ command: "board.undo" }], { history: other }), /nothing to undo/, "another board's history is its own");
     await rm(path.join(dir, "node_modules"), { recursive: true, force: true });
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
@@ -416,4 +423,4 @@ let flow;
   await fails(made.state, [{ command: "arrow.set", ref: made.by("ar").ref, color: "magenta" }], /color/);
   assert.deepEqual(norm(toState(createModel(changed.state, project))), norm(changed.state), "a colour survives the page's own readers");
 }
-console.log("PASS document: model round trip, frames, sections, arrows, texts, layers, arranging, pages, canvases, undo");
+console.log("PASS document: model round trip, frames, sections, arrows, texts, layers, arranging, boards, canvases, undo");

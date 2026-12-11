@@ -1,8 +1,8 @@
 {
-  "format": "tio-canvas-page",
+  "format": "tio-canvas-board",
   "version": 1,
   "id": "pg-7b0a7c96",
-  "name": "Page 2",
+  "name": "Board 2",
   "createdAt": "2026-12-10T16:31:20.392Z",
   "createdBy": "tiobedil",
   "state": {
@@ -28,7 +28,8 @@
       "layers-resize",
       "edge-glow",
       "toolbar-motion",
-      "loading-frames"
+      "loading-frames",
+      "wallpaper-dither"
     ],
     "instances": [
       {

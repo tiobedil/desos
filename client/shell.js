@@ -70,7 +70,7 @@ function tools() {
         Button({ id: 'tool-arrow-kind', className: 'tool-kind', icon: 'chevron-up', iconOnly: true, label: 'Arrow types', tooltip: 'Arrow types', 'aria-haspopup': 'menu', 'aria-controls': 'arrow-kind-menu', 'aria-expanded': 'false', popovertarget: 'arrow-kind-menu' })),
       tool('tool-text', 'text', 'Text tool', 'Text', 't', false),
       Divider(),
-      Button({ id: 'add', variant: 'primary', icon: 'plus', label: 'Add frames and components', tooltip: true, shortcut: 'mod+k', iconOnly: true }, Badge({ hidden: true }))),
+      Button({ id: 'add', variant: 'primary', icon: 'plus', label: 'Add pages and components', tooltip: true, shortcut: 'mod+k', iconOnly: true }, Badge({ hidden: true }))),
     // Undo and Redo sit just left of the zoom controls, in the bottom right corner.
     h('div', { id: 'corner-tools' },
     Toolbar({ as: 'nav', id: 'history-tools', label: 'History controls' },
@@ -85,7 +85,7 @@ function tools() {
 }
 
 function layersDrawer() {
-  return Panel({ as: 'aside', id: 'layers', className: 'layers-drawer', 'aria-label': 'Frames' },
+  return Panel({ as: 'aside', id: 'layers', className: 'layers-drawer', 'aria-label': 'Boards and layers' },
     // The title bar names the canvas (cut in the middle when it does not fit, canvas.js). It stays in search mode too, so its buttons
     // (the menu, and the one that collapses the panel and so ends the search) keep working.
     Header({ title: [h('span', { id: 'canvas-name', class: 'layers-name' }), h('span', { id: 'frames-count', hidden: true }, '0')], titleId: 'layers-title' },
@@ -94,10 +94,10 @@ function layersDrawer() {
     // Under the title bar sit the sections and, on top of them in search mode, the search (layers-search.js): one slides out as the other slides in.
     h('div', { class: 'layers-body' },
       // Three sections fill the panel's height. Each scrolls on its own, and layers-split.js lets a person drag the line between two
-      // of them. The heading of each (Pages, Layers, Arrows) is put in by layers.js, and a section hides without one.
+      // of them. The heading of each (Boards, Layers, Arrows) is put in by layers.js, and a section hides without one.
       h('div', { class: 'layers-sections' },
-        h('section', { class: 'layers-section', dataset: { section: 'pages' }, hidden: true },
-          h('ol', { id: 'pages-list', 'aria-label': 'Pages and folders' })),
+        h('section', { class: 'layers-section', dataset: { section: 'boards' }, hidden: true },
+          h('ol', { id: 'boards-list', 'aria-label': 'Boards and folders' })),
         h('section', { class: 'layers-section', dataset: { section: 'layers' }, hidden: true },
           h('ol', { id: 'layers-list', 'aria-label': 'Layers, top layer first' })),
         h('section', { class: 'layers-section', dataset: { section: 'arrows' }, hidden: true },
@@ -137,13 +137,13 @@ function dialogs() {
 
 function menus() {
   return [
-    // Right-click a page or folder in the panel (or press the Menu key on it). One menu serves every row; pages-panel.js hides what does not fit it.
-    Menu({ id: 'page-menu', label: 'Page actions' },
-      MenuItem({ id: 'page-open-tab', icon: 'external-link' }, 'Open in new tab'),
-      MenuItem({ id: 'page-duplicate', icon: 'duplicate' }, 'Duplicate'),
-      MenuItem({ id: 'page-new-folder', icon: 'folder' }, 'New folder'),
-      MenuItem({ id: 'page-rename', icon: 'edit' }, 'Rename'),
-      MenuItem({ id: 'page-delete', icon: 'trash', danger: true }, 'Delete')),
+    // Right-click a board or folder in the panel (or press the Menu key on it). One menu serves every row; boards-panel.js hides what does not fit it.
+    Menu({ id: 'board-menu', label: 'Board actions' },
+      MenuItem({ id: 'board-open-tab', icon: 'external-link' }, 'Open in new tab'),
+      MenuItem({ id: 'board-duplicate', icon: 'duplicate' }, 'Duplicate'),
+      MenuItem({ id: 'board-new-folder', icon: 'folder' }, 'New folder'),
+      MenuItem({ id: 'board-rename', icon: 'edit' }, 'Rename'),
+      MenuItem({ id: 'board-delete', icon: 'trash', danger: true }, 'Delete')),
     // The two kinds of arrow the Arrow tool draws. The chosen one is checked and its icon goes on the tool.
     Menu({ id: 'arrow-kind-menu', label: 'Arrow types' },
       MenuItem({ id: 'arrow-kind-straight', role: 'menuitemradio', checked: true, icon: 'arrow', dataset: { arrowKind: 'straight' }, 'aria-keyshortcuts': 'A' }, 'Arrow', h('kbd', { class: 'menu-key' }, 'A')),
@@ -169,8 +169,8 @@ function menus() {
       MenuItem({ id: 'fit', icon: 'fit-all', tooltip: 'See everything on the canvas at once', shortcut: 'shift+1', 'aria-keyshortcuts': 'Shift+1', 'data-tooltip-disabled': 'Add something to the canvas to use this.' }, 'Fit all'),
       MenuItem({ id: 'fit-screen', icon: 'fit-selection', tooltip: 'Fill the window with what you selected', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', 'data-tooltip-disabled': 'Select something to use this.' }, 'Fit to frame')),
     Menu({ id: 'layers-menu', label: 'More' },
-      MenuItem({ id: 'home-menu-open', icon: 'folder-open', as: 'a', href: '/canvas/', tooltip: 'See every canvas of the project' }, 'All canvases'),
-      MenuItem({ id: 'export-canvas', icon: 'download', tooltip: 'Download this canvas, with all its pages, as one file' }, 'Export canvas file'),
+      MenuItem({ id: 'home-menu-open', icon: 'home', as: 'a', href: '/canvas/', tooltip: 'Every canvas of the project, and the Page Manager' }, 'Home screen'),
+      MenuItem({ id: 'export-canvas', icon: 'download', tooltip: 'Download this canvas, with all its boards, as one file' }, 'Export canvas file'),
       Divider({ orientation: 'horizontal' }),
       MenuItem({ id: 'theme', icon: 'sun-moon' }, h('span', { id: 'theme-label' }, 'Dark mode')),
       MenuItem({ id: 'settings-open', icon: 'sliders' }, 'Settings'),

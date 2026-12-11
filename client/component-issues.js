@@ -56,7 +56,7 @@ export function componentIssuesPrompt(issues) {
   return `This project uses the @tio-canvas/canvas package. Its canvas finds the project's components and reads their props by itself, and it has found ${plural(issues.length, 'thing', 'things')} that it cannot settle without you. Fix all of them so that the "to check" notice in the canvas's Add pages panel (Components tab) goes away.
 
 1. Read node_modules/@tio-canvas/canvas/docs/integration.md, section "Components", first. It explains how components are found, how to list one by hand, and the options "componentDirs", "componentExclude" and "ignore".
-2. Open the canvas config (dev/canvas/frames.js, or the file the dev server passes as "config" to createCanvasHost). It must stay a standalone ES module that imports nothing.
+2. Open the canvas config (dev/canvas/pages.js, or the file the dev server passes as "config" to createCanvasHost). It must stay a standalone ES module that imports nothing.
 3. Fix each of these, reading the component's real source rather than guessing:
 
 ${list}

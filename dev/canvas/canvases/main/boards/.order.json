@@ -2,13 +2,13 @@
   "version": 1,
   "order": {
     "": [
-      "Folder-1/",
+      "folder-1/",
       "pg-7b0a7c96"
     ],
-    "Folder-1": [
-      "Folder-2/"
+    "folder-1": [
+      "folder-2/"
     ],
-    "Folder-1/Folder-2": [
+    "folder-1/folder-2": [
       "pg-4c65f1ba"
     ]
   }

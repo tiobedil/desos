@@ -1,12 +1,13 @@
-// What the canvas knows about frames, whatever project it runs in. The project
-// owns the list of frames (project.js, served from its own config file); this
-// file owns the shape a frame must have and the device presets.
+// What the canvas knows about pages, whatever project it runs in. The project
+// owns the list of its pages (project.js, served from its own config file, dev/canvas/pages.js); this
+// file owns the shape a page must have and the device presets. A page put on a board is a frame.
+// (In the canvas code a page is often still called a "screen", the name it had first.)
 // The page picker groups by kind, so every page, production or prototype, must
 // carry one. Fail loudly when one does not.
 export const screenKinds = { production: 'Production', prototype: 'Prototypes' };
 export function validateScreens(screens) {
   for (const screen of screens) {
-    if (!Object.hasOwn(screenKinds, screen.kind)) throw new Error(`Canvas frame "${screen.id}" needs kind: "production" or "prototype".`);
+    if (!Object.hasOwn(screenKinds, screen.kind)) throw new Error(`Page "${screen.id}" needs kind: "production" or "prototype".`);
   }
 }
 export const presets = {
@@ -111,15 +112,15 @@ export function validateComponents(components) {
   }
 }
 
-// A state of a frame (see src/states): the frame's own page, put into one state by a recipe. It is a source like a
-// component: added from the panel (nested under its frame) and placed as many times as wanted, each frame on a host of its own.
+// A state of a page (see src/states): the page, put into one state by a recipe. It is a source like a component: added
+// from the panel (nested under its page) and placed as many times as wanted, each frame of it on a host of its own.
 export const stateThumbnailId = id => `state-${id.slice('state:'.length).replace('/', '--')}`;
-/** The source a state frame comes from: its frame's size and group. Its title names the frame and the state ("Sign in - Empty"),
- * so a state frame says what it is a state of; `stateTitle` is the state's own (the Add frames panel nests it under its frame). */
-export function stateSource(state, frame) {
-  const preset = state.preset ?? frame?.preset ?? 'laptop';
-  const size = presets[preset]?.width ? { width: presets[preset].width, height: presets[preset].height } : { width: frame?.width ?? 1440, height: frame?.height ?? 900 };
-  const parentTitle = frame?.title ?? state.frame, stateTitle = state.title ?? state.name;
-  return { id: state.id, kind: 'state', parent: state.frame, parentTitle, parentKind: frame?.kind ?? 'production', stateName: state.name,
-    title: `${parentTitle} - ${stateTitle}`, stateTitle, ...(state.description ? { description: state.description } : {}), src: frame?.src ?? '/', x: 0, y: 0, ...size, preset };
+/** The source a state frame comes from: its page's size and group. Its title names the page and the state ("Sign in - Empty"),
+ * so a state frame says what it is a state of; `stateTitle` is the state's own (the Add pages panel nests it under its page). */
+export function stateSource(state, page) {
+  const preset = state.preset ?? page?.preset ?? 'laptop';
+  const size = presets[preset]?.width ? { width: presets[preset].width, height: presets[preset].height } : { width: page?.width ?? 1440, height: page?.height ?? 900 };
+  const parentTitle = page?.title ?? state.page, stateTitle = state.title ?? state.name;
+  return { id: state.id, kind: 'state', parent: state.page, parentTitle, parentKind: page?.kind ?? 'production', stateName: state.name,
+    title: `${parentTitle} - ${stateTitle}`, stateTitle, ...(state.description ? { description: state.description } : {}), src: page?.src ?? '/', x: 0, y: 0, ...size, preset };
 }

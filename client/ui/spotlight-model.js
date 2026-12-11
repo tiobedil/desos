@@ -3,6 +3,9 @@
 
 const fold = text => String(text).toLowerCase();
 
+/** What every search says when it finds nothing. Never repeat the query in it: the same words fit every search. */
+export const NO_RESULTS = { title: 'No results', text: 'Try a different search.' };
+
 /**
  * Where `query` sits in `text`, as [start, end], or null. Case does not matter.
  * Every letter of the query must appear in the text, in the same order, but letters
@@ -28,38 +31,91 @@ export function matchRange(text, query) {
 /**
  * What a query finds. A query matches an item by its title, or a whole group by
  * its label (then every item of the group shows). Even one letter matches.
- *   groups  [{ id, label }] in display order      items  [{ id, group, title, parent? }]
+ *   groups  [{ id, label }] in display order      items  [{ id, group, title, parent?, key? }]
  * An item with a `parent` (the id of another item of its group) is nested under it: it shows, one level in, only while
  * its parent is in `unfolded`, or when the query finds it (then its parent shows too, unfolded, to say whose it is).
- * Returns [{ group, range, items: [{ item, range, depth, children?, open? }] }], empty groups left out. A parent's
- * entry says how many `children` it has (with a query: the ones it finds, or all of them when the parent's own title
- * matches) and whether it is `open`. A blank query returns everything (children folded).
+ *
+ * Folders: `trees` (optional) maps a group id, or "states:<parent id>" for the items nested under one item, to a folder tree
+ * (client/folder-tree.js; an item sits in it by its `key`, its id by default). Folders unfold in place: without a query a
+ * folder is open while `folder:<tree>:<path>` is in `unfolded`. A query that matches a folder's name brings everything in it
+ * (unfolded), and an item the query finds shows with the folders around it, unfolded, so the path to it is plain. With a
+ * query, `folded` (folder keys and item ids) folds what the query unfolded.
+ *
+ * Returns [{ group, range, items: [entry] }], empty groups left out. An entry is either an item,
+ *   { item, range, depth, path, children?, open? }   (path: the folders it sits in, "" at the top)
+ * or a folder,
+ *   { folder: { key, tree, path, name }, range, depth, open, count }   (count: the items it holds, at any depth, that show)
+ * A parent's entry says how many `children` it has (with a query: the ones it finds, or all of them when the parent's own
+ * title or a folder around it matches) and whether it is `open`. A blank query returns everything, folded.
  */
-export function searchGroups(groups, items, query, unfolded = new Set()) {
+export function searchGroups(groups, items, query, unfolded = new Set(), { trees = {}, folded = new Set() } = {}) {
   const results = [], blank = !query.trim();
+  const keyOf = item => item.key ?? item.id;
   for (const group of groups) {
     const members = items.filter(item => item.group === group.id);
     const ids = new Set(members.map(item => item.id));
     const kids = new Map();
     for (const item of members) if (item.parent && ids.has(item.parent)) kids.set(item.parent, [...(kids.get(item.parent) ?? []), item]);
     const range = matchRange(group.label, query);
-    const found = [];
-    for (const item of members) {
-      if (item.parent && ids.has(item.parent)) continue;
-      const itemRange = matchRange(item.title, query), children = kids.get(item.id) ?? [];
-      const hits = children.map(child => ({ item: child, range: matchRange(child.title, query), depth: 1 }));
-      const childFound = !blank && hits.some(hit => hit.range);
-      if (!(blank || range || itemRange || childFound)) continue;
-      // With a query, a frame that matches by its own title (or its group's) keeps all its states; otherwise it has the ones the query finds.
-      const kept = blank || itemRange || range ? hits : hits.filter(hit => hit.range);
-      const open = kept.length > 0 && (unfolded.has(item.id) || childFound);
-      found.push({ item, range: itemRange, depth: 0, ...(kept.length ? { children: kept.length, open } : {}) });
-      if (open) found.push(...kept);
-    }
+    // The rows of one tree. `covered`: a group, folder or parent around it matched, so everything shows. Returns the rows to
+    // draw (folded folders leave theirs out), how many items show at all, and whether anything in it matched by itself.
+    const rowsOf = (treeName, list, depth, covered) => {
+      const tree = treeOf(trees[treeName]);
+      // `revealed`: a folder around it matched by name, so its folders open too (a group name only lists them).
+      const walk = (parent, level, shown, revealed) => {
+        const rows = []; let count = 0, hit = false;
+        for (const kid of kidsIn(tree, list, keyOf, parent)) {
+          if (kid.folder) {
+            const name = kid.folder.slice(kid.folder.lastIndexOf('/') + 1), folderRange = blank ? null : matchRange(name, query);
+            const inner = walk(kid.folder, level + 1, shown || Boolean(folderRange), revealed || Boolean(folderRange));
+            if (!blank && !shown && !folderRange && !inner.hit) continue;
+            const key = `folder:${treeName}:${kid.folder}`;
+            const open = blank ? unfolded.has(key) : !folded.has(key) && (Boolean(folderRange) || revealed || inner.hit || unfolded.has(key));
+            rows.push({ folder: { key, tree: treeName, path: kid.folder, name }, range: folderRange, depth: level, open, count: inner.count });
+            if (open) rows.push(...inner.rows);
+            count += inner.count; hit ||= Boolean(folderRange) || inner.hit;
+          } else {
+            const item = kid.item, itemRange = blank ? null : matchRange(item.title, query);
+            const children = kids.get(item.id) ?? [];
+            const nested = children.length ? rowsOf(`states:${item.id}`, children, level + 1, shown || Boolean(itemRange)) : null;
+            const childFound = Boolean(nested?.hit);
+            if (!(blank || shown || itemRange || childFound)) continue;
+            const open = Boolean(nested?.count) && !(!blank && folded.has(item.id)) && (unfolded.has(item.id) || childFound);
+            rows.push({ item, range: itemRange, depth: level, path: parent, ...(nested?.count ? { children: nested.count, open } : {}) });
+            if (open) rows.push(...nested.rows);
+            count += 1; hit ||= Boolean(itemRange) || childFound;
+          }
+        }
+        return { rows, count, hit };
+      };
+      return walk('', depth, covered, false);
+    };
+    const top = members.filter(item => !(item.parent && ids.has(item.parent)));
+    const found = rowsOf(group.id, top, 0, blank || Boolean(range)).rows;
     if (found.length) results.push({ group, range, items: found });
   }
   return results;
 }
+
+const EMPTY_TREE = { folders: [], place: {}, order: {} };
+const treeOf = tree => tree && Array.isArray(tree.folders) ? { folders: tree.folders, place: tree.place ?? {}, order: tree.order ?? {} } : EMPTY_TREE;
+const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+const parentPath = path => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+/** What sits directly in `parent` of a tree, in its order (the same rule as kidsOf in client/folder-tree.js). An item whose
+ * folder is not in the tree any more sits at the top. */
+function kidsIn(tree, list, keyOf, parent) {
+  const known = new Set(tree.folders);
+  const where = item => { const at = tree.place[keyOf(item)] ?? ''; return known.has(at) ? at : ''; };
+  const kids = [
+    ...tree.folders.filter(path => parentPath(path) === parent).sort((a, b) => byName(a.slice(a.lastIndexOf('/') + 1), b.slice(b.lastIndexOf('/') + 1))).map(folder => ({ folder, key: `${folder.slice(folder.lastIndexOf('/') + 1)}/` })),
+    ...list.filter(item => where(item) === parent).map(item => ({ item, key: keyOf(item) })),
+  ];
+  const rank = new Map((tree.order[parent] ?? []).map((key, index) => [key, index]));
+  return [...kids.filter(kid => rank.has(kid.key)).sort((a, b) => rank.get(a.key) - rank.get(b.key)), ...kids.filter(kid => !rank.has(kid.key))];
+}
+
+/** The id of an entry of searchGroups: the item's id, or the folder's key. */
+export const entryId = entry => entry.folder ? entry.folder.key : entry.item.id;
 
 /** The ids from `a` to `b` in `ids`, both ends included, in list order. */
 export function between(ids, a, b) {
@@ -112,6 +168,8 @@ export function createSpotlightState() {
       active = id; anchor = from; base = null;
     },
     selectAll(ids) { selected = new Set([...selected, ...ids]); base = null; },
+    /** Keeps only the selected rows that pass `test` (a folder row is never selected). */
+    only(test) { selected = new Set([...selected].filter(test)); },
     clear() { selected = new Set(); anchor = null; base = null; },
     hidden(ids) { return [...selected].filter(id => !ids.includes(id)); },
     unselectHidden(ids) { selected = new Set([...selected].filter(id => ids.includes(id))); base = null; },

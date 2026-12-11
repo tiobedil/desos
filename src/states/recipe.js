@@ -7,7 +7,7 @@ import { STATE_COOKIE } from "../../client/state/names.js";
 export { STATE_PREFIX, STATE_COOKIE, CANVAS_HOST, stateId, parseStateId, frameLabel, isStateOrigin, bootUrl } from "../../client/state/names.js";
 
 export const STATE_NAME = /^[a-z0-9][a-z0-9-]{0,59}$/;
-/** The folder of shared fixtures beside the frames' folders; never a frame id (frame ids start with a letter or digit). */
+/** The folder of shared fixtures beside the pages' folders; never a page id (page ids start with a letter or digit). */
 export const SHARED_FOLDER = "_shared";
 export const RECIPE_EXTENSION = ".mjs";
 

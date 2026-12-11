@@ -8,7 +8,7 @@
 // Command (or Ctrl) + F opens it; Escape closes it, and so does collapsing the panel (its title bar stays visible while searching). The sections slide out to the left while the search slides in from the
 // right (and the reverse on closing), each fading, over MOTION_MS with the canvas's snap curve. The field keeps its text between uses.
 import { h, Icon, setIcon } from './ui/index.js';
-import { matchRange } from './ui/spotlight-model.js';
+import { matchRange, NO_RESULTS } from './ui/spotlight-model.js';
 import { marked } from './ui/spotlight.js';
 
 const MOTION_MS = 240, SHIFT = 28, EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
@@ -55,7 +55,7 @@ export function createLayerSearch({ root, items, onChoose, enabled = () => true,
     }));
     list.hidden = !found.length;
     // A blank field shows nothing. Only a query that finds nothing says so.
-    if (!found.length && query.trim()) say('No results', 'Try another part of a name.');
+    if (!found.length && query.trim()) say(NO_RESULTS.title, NO_RESULTS.text);
     else empty.replaceChildren();
     empty.hidden = !!found.length || !query.trim();
     root.toggleAttribute('data-search-found', found.length > 0);

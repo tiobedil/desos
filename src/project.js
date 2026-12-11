@@ -7,19 +7,23 @@ import { validateScreens, validateComponents, presets, screenKinds } from "../cl
 import { DEFAULT_DOCUMENT } from "./document/format.js";
 import { listStates } from "./states/store.js";
 
-export const DEFAULT_CONFIG = "dev/canvas/frames.js";
-/** What the config was called before frames were called frames; used when the project has that and no frames.js. */
-const LEGACY_CONFIG = "dev/canvas/screens.js";
+// The list of the project's pages (its own web pages, production and prototype) and of its components.
+export const DEFAULT_CONFIG = "dev/canvas/pages.js";
+/**
+ * What the config was called before: frames.js (pages were called frames before 2.0), and screens.js before that. Used when
+ * the project has one of them and no pages.js, with a warning to rename it. The file is never renamed for the project.
+ */
+const LEGACY_CONFIGS = ["dev/canvas/frames.js", "dev/canvas/screens.js"];
 export const DEFAULT_STORAGE_KEY = "tio-canvas:v1";
 
 /**
- * Where a project keeps what is its own: the list of frames and of components
+ * Where a project keeps what is its own: the list of pages and of components
  * (a standalone ES module the browser loads as it stands, so it must import
  * nothing), the thumbnails beside it, and the canvases people work in (`canvases/`, beside it too).
  */
-export function resolveProject({ root = process.cwd(), config: given, thumbnails, canvases, states, layouts, document } = {}) {
+export function resolveProject({ root = process.cwd(), config: given, thumbnails, canvases, states, pageFolders, layouts, document } = {}) {
   let config = given ?? DEFAULT_CONFIG;
-  if (given === undefined && !existsSync(path.resolve(root, DEFAULT_CONFIG)) && existsSync(path.resolve(root, LEGACY_CONFIG))) config = LEGACY_CONFIG;
+  if (given === undefined && !existsSync(path.resolve(root, DEFAULT_CONFIG))) config = LEGACY_CONFIGS.find(file => existsSync(path.resolve(root, file))) ?? DEFAULT_CONFIG;
   const configFile = path.resolve(root, config);
   return {
     root: path.resolve(root),
@@ -28,9 +32,11 @@ export function resolveProject({ root = process.cwd(), config: given, thumbnails
     thumbnailsDir: path.resolve(root, thumbnails ?? path.join(path.dirname(config), "thumbnails")),
     // The canvases of the project, a folder each (see canvases.js): what a person, an AI agent and the command line all work on.
     canvasesDir: path.resolve(root, canvases ?? path.join(path.dirname(config), "canvases")),
-    // The states of its frames: one recipe file each, in a folder per frame (see states/store.js). Only agents write them.
+    // How the pages are sorted into folders, for the Page Manager on the home screen (see page-folders.js). Beside the config.
+    pageFoldersFile: path.resolve(root, pageFolders ?? path.join(path.dirname(config), "page-folders.json")),
+    // The states of its pages: one recipe file each, in a folder per page (see states/store.js). Only agents write them.
     statesDir: path.resolve(root, states ?? path.join(path.dirname(config), "states")),
-    // Where a project from before pages kept its canvas and its saved layouts; they are moved into the canvases folder, once.
+    // Where a project from before boards kept its canvas and its saved layouts; they are moved into the canvases folder, once.
     legacyLayoutsDir: path.resolve(root, layouts ?? path.join(path.dirname(config), "layouts")),
     legacyDocumentFile: path.resolve(root, document ?? path.join(path.dirname(config), DEFAULT_DOCUMENT))
   };
@@ -48,6 +54,11 @@ function readDevServer(value, file) {
 }
 
 let loadCount = 0;
+const warned = new Set();
+/** Says each warning once per process (the dev server reads the config on every request), on stderr. */
+function warnOnce(warnings) {
+  for (const warning of warnings) if (!warned.has(warning)) { warned.add(warning); console.warn(`tio-canvas: ${warning}`); }
+}
 
 /**
  * The config is a plain ES module that the browser also loads, and it imports nothing. A project whose package.json is not
@@ -68,10 +79,15 @@ async function importConfig(file) {
 export async function loadProject(project, { scan = true } = {}) {
   // A unique query per call defeats the module cache; Date.now() alone can repeat within one millisecond.
   const module = await importConfig(project.configFile);
-  // The list of frames is exported as `frames`; `screens` is what it was called before, and still works.
-  const frames = module.frames ?? module.screens;
-  if (!Array.isArray(frames)) throw new Error(`${project.configFile} must export "frames", an array.`);
-  validateScreens(frames);
+  // The list of pages is exported as `pages`; `frames` (before 2.0) and `screens` (before that) still work, with a warning.
+  const pages = module.pages ?? module.frames ?? module.screens;
+  if (!Array.isArray(pages)) throw new Error(`${project.configFile} must export "pages", an array.`);
+  validateScreens(pages);
+  const warnings = [];
+  const file = path.relative(project.root, project.configFile) || project.configFile;
+  if (path.basename(project.configFile) !== path.basename(DEFAULT_CONFIG) && LEGACY_CONFIGS.some(legacy => path.resolve(project.root, legacy) === project.configFile)) warnings.push(`${file} is the old name of the list of pages: rename it to ${DEFAULT_CONFIG} (pages were called frames before tio-canvas 2.0).`);
+  if (module.pages === undefined) warnings.push(`${file} exports "${module.frames !== undefined ? "frames" : "screens"}": rename it to "pages" (pages were called frames before tio-canvas 2.0).`);
+  warnOnce(warnings);
   const listed = module.components ?? [];
   validateComponents(listed);
   for (const name of ["componentDirs", "componentExclude"]) {
@@ -89,7 +105,8 @@ export async function loadProject(project, { scan = true } = {}) {
   }
   const wrapper = module.componentPreview?.wrapper;
   if (wrapper !== undefined && (typeof wrapper !== 'string' || !wrapper)) throw new Error(`${project.configFile}: componentPreview.wrapper must be the path of a file that exports the wrapper.`);
-  // A state belongs to a frame of the project; one whose frame is gone is left out (its frames on a page show as removed).
-  const states = (await listStates(project)).filter(state => frames.some(frame => frame.id === state.frame));
-  return { screens: frames, states, componentWrapper: wrapper ?? null, components: [...listed, ...auto], autoComponents: auto, componentIssues: issues, componentScan, storageKey: module.storageKey ?? DEFAULT_STORAGE_KEY, devServer: readDevServer(module.devServer, project.configFile), presets, screenKinds };
+  // A state belongs to a page of the project; one whose page is gone is left out (its frames on a board show as removed).
+  const states = (await listStates(project)).filter(state => pages.some(page => page.id === state.page));
+  // `screens` is the list of pages under the name the canvas code uses for it (a page's frame was a "screen" once).
+  return { screens: pages, warnings, states, componentWrapper: wrapper ?? null, components: [...listed, ...auto], autoComponents: auto, componentIssues: issues, componentScan, storageKey: module.storageKey ?? DEFAULT_STORAGE_KEY, devServer: readDevServer(module.devServer, project.configFile), presets, screenKinds };
 }

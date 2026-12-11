@@ -10,7 +10,7 @@ import { readArrows } from "../../client/arrow-geometry.js";
 import { readTexts, readDecisions } from "./read.js";
 
 export const MAX_SCREEN_SIZE = 3840, MIN_SCREEN_SIZE = 160, MAX_SOURCE_SCREENS = 200;
-// A saved page names a frame's layer "screen:<id>" (what the pages in git hold); here, and for every agent, it is "frame:<id>".
+// A saved board names a frame's layer "screen:<id>" (what the boards in git hold); here, and for every agent, it is "frame:<id>".
 const keyIn = key => typeof key === "string" && key.startsWith("screen:") ? `frame:${key.slice(7)}` : key;
 const keyOut = key => key.startsWith("frame:") ? `screen:${key.slice(6)}` : key;
 const parentsIn = parents => parents && typeof parents === "object" && !Array.isArray(parents) ? Object.fromEntries(Object.entries(parents).map(([key, value]) => [keyIn(key), value])) : parents;
@@ -23,8 +23,8 @@ export const titleFor = source => source.title;
 export function createSources({ screens = [], components = [], states = [] }) {
   const sources = new Map(), controls = new Map();
   for (const page of screens) sources.set(page.id, { ...page });
-  // A state of a frame (src/states) is a source of its own, nested under its frame: "state:<frame>/<name>".
-  for (const state of states) { const frame = screens.find(page => page.id === state.frame); if (frame && !state.error) sources.set(state.id, stateSource(state, frame)); }
+  // A state of a page (src/states) is a source of its own, nested under its page: "state:<page>/<name>".
+  for (const state of states) { const page = screens.find(item => item.id === state.page); if (page && !state.error) sources.set(state.id, stateSource(state, page)); }
   for (const component of components) {
     const id = componentSourceId(component.id);
     sources.set(id, { id, kind: "component", title: component.title, group: component.group ?? "Components", src: `/canvas/component.html?component=${encodeURIComponent(component.id)}`,
@@ -62,7 +62,10 @@ export function createModel(state, project) {
   const removed = new Set(state ? saved.removedSources ?? [] : [...project.screens.map(page => page.id)]);
   const screens = [];
   const byId = id => screens.find(screen => screen.id === id);
-  if (state) for (const page of project.screens) if (!removed.has(page.id)) screens.push(resolveScreen(page, saved.screens?.[page.id]));
+  // Only the pages this board holds (its `order`): a page added to pages.js later goes on no board by itself. A board saved
+  // without `order` (an older version) still shows every page but the removed ones.
+  const onBoard = Array.isArray(saved.order) ? new Set(saved.order) : null;
+  if (state) for (const page of project.screens) if (!removed.has(page.id) && (!onBoard || onBoard.has(page.id))) screens.push(resolveScreen(page, saved.screens?.[page.id]));
   // Copies: the first screen of a page carries no number; when the original was removed, the lowest saved copy stands in for it.
   const instances = Array.isArray(saved.instances) ? saved.instances.slice(0, 200) : [];
   const hasFirst = new Set(instances.filter(instance => instance?.number === 0).map(instance => instance.sourceId));

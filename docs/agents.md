@@ -3,35 +3,82 @@
 An agent can do everything a person can do on the canvas, **without a server running and without the page open**.
 It reads and edits the canvas through commands. The canvas is one file in your project, so git shows every change.
 
-## Canvases, pages and files
+## Words
 
-A project holds **canvases**, and a canvas holds **pages**, like the pages of a design file. Each canvas is a folder
-(`dev/canvas/canvases/<canvas>/` by default; pass `canvases: 'some/folder'` to `createCanvasHost`, or `--canvases` on the command
-line, to put them elsewhere): `canvas.json` holds its name, and `pages/` holds one file per page, in folders that are real folders.
+These names changed in tio-canvas 2.0. Read them before you trust an older note, prompt or memory:
 
-- A page holds what is on it: frames, texts, sections, arrows, decisions and the order of the Layers. It does not hold a person's
+| Word | What it is | Before 2.0 |
+| --- | --- | --- |
+| **canvas** | a file you open from the home screen: a folder in the project holding boards | canvas |
+| **board** | one sheet of a canvas, like a page in Figma, with its frames, texts, sections and arrows | page |
+| **page** | one of the project's own web pages, listed in `dev/canvas/pages.js`, production or prototype | frame |
+| **state** | a page shown in one state (empty, filled, an error), from a recipe in `dev/canvas/states/<page>/` | state of a frame |
+| **frame** | a page, state or component put on a board: the box with a header and options. Only that is a frame. | frame |
+
+So `frame.add` puts a page on a board, `board.*` works on the boards of a canvas, `boardFolder.*` sorts boards into folders,
+`canvasFolder.*` sorts canvases into folders and `pageFolder.*` sorts pages and states into folders. A command by an old name
+(`page.create`, `folder.move`) and the old `--page` option are refused with the new name; they never run.
+
+## Canvases, boards and files
+
+A project holds **canvases**, and a canvas holds **boards**. Each canvas is a folder (`dev/canvas/canvases/<canvas>/` by default;
+pass `canvases: 'some/folder'` to `createCanvasHost`, or `--canvases` on the command line, to put them elsewhere): `canvas.json`
+holds its name, and `boards/` holds one file per board, in folders that are real folders.
+
+- A board holds what is on it: frames, texts, sections, arrows, decisions and the order of the Layers. It does not hold a person's
   view (camera, zoom, panel sizes), which stays in their browser.
 - Files are written with a stable layout, so a change is a small diff, and each has a `version` that is migrated when the format changes.
 - **Commit them.** It is how a canvas is shared.
-- Every command takes `--canvas <id or name>` and `--page <id or name>`. Without them it uses the only canvas (when there are
-  several, the error lists them) and the first page the Pages panel lists.
-- Several tabs can be open on the same canvas, each on its own page. A page checks its file once a second and loads a change as soon
-  as nobody is dragging or typing; a change made in the page is written to its file a moment later. A write that finds the file
-  changed by someone else is refused (the file carries a hash that the writer must quote), and the page takes the file instead.
-  A change to another page never disturbs this one.
-- A project from before pages (one `canvas.json`, a `layouts/` folder) is moved on first start into a canvas called Main: the old
-  canvas is its first page and each saved layout is a page, in the same folders and order. The old files are moved, not deleted.
+- Every command that works on a board takes `--canvas <id or name>` and `--board <id or name>`. Without them it uses the only
+  canvas (when there are several, the error lists them) and the first board the Boards section lists.
+- Several tabs can be open on the same canvas, each on its own board. A board checks its file once a second and loads a change as
+  soon as nobody is dragging or typing; a change made in the tab is written to its file a moment later. A write that finds the file
+  changed by someone else is refused (the file carries a hash that the writer must quote), and the tab merges its change with the file.
+  A change to another board never disturbs this one.
+- A canvas from before 2.0 (a `pages/` folder of `tio-canvas-page` files) is moved to `boards/` the first time it is opened; nothing
+  is overwritten. A project from before canvases (one `canvas.json`, a `layouts/` folder) becomes a canvas called Main.
+
+## Folders of pages and canvases
+
+The home screen's **Page Manager** sorts the project's pages into folders, and the **Canvas** app sorts canvases. An agent does
+the same with commands; nothing has to be running:
+
+```bash
+npx tio-canvas do pageFolder.list                                          # every page and state with its folder
+npx tio-canvas do pageFolder.create --in prototype --path "Onboarding/Variant A"   # folders inside folders, made in one go
+npx tio-canvas do pageFolder.put --in prototype --items '["onboarding-a1","onboarding-a2"]' --folder "Onboarding/Variant A"
+npx tio-canvas do pageFolder.create --in states:login --path Error          # folders for the states of one page
+npx tio-canvas do pageFolder.put --in states:login --items '["wrong-password","locked"]' --folder Error
+npx tio-canvas do canvasFolder.create --path Clients
+npx tio-canvas do canvas.create --name "Checkout flow" --folder Clients
+npx tio-canvas do canvas.delete --id checkout-flow                           # answers { restore, folder }
+npx tio-canvas do canvas.restore --restore checkout-flow~1a2b3c4d --folder Clients   # brings it back (kept a week)
+```
+
+- Undo and Redo on the home screen are commands too: `pageFolder.set` and `canvasFolder.set` write a whole folder tree back
+  (with `expect`, refused when it changed since), and a deleted canvas waits in `<canvases>/.trash/` (ignored by git) for a week
+  for `canvas.restore`.
+
+- `in` names the list: `production`, `prototype`, or `states:<page id>` for the states of one page. In a page's states list a state
+  is named by its name alone (`wrong-password`); elsewhere as `<page>/<name>`.
+- Folders are names only, kept in `dev/canvas/page-folders.json` (format `tio-canvas-page-folders`) and
+  `dev/canvas/canvases/.folders.json` (`tio-canvas-folders`). A page id, a state's recipe file and a canvas never change when they
+  move, so frames on boards keep working.
+- Deleting a folder deletes nothing in it: what it held moves up one level. `rename`, `move`, `order` and `delete` work the same in
+  both groups.
+- **No command deletes a page or moves it between production and prototype.** Change `kind` in `dev/canvas/pages.js` for that, and
+  only when the person asks. A new page goes to the top of its list unless you put it in a folder.
 
 ## The commands
 
 ```bash
 npx tio-canvas describe                      # everything on the canvas, as JSON; every object has a "ref"
-npx tio-canvas sources                       # the frames and components that can be added
+npx tio-canvas sources                       # the pages, states and components that can be put on a board
 npx tio-canvas schema                        # every command and its arguments (schema frame.add for one)
 npx tio-canvas do frame.add --source home --x 200 --y 300 --as a
 npx tio-canvas do canvas.create --name "Checkout flow"
-npx tio-canvas do page.create --name "Mobile" --canvas checkout-flow
-npx tio-canvas do frame.add --source home --canvas checkout-flow --page Mobile
+npx tio-canvas do board.create --name "Mobile" --canvas checkout-flow
+npx tio-canvas do frame.add --source home --canvas checkout-flow --board Mobile
 npx tio-canvas do '[{"command":"frame.add","source":"home","as":"a"},{"command":"section.wrap","refs":["$a"],"title":"Home"}]'
 npx tio-canvas do '...' --dry-run            # see the result, write nothing
 ```
@@ -42,13 +89,13 @@ npx tio-canvas do '...' --dry-run            # see the result, write nothing
   when only one object has them. The error says what to give when it is not enough.
 - Positions are canvas pixels (the canvas is 80000 × 45000). Frames are moved where you say; `frame.add` without `x` and `y`
   finds a free place.
-- `page.undo` and `page.redo` step back and forward over the commands an agent ran on a page. Undo is refused when the file
+- `board.undo` and `board.redo` step back and forward over the commands an agent ran on a board. Undo is refused when the file
   was edited since, so it never undoes somebody else's work.
 - Errors are JSON on stderr with exit code 1 (`{"ok":false,"error":"…","command":3}`).
 
 Commands cover the whole interface: adding and changing frames and their dials, moving, copying and deleting, aligning,
 distributing and setting gaps, measuring, sections (create, wrap, fit, set), texts, arrows (ends, kind, route, style),
-decisions, the order of Layers, pages (create, duplicate, rename, move, delete, order, folders) and canvases (create, rename, duplicate, delete, export, import). Run
+decisions, the order of Layers, boards (create, duplicate, rename, move, delete, order, folders), canvases (create, rename, duplicate, delete, export, import, folders) and the folders of pages and states. Run
 `tio-canvas schema` for the list and each argument; `src/document/parity.js` maps every row of Hotkeys and the Guide to its command.
 
 ## Placing things
@@ -65,19 +112,19 @@ screen, so it covers more canvas the further out someone is zoomed; the automati
 
 Sizes you did not set come from an estimate: a text's height and a decision's box depend on how the real font wraps the words,
 and nothing in the command line can measure that. The estimates are close (a two-line 40 pixel text: 100 estimated, 103 real).
-The first time a page opens the canvas it measures the real ones and corrects the file, so `describe` can differ by a few
+The first time a browser opens the board it measures the real ones and corrects the file, so `describe` can differ by a few
 pixels until then.
 
-When the open page takes a changed file and nothing of the canvas is in view, it zooms to show everything.
+When the open tab takes a changed file and nothing of the board is in view, it zooms to show everything.
 
 ## Seeing the result
 
 Look at the canvas before you say it is done. Pick whichever is easiest where you are:
 
 1. **Your own browser tool (Playwright, a browser MCP, anything that opens a page).** If the project's dev server is running,
-   open `/canvas/` on it (the project's own address, for example `http://localhost:3000/canvas/`) and take a screenshot. This
-   shows the real pages in their frames, and the page picks up your `tio-canvas do` changes within a second, so there is no
-   need to reload. If the first view is empty, press Fit all (Shift+1) or call `tio-canvas describe` to see where things are.
+   open `/canvas/?canvas=<id>` on it (the project's own address, for example `http://localhost:3000/canvas/?canvas=main`) and take
+   a screenshot (`/canvas/` alone is the home screen). This shows the real pages in their frames, and the tab picks up your
+   `tio-canvas do` changes within a second, so there is no need to reload. If the first view is empty, press Fit all (Shift+1) or call `tio-canvas describe` to see where things are.
 2. **`tio-canvas screenshot`**, which needs nothing running and no setup, and writes a PNG you can open:
 
 ```bash
@@ -89,10 +136,10 @@ npx tio-canvas screenshot --chrome                                 # with the pa
 
 It starts its own headless Chrome, Chromium or Edge for a moment (set `CHROME_BIN` to choose one) and stops it; it never writes
 the canvas file. Without `--base` and without a `devServer` (below) a page's frame says "This is the canvas alone": only the
-components, texts, sections, arrows and decisions are drawn. Everything else on this page works without any browser.
+components, texts, sections, arrows and decisions are drawn. Everything else in this document works without any browser.
 
 ```js
-// dev/canvas/frames.js: how to start the project's own dev server for pictures (optional)
+// dev/canvas/pages.js: how to start the project's own dev server for pictures (optional)
 export const devServer = { command: 'pnpm dev --port {port}', ready: '/canvas/' };
 ```
 
@@ -107,36 +154,41 @@ claude mcp add tio-canvas -- npx tio-canvas mcp
 
 MCP is optional: the command line does everything it does. There is **nothing to start by hand**. The agent program (Claude Code,
 Cursor, Codex…) launches `npx tio-canvas mcp` itself when it starts, talks to it over stdin and stdout, and stops it when it
-closes; the command above only tells it that command. Any MCP client works the same way. It gives the agent five canvas tools (each takes `canvas` and `page`):
+closes; the command above only tells it that command. Any MCP client works the same way. It gives the agent five canvas tools (each takes `canvas` and `board`):
 `canvas_describe`, `canvas_sources`, `canvas_schema`, `canvas_do` and `canvas_screenshot`, and the state tools below.
 
-## States of frames
+## States of pages
 
-A state frame shows a frame's real page in one state (empty, filled, an error, signed in or out), driven there by a recipe file
+A state shows a page in one state (empty, filled, an error, signed in or out), driven there by a recipe file
 with realistic mock data. Only agents attach states, following the skill that ships with the package:
 
 ```bash
 npx tio-canvas skill states             # the procedure; mandatory before any state work (MCP: state_skill)
 npx tio-canvas skill states --install   # pointer stubs in .agents/skills and .claude/skills
 npx tio-canvas state list               # MCP: state_list
-npx tio-canvas state add <frame> <name> --title "Wrong password"   # state_add
+npx tio-canvas state add <page> <name> --title "Wrong password"    # state_add
 npx tio-canvas state check --base http://localhost:3000            # state_check: runs each recipe in a headless browser
 npx tio-canvas state promote <prototype> <production>              # state_promote
-npx tio-canvas state remove <frame> <name>                         # state_remove
-npx tio-canvas do frame.add --source state:<frame>/<name>          # place one on a page
+npx tio-canvas state remove <page> <name>                          # state_remove
+npx tio-canvas do frame.add --source state:<page>/<name>           # put one on a board as a frame
 ```
 
-`sources` lists every state as `type: "state"` with `stateOf`, its frame. See [States of frames](integration.md#6-states-of-frames)
+`sources` lists every state as `type: "state"` with `stateOf`, its page. See [States of pages](integration.md#6-states-of-pages)
 for the setup.
 
 ## Over HTTP
 
-A host that serves the canvas answers `/canvas/api/canvases` (list, create, import), `/canvas/api/canvases/<canvas>` (read, rename,
-delete; `/duplicate`, `/export`, `/version`, `/order`, `/folders`), `/canvas/api/canvases/<canvas>/pages` (create, restore) and
-`/pages/<page>` (read, `PUT` with `{ state, base }`, rename or move with `PATCH`, delete, `/duplicate`, `/commands` to POST a batch,
-`/describe`, `/sources`), and `/canvas/api/schema`. `/version` is `{ pages: { <id>: hash }, structure }`, cheap enough to ask every
-second. `/canvas/api/state/boot` and `/canvas/api/state/sw.js` start a state frame on its own host. It accepts only this computer, and a write needs the canvas's own header. A published copy (`copyCanvas`) holds the
-canvases as read-only files.
+A host that serves the canvas answers `/canvas/api/canvases` (list with the folder tree, create, import),
+`/canvas/api/canvases/<canvas>` (read, rename, delete; `/duplicate`, `/export`, `/version`, `/events`, `/order`, `/folders`),
+`/canvas/api/canvases/<canvas>/boards` (create, restore) and `/boards/<board>` (read, `PUT` with `{ state, base }`, rename or move
+with `PATCH`, delete, `/duplicate`, `/commands` to POST a batch, `/describe`, `/sources`), `/canvas/api/commands` (a batch of
+`canvas.*`, `canvasFolder.*` and `pageFolder.*` commands: the home screen's), `/canvas/api/pages` (every page and state with the page
+folders; `/pages/version` changes when any of them does) and `/canvas/api/schema`. A canvas's `/version` is
+`{ boards: { <id>: hash }, structure }`, cheap enough to ask every second; `/events` is a server-sent events stream that says
+`changed` the moment anything in the boards folder changes. A `PUT` with a stale `base` answers 409, and the tab then merges its own
+unsaved change with the file instead of dropping either (`client/state-merge.js`). `/canvas/api/state/boot` and
+`/canvas/api/state/sw.js` start a state frame on its own host. It accepts only this computer, and a write needs the canvas's own
+header. A published copy (`copyCanvas`) holds the canvases and pages as read-only files.
 
 ## Adding a feature
 

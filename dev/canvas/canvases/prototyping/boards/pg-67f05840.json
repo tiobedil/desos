@@ -1,0 +1,45 @@
+{
+  "format": "tio-canvas-board",
+  "version": 1,
+  "id": "pg-67f05840",
+  "name": "Canvas UI",
+  "createdAt": "2026-12-09T08:43:43.158Z",
+  "createdBy": "tiobedil",
+  "state": {
+    "version": 1,
+    "objectOrder": [
+      "screen:wallpaper-dither"
+    ],
+    "arrows": [],
+    "decisions": [],
+    "texts": [],
+    "sections": [],
+    "sectionParents": {},
+    "order": [
+      "wallpaper-dither"
+    ],
+    "removedSources": [
+      "home",
+      "login",
+      "sample",
+      "update-states",
+      "empty-components",
+      "arrow-straighten",
+      "layers-resize",
+      "edge-glow",
+      "toolbar-motion",
+      "loading-frames"
+    ],
+    "instances": [],
+    "screens": {
+      "wallpaper-dither": {
+        "x": 44374,
+        "y": 15417,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Wallpaper dither"
+      }
+    }
+  }
+}
