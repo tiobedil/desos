@@ -18,14 +18,14 @@
 </head>
 <body>
   <div id="component-root"></div>
-  <script type="module" src="/canvas/bridge.js"></script>
+  <script type="module" src="/desos/bridge.js"></script>
   <script>
     // A plain script, so the promise exists before the page counts as loaded: the thumbnail maker waits for it.
-    window.__canvasComponentReady = import(`/canvas/components/${encodeURIComponent(new URLSearchParams(location.search).get('component') ?? '')}.js`).catch(error => {
+    window.__canvasComponentReady = import(`/desos/components/${encodeURIComponent(new URLSearchParams(location.search).get('component') ?? '')}.js`).catch(error => {
       const box = document.createElement('pre');
       box.setAttribute('role', 'alert');
       box.style.cssText = 'margin:0;padding:16px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#b42318;';
-      box.textContent = `This component could not be loaded.\n\n${error?.message ?? error}\n\nThe dev server must answer /canvas/components/<id>.js with canvas.componentModule(id). See docs/integration.md, "Components".`;
+      box.textContent = `This component could not be loaded.\n\n${error?.message ?? error}\n\nThe dev server must answer /desos/components/<id>.js with canvas.componentModule(id). See docs/integration.md, "Components".`;
       document.getElementById('component-root').replaceChildren(box);
     });
   </script>

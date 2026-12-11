@@ -169,7 +169,7 @@ function menus() {
       MenuItem({ id: 'fit', icon: 'fit-all', tooltip: 'See everything on the canvas at once', shortcut: 'shift+1', 'aria-keyshortcuts': 'Shift+1', 'data-tooltip-disabled': 'Add something to the canvas to use this.' }, 'Fit all'),
       MenuItem({ id: 'fit-screen', icon: 'fit-selection', tooltip: 'Fill the window with what you selected', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', 'data-tooltip-disabled': 'Select something to use this.' }, 'Fit to frame')),
     Menu({ id: 'layers-menu', label: 'More' },
-      MenuItem({ id: 'home-menu-open', icon: 'home', as: 'a', href: '/canvas/', tooltip: 'Every canvas of the project, and the Page Manager' }, 'Home screen'),
+      MenuItem({ id: 'home-menu-open', icon: 'home', as: 'a', href: '/desos/', tooltip: 'Every canvas of the project, and the Page Manager' }, 'Home screen'),
       MenuItem({ id: 'export-canvas', icon: 'download', tooltip: 'Download this canvas, with all its boards, as one file' }, 'Export canvas file'),
       Divider({ orientation: 'horizontal' }),
       MenuItem({ id: 'theme', icon: 'sun-moon' }, h('span', { id: 'theme-label' }, 'Dark mode')),

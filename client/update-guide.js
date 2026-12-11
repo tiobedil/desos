@@ -5,7 +5,7 @@ export const updatePrompt = (current, latest) => `Update the ${PACKAGE_NAME} pac
 
 1. Use this project's package manager (npm, pnpm or yarn) to install ${PACKAGE_NAME}@${latest}. Keep it a dev dependency.
 2. After it is installed, read node_modules/${PACKAGE_NAME}/client/changelog.js for the entries between ${current} and ${latest}. If a release needs a change in this project (for example in the canvas frames file or the dev server), make it. If nothing needs changing, leave the project's files alone.
-3. Restart the dev server, open /canvas, and confirm every frame still loads.
+3. Restart the dev server, open /desos, and confirm every frame still loads.
 4. Tell me the version now installed, what changed in the release, and anything you could not verify.`;
 
 const manualSteps = latest => [

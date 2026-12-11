@@ -7,7 +7,7 @@ export const addPagesPrompt = `This project uses the @tiodihan/desos package, an
 1. Open dev/canvas/pages.js (or the file the dev server passes as "config" to createCanvasHost; before 2.0 it was dev/canvas/frames.js, which should be renamed). It must stay a standalone ES module that imports nothing.
 2. If I already have pages that do not show up, find the cause before adding anything. Check that this is the file the dev server loads, that it exports "pages", that it has no syntax error or import, that every entry has a "kind" of "production" or "prototype", that every "id" is unique, that every "src" opens in the browser, and that the dev server was restarted. Tell me what was wrong.
 3. Otherwise add one entry to "pages" for each real page of this project: id (stable and unique), kind, title, src (for example /about.html), x, y, width, height and preset. The format is in node_modules/@tiodihan/desos/docs/integration.md, section "Use it in a project".
-4. Reload /canvas, open a canvas, press Cmd+K and confirm every page is listed. Tell me what you changed.`;
+4. Reload /desos, open a canvas, press Cmd+K and confirm every page is listed. Tell me what you changed.`;
 
 export function emptyPages() {
   return h('div', {},
@@ -21,9 +21,9 @@ export const addComponentsPrompt = `This project uses the @tiodihan/desos packag
 
 1. Read node_modules/@tiodihan/desos/docs/integration.md, section "Components", first. It has the format and the rules.
 2. Open dev/canvas/pages.js (or the file the dev server passes as "config" to createCanvasHost). It must stay a standalone ES module that imports nothing. The canvas finds components by itself in the usual folders (src/components, components, app/components and a few more): if mine live elsewhere, add the folders to "export const componentDirs = [...]". Components can also be listed by hand in "export const components = [...]".
-3. If I already listed components that do not show up, find the cause before adding anything. Check that the dev server answers /canvas/components/<id>.js with canvas.componentModule(id), that every "id" is unique and uses lowercase letters, digits and dashes, that every "module" path is right, and that the dev server was restarted. Tell me what was wrong.
+3. If I already listed components that do not show up, find the cause before adding anything. Check that the dev server answers /desos/components/<id>.js with canvas.componentModule(id), that every "id" is unique and uses lowercase letters, digits and dashes, that every "module" path is right, and that the dev server was restarted. Tell me what was wrong.
 4. Otherwise add one entry for each reusable component of this project (not for whole pages). Read each component's source and give it a control for every prop, variant and state it really has: a list of options for a variant, true or false for a state, a string for text. Do not invent props.
-5. Reload /canvas, press Cmd+K, open the Components tab and add one component. Confirm it draws and that its controls change it. Tell me what you changed.`;
+5. Reload /desos, press Cmd+K, open the Components tab and add one component. Confirm it draws and that its controls change it. Tell me what you changed.`;
 
 /**
  * One line on where the scan looked, so an empty tab says why it is empty.

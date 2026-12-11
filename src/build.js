@@ -11,7 +11,7 @@ import { bundleComponents } from "./component-bundle.js";
 const CLIENT = fileURLToPath(new URL("../client", import.meta.url));
 
 /**
- * Copy the canvas into `<target>`, ready to be served at /canvas: the package's
+ * Copy the canvas into `<target>`, ready to be served at /desos: the package's
  * files, the project's screens and components written as `project.js`, one
  * script per component, and only the thumbnails of screens and components that
  * exist, and the committed canvases (a first visit starts from them). Returns the screens, so the project can add its own

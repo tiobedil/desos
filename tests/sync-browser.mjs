@@ -18,14 +18,14 @@ let chrome;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const own = { "x-desos": "1", "content-type": "application/json" };
 const api = async (method, url, body) => {
-  const response = await fetch(`${server.url}/canvas/api${url}`, { method, headers: own, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await fetch(`${server.url}/desos/api${url}`, { method, headers: own, body: body === undefined ? undefined : JSON.stringify(body) });
   return response.status === 204 ? null : response.json();
 };
 try {
   const canvas = await api("POST", "/canvases", { name: "Sync" });
   const boardId = (await api("GET", `/canvases/${canvas.id}`)).boards[0].id;
   const boardUrl = `/canvases/${canvas.id}/boards/${boardId}`;
-  const editor = `${server.url}/canvas/?canvas=${canvas.id}&board=${boardId}`;
+  const editor = `${server.url}/desos/?canvas=${canvas.id}&board=${boardId}`;
   chrome = await launchChrome();
   const { send } = chrome;
   const evaluate = async expression => {
@@ -53,7 +53,7 @@ try {
   const htmlText = html => html.replace(/<[^>]*>/g, "");
   const doOutside = async command => { const answer = await api("POST", `${boardUrl}/commands`, { commands: [command] }); assert.ok(!answer.error, JSON.stringify(answer)); };
   const reloaded = () => until("the tab shows the file again", async () => !(await evaluate(`window.${marker} === true`)) && await evaluate("document.body.hasAttribute('data-ready')"));
-  const tabTexts = () => evaluate("import('/canvas/document-sync.js').then(module => JSON.parse(localStorage.getItem(module.boardKey)).texts.map(text => text.html.replace(/<[^>]*>/g, '')).sort())");
+  const tabTexts = () => evaluate("import('/desos/document-sync.js').then(module => JSON.parse(localStorage.getItem(module.boardKey)).texts.map(text => text.html.replace(/<[^>]*>/g, '')).sort())");
 
   // ---- The file changes from outside (an agent, git): the tab shows it within a moment, not at the next look ----
   const wrote = Date.now();

@@ -25,7 +25,7 @@ export function PageManager({ say, storageKey, run }) {
       connected = false;
       const project = await import('../project.js');
       data = { pages: project.pages ?? project.screens ?? [], states: project.states ?? [], trees: project.pageFolders ?? {}, warnings: [], config: 'dev/canvas/pages.js' };
-      data.pages = data.pages.map(page => ({ ...page, thumbnail: `/canvas/thumbnails/${encodeURIComponent(page.id)}.webp` }));
+      data.pages = data.pages.map(page => ({ ...page, thumbnail: `/desos/thumbnails/${encodeURIComponent(page.id)}.webp` }));
     }
     loaded = true;
   }
@@ -41,7 +41,7 @@ export function PageManager({ say, storageKey, run }) {
     topName: space => pageOf(space)?.title ?? SPACES.find(item => item.id === space)?.label ?? 'Top level',
     items(space) {
       const page = pageOf(space);
-      if (page) return statesOf(page.id).map(state => ({ id: state.id, key: state.name, title: state.title, meta: state.error ? 'Its recipe has a problem' : state.description ?? 'State', icon: 'state', thumbnail: state.thumbnail ?? `/canvas/thumbnails/${encodeURIComponent(`state-${state.page}--${state.name}`)}.webp`, state }));
+      if (page) return statesOf(page.id).map(state => ({ id: state.id, key: state.name, title: state.title, meta: state.error ? 'Its recipe has a problem' : state.description ?? 'State', icon: 'state', thumbnail: state.thumbnail ?? `/desos/thumbnails/${encodeURIComponent(`state-${state.page}--${state.name}`)}.webp`, state }));
       return data.pages.filter(item => item.kind === space).map(item => {
         const count = statesOf(item.id).length;
         return { id: item.id, title: item.title, meta: item.src, icon: 'document', thumbnail: item.thumbnail, page: item,

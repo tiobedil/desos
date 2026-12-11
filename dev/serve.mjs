@@ -1,4 +1,4 @@
-// Standalone development server for the canvas: `pnpm dev`, then open /canvas/.
+// Standalone development server for the canvas: `pnpm dev`, then open /desos/.
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -29,7 +29,7 @@ createServer(async (request, response) => {
   const pathname = decodeURIComponent(new URL(request.url, "http://x").pathname);
   try {
     if (await canvas.layoutsApi(request, response)) return;
-    if (pathname === "/canvas" || pathname.startsWith("/canvas/")) {
+    if (pathname === "/desos" || pathname.startsWith("/desos/")) {
       await canvas.ensureThumbnail(pathname, `http://${request.headers.host}`);
       const { directory, localPath, project, component } = canvas.locate(pathname);
       if (component) {
@@ -64,4 +64,4 @@ createServer(async (request, response) => {
     }
     response.writeHead(404, { "content-type": "text/plain" }).end("Not found");
   }
-}).listen(port, () => console.log(`http://localhost:${port}/canvas/`));
+}).listen(port, () => console.log(`http://localhost:${port}/desos/`));

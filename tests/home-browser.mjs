@@ -26,7 +26,7 @@ let chrome;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const own = { "x-desos": "1", "content-type": "application/json" };
 const api = async (method, url, body) => {
-  const response = await fetch(`${server.url}/canvas/api${url}`, { method, headers: own, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await fetch(`${server.url}/desos/api${url}`, { method, headers: own, body: body === undefined ? undefined : JSON.stringify(body) });
   return response.status === 204 ? null : response.json();
 };
 const run = async commands => { const answer = await api("POST", "/commands", { commands }); assert.ok(answer.ok !== false && !answer.error, JSON.stringify(answer)); return answer; };
@@ -63,7 +63,7 @@ try {
   const type = async text => send("Input.insertText", { text });
 
   // ---- The Add pages panel: page folders unfold in place ----
-  await send("Page.navigate", { url: `${server.url}/canvas/?canvas=${canvas.id}&board=${boardId}` });
+  await send("Page.navigate", { url: `${server.url}/desos/?canvas=${canvas.id}&board=${boardId}` });
   await until("the canvas is ready", () => evaluate("document.body.hasAttribute('data-ready')"));
   assert.equal(await evaluate("document.title"), "desOS - Home test", "an open canvas names the tab desOS - and its name");
   const rows = () => evaluate(`[...document.querySelectorAll('#add-pages-list .ui-spotlight-row')].map(row => '  '.repeat(Number(row.dataset.depth ?? 0)) + (row.dataset.folder ? row.querySelector('.ui-spotlight-title').textContent + '/' + (row.getAttribute('aria-expanded') === 'true' ? '-' : '+') : row.querySelector('.ui-spotlight-title').textContent) + (row.querySelector('.ui-spotlight-path:not([hidden])') ? ' @' + row.querySelector('.ui-spotlight-path').textContent : ''))`);
@@ -97,7 +97,7 @@ try {
   console.log("the Add pages panel: folders unfold in place, searches show paths, Enter folds a folder and adds a page");
 
   // ---- The home screen: a desktop, a dock, no window at load ----
-  await send("Page.navigate", { url: `${server.url}/canvas/` });
+  await send("Page.navigate", { url: `${server.url}/desos/` });
   await until("the home screen is ready", () => evaluate("document.body.hasAttribute('data-ready')"));
   const box = selector => evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r ? { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) } : null; })()`);
   assert.equal(await evaluate("document.querySelectorAll('.os-window').length"), 0, "no window is open at load");

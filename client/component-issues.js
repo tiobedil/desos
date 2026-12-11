@@ -61,7 +61,7 @@ export function componentIssuesPrompt(issues) {
 
 ${list}
 
-4. Restart the dev server if you changed anything outside the canvas folder, reload /canvas, press Cmd+K and open the Components tab. The notice must be gone and every component must draw. If something is still listed, fix it the same way.
+4. Restart the dev server if you changed anything outside the canvas folder, reload /desos, press Cmd+K and open the Components tab. The notice must be gone and every component must draw. If something is still listed, fix it the same way.
 5. Tell me what you changed and anything you could not verify.`;
 }
 

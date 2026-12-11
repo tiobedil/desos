@@ -1,4 +1,4 @@
-// Starts your site on your own computer, with the canvas at /canvas.
+// Starts your site on your own computer, with the canvas at /desos.
 // Run it with:  node canvas-server.mjs
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -26,7 +26,7 @@ createServer(async (request, response) => {
       return;
     }
     if (await canvas.layoutsApi(request, response)) return;
-    if (pathname === "/canvas" || pathname.startsWith("/canvas/")) {
+    if (pathname === "/desos" || pathname.startsWith("/desos/")) {
       await canvas.ensureThumbnail(pathname, `http://${request.headers.host}`);
       const { directory, localPath, project, component } = canvas.locate(pathname);
       if (component) {
@@ -55,4 +55,4 @@ createServer(async (request, response) => {
   } catch {
     response.writeHead(404, { "content-type": "text/plain" }).end("Not found");
   }
-}).listen(port, () => console.log(`Canvas is ready: http://localhost:${port}/canvas/`));
+}).listen(port, () => console.log(`Canvas is ready: http://localhost:${port}/desos/`));

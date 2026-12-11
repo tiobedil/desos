@@ -16,7 +16,7 @@ const steps = [
   { title: 'Download two files into your project folder', text: 'Download both and move them into the same folder as your index.html. canvas-server.mjs starts your site with the canvas. canvas-pages.mjs lists your pages, the ones the canvas can show.', downloads: [['canvas-server.mjs', 'Download canvas-server.mjs'], ['canvas-pages.mjs', 'Download canvas-pages.mjs']] },
   { title: 'Tell the canvas which pages to show', text: 'Open canvas-pages.mjs in a text editor (Notepad on Windows, or a free editor such as Visual Studio Code; not Word). Each block between { and } is one page. Change src to the address of your page, for example /about.html. Copy a whole block to add another page. The notes at the top of the file explain every field. Save the file.' },
   { title: 'Start it', text: 'Back in the Terminal, type this and press Enter. Leave the window open: closing it stops the canvas.', command: 'node canvas-server.mjs' },
-  { title: 'Open the canvas', text: 'In your browser, go to this address. Your pages appear on the canvas. To stop it later, click the Terminal and press Ctrl+C. To start it again, run the command from the previous step.', command: 'http://localhost:4400/canvas/' },
+  { title: 'Open the canvas', text: 'In your browser, go to this address. Your pages appear on the canvas. To stop it later, click the Terminal and press Ctrl+C. To start it again, run the command from the previous step.', command: 'http://localhost:4400/desos/' },
   { title: 'If something goes wrong', text: 'A page shows "Not found": its src in canvas-pages.mjs does not match a real file name. Nothing happens when you start it, or you see a red error: read the last line, it names the file and the problem. Still stuck: use "Ask an agent to do it" above.' },
 ];
 
@@ -25,10 +25,10 @@ export const agentPrompt = `Install the @tiodihan/desos package in this project 
 1. Add it as a dev dependency with this project's package manager: @tiodihan/desos.
 2. Read node_modules/@tiodihan/desos/docs/integration.md and follow its "Use it in a project" section.
 3. Create dev/canvas/pages.js exporting "pages": the real pages of this project, one entry each (id, kind, title, src, x, y, width, height, preset). Give storageKey a name unique to this project. The file must not import anything.
-4. Wire the dev server: serve the package client at /canvas with createCanvasHost from "@tiodihan/desos/server" (locate, projectModule, pageScripts, interfaceKitBundle, watchTargets, layoutsApi). Do this for development only.
-5. Do not link /canvas from any public page, and do not publish it unless I ask.
+4. Wire the dev server: serve the package client at /desos with createCanvasHost from "@tiodihan/desos/server" (locate, projectModule, pageScripts, interfaceKitBundle, watchTargets, layoutsApi). Do this for development only.
+5. Do not link /desos from any public page, and do not publish it unless I ask.
 6. Copy the rules block from the "Prototypes" section of that integration.md into this project's AGENTS.md (or CLAUDE.md), and follow it for every prototype.
-7. Start the dev server, open /canvas, put every page on a board, and confirm each one loads. Tell me the URL and anything you could not verify.`;
+7. Start the dev server, open /desos, put every page on a board, and confirm each one loads. Tell me the URL and anything you could not verify.`;
 
 export function renderInstallGuide(body) {
   body.replaceChildren();

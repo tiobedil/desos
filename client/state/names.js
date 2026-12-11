@@ -35,7 +35,7 @@ export function isStateOrigin(origin, canvasOrigin) {
 
 /** The address a state frame loads first: the boot page on the frame's own host, which sets the state up and goes on to the page. */
 export function bootUrl({ protocol = "http:", port, instance, state, canvasOrigin }) {
-  const url = new URL(`${protocol}//${frameLabel(instance)}.${CANVAS_HOST}${port ? `:${port}` : ""}/canvas/api/state/boot`);
+  const url = new URL(`${protocol}//${frameLabel(instance)}.${CANVAS_HOST}${port ? `:${port}` : ""}/desos/api/state/boot`);
   url.searchParams.set("state", state);
   if (canvasOrigin) url.searchParams.set("canvas", canvasOrigin);
   return url.href;

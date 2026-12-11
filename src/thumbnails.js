@@ -31,7 +31,7 @@ if (mode === 'check') {
 }
 const targets = mode === 'missing' ? missing : screens;
 if (!targets.length) { console.log('No canvas thumbnails are missing.'); process.exit(0); }
-if (!(await fetch(`${base}/canvas/`, { signal: AbortSignal.timeout(5000) }).catch(() => null))?.ok) throw new Error('Start the development server before generating thumbnails.');
+if (!(await fetch(`${base}/desos/`, { signal: AbortSignal.timeout(5000) }).catch(() => null))?.ok) throw new Error('Start the development server before generating thumbnails.');
 const shots = createCapturer({ binary: process.env.CHROME_BIN });
 try {
   await mkdir(destination, { recursive: true });

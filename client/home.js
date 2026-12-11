@@ -1,4 +1,4 @@
-// The home screen (/canvas/ without a canvas in the address): a desktop (a faded dithered photo, home/wallpaper.js) with a dock of three apps, Canvas (every canvas of
+// The home screen (/desos/ without a canvas in the address): a desktop (a faded dithered photo, home/wallpaper.js) with a dock of three apps, Canvas (every canvas of
 // the project), Page Manager (the project's pages and their states, in folders) and Settings (theme, change log, install guide). No window is open when it loads; each
 // app opens in a window that moves, resizes and closes (home/windows.js). Desktop only: a phone gets the device notice.
 import './legacy-storage.js';

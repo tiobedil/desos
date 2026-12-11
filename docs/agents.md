@@ -122,8 +122,8 @@ When the open tab takes a changed file and nothing of the board is in view, it z
 Look at the canvas before you say it is done. Pick whichever is easiest where you are:
 
 1. **Your own browser tool (Playwright, a browser MCP, anything that opens a page).** If the project's dev server is running,
-   open `/canvas/?canvas=<id>` on it (the project's own address, for example `http://localhost:3000/canvas/?canvas=main`) and take
-   a screenshot (`/canvas/` alone is the home screen). This shows the real pages in their frames, and the tab picks up your
+   open `/desos/?canvas=<id>` on it (the project's own address, for example `http://localhost:3000/desos/?canvas=main`) and take
+   a screenshot (`/desos/` alone is the home screen). This shows the real pages in their frames, and the tab picks up your
    `desos do` changes within a second, so there is no need to reload. If the first view is empty, press Fit all (Shift+1) or call `desos describe` to see where things are.
 2. **`desos screenshot`**, which needs nothing running and no setup, and writes a PNG you can open:
 
@@ -140,7 +140,7 @@ components, texts, sections, arrows and decisions are drawn. Everything else in 
 
 ```js
 // dev/canvas/pages.js: how to start the project's own dev server for pictures (optional)
-export const devServer = { command: 'pnpm dev --port {port}', ready: '/canvas/' };
+export const devServer = { command: 'pnpm dev --port {port}', ready: '/desos/' };
 ```
 
 With a `devServer` the command picks a free port, waits for `ready`, takes the picture and stops the server it started. A server you
@@ -178,16 +178,16 @@ for the setup.
 
 ## Over HTTP
 
-A host that serves the canvas answers `/canvas/api/canvases` (list with the folder tree, create, import),
-`/canvas/api/canvases/<canvas>` (read, rename, delete; `/duplicate`, `/export`, `/version`, `/events`, `/order`, `/folders`),
-`/canvas/api/canvases/<canvas>/boards` (create, restore) and `/boards/<board>` (read, `PUT` with `{ state, base }`, rename or move
-with `PATCH`, delete, `/duplicate`, `/commands` to POST a batch, `/describe`, `/sources`), `/canvas/api/commands` (a batch of
-`canvas.*`, `canvasFolder.*` and `pageFolder.*` commands: the home screen's), `/canvas/api/pages` (every page and state with the page
-folders; `/pages/version` changes when any of them does) and `/canvas/api/schema`. A canvas's `/version` is
+A host that serves the canvas answers `/desos/api/canvases` (list with the folder tree, create, import),
+`/desos/api/canvases/<canvas>` (read, rename, delete; `/duplicate`, `/export`, `/version`, `/events`, `/order`, `/folders`),
+`/desos/api/canvases/<canvas>/boards` (create, restore) and `/boards/<board>` (read, `PUT` with `{ state, base }`, rename or move
+with `PATCH`, delete, `/duplicate`, `/commands` to POST a batch, `/describe`, `/sources`), `/desos/api/commands` (a batch of
+`canvas.*`, `canvasFolder.*` and `pageFolder.*` commands: the home screen's), `/desos/api/pages` (every page and state with the page
+folders; `/pages/version` changes when any of them does) and `/desos/api/schema`. A canvas's `/version` is
 `{ boards: { <id>: hash }, structure }`, cheap enough to ask every second; `/events` is a server-sent events stream that says
 `changed` the moment anything in the boards folder changes. A `PUT` with a stale `base` answers 409, and the tab then merges its own
-unsaved change with the file instead of dropping either (`client/state-merge.js`). `/canvas/api/state/boot` and
-`/canvas/api/state/sw.js` start a state frame on its own host. It accepts only this computer, and a write needs the canvas's own
+unsaved change with the file instead of dropping either (`client/state-merge.js`). `/desos/api/state/boot` and
+`/desos/api/state/sw.js` start a state frame on its own host. It accepts only this computer, and a write needs the canvas's own
 header. A published copy (`copyCanvas`) holds the canvases and pages as read-only files.
 
 ## Adding a feature

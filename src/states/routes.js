@@ -1,14 +1,14 @@
-// What the dev server answers for state frames, under /canvas/api/state/ (through layoutsApi, so a host needs no change):
-//   GET /canvas/api/state/boot?state=state:<frame>/<name>[&canvas=<canvas origin>]
+// What the dev server answers for state frames, under /desos/api/state/ (through layoutsApi, so a host needs no change):
+//   GET /desos/api/state/boot?state=state:<frame>/<name>[&canvas=<canvas origin>]
 //        the first page of a state frame: resets the frame's cookies, sets the recipe's, and starts the frame (client/state/boot.js)
-//   GET /canvas/api/state/sw.js     the frame's service worker (mocks, and the step runner on every page)
+//   GET /desos/api/state/sw.js     the frame's service worker (mocks, and the step runner on every page)
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseStateId, STATE_COOKIE, CANVAS_HOST } from "./recipe.js";
 import { loadRecipe } from "./store.js";
 
 const CLIENT_STATE = new URL("../../client/state/", import.meta.url);
-export const STATE_PATH = "/canvas/api/state/";
+export const STATE_PATH = "/desos/api/state/";
 
 const escapeHtml = text => String(text).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
 const jsonInHtml = value => JSON.stringify(value).replace(/</g, "\\u003c");
@@ -32,7 +32,7 @@ function failurePage(message, canvas) {
 }
 
 /**
- * Answers a request under /canvas/api/state/. `screens` gives the project's frames (for a recipe without `start`,
+ * Answers a request under /desos/api/state/. `screens` gives the project's frames (for a recipe without `start`,
  * which then opens its frame's own page). Resolves true when it answered.
  */
 export async function stateRoute(project, request, response, { screens }) {
@@ -69,6 +69,6 @@ export async function stateRoute(project, request, response, { screens }) {
   response.writeHead(200, html({ "set-cookie": cookies })).end(`<!doctype html><meta charset="utf-8"><title>${escapeHtml(recipe.title)}</title>
 <body style="margin:0;font:13px/1.5 system-ui;color:#888"><p id="desos-state-status" style="padding:16px"></p>
 <script type="application/json" id="desos-state">${jsonInHtml({ state: id, canvas, start, recipe })}</script>
-<script type="module" src="/canvas/state/boot.js"></script></body>`);
+<script type="module" src="/desos/state/boot.js"></script></body>`);
   return true;
 }

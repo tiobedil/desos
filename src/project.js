@@ -44,13 +44,13 @@ export function resolveProject({ root = process.cwd(), config: given, thumbnails
 
 /**
  * How a program can start the project's own dev server to look at the canvas (`desos screenshot`):
- *   export const devServer = { command: "pnpm dev --port {port}", ready: "/canvas/" };
+ *   export const devServer = { command: "pnpm dev --port {port}", ready: "/desos/" };
  * `{port}` is replaced with a free port (and PORT is set), `ready` is a path that answers once the server is up.
  */
 function readDevServer(value, file) {
   if (value === undefined) return null;
   if (!value || typeof value.command !== "string" || !value.command.trim() || (value.ready !== undefined && typeof value.ready !== "string")) throw new Error(`${file}: devServer must be { command: "...", ready?: "/path" }.`);
-  return { command: value.command, ready: value.ready ?? "/canvas/" };
+  return { command: value.command, ready: value.ready ?? "/desos/" };
 }
 
 let loadCount = 0;

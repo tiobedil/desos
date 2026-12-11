@@ -50,7 +50,7 @@ export function createCanvasDocument(project, loaded) {
       try { return await canvases.open((await canvases.find(String(wanted))).id); } catch (error) { if (error instanceof BoardError) throw new DocumentError(error.message); throw error; }
     }
     if (all.length === 1) return canvases.open(all[0].id);
-    if (!all.length) throw new DocumentError("This project has no canvas yet. Make one with the canvas.create command, or open /canvas/ and choose New canvas.");
+    if (!all.length) throw new DocumentError("This project has no canvas yet. Make one with the canvas.create command, or open /desos/ and choose New canvas.");
     throw new DocumentError(`This project has ${all.length} canvases; say which one (canvas): ${all.map(item => `${item.id} ("${item.name}")`).join(", ")}.`);
   }
   /** The board a call means in a canvas: the one named (by id or by name), or the first one the Boards panel lists. */

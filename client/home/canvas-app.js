@@ -1,6 +1,6 @@
 // The Canvas app of the home screen: every canvas of the project (a canvas is a folder of board files, see src/canvases.js),
 // in folders of their own (kept in canvases/.folders.json). Open, open in a new tab, rename, duplicate, export, delete, make
-// and import canvases; opening one goes to the editor at /canvas/?canvas=<id>, and the browser's Back comes back here.
+// and import canvases; opening one goes to the editor at /desos/?canvas=<id>, and the browser's Back comes back here.
 import { call, ApiError, API, UNAVAILABLE, editorUrl } from '../canvas-api.js';
 import { h, Button, Dialog, DialogBody, DialogFooter, Input, Field, openDialog } from '../ui/index.js';
 import { canvasFileName, cleanName } from '../board-file.js';

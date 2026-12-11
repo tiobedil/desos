@@ -13,8 +13,10 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'desOS now opens at /desos instead of /canvas. Any old /canvas link or bookmark still works: it takes you to the same screen under /desos.',
+    items: [
+      { type: 'improved', text: 'desOS opens at /desos now. Old /canvas links and bookmarks go to the same place automatically.' },
+    ],
   },
   {
     version: '2.2.0',

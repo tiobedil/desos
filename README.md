@@ -102,10 +102,10 @@ Install the @tiodihan/desos package in this project as a development tool.
 1. Add it as a dev dependency with this project's package manager: @tiodihan/desos.
 2. Read node_modules/@tiodihan/desos/docs/integration.md and follow its "Use it in a project" section.
 3. Create dev/canvas/pages.js exporting "pages": the real pages of this project, one entry each (id, kind, title, src, x, y, width, height, preset). Give storageKey a name unique to this project. The file must not import anything.
-4. Wire the dev server: serve the package client at /canvas with createCanvasHost from "@tiodihan/desos/server" (locate, projectModule, pageScripts, interfaceKitBundle, watchTargets, layoutsApi). Do this for development only.
-5. Do not link /canvas from any public page, and do not publish it unless I ask.
+4. Wire the dev server: serve the package client at /desos with createCanvasHost from "@tiodihan/desos/server" (locate, projectModule, pageScripts, interfaceKitBundle, watchTargets, layoutsApi). Do this for development only.
+5. Do not link /desos from any public page, and do not publish it unless I ask.
 6. Copy the rules block from the "Prototypes" section of that integration.md into this project's AGENTS.md (or CLAUDE.md), and follow it for every prototype.
-7. Start the dev server, open /canvas, put every page on a board, and confirm each one loads. Tell me the URL and anything you could not verify.
+7. Start the dev server, open /desos, put every page on a board, and confirm each one loads. Tell me the URL and anything you could not verify.
 ```
 
 ### Option 2: Install it yourself
@@ -147,7 +147,7 @@ WordPress, use Option 1.
    ```bash
    node canvas-server.mjs
    ```
-8. **Open the canvas.** Go to <http://localhost:4400/canvas/> in your browser.
+8. **Open the canvas.** Go to <http://localhost:4400/desos/> in your browser.
    To stop it, click the Terminal and press Ctrl+C.
 
 If a page shows "Not found", its `src` in `canvas-pages.mjs` does not match a
@@ -209,7 +209,7 @@ thing that asks the network, and only on your machine.
 
 **How do I share a canvas with my team?**
 Commit it. A canvas is a folder of board files in your project (`dev/canvas/canvases/`),
-so anyone on the branch opens `/canvas/`, picks the canvas and sees the same boards.
+so anyone on the branch opens `/desos/`, picks the canvas and sees the same boards.
 There is nothing to save: boards keep themselves. To send one canvas outside the
 project, use More, then Export canvas file.
 

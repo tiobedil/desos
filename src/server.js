@@ -22,7 +22,9 @@ const CLIENT = fileURLToPath(new URL("../client", import.meta.url));
 const DEFAULT_STORAGE_EXPORT = /export\s+(?:const|let|var)\s+storageKey\b|export\s*\{[^}]*\bstorageKey\b/;
 
 const THUMBNAIL_FRAME = 200;
-const API_PATH = "/canvas/api";
+// The canvas is served under /desos. Its old address, /canvas, is still answered: it redirects here (see layoutsApi).
+const OLD_BASE_PATH = "/canvas";
+const API_PATH = "/desos/api";
 const MAX_BODY = 2_000_000;
 // canvas.localhost is where the canvas opens when the project has states (each state frame is a host under it).
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", CANVAS_HOST]);
@@ -67,7 +69,7 @@ function localProblem(request, write) {
 export function componentFrames(components) {
   return components.map(component => ({
     id: componentThumbnailId(component.id),
-    src: `/canvas/component.html?component=${encodeURIComponent(component.id)}&thumbnail=1`,
+    src: `/desos/component.html?component=${encodeURIComponent(component.id)}&thumbnail=1`,
     // A small square, not the frame's own size, and the component scaled up to
     // fill it (component-runtime.js): in a picture of the whole frame a button would be a dot.
     width: THUMBNAIL_FRAME, height: THUMBNAIL_FRAME,
@@ -92,17 +94,17 @@ export function stateFrames(screens, states, origin) {
  * served:
  *
  *   locate(pathname)         which directory, and which path inside it, holds a
- *                            file under /canvas
+ *                            file under /desos
  *   projectModule()          the project's config, as the browser must receive it
  *   pageScripts(url, headers) the scripts to add to a page that is being framed
  *   interfaceKitBundle()     the development-only Interface Kit script
  *   componentModule(id)      the script of one component frame, for
- *                            /canvas/components/<id>.js (locate() names the id)
+ *                            /desos/components/<id>.js (locate() names the id)
  *   ensureThumbnail(pathname, origin)
- *                            before serving /canvas/thumbnails/<id>.webp: makes it
+ *                            before serving /desos/thumbnails/<id>.webp: makes it
  *                            when the screen has none yet (see below)
  *   layoutsApi(request, response)
- *                            answers /canvas/api/..., where the canvases, their boards
+ *                            answers /desos/api/..., where the canvases, their boards
  *                            and folders are kept in the project; resolves true when it answered
  *
  * Nothing here ships: a production build is `copyCanvas` in ./build.js.
@@ -145,8 +147,8 @@ export function createCanvasHost(options = {}) {
     const loaded = await loadProject(project, { scan: false });
     const doc = createCanvasDocument(project, loaded);
     const { trees, hash } = await doc.pageFolders.read();
-    const pages = loaded.screens.map(page => ({ id: page.id, title: page.title, kind: page.kind, src: page.src, preset: page.preset, width: page.width, height: page.height, thumbnail: `/canvas/thumbnails/${encodeURIComponent(page.id)}.webp` }));
-    const states = loaded.states.map(({ id, page, name, title, description, error }) => ({ id, page, name, title: title ?? name, ...(description ? { description } : {}), ...(error ? { error } : {}), thumbnail: `/canvas/thumbnails/${encodeURIComponent(stateThumbnailId(id))}.webp` }));
+    const pages = loaded.screens.map(page => ({ id: page.id, title: page.title, kind: page.kind, src: page.src, preset: page.preset, width: page.width, height: page.height, thumbnail: `/desos/thumbnails/${encodeURIComponent(page.id)}.webp` }));
+    const states = loaded.states.map(({ id, page, name, title, description, error }) => ({ id, page, name, title: title ?? name, ...(description ? { description } : {}), ...(error ? { error } : {}), thumbnail: `/desos/thumbnails/${encodeURIComponent(stateThumbnailId(id))}.webp` }));
     const kept = Object.fromEntries(Object.entries(trees).map(([name, tree]) => [name, cleanTree(tree)]));
     return { pages, states, trees: kept, hash, warnings: loaded.warnings ?? [], config: path.relative(project.root, project.configFile), file: path.relative(project.root, project.pageFoldersFile) };
   }
@@ -166,32 +168,32 @@ export function createCanvasHost(options = {}) {
   /**
    * The canvases over HTTP: the list, one canvas, its boards and folders, and each board's contents. The tab keeps the board
    * it shows in step with its file, and a tool can run commands (see src/document).
-   *   GET    /canvas/api/canvases                       { canvases, folder, tree }  (tree: the folders of canvases)
-   *   POST   /canvas/api/canvases                       { name } makes one; { file, name? } makes one from an exported file
-   *   GET    /canvas/api/canvases/<c>                   { id, name, boards, folders, order, unreadable, folder }
-   *   PATCH  /canvas/api/canvases/<c>                   { name }
-   *   DELETE /canvas/api/canvases/<c>
-   *   POST   /canvas/api/canvases/<c>/duplicate         { name? }
-   *   GET    /canvas/api/canvases/<c>/export            the whole canvas as one file (JSON)
-   *   GET    /canvas/api/canvases/<c>/version           { boards: { <id>: hash }, structure }  (cheap: the canvas tab asks every second)
-   *   GET    /canvas/api/canvases/<c>/events            a stream (server-sent events): "changed" the moment a board, folder or the order changes on disk
-   *   POST   /canvas/api/canvases/<c>/boards             { name, state?, folder? } adds a board (empty unless a state is given)
-   *   POST   /canvas/api/canvases/<c>/boards/restore     { id, name, folder, createdAt, createdBy, state } puts a deleted board back as it was
-   *   GET    /canvas/api/canvases/<c>/boards/<b>         the board: name, folder, state, hash
-   *   PUT    /canvas/api/canvases/<c>/boards/<b>         { state, base } keeps the state; base is the hash the writer last saw. 409 when the board changed since.
-   *   PATCH  /canvas/api/canvases/<c>/boards/<b>         { name?, folder? } renames it, moves it, or both
-   *   DELETE /canvas/api/canvases/<c>/boards/<b>
-   *   POST   /canvas/api/canvases/<c>/boards/<b>/duplicate    { name? }
-   *   POST   /canvas/api/canvases/<c>/boards/<b>/commands     { commands, dryRun?, zoom? }  runs commands, as `desos do` does
-   *   GET    /canvas/api/canvases/<c>/boards/<b>/describe | /sources
-   *   POST   /canvas/api/canvases/<c>/folders           { parent?, name, exact? }
-   *   PATCH  /canvas/api/canvases/<c>/folders/<path>    { name?, parent? }
-   *   DELETE /canvas/api/canvases/<c>/folders/<path>    deletes the folder; its boards and folders move up. { path, parent, boards, folders }
-   *   PUT    /canvas/api/canvases/<c>/order             { folder, keys }
-   *   POST   /canvas/api/commands                       { commands } runs canvas.*, canvasFolder.* and pageFolder.* commands (the home screen)
-   *   GET    /canvas/api/pages                          { pages, states, trees, hash, warnings, version }: what the Page Manager shows
-   *   GET    /canvas/api/pages/version                  { version }: changes when pages.js, a state or the page folders change
-   *   GET    /canvas/api/schema
+   *   GET    /desos/api/canvases                       { canvases, folder, tree }  (tree: the folders of canvases)
+   *   POST   /desos/api/canvases                       { name } makes one; { file, name? } makes one from an exported file
+   *   GET    /desos/api/canvases/<c>                   { id, name, boards, folders, order, unreadable, folder }
+   *   PATCH  /desos/api/canvases/<c>                   { name }
+   *   DELETE /desos/api/canvases/<c>
+   *   POST   /desos/api/canvases/<c>/duplicate         { name? }
+   *   GET    /desos/api/canvases/<c>/export            the whole canvas as one file (JSON)
+   *   GET    /desos/api/canvases/<c>/version           { boards: { <id>: hash }, structure }  (cheap: the canvas tab asks every second)
+   *   GET    /desos/api/canvases/<c>/events            a stream (server-sent events): "changed" the moment a board, folder or the order changes on disk
+   *   POST   /desos/api/canvases/<c>/boards             { name, state?, folder? } adds a board (empty unless a state is given)
+   *   POST   /desos/api/canvases/<c>/boards/restore     { id, name, folder, createdAt, createdBy, state } puts a deleted board back as it was
+   *   GET    /desos/api/canvases/<c>/boards/<b>         the board: name, folder, state, hash
+   *   PUT    /desos/api/canvases/<c>/boards/<b>         { state, base } keeps the state; base is the hash the writer last saw. 409 when the board changed since.
+   *   PATCH  /desos/api/canvases/<c>/boards/<b>         { name?, folder? } renames it, moves it, or both
+   *   DELETE /desos/api/canvases/<c>/boards/<b>
+   *   POST   /desos/api/canvases/<c>/boards/<b>/duplicate    { name? }
+   *   POST   /desos/api/canvases/<c>/boards/<b>/commands     { commands, dryRun?, zoom? }  runs commands, as `desos do` does
+   *   GET    /desos/api/canvases/<c>/boards/<b>/describe | /sources
+   *   POST   /desos/api/canvases/<c>/folders           { parent?, name, exact? }
+   *   PATCH  /desos/api/canvases/<c>/folders/<path>    { name?, parent? }
+   *   DELETE /desos/api/canvases/<c>/folders/<path>    deletes the folder; its boards and folders move up. { path, parent, boards, folders }
+   *   PUT    /desos/api/canvases/<c>/order             { folder, keys }
+   *   POST   /desos/api/commands                       { commands } runs canvas.*, canvasFolder.* and pageFolder.* commands (the home screen)
+   *   GET    /desos/api/pages                          { pages, states, trees, hash, warnings, version }: what the Page Manager shows
+   *   GET    /desos/api/pages/version                  { version }: changes when pages.js, a state or the page folders change
+   *   GET    /desos/api/schema
    * A folder's path is its names joined by "/", percent-encoded as one piece.
    */
   async function canvasesRoute(request, response, rest) {
@@ -311,7 +313,7 @@ export function createCanvasHost(options = {}) {
     watchTargets: () => [CLIENT, project.projectDir, ...componentWatchDirs(project)],
 
     locate(pathname) {
-      const local = pathname.slice("/canvas".length) || "/";
+      const local = pathname.slice("/desos".length) || "/";
       if (local === "/project.js") return { directory: project.projectDir, localPath: `/${path.basename(project.configFile)}`, project: true };
       const component = /^\/components\/([a-z0-9][a-z0-9-]*)\.js$/.exec(local);
       if (component) return { directory: CLIENT, localPath: local, component: component[1] };
@@ -335,7 +337,7 @@ export function createCanvasHost(options = {}) {
 
     /** `bridge` goes into every framed screen; `tools` only into one framed by the canvas itself. */
     pageScripts(url, headers) {
-      const bridge = url.searchParams.get("canvasScreen") === "1" ? '<script type="module" src="/canvas/bridge.js"></script>' : "";
+      const bridge = url.searchParams.get("canvasScreen") === "1" ? '<script type="module" src="/desos/bridge.js"></script>' : "";
       const framed = bridge && headers["sec-fetch-dest"] === "iframe";
       const tools = framed ? '<script type="module" src="/__dev/interface-kit.js"></script>' : "";
       return { bridge, tools };
@@ -348,7 +350,7 @@ export function createCanvasHost(options = {}) {
      *   origin  where the dev server is, for example "http://localhost:4400"
      */
     async ensureThumbnail(pathname, origin) {
-      const match = /^\/canvas\/thumbnails\/([^/]+)\.webp$/.exec(pathname);
+      const match = /^\/desos\/thumbnails\/([^/]+)\.webp$/.exec(pathname);
       if (!match) return false;
       const id = match[1];
       const file = path.join(project.thumbnailsDir, `${id}.webp`);
@@ -374,11 +376,18 @@ export function createCanvasHost(options = {}) {
 
     /**
      * The canvases, their boards and folders, over HTTP (see `canvasesRoute` above for the routes). Pass every request to it before the
-     * rest: it answers everything under /canvas/api/ and resolves true when it did, false for any other path, so the host goes on to serve the file.
+     * rest: it answers everything under /desos/api/ and resolves true when it did, false for any other path, so the host goes on to serve the file.
+     * It also redirects the old address (/canvas and everything under it) to /desos, so a host needs no change for that.
      * (It keeps the name it had when saved layouts were all it served, so a host needs no change.)
      */
     async layoutsApi(request, response) {
-      const pathname = new URL(request.url, "http://x").pathname;
+      const { pathname, search } = new URL(request.url, "http://x");
+      if (pathname === OLD_BASE_PATH || pathname.startsWith(`${OLD_BASE_PATH}/`)) {
+        // 302 for a page; 307 for a write, so its method and body are kept.
+        const target = `/desos${pathname.slice(OLD_BASE_PATH.length) || "/"}${search}`;
+        response.writeHead(["GET", "HEAD"].includes(request.method) ? 302 : 307, { location: target, "cache-control": "no-store" }).end();
+        return true;
+      }
       if (!pathname.startsWith(`${API_PATH}/`)) return false;
       // A state frame's own pages: asked for from its own host (s-….canvas.localhost), on this computer only.
       if (pathname.startsWith(STATE_PATH)) {

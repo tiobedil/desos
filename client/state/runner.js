@@ -119,7 +119,7 @@ function finish(result) {
   if (parent !== window) parent.postMessage({ type: 'desos:state', ...result }, canvas);
   // The bridge (pan, zoom, shortcuts) talks to the canvas, which is another host.
   globalThis.__desosHost = canvas;
-  if (parent !== window) import('/canvas/bridge.js');
+  if (parent !== window) import('/desos/bridge.js');
 }
 
 // Password managers (Apple Passwords, the browser's own, 1Password...) offer to fill and to save passwords when a form

@@ -71,7 +71,7 @@ export function openBoard(id, { newTab = false, note = '' } = {}) {
 export function goHome(note) {
   leaving = true;
   try { if (note) sessionStorage.setItem(keys().notice, note); } catch { /* the note is only a courtesy */ }
-  location.replace('/canvas/');
+  location.replace('/desos/');
 }
 
 const readLocal = () => { try { const value = JSON.parse(localStorage.getItem(boardKey)); return value?.version === 1 ? value : null; } catch { return null; } };
@@ -240,7 +240,7 @@ async function check() {
 }
 
 async function start() {
-  if (!canvasId) { location.replace('/canvas/'); await new Promise(() => {}); }
+  if (!canvasId) { location.replace('/desos/'); await new Promise(() => {}); }
   let info = null;
   try { info = await call('GET', canvasUrl(canvasId)); } catch (error) {
     if (error instanceof ApiError && error.status === 404 && !error.unavailable) { goHome('That canvas does not exist.'); await new Promise(() => {}); }

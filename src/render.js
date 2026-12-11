@@ -89,7 +89,7 @@ export async function renderCanvas(options, picture = {}) {
       // This browser starts empty: give it the camera, and mark it as in step so it does not save a board of its own.
       const key = viewKey;
       await send("Page.addScriptToEvaluateOnNewDocument", { source: `try{localStorage.setItem(${JSON.stringify(`${key}:synced`)},'1');if(!localStorage.getItem(${JSON.stringify(key)}))localStorage.setItem(${JSON.stringify(key)},${JSON.stringify(JSON.stringify({ version: 1, camera }))});}catch{}` });
-      await send("Page.navigate", { url: `${base}/canvas/?canvas=${encodeURIComponent(canvas.id)}&board=${encodeURIComponent(board.id)}&desos-picture` });
+      await send("Page.navigate", { url: `${base}/desos/?canvas=${encodeURIComponent(canvas.id)}&board=${encodeURIComponent(board.id)}&desos-picture` });
       let ready = false;
       for (let attempt = 0; attempt < 150 && !ready; attempt++) {
         await sleep(100);

@@ -109,7 +109,7 @@ Use them; never write the board files by hand. Every command prints JSON; `ok: f
    then `pageFolder.put --in states:<page> --items '["<name>"]' --folder Error`. Folders are names only (kept in
    `dev/canvas/page-folders.json`); the recipe file stays in `dev/canvas/states/<page>/`, so its id never changes.
 8. **Put it on a board** when the user wants it on the canvas: `npx desos do frame.add --source state:<page>/<name>`
-   (give `near` the page's frame ref to put it beside it), then look: open `/canvas/?canvas=<id>` (it moves itself to
+   (give `near` the page's frame ref to put it beside it), then look: open `/desos/?canvas=<id>` (it moves itself to
    `canvas.localhost` when the project has states) or `npx desos screenshot --base <dev server>`.
 9. **Report** the states added, their files, the check result, and anything that needed project-specific work.
 
@@ -134,7 +134,7 @@ merged.
 - Realistic data only, in the shape the real servers return.
 - Never change app code to make a state reachable, and never ship the preload or mocks to production.
 - Every state passes `state check --base` before you say it is done; name any that could not be checked and why.
-- The canvas opens on `http://canvas.localhost:<port>/canvas/` when there are states: each state frame is a host of
+- The canvas opens on `http://canvas.localhost:<port>/desos/` when there are states: each state frame is a host of
   its own under it (`s-….canvas.localhost`), so its cookies, storage and service worker are its own. The dev server
   must accept `*.localhost` hosts (Vite, Next.js and Nuxt do by default; add them to an allowed-hosts setting where a
   server refuses them).

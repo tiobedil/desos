@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const server = spawn(process.execPath, ["dev/serve.mjs"], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: "ignore" });
 try {
   for (let tries = 0; ; tries++) {
-    try { await fetch(`http://localhost:${port}/canvas/`, { signal: AbortSignal.timeout(3000) }); break; }
+    try { await fetch(`http://localhost:${port}/desos/`, { signal: AbortSignal.timeout(3000) }); break; }
     catch { if (tries > 50) throw new Error("The dev server did not start."); await new Promise(resolve => setTimeout(resolve, 200)); }
   }
   const result = await runStateAction("check", { root }, { base: `http://localhost:${port}` });
