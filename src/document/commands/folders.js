@@ -40,14 +40,17 @@ function treeNamed(ctx, value) {
 
 /**
  * The tree some items belong to, and their ids in it. A page id is in the tree of its kind; a state ("<page>/<name>" or
- * "state:<page>/<name>") is in its page's states tree. All of them must be in one tree.
+ * "state:<page>/<name>", or just "<name>" when `wanted` is that page's "states:<page>") is in its page's states tree. All of
+ * them must be in one tree.
  */
 function itemsTree(ctx, items, wanted) {
   const resolved = items.map(item => {
     if (typeof item !== "string" || !item) throw new DocumentError("Each item is a page id, or a state as \"<page>/<name>\".");
     const page = pagesOf(ctx).find(entry => entry.id === item);
     if (page) return { tree: page.kind, id: page.id, label: `page "${page.id}"` };
-    const state = parseStateId(item.startsWith("state:") ? item : `state:${item}`);
+    // In the states list of one page, a state may be named by its name alone.
+    const inPage = typeof wanted === "string" && wanted.startsWith("states:") && !item.includes("/") && !item.startsWith("state:") ? wanted.slice("states:".length) : null;
+    const state = parseStateId(item.startsWith("state:") ? item : `state:${inPage ? `${inPage}/${item}` : item}`);
     if (state && statesOf(ctx).some(entry => entry.page === state.page && entry.name === state.name)) return { tree: `states:${state.page}`, id: state.name, label: `state "${state.page}/${state.name}"` };
     throw new DocumentError(`"${item}" is not a page in pages.js or a state of one. page.list and \`tio-canvas state list\` list them.`);
   });
@@ -138,7 +141,7 @@ const pageCommands = [
     summary: "Puts pages, or states of one page, into a folder of their list (\"\" is the top). A page stays in its own kind: a production page goes in a production folder, a prototype in a prototype folder.",
     ui: "Drag pages onto a folder in the Page Manager, or right-click, Move to",
     args: {
-      items: { type: "array", required: true, description: "page ids, or states as \"<page>/<name>\"; all from one list" },
+      items: { type: "array", required: true, description: "page ids, or states as \"<page>/<name>\" (the name alone with in \"states:<page>\"); all from one list" },
       folder: { type: "string", required: true, description: "the folder; \"\" is the top" },
       in: { type: "string", description: "the list, to check it (worked out from the items when left out)" },
       before: { type: "string", description: "put them right before this entry (an id, or a folder name and \"/\"); \"\" puts them last" },

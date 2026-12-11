@@ -4,7 +4,7 @@ import { Input } from './field.js';
 import { Button } from './button.js';
 import { Checkbox } from './list.js';
 import { Pill } from './content.js';
-import { searchGroups, createSpotlightState } from './spotlight-model.js';
+import { searchGroups, createSpotlightState, entryId } from './spotlight-model.js';
 
 const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -31,6 +31,10 @@ export function marked(text, range) {
  * An item with a `parent` is nested under that item: the parent's row has a pill that counts them (`nested` names
  * them, ['state', 'states']) and unfolds them, one level in. A query that finds a nested item unfolds its parent.
  * With an empty query, Right and Left unfold and fold the highlighted row.
+ * Folders: a tab's `trees` (an object, or a function that returns one) sorts its items into folders that unfold in place,
+ * as searchGroups in spotlight-model.js describes (a group id, or "states:<parent id>" for the items nested under one; an
+ * item sits in a tree by its `key`, its id by default). A folder row is never selected or added: clicking it, or Enter or
+ * Right and Left on it, folds it in and out. With a query, a row inside folders says which ones ("Auth / Login").
  * `isNew(id)`, when given, marks a row with a small "New" pill.
  * A tab may carry a banner, { text, action, onAction }: a line with one button, shown above that tab's list.
  * Pass a function that returns one (or null) when the banner can change while the page is open.
@@ -52,12 +56,12 @@ export function marked(text, range) {
  *               starts a drag of it (or of the whole selection when the row is selected) and the
  *               panel closes. Return false to refuse it. The drag's own move and release events
  *               are the host's to follow.
- * The returned element has open(), close() and toggle().
+ * The returned element has open(), close(), toggle() and refresh().
  */
 export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, items, thumbnail, count, empty, noun, remaining = () => Infinity, onAdd, onDrag, trigger, enabled = () => true, onOpen, onClose }) {
   // One pane per tab: its list, its rows, its own highlight and selection.
   const panes = (tabs ?? [{ id: 'items', label, groups, items, thumbnail, count, empty, noun }]).map(tab => ({
-    count: () => 0, noun: ['page', 'pages'], nested: ['item', 'items'], ...tab, state: createSpotlightState(), rows: new Map(), unfolded: false, open: new Set(),
+    count: () => 0, noun: ['page', 'pages'], nested: ['item', 'items'], ...tab, state: createSpotlightState(), rows: new Map(), folderRows: new Map(), entries: new Map(), unfolded: false, open: new Set(), folded: new Set(),
     order: tab.groups.flatMap(group => tab.items.filter(item => item.group === group.id)).map(item => item.id),
   }));
   const tabbed = panes.length > 1;
@@ -106,9 +110,24 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     if (nested) { row.foldText = h('span', {}); row.fold = h('button', { type: 'button', class: 'ui-pill ui-spotlight-nested', tabIndex: -1, 'aria-expanded': 'false' }, row.foldText, Chevron()); }
     row.el = h('div', { class: 'ui-row ui-spotlight-row', role: 'option', id: `${id}-option-${pane.id}-${index}`, dataset: { id: item.id, ...(item.parent ? { depth: '1' } : {}) } },
       row.check, h('span', { class: 'ui-spotlight-thumb', 'aria-hidden': 'true' }, image),
-      h('span', { class: 'ui-spotlight-label' }, row.title), row.fresh, row.pill, ...(row.fold ? [row.fold] : []));
+      h('span', { class: 'ui-spotlight-label' }, row.title, row.path = h('span', { class: 'ui-spotlight-path', hidden: true })), row.fresh, row.pill, ...(row.fold ? [row.fold] : []));
     pane.rows.set(item.id, row);
   });
+
+  /** The row of a folder, made the first time it shows and kept (its key names the tree and the path). */
+  function folderRow(pane, folder) {
+    let row = pane.folderRows.get(folder.key);
+    if (row) return row;
+    row = { title: h('span', { class: 'ui-spotlight-title' }), count: h('span', { class: 'ui-spotlight-folder-count' }), chevron: Chevron() };
+    row.el = h('div', { class: 'ui-row ui-spotlight-row ui-spotlight-folder', role: 'option', id: `${id}-folder-${pane.id}-${pane.folderRows.size}`, 'aria-selected': 'false', dataset: { id: folder.key, folder: 'true' } },
+      h('span', { class: 'ui-spotlight-folder-chevron', 'aria-hidden': 'true' }, row.chevron), h('span', { class: 'ui-spotlight-thumb ui-spotlight-folder-icon', 'aria-hidden': 'true' }, Icon('folder')),
+      h('span', { class: 'ui-spotlight-label' }, row.title), row.count);
+    pane.folderRows.set(folder.key, row);
+    return row;
+  }
+  const treesOf = pane => (typeof pane.trees === 'function' ? pane.trees() : pane.trees) ?? {};
+  const isFolder = key => typeof key === 'string' && key.startsWith('folder:');
+  const depthOf = depth => String(Math.min(depth, 8));
 
   function message() {
     const left = remaining();
@@ -123,7 +142,9 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
   function render() {
     const { groups, items, rows, count, empty, noun } = current;
     const query = input.value;
-    const results = searchGroups(groups, items, query, current.open);
+    if (!query.trim()) for (const pane of panes) pane.folded.clear();
+    const results = searchGroups(groups, items, query, current.open, { trees: treesOf(current), folded: current.folded });
+    current.entries = new Map(results.flatMap(group => group.items.map(entry => [entryId(entry), entry])));
     root.dataset.tab = current.id;
     const banner = bannerOf(current);
     bannerEl.hidden = !banner;
@@ -131,12 +152,28 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     for (const pane of panes) pane.tab.setAttribute('aria-selected', String(pane === current));
     list.setAttribute('aria-labelledby', current.tab.id);
     const full = remaining() <= 0;
-    reachable = full ? [] : results.flatMap(group => group.items.map(entry => entry.item.id));
+    reachable = full ? [] : results.flatMap(group => group.items.map(entryId));
     list.replaceChildren(...results.map(({ group, range, items: found }) => h('div', { class: 'ui-spotlight-group', role: 'group', 'aria-labelledby': `${id}-group-${group.id}` },
-      h('div', { id: `${id}-group-${group.id}`, class: 'ui-spotlight-heading' }, h('span', {}, ...marked(group.label, range)), h('span', { class: 'ui-spotlight-heading-count' }, String(found.filter(entry => !entry.depth).length))),
-      ...found.map(({ item, range: at, open, children }) => {
+      h('div', { id: `${id}-group-${group.id}`, class: 'ui-spotlight-heading' }, h('span', {}, ...marked(group.label, range)), h('span', { class: 'ui-spotlight-heading-count' }, String(found.filter(entry => entry.item && !entry.item.parent).length))),
+      ...found.map(({ item, folder, range: at, open, children, depth, path, count: inside }) => {
+        if (folder) {
+          const row = folderRow(current, folder);
+          row.title.replaceChildren(...marked(folder.name, at));
+          row.count.textContent = String(inside);
+          row.el.dataset.depth = depthOf(depth);
+          row.el.setAttribute('aria-expanded', String(open));
+          row.el.setAttribute('aria-label', `Folder ${folder.name}, ${plural(inside, current.noun[0], current.noun[1])}`);
+          return row.el;
+        }
         const row = rows.get(item.id);
         row.title.replaceChildren(...marked(item.title, at));
+        row.el.dataset.depth = depthOf(depth);
+        // With a query, a row in folders says which: the rows above it show them too, but a long list scrolls them away.
+        // A nested item's path starts with its parent's ("Auth / Login / Error").
+        const parent = item.parent ? current.entries.get(item.parent) : null;
+        const full = [...(parent?.path ? parent.path.split('/') : []), ...(parent ? [parent.item.title] : []), ...(path ? path.split('/') : [])];
+        row.path.hidden = !query.trim() || !full.length;
+        row.path.textContent = full.join(' / ');
         // The pill counts the nested rows this search keeps; a search that keeps none hides it.
         if (row.fold) {
           row.fold.hidden = !children;
@@ -178,6 +215,11 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
       row.check.setAttribute('aria-checked', String(chosen));
       if (active) { input.setAttribute('aria-activedescendant', row.el.id); if (scroll) row.el.scrollIntoView({ block: 'nearest' }); }
     }
+    for (const [key, row] of current.folderRows) {
+      const active = key === state.active && reachable.includes(key);
+      row.el.toggleAttribute('data-active', active);
+      if (active) { input.setAttribute('aria-activedescendant', row.el.id); if (scroll) row.el.scrollIntoView({ block: 'nearest' }); }
+    }
     if (!reachable.includes(state.active)) input.removeAttribute('aria-activedescendant');
     const hiddenIds = state.hidden(visibleIds());
     hiddenBar.hidden = !hiddenIds.length;
@@ -196,7 +238,8 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
 
   function commit(ids) {
     const { state, order } = current;
-    const chosen = ids ?? (state.size ? order.filter(key => state.selected.has(key)) : state.active && reachable.includes(state.active) ? [state.active] : []);
+    if (!ids && !state.size && isFolder(state.active) && reachable.includes(state.active)) { fold(state.active); return; }
+    const chosen = ids ?? (state.size ? order.filter(key => state.selected.has(key)) : state.active && reachable.includes(state.active) && !isFolder(state.active) ? [state.active] : []);
     if (!chosen.length || remaining() <= 0 || chosen.length > remaining()) { sync(); return; }
     if (onAdd(chosen, current.id) === false) { error = `Cannot add these ${current.noun[1]}. Remove frames or select fewer ${current.noun[1]}.`; sync(); return; }
     input.value = ''; state.clear();
@@ -231,7 +274,9 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     onClose?.();
   }
   const toggle = () => (opened ? close() : open());
-  Object.assign(root, { open, close, toggle, showTab: tabId => { const pane = panes.find(item => item.id === tabId); if (pane) show(pane); } });
+  /** Draws the list again (a tab's trees changed, say), keeping the highlight where it can. */
+  const refresh = () => { if (!opened) return; render(); current.state.keep(reachable); sync(); };
+  Object.assign(root, { open, close, toggle, refresh, showTab: tabId => { const pane = panes.find(item => item.id === tabId); if (pane) show(pane); } });
   tabBar.addEventListener('click', event => {
     const pane = panes.find(item => item.tab === event.target.closest('.ui-spotlight-tab'));
     if (pane) show(pane);
@@ -239,7 +284,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
   trigger?.setAttribute('aria-haspopup', 'dialog'); trigger?.setAttribute('aria-expanded', 'false'); trigger?.setAttribute('aria-controls', id);
   trigger?.addEventListener('click', toggle);
 
-  input.addEventListener('input', () => { error = ''; render(); current.state.reset(reachable); sync(true); });
+  input.addEventListener('input', () => { error = ''; for (const pane of panes) pane.folded.clear(); render(); current.state.reset(reachable); sync(true); });
   input.addEventListener('keydown', event => {
     if (event.isComposing) return;
     const key = event.key, mod = event.metaKey || event.ctrlKey, state = current.state;
@@ -250,20 +295,25 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
       return;
     }
     if (key !== 'Enter') error = '';
-    if (key === 'ArrowDown' || key === 'ArrowUp') { event.preventDefault(); state.move(reachable, key === 'ArrowDown' ? 1 : -1, event.shiftKey); sync(true); }
+    if (key === 'ArrowDown' || key === 'ArrowUp') { event.preventDefault(); state.move(reachable, key === 'ArrowDown' ? 1 : -1, event.shiftKey); state.only(rowId => !isFolder(rowId)); sync(true); }
     else if ((key === 'ArrowRight' || key === 'ArrowLeft') && !input.value && !mod && !event.shiftKey && state.active) {
-      const row = current.rows.get(state.active);
-      if (!row) return;
+      const entry = current.entries.get(state.active);
+      if (!entry) return;
       event.preventDefault();
-      if (row.fold) fold(state.active, key === 'ArrowRight');
-      else if (key === 'ArrowLeft' && row.item.parent) { state.highlight(row.item.parent); fold(row.item.parent, false); sync(true); }
+      // Left on a row inside a folder (or under a page) goes up to it; on an open one it folds it first.
+      const up = entry.item ? (entry.path ? `folder:${entry.item.parent ? `states:${entry.item.parent}` : entry.item.group}:${entry.path}` : entry.item.parent ?? null)
+        : entry.folder.path.includes('/') ? `folder:${entry.folder.tree}:${entry.folder.path.slice(0, entry.folder.path.lastIndexOf('/'))}` : entry.folder.tree.startsWith('states:') ? entry.folder.tree.slice('states:'.length) : null;
+      const foldable = entry.folder || entry.children;
+      if (key === 'ArrowRight') { if (foldable) fold(state.active, true); }
+      else if (foldable && entry.open) fold(state.active, false);
+      else if (up) { state.highlight(up); sync(true); }
     }
-    else if ((key === 'Home' || key === 'End') && !mod) { event.preventDefault(); state.move(reachable, key.toLowerCase(), event.shiftKey); sync(true); }
+    else if ((key === 'Home' || key === 'End') && !mod) { event.preventDefault(); state.move(reachable, key.toLowerCase(), event.shiftKey); state.only(rowId => !isFolder(rowId)); sync(true); }
     else if (key === 'Enter') { event.preventDefault(); commit(); }
     else if (key === 'Escape') {
       event.preventDefault();
       if (state.size) { state.clear(); sync(); }
-      else if (input.value) { input.value = ''; render(); state.reset(reachable); sync(true); }
+      else if (input.value) { input.value = ''; for (const pane of panes) pane.folded.clear(); render(); state.reset(reachable); sync(true); }
       else close();
     }
   });
@@ -285,7 +335,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
   let press = null, dragged = false;
   list.addEventListener('pointerdown', event => {
     const row = rowOf(event);
-    press = onDrag && event.button === 0 && row && !row.hasAttribute('data-disabled') && !event.target.closest('.ui-checkbox, .ui-spotlight-nested') ? { row, x: event.clientX, y: event.clientY } : null;
+    press = onDrag && event.button === 0 && row && !row.dataset.folder && !row.hasAttribute('data-disabled') && !event.target.closest('.ui-checkbox, .ui-spotlight-nested') ? { row, x: event.clientX, y: event.clientY } : null;
   });
   document.addEventListener('pointermove', event => {
     if (!press || Math.hypot(event.clientX - press.x, event.clientY - press.y) < 5) return;
@@ -297,8 +347,10 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
   });
   document.addEventListener('pointerup', () => { press = null; setTimeout(() => { dragged = false; }); });
   /** Folds a row's nested items in or out, keeping the highlight on a row that is still there. */
-  function fold(rowId, open = !current.open.has(rowId)) {
-    if (open) current.open.add(rowId); else current.open.delete(rowId);
+  function fold(rowId, open = !(current.entries.get(rowId)?.open ?? current.open.has(rowId))) {
+    // With a query, what it unfolded folds through `folded`, forgotten when the query changes; without one, `open` is kept.
+    if (input.value.trim()) { if (open) { current.folded.delete(rowId); current.open.add(rowId); } else current.folded.add(rowId); }
+    else if (open) current.open.add(rowId); else current.open.delete(rowId);
     render(); current.state.keep(reachable); sync();
   }
   list.addEventListener('click', event => {
@@ -309,7 +361,8 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     if (!row || row.hasAttribute('data-disabled')) return;
     error = '';
     const rowId = row.dataset.id, state = current.state;
-    if (event.shiftKey) state.rangeTo(reachable, rowId);
+    if (row.dataset.folder) { state.highlight(rowId); fold(rowId); return; }
+    if (event.shiftKey) { state.rangeTo(reachable, rowId); state.only(key => !isFolder(key)); }
     else if (event.target.closest('.ui-checkbox') || state.size) state.toggle(rowId);
     else { commit([rowId]); return; }
     sync();

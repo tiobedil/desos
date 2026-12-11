@@ -33,7 +33,7 @@ import { createLayerSearch } from './layers-search.js';
 import { layerShortcut, reorderLevels, dropLayers } from './layer-order.js';
 import { createScreenLoader } from './screen-loader.js';
 import { showFrameGlow } from './frame-glow.js';
-import { screens, components, componentIssues as scanIssues, componentScan, states, presets, screenKinds, storageKey } from './screens.js';
+import { screens, components, componentIssues as scanIssues, componentScan, states, presets, screenKinds, storageKey, pageFolders } from './screens.js';
 import { componentSourceId, componentThumbnailId, normalizeControls, componentProps, stateSource, stateThumbnailId } from './registry.js';
 import { bootUrl, isStateOrigin } from './state/names.js';
 import { Icon } from './ui/icons.js';
@@ -359,7 +359,7 @@ function searchableLayers(){
 }
 const layerSearch=createLayerSearch({root:$('#layers'),items:searchableLayers,
   enabled:()=>!document.body.hasAttribute('data-fullscreen')&&!document.querySelector('dialog[open]')&&!document.documentElement.hasAttribute('data-device-blocked'),
-  onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;},
+  onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;refreshFolders();},
   onClose(){viewport.focus({preventScroll:true});},
   onChoose(id){selectLayers([id]);fitEntries(fitSelected());}});
 const ARROW_LAYER=2000;
@@ -1521,13 +1521,24 @@ const seenComponents=createSeen(storageKey,componentSources.map(source=>source.i
 let componentChanges=null;
 watchComponents(components.map(component=>component.id),changes=>{componentChanges=changes;$('#add .ui-badge').hidden=false;});
 const componentGroups=[...new Set(componentSources.map(source=>source.group))];
+// The page folders as the page loaded them, then as the dev server has them each time the panel opens (the Page Manager or an
+// agent may have moved pages since). A published copy has no server: it keeps what it was built with.
+let liveFolders=pageFolders;
+function refreshFolders(){
+  fetch('/canvas/api/pages',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(body=>{
+    if(!body?.trees||JSON.stringify(body.trees)===JSON.stringify(liveFolders))return;
+    liveFolders=body.trees;addPanel.refresh();
+  }).catch(()=>{});
+}
 const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeholder:'Search',trigger:$('#add'),
   tabs:[
     {id:'pages',label:'Pages',noun:['page','pages'],
       groups:Object.entries(screenKinds).map(([id,label])=>({id,label})),
-      // A frame's states follow it, nested and folded: the frame's row says how many it has and unfolds them.
+      // A page's states follow it, nested and folded: the page's row says how many it has and unfolds them. Pages and states
+      // sit in the folders the Page Manager keeps (page-folders.json), which unfold in place.
       items:screens.flatMap(source=>[{id:source.id,group:source.kind,title:source.title},
-        ...stateSources.filter(state=>state.parent===source.id).map(state=>({id:state.id,group:source.kind,title:state.stateTitle,parent:source.id}))]),
+        ...stateSources.filter(state=>state.parent===source.id).map(state=>({id:state.id,key:state.stateName,group:source.kind,title:state.stateTitle,parent:source.id}))]),
+      trees:()=>liveFolders,
       nested:['state','states'],
       thumbnail:item=>thumbnailOf(item.id),
       count:id=>entries.filter(entry=>sourceOf(entry)===id).length,
@@ -1545,7 +1556,7 @@ const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeh
   ],
   remaining:()=>200-sourceCount(),
   enabled:()=>!document.body.hasAttribute('data-fullscreen')&&!document.querySelector('dialog[open]')&&!document.documentElement.hasAttribute('data-device-blocked'),
-  onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;},
+  onOpen(){closeContext();stop();clearContact();delete document.body.dataset.space;refreshFolders();},
   onClose(){seenComponents.markAll();viewport.focus({preventScroll:true});},
   // Picking frames does not add them yet: a card follows the pointer until a click on the canvas places them.
   onAdd(ids,tabId){if(sourceCount()+ids.length>200)return false;placer.begin(ids,tabId,null,false);return true;},

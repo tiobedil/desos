@@ -428,8 +428,20 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
 /* How many of a row are on the canvas: the number alone, accent on a faded accent. */
 .ui-spotlight-count[hidden] { display: none; }
 .ui-spotlight-count { box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-variant-numeric: tabular-nums; color: var(--canvas-accent); background: color-mix(in oklab, var(--canvas-accent) 14%, transparent); box-shadow: none; }
-/* A nested row (a frame's state) sits one step in, under its parent. */
-.ui-spotlight-row[data-depth="1"] { padding-inline-start: calc(var(--canvas-padding) + var(--canvas-spotlight-indent, 24px)); }
+/* A nested row (a folder's contents, a page's state) sits one step in per level, under its parent. */
+.ui-spotlight-row[data-depth="1"] { --depth: 1; } .ui-spotlight-row[data-depth="2"] { --depth: 2; } .ui-spotlight-row[data-depth="3"] { --depth: 3; } .ui-spotlight-row[data-depth="4"] { --depth: 4; }
+.ui-spotlight-row[data-depth="5"] { --depth: 5; } .ui-spotlight-row[data-depth="6"] { --depth: 6; } .ui-spotlight-row[data-depth="7"] { --depth: 7; } .ui-spotlight-row[data-depth="8"] { --depth: 8; }
+.ui-spotlight-row[data-depth] { padding-inline-start: calc(var(--canvas-padding) + var(--depth, 0) * var(--canvas-spotlight-indent, 24px)); }
+/* A folder: a chevron where the checkbox sits, a folder icon where the picture sits, and how many it holds. */
+.ui-spotlight-folder-chevron { flex: none; width: var(--canvas-checkbox-target); margin-inline: calc(-1 * var(--canvas-padding)); display: inline-flex; justify-content: center; color: var(--canvas-muted); }
+.ui-spotlight-folder-chevron .ui-chevron { rotate: -90deg; transition: rotate var(--tactile-in) var(--tactile-ease); }
+.ui-spotlight-folder[aria-expanded="true"] .ui-spotlight-folder-chevron .ui-chevron { rotate: 0deg; }
+.ui-spotlight-folder-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--canvas-muted); }
+.ui-spotlight-folder-icon .ui-icon, .ui-spotlight-folder-icon svg { width: 16px; height: 16px; }
+.ui-spotlight-folder-count { flex: none; color: var(--canvas-muted); font-variant-numeric: tabular-nums; padding-inline-end: calc(var(--canvas-padding) / 2); }
+/* With a query, which folders a row sits in. */
+.ui-spotlight-path[hidden] { display: none; }
+.ui-spotlight-path { display: block; overflow: hidden; color: var(--canvas-muted); font-size: var(--canvas-guide-label); line-height: 14px; white-space: nowrap; text-overflow: ellipsis; }
 .ui-spotlight-nested[hidden] { display: none; }
 .ui-spotlight-nested { display: inline-flex; align-items: center; gap: 2px; border: 0; font: inherit; cursor: pointer; padding-inline-end: calc(var(--canvas-padding) / 2); }
 .ui-spotlight-nested:hover { color: var(--canvas-text); background: var(--canvas-button-hover); }
@@ -521,7 +533,7 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
 @media (hover: hover) and (pointer: fine) { .ui-dial-button:hover { background: color-mix(in srgb, var(--canvas-float-surface) 90%, var(--canvas-float-ink)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-swatch, .ui-switch, .ui-switch-thumb, .ui-chip, .ui-dial-button, .ui-spotlight-tab, .ui-slider-range::-webkit-slider-thumb { transition: none; }
+  .ui-swatch, .ui-switch, .ui-switch-thumb, .ui-chip, .ui-dial-button, .ui-spotlight-tab, .ui-spotlight-folder-chevron .ui-chevron, .ui-slider-range::-webkit-slider-thumb { transition: none; }
   .ui-swatch:active, .ui-chip:active, .ui-dial-button:active, .ui-switch:active .ui-switch-thumb { transform: none; }
   .ui-switch[aria-checked="true"]:active .ui-switch-thumb { transform: translateX(12px); }
   .ui-button:active:not(:disabled), .ui-segment:active { transform: none; }

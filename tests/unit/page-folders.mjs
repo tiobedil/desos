@@ -58,6 +58,8 @@ try {
   assert.deepEqual(states.items.map(item => `${item.folder}:${item.id}`), ["Error:expired", "Error:locked", "Error:wrong-password", ":empty"], "folders first");
   await assert.rejects(run([{ command: "pageFolder.put", items: ["login/empty"], folder: "Error", in: "production" }]), /belongs in "states:login"/);
   await assert.rejects(run([{ command: "pageFolder.create", in: "states:nope", path: "x" }]), /no page "nope"/);
+  await run([{ command: "pageFolder.put", in: "states:login", items: ["empty"], folder: "Error" }, { command: "pageFolder.put", in: "states:login", items: ["empty"], folder: "" }]);
+  await assert.rejects(run([{ command: "pageFolder.put", items: ["empty"], folder: "" }]), /"empty" is not a page/, "a bare name needs its page's list");
 
   // Rename, move, order and delete. Deleting a folder deletes no page: they move up.
   await run([{ command: "pageFolder.rename", in: "prototype", path: "Onboarding", name: "First run" }]);

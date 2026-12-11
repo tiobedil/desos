@@ -1,6 +1,6 @@
 import { ana } from "../_shared/people.mjs";
 
-// State of the frame "Sign in": a correct sign-in, which lands on the account page.
+// State of the page "Sign in": a correct sign-in, which lands on the account page.
 export default {
   title: "Signed in",
   start: "/login.html",
