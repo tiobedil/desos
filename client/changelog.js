@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '2.2.0',
+    date: '2026-12-11T11:28:25.396Z',
     summary: 'The tool is now called desOS everywhere you can see it: the tab title, the canvas files you export and the messages. Everything you saved before keeps working.',
     items: [
       { type: 'improved', text: 'The browser tab says desOS on the home screen and "desOS - " and the canvas name when a canvas is open.' },
