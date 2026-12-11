@@ -1,5 +1,5 @@
 import './boot.js';
-import { push as pushDocument, updatedFromFile, pageKey, canvasId, pageId, pages as pagesListing, canvas as canvasInfo, onPages, openPage, goHome, refreshPages, connected as serverConnected } from './document-sync.js';
+import { push as pushDocument, flush as flushDocument, holdWhile, updatedFromFile, pageKey, canvasId, pageId, pages as pagesListing, canvas as canvasInfo, onPages, openPage, goHome, refreshPages, connected as serverConnected } from './document-sync.js';
 import { call as callServer, canvasUrl } from './canvas-api.js';
 import { canvasFileName } from './page-file.js';
 import { middleParts, measurer } from './middle-ellipsis.js';
@@ -637,11 +637,13 @@ function save() {
     if (discardSaves) return;
     try { const state = pageState(); localStorage.setItem(key, JSON.stringify(state)); pushDocument(state); } catch {}
 }
+// The file is not taken over a change of this canvas that is still waiting its 150ms to be saved.
+holdWhile(()=>Boolean(saveTimer));
 function persist() {
-  clearTimeout(saveTimer); saveTimer = setTimeout(save, 150);
+  clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = 0; save(); }, 150);
 }
 // A change made in the last 150ms would be lost if the tab closed now.
-addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);saveTimer=0;save();}});
+addEventListener('pagehide',()=>{if(saveTimer){clearTimeout(saveTimer);saveTimer=0;save();}flushDocument({leaving:true});});
 function schedule() { if (!frameRequest) frameRequest = requestAnimationFrame(render); }
 // The part of the canvas on screen (right of the left panel), in canvas units: moving things align only to what shows here.
 function snapView(){const left=workArea().left;return{x:(left-camera.x)/camera.scale,y:-camera.y/camera.scale,width:(innerWidth-left)/camera.scale,height:innerHeight/camera.scale};}

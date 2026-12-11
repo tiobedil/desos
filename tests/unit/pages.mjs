@@ -154,6 +154,16 @@ try {
   assert.deepEqual((await ord.list()).order[""], ["Beta/", o1.id], "a moved page leaves the old list");
   assert.deepEqual(await ord.removeFolder("Beta/Omega"), { path: "Beta/Omega", parent: "Beta", pages: [], folders: [{ from: "Deep", to: "Deep" }] }, "what a folder held moves up");
   assert.deepEqual((await ord.list()).order, { "": ["Beta/", o1.id], "Beta/Deep": [o1.id] }, "a deleted folder's own list goes, a folder that moved up keeps its order");
+  // An order written with other letter case than the folder has on disk (a file system that ignores case reaches the folder either way)
+  // still applies, and the next change spells it the way the folder is called.
+  const cs = createPageStore({ dir: path.join(root, "case"), root, author: async () => "Tio" });
+  const c1 = await cs.create({ name: "Top", state }), c2 = await cs.create({ name: "Deep page", state });
+  await cs.createFolder({ name: "folder-1" }); await cs.createFolder({ parent: "folder-1", name: "folder-2" });
+  await cs.move(c2.id, "folder-1/folder-2");
+  await writeFile(path.join(root, "case", ".order.json"), JSON.stringify({ version: 1, order: { "": ["Folder-1/", c1.id], "Folder-1": ["Folder-2/"], "Folder-1/Folder-2": [c2.id] } }));
+  assert.deepEqual((await cs.list()).order, { "": ["folder-1/", c1.id], "folder-1": ["folder-2/"], "folder-1/folder-2": [c2.id] }, "an order spelled in other letter case still finds its folders");
+  await cs.setOrder("Folder-1", ["folder-2/"]);
+  assert.deepEqual(JSON.parse(await readFile(path.join(root, "case", ".order.json"), "utf8")).order, { "": ["folder-1/", c1.id], "folder-1": ["folder-2/"], "folder-1/folder-2": [c2.id] }, "kept as the folders are called");
   // What a deleted folder held takes the folder's place in the order; a folder name taken above is made new.
   await ord.createFolder({ name: "Hold" });
   await ord.createFolder({ parent: "Hold", name: "Beta" });

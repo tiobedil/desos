@@ -147,6 +147,7 @@ export function createCanvasHost(options = {}) {
    *   POST   /canvas/api/canvases/<c>/duplicate         { name? }
    *   GET    /canvas/api/canvases/<c>/export            the whole canvas as one file (JSON)
    *   GET    /canvas/api/canvases/<c>/version           { pages: { <id>: hash }, structure }  (cheap: the page asks every second)
+   *   GET    /canvas/api/canvases/<c>/events            a stream (server-sent events): "changed" the moment a page, folder or the order changes on disk
    *   POST   /canvas/api/canvases/<c>/pages             { name, state?, folder? } adds a page (empty unless a state is given)
    *   POST   /canvas/api/canvases/<c>/pages/restore     { id, name, folder, createdAt, createdBy, state } puts a deleted page back as it was
    *   GET    /canvas/api/canvases/<c>/pages/<p>         the page: name, folder, state, hash
@@ -188,6 +189,17 @@ export function createCanvasHost(options = {}) {
     if (sub === "duplicate" && method === "POST") { reply(response, 201, await store.duplicate(canvasId, { name: (await readJson(request) ?? {}).name })); return; }
     if (sub === "export" && method === "GET") { reply(response, 200, JSON.parse(await store.exportFile(canvasId))); return; }
     if (sub === "version" && method === "GET") { reply(response, 200, await canvas.pages.versions()); return; }
+    if (sub === "events" && method === "GET") {
+      // The canvas is told the moment something in its pages folder changes; it then asks /version what. A stream that never ends,
+      // so the page need not wait for its next look. Anything that cannot hold it open (a proxy) falls back to those looks.
+      response.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store, no-transform", connection: "keep-alive", "x-accel-buffering": "no" });
+      response.write("retry: 1000\n\n");
+      const stop = canvas.pages.watch(() => response.write("data: changed\n\n"));
+      const beat = setInterval(() => response.write(": still here\n\n"), 15000);
+      const done = () => { clearInterval(beat); stop(); };
+      request.on("close", done); response.on("error", done);
+      return;
+    }
     if (sub === "order" && method === "PUT") {
       const body = await readJson(request) ?? {};
       reply(response, 200, { order: await canvas.pages.setOrder(typeof body.folder === "string" ? body.folder : "", body.keys) });

@@ -13,8 +13,14 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'The order of your pages and folders now survives a commit, a merge and a fresh clone: a page you put last stays last. The canvas and its files also keep each other up to date faster and more reliably: a change in a file shows within a moment, and a change you make in the canvas always reaches its file, even when the file changed at the same time.',
+    items: [
+      { type: 'fixed', text: 'Pages and folders keep the order you gave them after a commit, a merge or a fresh clone: a page you put at the bottom no longer jumps to the top.' },
+      { type: 'faster', text: 'A change made to the page file (by your coding agent, a git checkout or another tab) shows on the canvas within a moment, instead of up to a second later.' },
+      { type: 'fixed', text: 'When the file changes while you are editing, your change and the file\u2019s are merged, so neither one is thrown away. If you both changed the very same value, yours stays.' },
+      { type: 'fixed', text: 'A change you make is no longer lost when the dev server is restarting: it is kept and sent again until it gets through.' },
+      { type: 'fixed', text: 'A change you make in the last moment before closing or leaving the tab still reaches the file.' },
+    ],
   },
   {
     version: '1.1.0',

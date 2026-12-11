@@ -135,7 +135,7 @@ A host that serves the canvas answers `/canvas/api/canvases` (list, create, impo
 delete; `/duplicate`, `/export`, `/version`, `/order`, `/folders`), `/canvas/api/canvases/<canvas>/pages` (create, restore) and
 `/pages/<page>` (read, `PUT` with `{ state, base }`, rename or move with `PATCH`, delete, `/duplicate`, `/commands` to POST a batch,
 `/describe`, `/sources`), and `/canvas/api/schema`. `/version` is `{ pages: { <id>: hash }, structure }`, cheap enough to ask every
-second. `/canvas/api/state/boot` and `/canvas/api/state/sw.js` start a state frame on its own host. It accepts only this computer, and a write needs the canvas's own header. A published copy (`copyCanvas`) holds the
+second; `/events` is a server-sent events stream that says `changed` the moment anything in the pages folder changes, so a tab need not wait for its next look. A `PUT` with a stale `base` answers 409, and the canvas then merges its own unsaved change with the file instead of dropping either (`client/state-merge.js`). `/canvas/api/state/boot` and `/canvas/api/state/sw.js` start a state frame on its own host. It accepts only this computer, and a write needs the canvas's own header. A published copy (`copyCanvas`) holds the
 canvases as read-only files.
 
 ## Adding a feature

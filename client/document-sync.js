@@ -4,10 +4,14 @@
 //
 //   - On load it asks the dev server for the canvas and the page. What the file holds is what the canvas shows (this browser's
 //     view of it, the camera and panel sizes, stays this browser's).
-//   - Every save of the canvas is sent to the page's file, and every second the page checks whether anything changed on disk:
+//   - Every save of the canvas is sent to the page's file. The page checks whether anything changed on disk the moment the dev
+//     server says so (a stream of events from a watcher on the pages folder) and every second as well, in case the stream is cut:
 //     this page (an agent, `tio-canvas do`, another tab, a git checkout) is loaded again once nothing is being dragged or typed;
 //     the list of pages (a name, a folder, a new page) is only told to whoever listens (`onPages`), and a page that is
 //     deleted moves this tab to another one. A change to another page never disturbs this one.
+//   - A change that could not be sent (the server restarting) is kept and tried again; one still waiting when the tab is hidden or
+//     closed is sent at once. When the file changed meanwhile, the two are merged piece by piece (state-merge.js), so neither side's
+//     work is lost: a change of this tab never silently replaces one from the file, nor the other way round.
 //   - Without a dev server (a published copy), the browser's own storage is all there is, as before; the build puts the
 //     committed canvases beside the page (`canvases/`) for a first visit to start from.
 // This is the only place that talks to the page API for the open page; canvas.js only calls `push` and `pushNow`.
@@ -15,6 +19,7 @@ import { storageKey } from './screens.js';
 import { portableState } from './page-file.js';
 import { call, ApiError, canvasUrl, pageUrl, editorUrl } from './canvas-api.js';
 import { listRows } from './pages-tree.js';
+import { mergeStates } from './state-merge.js';
 
 const query = new URLSearchParams(location.search);
 export const canvasId = query.get('canvas') ?? '';
@@ -27,15 +32,21 @@ export let pages = { pages: [], folders: [], order: {}, unreadable: [] };
 /** True when there is a dev server to keep the page in. */
 export let connected = false;
 
-const POLL_MS = 1000, PUSH_MS = 250;
+const POLL_MS = 1000, PUSH_MS = 250, RETRY_MS = 1000;
 // A picture taken by `tio-canvas screenshot` only looks: it never writes the file (its page measures things and would correct them).
 const LOOK_ONLY = query.has('tio-canvas-picture');
 
 /** True when this page started from a file that differs from what the browser had (or reloaded because the file changed). */
 export let updatedFromFile = false;
 let leaving = false, hash = null, structure = null, lastText = null, pushing = 0, timer = 0, pending = null, checking = false;
+// `lastState` is what the file held when this tab last sent or read it (the common start of a merge), `again` that a look was asked
+// for while one could not run, and `shownStale` that the file holds something this tab has not shown yet.
+let lastState = null, again = false, shownStale = null, reloading = false, holders = [];
+
+/** Lets the canvas say there is a change of its own it has not handed over yet (its own short wait before saving): the file is not taken over it meanwhile. */
+export function holdWhile(waiting) { holders.push(waiting); }
 const listeners = new Set();
-const keys = () => ({ dirty: `${pageKey}:dirty`, synced: `${pageKey}:synced`, notice: `${storageKey}:notice` });
+const keys = () => ({ dirty: `${pageKey}:dirty`, base: `${pageKey}:base`, synced: `${pageKey}:synced`, notice: `${storageKey}:notice` });
 
 /** Asks to be told when the list of pages changes (not their contents). Returns the way to stop. */
 export function onPages(listener) { listeners.add(listener); return () => listeners.delete(listener); }
@@ -55,7 +66,6 @@ export function openPage(id, { newTab = false, note = '' } = {}) {
   location.assign(url);
 }
 // A page brought back from the browser's back-forward cache is live again: the tab is not leaving any more.
-addEventListener('pageshow', event => { if (event.persisted) leaving = false; });
 /** Goes to the home page, with a note it shows once. */
 export function goHome(note) {
   leaving = true;
@@ -68,55 +78,131 @@ const personal = local => Object.fromEntries(['camera', 'layersWidth', 'layersCo
 const store = (state, local) => { try { localStorage.setItem(pageKey, JSON.stringify({ ...state, ...personal(local) })); } catch { /* no room: the file still has it */ } };
 const getStatic = async url => { try { const response = await fetch(url, { cache: 'no-store' }); return response.ok && /json/.test(response.headers.get('content-type') ?? '') ? await response.json() : null; } catch { return null; } };
 
-async function send(state) {
-  const text = JSON.stringify(state);
+// What the browser keeps while changes are not in the file: that they are not (with the file's hash and state they started from),
+// so a reload, or a tab opened later, takes them up again instead of the older file.
+function markDirty() {
+  try {
+    if (localStorage.getItem(keys().dirty) === null) { localStorage.setItem(keys().dirty, hash ?? '1'); localStorage.setItem(keys().base, JSON.stringify(lastState)); }
+  } catch { /* the mark is only a guard */ }
+}
+function clearDirty() { try { localStorage.removeItem(keys().dirty); localStorage.removeItem(keys().base); } catch { /* nothing to clear */ } }
+
+async function send(state, { closing = false } = {}) {
   pushing++;
   try {
-    const answer = await call('PUT', pageUrl(canvasId, pageId), { state, base: hash });
-    hash = answer.hash; lastText = text;
+    const answer = await call('PUT', pageUrl(canvasId, pageId), { state, base: hash }, { keepalive: closing });
+    hash = answer.hash; lastText = JSON.stringify(state); lastState = state;
     return true;
   } catch (error) {
-    if (error instanceof ApiError && error.status === 409) { await adopt(); return false; }
+    if (error instanceof ApiError && error.status === 409) return await reconcile(state);
     return false;
-  } finally { pushing--; }
+  } finally { pushing--; if (again && !timer) { again = false; check(); } }
+}
+
+/** The file changed since this tab read it, and this tab has changes too: keep both (see state-merge.js) and send that. */
+async function reconcile(mine, attempts = 3) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const page = await call('GET', pageUrl(canvasId, pageId)).catch(() => null);
+    if (!page) return false;
+    const theirs = portableState(page.state), merged = mergeStates(lastState ?? theirs, mine, theirs);
+    if (JSON.stringify(merged) === JSON.stringify(theirs)) { hash = page.hash; lastText = JSON.stringify(theirs); lastState = theirs; showMerged(theirs); return true; }
+    try {
+      const answer = await call('PUT', pageUrl(canvasId, pageId), { state: merged, base: page.hash });
+      hash = answer.hash; lastText = JSON.stringify(merged); lastState = merged;
+      if (JSON.stringify(merged) !== JSON.stringify(mine)) showMerged(merged);
+      return true;
+    } catch (error) { if (!(error instanceof ApiError && error.status === 409)) return false; }
+  }
+  return false;
+}
+
+/** Sends a merged state over the file as it is now (at the start of a page, before anything is shown). */
+async function pushMerged(merged, base) {
+  try {
+    const answer = await call('PUT', pageUrl(canvasId, pageId), { state: merged, base });
+    hash = answer.hash; lastText = JSON.stringify(merged); lastState = merged; clearDirty();
+    return true;
+  } catch { return false; }
+}
+
+/** The file holds more than this tab shows (an agent's changes merged with this tab's): show it once nothing is being dragged or typed. */
+function showMerged(state) { shownStale = state; if (busy()) soon(); else show(); }
+function show() {
+  const state = shownStale; shownStale = null;
+  if (!state) return;
+  // From here on this tab is on its way out: nothing it still holds may be sent over the file it is taking.
+  reloading = true;
+  clearTimeout(timer); timer = 0; pending = null;
+  store(state, readLocal());
+  try { clearDirty(); sessionStorage.setItem(`${pageKey}:file-updated`, '1'); } catch { /* the page still reloads */ }
+  location.reload();
 }
 
 /** Sends this browser's page to its file at once (for a reload that is about to happen). */
 export async function pushNow(state) {
-  if (!connected || LOOK_ONLY) return true;
+  if (!connected || LOOK_ONLY || reloading) return true;
   clearTimeout(timer); timer = 0; pending = null;
   const portable = portableState(state);
   if (JSON.stringify(portable) === lastText) return true;
   const kept = await send(portable);
-  if (kept) try { localStorage.removeItem(keys().dirty); } catch { /* nothing to clear */ }
+  if (kept) clearDirty();
   return kept;
+}
+
+/**
+ * Sends a change that is waiting for its moment, now: the tab is being hidden or closed (`leaving`: the request may outlive the
+ * page). One that fails stays and is tried again.
+ */
+export function flush({ leaving: closing = false } = {}) {
+  if (!connected || LOOK_ONLY || reloading || !pending) return;
+  const next = pending; pending = null; clearTimeout(timer); timer = 0;
+  send(next, { closing }).then(kept => {
+    if (kept) { if (!pending && !timer) clearDirty(); return; }
+    pending ??= next;
+    if (!timer && !closing) timer = setTimeout(sendWaiting, RETRY_MS);
+  });
+}
+
+async function sendWaiting() {
+  timer = 0;
+  const next = pending; pending = null;
+  if (!next) return;
+  if (await send(next)) { if (!pending && !timer) clearDirty(); return; }
+  // Not kept (the server is restarting, say): the change stays and is tried again. A newer change replaces it.
+  pending ??= next;
+  if (!timer) timer = setTimeout(sendWaiting, RETRY_MS);
 }
 
 /** Called on every save of the canvas: sends it to the file a moment later, when it differs from what the file has. */
 export function push(state) {
-  if (!connected || LOOK_ONLY) return;
+  if (!connected || LOOK_ONLY || reloading) return;
   const portable = portableState(state);
-  if (JSON.stringify(portable) === lastText) return;
+  if (JSON.stringify(portable) === lastText) {
+    // Back to what the file has (an edit and its undo): nothing is waiting any more.
+    if (pending) { pending = null; clearTimeout(timer); timer = 0; clearDirty(); }
+    return;
+  }
   // A change not yet kept is marked, so a reload right now does not take the older file over it.
-  try { localStorage.setItem(keys().dirty, '1'); } catch { /* the mark is only a guard */ }
+  markDirty();
   pending = portable;
-  if (timer) return;
-  timer = setTimeout(async () => { timer = 0; const next = pending; pending = null; if (next && await send(next) && !pending) try { localStorage.removeItem(keys().dirty); } catch { /* nothing to clear */ } }, PUSH_MS);
+  if (!timer) timer = setTimeout(sendWaiting, PUSH_MS);
 }
 
-/** The page changed on disk (or refused a write): take it, and show it. */
+/** The page changed on disk: take it, and show it. */
 async function adopt(onlyIfChanged = false) {
   const page = await call('GET', pageUrl(canvasId, pageId)).catch(() => null);
   if (!page) return;
   // Only the page's name changed (its file did, its contents did not): nothing to show again, and the edits in the page (undo) stay.
-  if (onlyIfChanged && JSON.stringify(portableState(page.state)) === lastText) { hash = page.hash; return; }
-  clearTimeout(timer); timer = 0; pending = null;
-  store(page.state, readLocal());
-  try { localStorage.removeItem(keys().dirty); sessionStorage.setItem(`${pageKey}:file-updated`, '1'); } catch { /* the page still reloads */ }
-  location.reload();
+  if (onlyIfChanged && JSON.stringify(portableState(page.state)) === lastText) { hash = page.hash; lastState = portableState(page.state); return; }
+  shownStale = page.state;
+  show();
 }
 
+// Something is being dragged or typed: look again in a moment rather than at the next look a second away.
+let soonTimer = 0;
+const soon = () => { if (!soonTimer) soonTimer = setTimeout(() => { soonTimer = 0; check(); }, 250); };
 const busy = () => {
+  if (holders.some(waiting => waiting())) return true;
   const body = document.body, editing = document.activeElement?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
   return ['gesture', 'arrowDrag', 'sectionDrag', 'textDrag', 'layerDrag', 'pageDrag', 'layersResize', 'drawerResize'].some(name => body?.dataset[name] !== undefined) || Boolean(editing) || document.querySelector('dialog[open]') !== null;
 };
@@ -129,25 +215,27 @@ export async function refreshPages() {
 }
 
 async function check() {
-  if (!connected || checking || pushing || timer || document.hidden || leaving) return;
+  if (!connected || document.hidden || leaving) return;
+  if (checking || pushing || timer) { again = true; return; }
+  if (shownStale) { if (busy()) soon(); else show(); return; }
   checking = true;
   try {
     const answer = await call('GET', `${canvasUrl(canvasId)}/version`);
     if (answer.structure !== structure) { structure = answer.structure; await refreshPages(); }
     if (!(pageId in answer.pages)) {
-      if (busy()) return;
+      if (busy()) { soon(); return; }
       const next = firstPageId(pages);
       try { sessionStorage.setItem(keys().notice, 'The page you had open was deleted.'); } catch { /* a courtesy */ }
       if (next) openPage(next); else goHome('That canvas has no pages left.');
       return;
     }
     if (answer.pages[pageId] === hash) return;
-    if (busy()) return;
+    if (busy()) { soon(); return; }
     await adopt(true);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404 && !error.unavailable) { if (!busy()) goHome('That canvas was deleted.'); }
     /* otherwise the server is restarting: try again next second */
-  } finally { checking = false; }
+  } finally { checking = false; if (again) { again = false; check(); } }
 }
 
 async function start() {
@@ -179,18 +267,32 @@ async function start() {
   history.replaceState(null, '', editorUrl(canvasId, pageId) + location.hash);
   const page = await call('GET', pageUrl(canvasId, pageId));
   const local = readLocal();
-  hash = page.hash; lastText = JSON.stringify(portableState(page.state));
-  let dirty = false;
-  try { dirty = localStorage.getItem(keys().dirty) !== null; } catch { /* unreadable: take the file */ }
-  if (dirty && local) await pushNow(local);
-  else {
+  hash = page.hash; lastState = portableState(page.state); lastText = JSON.stringify(lastState);
+  let dirty = null, base = null;
+  try { dirty = localStorage.getItem(keys().dirty); base = JSON.parse(localStorage.getItem(keys().base)); } catch { /* unreadable: take the file */ }
+  if (dirty !== null && local) {
+    // This browser has changes the file never got. If the file is what they started from, send them; if it changed since (a pull, an
+    // agent), merge the two instead of letting either replace the other.
+    if (dirty !== '1' && dirty !== page.hash && base) {
+      const mine = portableState(local), merged = mergeStates(base, mine, lastState);
+      if (await pushMerged(merged, page.hash)) { updatedFromFile = true; store(merged, local); } else store(local, local);
+    } else await pushNow(local);
+  } else {
     if (local && JSON.stringify(portableState(local)) !== lastText) updatedFromFile = true;
     store(page.state, local);
   }
   try { localStorage.setItem(keys().synced, '1'); } catch { /* only a hint */ }
   structure = (await call('GET', `${canvasUrl(canvasId)}/version`).catch(() => ({}))).structure ?? null;
   setInterval(check, POLL_MS);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else check(); });
+  // The dev server says when something in the pages folder changed, so a change from outside shows within a moment instead of at
+  // the next look. If the stream is not there (a proxy, a published copy) the look every second is all there is.
+  if (typeof EventSource === 'function') {
+    const events = new EventSource(`${canvasUrl(canvasId)}/events`);
+    events.onmessage = () => check();
+    addEventListener('pagehide', () => events.close());
+    addEventListener('pageshow', event => { if (event.persisted) { leaving = false; check(); } });
+  }
   try {
     const note = sessionStorage.getItem(keys().notice); sessionStorage.removeItem(keys().notice);
     const updated = sessionStorage.getItem(`${pageKey}:file-updated`); sessionStorage.removeItem(`${pageKey}:file-updated`);

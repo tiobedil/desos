@@ -208,6 +208,25 @@ try {
   assert.equal((await call("GET", `${API}/web-2`)).status, 404);
   assert.equal((await call("PUT", API, { headers: own })).status, 405);
   assert.ok(Array.isArray((await call("GET", "/canvas/api/schema")).body));
+
+  // ---- The events stream: the page is told the moment its pages folder changes ----
+  const heard = [];
+  const stream = await new Promise((resolve, reject) => {
+    const outgoing = httpRequest({ host: "127.0.0.1", port, method: "GET", path: `${API}/web/events`, headers: { host: `localhost:${port}` } }, response => {
+      response.setEncoding("utf8"); response.on("data", chunk => heard.push(chunk)); resolve(response);
+    });
+    outgoing.on("error", reject); outgoing.end();
+  });
+  assert.equal(stream.statusCode, 200);
+  assert.match(stream.headers["content-type"], /text\/event-stream/);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  const waitFor = async (what, ms = 1500) => { const until = Date.now() + ms; while (!heard.join("").includes(what) && Date.now() < until) await new Promise(resolve => setTimeout(resolve, 20)); return heard.join("").includes(what); };
+  const startedAt = Date.now();
+  const fresh = await call("POST", `${API}/web/pages`, { body: { name: "Made while listening" }, headers: own });
+  assert.equal(fresh.status, 201);
+  assert.ok(await waitFor("data: changed"), "a change in the pages folder is told at once");
+  assert.ok(Date.now() - startedAt < 800, "well before the look every second");
+  stream.destroy();
 } finally {
   server?.close();
   await rm(root, { recursive: true, force: true });

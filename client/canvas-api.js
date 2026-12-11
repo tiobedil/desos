@@ -10,10 +10,10 @@ export class ApiError extends Error {
 export const UNAVAILABLE = 'Changes are kept in the project only when the canvas runs from your dev server, opened as localhost.';
 
 /** One request. The dev server answers in JSON; anything else (a static site, a 404 page) means there is no server. */
-export async function call(method, url, body) {
+export async function call(method, url, body, { keepalive = false } = {}) {
   let response;
   try {
-    response = await fetch(url, { method, cache: 'no-store', headers: { 'x-tio-canvas': '1', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+    response = await fetch(url, { method, cache: 'no-store', headers: { 'x-tio-canvas': '1', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined, keepalive });
   } catch { throw new ApiError('The dev server could not be reached.', { unavailable: true }); }
   if (response.status === 204) return null;
   if (!(response.headers.get('content-type') ?? '').includes('json')) throw new ApiError(UNAVAILABLE, { status: response.status, unavailable: true });

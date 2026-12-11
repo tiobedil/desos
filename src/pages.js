@@ -2,6 +2,7 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { watch as watchFolder } from "node:fs";
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { PAGE_ID, MAX_STATE_LENGTH, cleanName, parsePageFile, projectPageFile, stateProblem } from "../client/page-file.js";
 
@@ -154,8 +155,33 @@ export function createPageStore({ dir, root, author = () => gitUser(root) }) {
     }
     return out;
   }
-  async function readOrder() {
+  /**
+   * The order with every folder spelled the way it is on disk. A name that differs only in letter case ("Folder-1" for
+   * "folder-1") still reaches the folder on a file system that ignores case, but the page matches names exactly, so the
+   * order would be skipped and the list would fall back to the default. An exact name always wins; a name with no exact
+   * match takes the folder that matches it ignoring case.
+   */
+  function spelledAsOnDisk(order, folders) {
+    const exact = new Set(folders), byLower = new Map();
+    for (const folder of folders) if (!byLower.has(folder.toLowerCase())) byLower.set(folder.toLowerCase(), folder);
+    const real = folder => exact.has(folder) || folder === "" ? folder : byLower.get(folder.toLowerCase()) ?? folder;
+    const out = {};
+    for (const [folder, keys] of Object.entries(order)) {
+      const where = real(folder);
+      const fixed = keys.map(key => {
+        if (!key.endsWith("/")) return key;
+        const inside = real(joined(where, key.slice(0, -1)));
+        return `${inside.slice(inside.lastIndexOf("/") + 1)}/`;
+      });
+      out[where] = [...new Set([...(out[where] ?? []), ...fixed])];
+    }
+    return out;
+  }
+  async function readStoredOrder() {
     try { return cleanOrder(JSON.parse(await readFile(path.join(dir, ORDER_FILE), "utf8")).order); } catch { return {}; }
+  }
+  async function readOrder(folders) {
+    return spelledAsOnDisk(await readStoredOrder(), folders ?? (await scan()).folders);
   }
   async function writeOrder(order) {
     const file = path.join(dir, ORDER_FILE);
@@ -169,8 +195,12 @@ export function createPageStore({ dir, root, author = () => gitUser(root) }) {
   }
   /** Change the order with `change(order)` (which edits it in place) and keep it, when it changed. */
   async function editOrder(change) {
-    const order = await readOrder(), before = JSON.stringify(order);
-    change(order);
+    const folders = (await scan()).folders;
+    // What the file holds, as it holds it: a file spelled other than the folders are is rewritten by the next change.
+    const stored = await readStoredOrder(), before = JSON.stringify(stored);
+    const current = spelledAsOnDisk(stored, folders);
+    change(current);
+    const order = spelledAsOnDisk(current, folders);
     for (const key of Object.keys(order)) if (!order[key].length) delete order[key];
     if (JSON.stringify(order) !== before) await writeOrder(order);
   }
@@ -186,6 +216,22 @@ export function createPageStore({ dir, root, author = () => gitUser(root) }) {
   const dropFolderOrder = (order, folder) => { for (const key of Object.keys(order)) if (key === folder || key.startsWith(`${folder}/`)) delete order[key]; };
 
   const api = {
+    /**
+     * Calls `listener()` a moment after anything in the pages folder changes (a page, a folder, the order; by this app, an agent,
+     * git or a hand edit), so the canvas need not wait for its next look. Answers with the way to stop. A folder that cannot be
+     * watched (it is not there yet, or the file system has no way) is not an error: the canvas still looks every second.
+     */
+    watch(listener) {
+      let watcher, timer = 0;
+      try {
+        watcher = watchFolder(dir, { recursive: true }, (_event, name) => {
+          if (name && /\.tmp$/.test(String(name))) return;
+          clearTimeout(timer); timer = setTimeout(listener, 30);
+        });
+        watcher.on("error", () => {});
+      } catch { return () => {}; }
+      return () => { clearTimeout(timer); watcher.close(); };
+    },
     /** Every readable page, oldest first, every folder, and the files in the tree that could not be read. */
     async list() {
       const { files, folders, unreadable } = await scan();
@@ -194,7 +240,7 @@ export function createPageStore({ dir, root, author = () => gitUser(root) }) {
         try { pages.push(summary(await readAt(file.id, file.relative), file.folder)); } catch { broken.push(file.relative); }
       }
       pages.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)) || a.id.localeCompare(b.id));
-      return { pages, folders: folders.sort((a, b) => a.localeCompare(b)), unreadable: broken.sort(), order: await readOrder() };
+      return { pages, folders: folders.sort((a, b) => a.localeCompare(b)), unreadable: broken.sort(), order: await readOrder(folders) };
     },
     /**
      * What the page asks every second, cheap: the hash of every page file, and one hash for what the list shows (which pages,
@@ -209,7 +255,7 @@ export function createPageStore({ dir, root, author = () => gitUser(root) }) {
       shown.sort((a, b) => a[0].localeCompare(b[0]));
       const present = new Set(files.map(file => path.join(dir, ...file.relative.split("/"))));
       for (const file of known.keys()) if (!present.has(file)) known.delete(file);
-      return { pages, structure: hashOf(JSON.stringify({ shown, folders: folders.sort(), order: await readOrder() })) };
+      return { pages, structure: hashOf(JSON.stringify({ shown, folders: folders.sort(), order: await readOrder(folders) })) };
     },
     /**
      * Keeps new contents for a page, but only when the file is still what the writer last saw (`base` is the hash it read):
