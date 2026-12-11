@@ -1,6 +1,6 @@
-// Undo and redo for what commands do to a page. The browser has its own undo for what a person does in it; this one
-// is for what runs through `tio-canvas` (an agent, a script), and every page has its own. It keeps the states before each write in a cache folder
-// (not in the project), and refuses to go back over a change it does not know about: if the page changed since the last
+// Undo and redo for what commands do to a board. The browser has its own undo for what a person does in it; this one
+// is for what runs through `tio-canvas` (an agent, a script), and every board has its own. It keeps the states before each write in a cache folder
+// (not in the project), and refuses to go back over a change it does not know about: if the board changed since the last
 // command (somebody dragged something), undo would lose that, so it says so instead.
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { documentText, hashOf, DocumentError } from "./format.js";
 
 const LIMIT = 50;
-/** `key` names the page: "<canvas id>/<page id>". */
+/** `key` names the board: "<canvas id>/<board id>". */
 const where = (project, key) => {
   const id = createHash("sha256").update(`${project.canvasesDir}\0${key}`).digest("hex").slice(0, 12);
   return path.join(project.root, "node_modules", ".cache", "tio-canvas", `history-${id}.json`);

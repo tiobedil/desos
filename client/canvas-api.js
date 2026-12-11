@@ -1,5 +1,5 @@
-// The canvases, their pages and folders, as the dev server serves them (src/server.js, canvasesRoute). One small place that
-// talks to it, shared by the editor, the Pages section of the panel and the home page.
+// The canvases, their boards and folders, as the dev server serves them (src/server.js, canvasesRoute). One small place that
+// talks to it, shared by the editor, the Boards section of the panel and the home page.
 export const API = '/canvas/api';
 
 /** A refusal in words, with the HTTP status; `unavailable` is true when there is no dev server to talk to (a static site, another machine). */
@@ -9,7 +9,7 @@ export class ApiError extends Error {
 
 export const UNAVAILABLE = 'Changes are kept in the project only when the canvas runs from your dev server, opened as localhost.';
 
-/** One request. The dev server answers in JSON; anything else (a static site, a 404 page) means there is no server. */
+/** One request. The dev server answers in JSON; anything else (a static site, a 404 board) means there is no server. */
 export async function call(method, url, body, { keepalive = false } = {}) {
   let response;
   try {
@@ -23,6 +23,6 @@ export async function call(method, url, body, { keepalive = false } = {}) {
 }
 
 export const canvasUrl = canvas => `${API}/canvases/${encodeURIComponent(canvas)}`;
-export const pageUrl = (canvas, page) => `${canvasUrl(canvas)}/pages/${encodeURIComponent(page)}`;
-/** The address of the editor for a page. */
-export const editorUrl = (canvas, page) => `/canvas/?canvas=${encodeURIComponent(canvas)}${page ? `&page=${encodeURIComponent(page)}` : ''}`;
+export const boardUrl = (canvas, board) => `${canvasUrl(canvas)}/boards/${encodeURIComponent(board)}`;
+/** The address of the editor for a board. */
+export const editorUrl = (canvas, board) => `/canvas/?canvas=${encodeURIComponent(canvas)}${board ? `&board=${encodeURIComponent(board)}` : ''}`;

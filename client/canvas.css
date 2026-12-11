@@ -281,7 +281,7 @@ body[data-layers-resize],body[data-layers-resize] * { cursor: ew-resize !importa
 .layers-split:focus-visible { outline: none; }
 body[data-layers-split], body[data-layers-split] * { cursor: ns-resize !important; user-select: none; -webkit-user-select: none; }
 .layers-head { flex: none; }
-/* A heading row (Page, Arrows, Layers) opens and closes its section. It runs edge to edge with square corners and is shorter than
+/* A heading row (Boards, Layers, Arrows) opens and closes its section. It runs edge to edge with square corners and is shorter than
    a layer row. It has --canvas-section-padding (10px) of room on every side; closed, its arrow points right. */
 .layers-drawer .layer-row.layer-heading-row { width: 100%; height: auto; padding: var(--canvas-section-padding); border-radius: 0; color: var(--canvas-muted); }
 /* A heading row has no hover or pressed background. Pointing at it only turns its arrow the same colour as its title. */
@@ -296,7 +296,7 @@ body[data-layers-split], body[data-layers-split] * { cursor: ns-resize !importan
 /* The buttons at the end of a heading sit in one box, so the gaps between them are not the heading's. */
 .layer-actions { display: inline-flex; align-items: center; flex: none; gap: var(--canvas-layer-indent); }
 .layer-actions[hidden] { display: none; }
-/* The buttons at the end of a heading: Layers folds every section at once; Pages adds a page or a folder. */
+/* The buttons at the end of a heading: Layers folds every section at once; Boards adds a board or a folder. */
 .layer-heading-row .layer-label { flex: 1 1 auto; min-width: 0; text-align: left; }
 .layer-action { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; cursor: pointer; color: var(--canvas-muted); }
 .layer-action:hover, .layer-action:focus-visible { color: var(--canvas-text); }
@@ -326,8 +326,8 @@ body[data-layer-drag] iframe { pointer-events: none; }
 /* Layer names are regular weight, and their icons (and the fold arrow) are softer than the text; the fold arrow comes back to full on hover. */
 .layers-drawer .layer-row, .layer-ghost .layer-row { font-weight: 400; }
 .layer-row .ui-icon { opacity: .6; }
-/* Pages and folders chosen with Shift or Command fill with a faded accent; the open page, once others are chosen, a deeper shade of it.
-   With nothing else chosen the open page keeps the plain chosen look. */
+/* Boards and folders chosen with Shift or Command fill with a faded accent; the open board, once others are chosen, a deeper shade of it.
+   With nothing else chosen the open board keeps the plain chosen look. */
 .layers-drawer .layer-row:is([data-chosen], [data-chosen-here]) { box-shadow: none; }
 .layers-drawer .layer-row[data-chosen] { background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-panel)); }
 .layers-drawer .layer-row[data-chosen-here] { background: color-mix(in oklab, var(--canvas-accent) 30%, var(--canvas-panel)); }
@@ -335,7 +335,7 @@ body[data-layer-drag] iframe { pointer-events: none; }
 .layers-drawer .layer-row[data-chosen-here]:active { background-color: color-mix(in oklab, var(--canvas-accent) 30%, var(--canvas-panel)); }
 /* A folder row has no hover or pressed look: a press on it does nothing (its arrow folds it, Shift or Command chooses it). */
 .layers-drawer .layer-row[data-kind="folder"]:not([data-chosen], [data-chosen-here], [data-menu-for]):is(:hover, :active) { background: none; }
-/* The page or folder a right-click menu is open for wears the hover color; the open page, a shade darker than its own. */
+/* The board or folder a right-click menu is open for wears the hover color; the open board, a shade darker than its own. */
 .layers-drawer .layer-row[data-menu-for]:not([data-chosen], [data-chosen-here]) { background: var(--canvas-button-hover); }
 .layers-drawer .layer-row[data-menu-for][aria-pressed="true"]:not([data-chosen], [data-chosen-here]) { background: color-mix(in oklab, var(--canvas-selected) 97%, black); }
 .layer-fold:hover svg { opacity: 1; }
@@ -520,8 +520,8 @@ body[data-text-select],body[data-text-select] * { cursor: text !important; }
 .device-gate-icons { display: flex; gap: 16px; color: var(--canvas-text); }
 .device-gate-icons .ui-icon { width: 32px; height: 32px; }
 
-/* The menu of a page or folder row in the panel. */
-#page-menu { --page-menu-width: 170px; width: var(--page-menu-width); min-width: 0; }
+/* The menu of a board or folder row in the panel. */
+#board-menu { --board-menu-width: 170px; width: var(--board-menu-width); min-width: 0; }
 
 /* Sections: a plain box a shade darker than the canvas, with an outline, drawn below what
    is inside it. The title card keeps its size at every zoom (scaled by 1 / zoom). */
@@ -600,7 +600,7 @@ body[data-scrubbing], body[data-scrubbing] * { cursor: ns-resize !important; }
 .layer-fold[hidden] { display: none; }
 .layer-fold svg { width: 16px; height: 16px; transition: rotate 160ms var(--canvas-snap-ease); }
 .layer-fold:hover { color: var(--canvas-text); }
-/* A folded section or folder shows how many rows it holds, in secondary text, right beside the arrow. A folded folder with the open page inside also has an accent dot before it. */
+/* A folded section or folder shows how many rows it holds, in secondary text, right beside the arrow. A folded folder with the open board inside also has an accent dot before it. */
 .layer-count { flex: none; margin-inline-start: auto; color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
 .layer-count[hidden] { display: none; }
 .layer-dot { flex: none; width: 6px; height: 6px; margin-inline-start: auto; border-radius: 50%; background: var(--canvas-accent); }

@@ -1,7 +1,7 @@
-// A three-way merge of a page's state, for when the file changed on disk (an agent, `tio-canvas do`, git, another tab) while this
+// A three-way merge of a board's state, for when the file changed on disk (an agent, `tio-canvas do`, git, another tab) while this
 // tab had changes of its own that were not saved yet. `base` is the state both started from, `mine` what this tab has and `theirs`
 // what the file has now. What only one side changed is kept; what both changed is merged piece by piece, and where both changed the
-// very same value, this tab's wins (the person is at the keyboard). Nothing here touches the page: pure, shared by the browser and the tests.
+// very same value, this tab's wins (the person is at the keyboard). Nothing here touches the DOM: pure, shared by the browser and the tests.
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const canonical = value => JSON.stringify(value, (_key, inner) => isObject(inner) ? Object.fromEntries(Object.keys(inner).sort().map(name => [name, inner[name]])) : inner);
 const same = (a, b) => canonical(a) === canonical(b);

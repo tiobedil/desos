@@ -1,10 +1,10 @@
-// Undo and Redo for what happens to pages and folders (a new page, a rename, a move, a delete), in one line with the edits
-// inside the open page (history.js). The edits live in the page's memory and are gone when the tab goes to another page, but a
-// new page or a delete does exactly that, so these steps are kept in the tab's session storage and survive it.
+// Undo and Redo for what happens to boards and folders (a new board, a rename, a move, a delete), in one line with the edits
+// inside the open board (history.js). The edits live in the board's memory and are gone when the tab goes to another board, but a
+// new board or a delete does exactly that, so these steps are kept in the tab's session storage and survive it.
 //
 // A step is `{ id, op, after, session }`: `op` says what was done (the panel knows how to undo and redo it), `after` is how many
-// edits the open page had made by then, `session` names the page the tab had open. Undo takes a step instead of an edit only
-// when the page has no edit made after it; so the newest thing done is always the first thing undone, whichever kind it was.
+// edits the open board had made by then, `session` names the board the tab had open. Undo takes a step instead of an edit only
+// when the board has no edit made after it; so the newest thing done is always the first thing undone, whichever kind it was.
 // `tags` remembers, for Redo, whether each undone thing was an edit or a step.
 const LIMIT = 50;
 const empty = () => ({ version: 1, undo: [], redo: [], tags: [] });
@@ -12,12 +12,12 @@ const empty = () => ({ version: 1, undo: [], redo: [], tags: [] });
 /**
  * storage   where the steps are kept (sessionStorage; anything with getItem and setItem)
  * key       the name they are kept under (one canvas, one tab)
- * session   a name for this load of the page
- * edits     the edits inside the page: { depth(), canUndo, canRedo, undo(), redo() }
+ * session   a name for this load of the board
+ * edits     the edits inside the board: { depth(), canUndo, canRedo, undo(), redo() }
  * apply(op, 'undo' | 'redo')  does it, and answers { goto?, home?, failed? }; it says its own errors
- * go(answer)   takes the tab where the step says (another page, or home), after the steps are kept
+ * go(answer)   takes the tab where the step says (another board, or home), after the steps are kept
  */
-export function createPageHistory({ storage, key, session, edits, apply, go, changed = () => {} }) {
+export function createBoardHistory({ storage, key, session, edits, apply, go, changed = () => {} }) {
   let state = empty(), running = false, counter = 0;
   try {
     const stored = JSON.parse(storage.getItem(key));
@@ -25,7 +25,7 @@ export function createPageHistory({ storage, key, session, edits, apply, go, cha
   } catch { /* nothing kept, or damaged: start again */ }
   const save = () => { try { storage.setItem(key, JSON.stringify(state)); } catch { /* the steps only live in memory then */ } changed(); };
   const newId = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
-  /** Is the step the next thing to undo? True when the page has made no edit since it. */
+  /** Is the step the next thing to undo? True when the board has made no edit since it. */
   const isNext = entry => edits.depth() <= (entry.session === session ? entry.after : 0);
 
   async function step(entry) {
@@ -42,7 +42,7 @@ export function createPageHistory({ storage, key, session, edits, apply, go, cha
   }
 
   const history = {
-    /** Something was done to pages or folders: keep it, and forget what could have been redone. */
+    /** Something was done to boards or folders: keep it, and forget what could have been redone. */
     record(op) {
       const entry = { id: newId(), op, after: edits.depth(), session };
       state.undo.push(entry); if (state.undo.length > LIMIT) state.undo.shift();
@@ -56,7 +56,7 @@ export function createPageHistory({ storage, key, session, edits, apply, go, cha
       if (!entry || !match(entry.op)) return false;
       change(entry.op); save(); return true;
     },
-    /** The page made an edit: whatever was undone before can no longer be redone. */
+    /** The board made an edit: whatever was undone before can no longer be redone. */
     clearRedo() { if (!state.redo.length && !state.tags.length) return; state.redo = []; state.tags = []; save(); },
     get canUndo() { return edits.canUndo || state.undo.length > 0; },
     get canRedo() {
@@ -64,7 +64,7 @@ export function createPageHistory({ storage, key, session, edits, apply, go, cha
       return false;
     },
     get running() { return running; },
-    /** Undoes the newest thing done: an edit in the page, or a step. */
+    /** Undoes the newest thing done: an edit in the board, or a step. */
     async undo() {
       if (running) return false;
       const entry = state.undo.at(-1);

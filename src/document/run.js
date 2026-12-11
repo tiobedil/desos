@@ -4,6 +4,7 @@ import { DocumentError } from "./format.js";
 import { createModel, toState, syncOrder } from "./model.js";
 import { find, keysOfKind, nameOf, rectOf, resolveRef, refreshArrows, headedRect } from "./objects.js";
 import { commandByName } from "./commands/index.js";
+import { unknownCommand } from "./words.js";
 import { checkArgs } from "./commands/define.js";
 
 const KINDS = ["frame", "text", "section", "arrow", "decision"];
@@ -13,7 +14,7 @@ function contextFor(model, named, options) {
     model, zoom: options.zoom ?? 1, named, history: options.history, skipHistory: false, ...options.scope,
     // The canvas as it was when the batch started: what undo and redo compare the file against.
     currentState: () => options.current,
-    // The model is swapped in place (page.undo, page.clear), so what already holds it keeps seeing the new canvas.
+    // The model is swapped in place (board.undo, board.clear), so what already holds it keeps seeing the new canvas.
     replaceModel(next) { for (const name of Object.keys(model)) delete model[name]; Object.assign(model, next); },
     ref: (ref, kinds = KINDS) => resolveRef(model, ref, { kinds, named }),
     refs(list, kinds = KINDS) { const keys = [...new Set(list.map(ref => this.ref(ref, kinds)))]; if (!keys.length) throw new DocumentError("No objects were named."); return keys; },
@@ -35,7 +36,7 @@ export async function runCommands(state, project, commands, options = {}) {
     try {
       if (!entry || typeof entry.command !== "string") throw new DocumentError('Each command is an object with a "command" name.');
       const spec = commandByName.get(entry.command);
-      if (!spec) throw new DocumentError(`There is no command "${entry.command}". \`schema\` lists them.`);
+      if (!spec) throw unknownCommand(entry.command, "`schema`");
       const { command: _, as, ...given } = entry;
       const result = await spec.run(ctx, checkArgs(spec, given)) ?? {};
       refreshArrows(model); syncOrder(model);

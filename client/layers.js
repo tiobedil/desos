@@ -7,9 +7,9 @@ export function deviceKind(preset,presets){return presets[preset]?.device??'cust
 // Arrows and decisions are always drawn over everything else, so they sit in their own section at the top of the list: their
 // rows can be chosen but not dragged or dropped between. A heading row (Arrows, Layers) only opens and closes its section.
 const FIXED=new Set(['arrow','decision','heading']);
-export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany,onFold,onAction,pages={},split=null,onSplit}){
+export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize,onSelect,onDrop,onCollapse,onRename,onSelectMany,onFold,onAction,boards={},split=null,onSplit}){
   // Layers and Arrows are two lists in two sections of their own, each scrolling by itself; `sections` holds all three.
-  const list=root.querySelector('#layers-list'),pageList=root.querySelector('#pages-list'),arrowList=root.querySelector('#arrows-list'),sections=root.querySelector('.layers-sections'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#frames-count');
+  const list=root.querySelector('#layers-list'),boardList=root.querySelector('#boards-list'),arrowList=root.querySelector('#arrows-list'),sections=root.querySelector('.layers-sections'),toggle=root.querySelector('#layers-toggle'),count=root.querySelector('#frames-count');
   const rows=new Map(),ghost=document.createElement('div');ghost.className='layer-ghost';ghost.hidden=true;ghost.setAttribute('aria-hidden','true');ghost.inert=true;document.body.append(ghost);
   let current=[],selected=new Set(),drag=null,scrollFrame=0,info=new Map(),folding=false;
   const FOLD_MS=180,FOLD_EASE='cubic-bezier(0.23, 1, 0.32, 1)';
@@ -18,7 +18,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   // Each shown section's height and the room above it (a closed Arrows section floats to the bottom, so there can be some).
   function placeSections(){
     const places=new Map(),top=sections.getBoundingClientRect().top;let edge=top;
-    for(const name of ['pages','layers','arrows']){
+    for(const name of ['boards','layers','arrows']){
       const el=headSection.get(`group:${name}`);if(el.hidden)continue;
       const box=el.getBoundingClientRect();places.set(name,{height:box.height,gap:Math.max(0,box.top-edge)});edge=box.bottom;
     }
@@ -77,7 +77,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   }
   toggle.addEventListener('click',()=>{cancel();const value=!root.hasAttribute('data-collapsed');animateCollapse(value);onCollapse(value);});
   setCollapsed(collapsed);
-  const headSection=new Map([['group:pages',sections.querySelector('[data-section="pages"]')],['group:arrows',sections.querySelector('[data-section="arrows"]')],['group:layers',sections.querySelector('[data-section="layers"]')]]);
+  const headSection=new Map([['group:boards',sections.querySelector('[data-section="boards"]')],['group:arrows',sections.querySelector('[data-section="arrows"]')],['group:layers',sections.querySelector('[data-section="layers"]')]]);
   const sectionSplit=createSectionSplit({root:sections,sizes:split,onChange:onSplit,glide:glideAround});
   // The right edge drags the expanded width. Past the min or max it gives less and
   // less (the text box curve), then springs back with the shared bounce.
@@ -136,7 +136,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)setWidth(target);
     else stopSpring=spring(from,target,setWidth,BOUNCE);
   });
-  // Items run bottom to top: { id, kind: 'screen' | 'text' | 'section' | 'arrow' | 'decision' | 'page' | 'folder' | 'heading', title, preset, component, depth, parent, children, folded }.
+  // Items run bottom to top: { id, kind: 'screen' | 'text' | 'section' | 'arrow' | 'decision' | 'board' | 'folder' | 'heading', title, preset, component, depth, parent, children, folded }.
   // `depth` is how many sections the item is inside; its row is indented by that much, and `parent` is the
   // layer id of the section it is in. A section with `children` (how many rows it holds) has a chevron that folds its rows away
   // (`folded`: they are left out of `items`). A component frame has its own icon. A text layer is named by
@@ -176,15 +176,15 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
           h('span',{class:'layer-fold',dataset:{fold:''},role:'button','aria-label':'Fold','aria-expanded':'true',hidden:true},Icon('chevron-down')));
         row=h(heading?'div':'li',heading?{class:'layers-head'}:{},button);rows.set(id,row);if(!heading)fresh.add(row);
       }
-      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':itemKind==='arrow'?(item.arrowKind==='elbow'?'elbow':'arrow'):itemKind==='decision'?'decision':itemKind==='heading'?'chevron-down':itemKind==='folder'?(item.folded?'folder':'folder-open'):itemKind==='page'?'document':item.component?'component':item.state?'state':deviceKind(preset,presets);button.dataset.kind=itemKind;
+      const button=row.firstElementChild,kind=itemKind==='text'?'text':itemKind==='section'?'section':itemKind==='arrow'?(item.arrowKind==='elbow'?'elbow':'arrow'):itemKind==='decision'?'decision':itemKind==='heading'?'chevron-down':itemKind==='folder'?(item.folded?'folder':'folder-open'):itemKind==='board'?'document':item.component?'component':item.state?'state':deviceKind(preset,presets);button.dataset.kind=itemKind;
       button.style.setProperty('--layer-depth',String(item.depth??0));
       const fold=button.querySelector('.layer-fold');fold.hidden=!item.children;
       if(item.children){fold.setAttribute('aria-expanded',String(!item.folded));fold.setAttribute('aria-label',`${item.folded?'Show':'Hide'} what is in ${title}`);fold.dataset.tooltip=item.folded?'Show contents':'Hide contents';}
       button.toggleAttribute('data-folded',!!item.folded);
       // A folded section or folder says how many rows it holds (`children`), in secondary text beside its arrow; a heading does not. A folded folder
-      // with the open page inside it (`holdsOpenPage`) also shows an accent dot before the count.
+      // with the open board inside it (`holdsOpenBoard`) also shows an accent dot before the count.
       const total=itemKind==='heading'?0:item.children??0,tally=button.querySelector('.layer-count');tally.hidden=!(item.folded&&total);if(!tally.hidden&&tally.textContent!==String(total))tally.textContent=String(total);
-      button.querySelector('.layer-dot').hidden=!(item.folded&&item.holdsOpenPage);
+      button.querySelector('.layer-dot').hidden=!(item.folded&&item.holdsOpenBoard);
       if(itemKind==='heading'){
         // The buttons sit in one box that carries an empty tooltip, so pointing at the gaps between them shows nothing (not the heading's own).
         let box=button.querySelector('.layer-actions');
@@ -203,13 +203,13 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
       }
       else if(button.dataset.device!==kind){setIcon(button.querySelector('.layer-device'),kind);button.dataset.device=kind;}
       if(!button.querySelector('.layer-label').isContentEditable && button.querySelector('.layer-label').textContent!==title)button.querySelector('.layer-label').textContent=title;delete button.dataset.tooltip;
-      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='heading'?'Heading':itemKind==='folder'?(item.holdsOpenPage&&item.folded?'Folder, holds the open page':'Folder'):itemKind==='page'?'Page':item.component?'Component':item.state?`State of ${item.stateOf}`:presets[preset]?.label??'Custom'}`);if(itemKind==='heading')button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(selected.has(id)));
-      // A page or folder picked with Shift or Command shows a faded accent; the open page shows a deeper one, but only when it was picked too.
-      const picked=(itemKind==='page'||itemKind==='folder')&&!!item.chosen;
+      button.setAttribute('aria-label',`${title}, ${itemKind==='text'?'Text':itemKind==='section'?'Section':itemKind==='arrow'?'Arrow':itemKind==='decision'?'Decision':itemKind==='heading'?'Heading':itemKind==='folder'?(item.holdsOpenBoard&&item.folded?'Folder, holds the open board':'Folder'):itemKind==='board'?'Board':item.component?'Component':item.state?`State of ${item.stateOf}`:presets[preset]?.label??'Custom'}`);if(itemKind==='heading')button.removeAttribute('aria-pressed');else button.setAttribute('aria-pressed',String(selected.has(id)));
+      // A board or folder picked with Shift or Command shows a faded accent; the open board shows a deeper one, but only when it was picked too.
+      const picked=(itemKind==='board'||itemKind==='folder')&&!!item.chosen;
       button.toggleAttribute('data-chosen',picked&&!item.active);button.toggleAttribute('data-chosen-here',picked&&!!item.active);
       // A heading goes first in its section; every other row goes in its list, in order. Arrows and decisions have a list of their own.
       if(itemKind==='heading'){const section=headSection.get(id);if(row.parentNode!==section)section.insertBefore(row,section.querySelector('ol'));continue;}
-      const target=itemKind==='arrow'||itemKind==='decision'?arrowList:itemKind==='page'||itemKind==='folder'?pageList:list,previous=lastIn.get(target);
+      const target=itemKind==='arrow'||itemKind==='decision'?arrowList:itemKind==='board'||itemKind==='folder'?boardList:list,previous=lastIn.get(target);
       let next=previous?previous.nextElementSibling:target.firstElementChild;while(next?.hasAttribute('data-leaving'))next=next.nextElementSibling;
       if(next!==row)target.insertBefore(row,next);lastIn.set(target,row);
     }
@@ -218,7 +218,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     // A section shows only while its heading is there, and is closed when its heading says so. A list with no rows left (rows that are
     // closing up do not count) has no room under it, which closes up with the same 180ms as the rows.
     for(const [headId,section] of headSection){section.hidden=!rows.has(headId);section.toggleAttribute('data-folded',!!info.get(headId)?.folded);}
-    for(const ol of [pageList,arrowList,list])ol.toggleAttribute('data-closed',![...ol.children].some(row=>row.tagName==='LI'&&!row.hasAttribute('data-leaving')));
+    for(const ol of [boardList,arrowList,list])ol.toggleAttribute('data-closed',![...ol.children].some(row=>row.tagName==='LI'&&!row.hasAttribute('data-leaving')));
     if(lift)endGlide(lift);
     if(focused && rows.has(focused) && document.activeElement?.dataset.layerId!==focused)rows.get(focused).firstElementChild.focus({preventScroll:true});
   }
@@ -232,9 +232,9 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   // or below the section itself (less indented), and the line shows which.
   const nest=()=>parseFloat(getComputedStyle(root).getPropertyValue('--canvas-layer-nest'))||16;
   const depthOf=id=>info.get(id)?.depth??0;
-  // A section of the canvas or a folder of pages holds rows: a drop on its middle goes inside it.
+  // A section of the canvas or a folder of boards holds rows: a drop on its middle goes inside it.
   const isContainer=id=>['section','folder'].includes(info.get(id)?.kind);
-  const isPageRow=id=>['page','folder'].includes(info.get(id)?.kind);
+  const isBoardRow=id=>['board','folder'].includes(info.get(id)?.kind);
   function targetAt(x,y){
     const moving=id=>{for(let at=id;at;at=info.get(at)?.parent)if(drag.ids.includes(at))return true;return false;};
     const visible=[...drag.list.children].filter(row=>row!==line&&!row.hasAttribute('data-leaving')).map(row=>row.firstElementChild.dataset.layerId).filter(id=>!moving(id)&&!FIXED.has(info.get(id)?.kind));
@@ -286,9 +286,9 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     for(const row of rows.values())delete row.dataset.dragging;
     if(old && root.hasPointerCapture(old.pointer))root.releasePointerCapture(old.pointer);
   }
-  const rangeSelection=createRangeSelection({root:sections,startTarget:'[data-layer-id]:not([data-kind="page"]):not([data-kind="folder"])',items:()=>[...current].filter(id=>info.get(id)?.kind!=='heading'&&!isPageRow(id)).reverse(),selected:()=>[...selected],onChange:ids=>{const group=ids.find(id=>info.get(id)?.kind==='heading');if(group){folding=true;onFold?.(group);folding=false;}else onSelectMany(ids);},toggleModifiers:true});
-  // Pages and folders are chosen the same way (Shift and Command or Ctrl add rows), but among themselves, top row first.
-  const pageSelection=createRangeSelection({items:()=>[...current].filter(isPageRow).reverse(),selected:()=>current.filter(id=>isPageRow(id)&&info.get(id)?.chosen),onChange:ids=>pages.select?.(ids),toggleModifiers:true});
+  const rangeSelection=createRangeSelection({root:sections,startTarget:'[data-layer-id]:not([data-kind="board"]):not([data-kind="folder"])',items:()=>[...current].filter(id=>info.get(id)?.kind!=='heading'&&!isBoardRow(id)).reverse(),selected:()=>[...selected],onChange:ids=>{const group=ids.find(id=>info.get(id)?.kind==='heading');if(group){folding=true;onFold?.(group);folding=false;}else onSelectMany(ids);},toggleModifiers:true});
+  // Boards and folders are chosen the same way (Shift and Command or Ctrl add rows), but among themselves, top row first.
+  const boardSelection=createRangeSelection({items:()=>[...current].filter(isBoardRow).reverse(),selected:()=>current.filter(id=>isBoardRow(id)&&info.get(id)?.chosen),onChange:ids=>boards.select?.(ids),toggleModifiers:true});
   // The chevron on a section row folds its contents away; it never selects or drags the row.
   sections.addEventListener('pointerdown',event=>{
     if(event.target.matches?.('.layer-actions')){event.preventDefault();event.stopPropagation();return;}
@@ -298,7 +298,7 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   },true);
   sections.addEventListener('click',event=>{if(event.target.matches?.('.layer-actions')||event.target.closest?.('[data-fold],[data-action]')){event.preventDefault();event.stopPropagation();}},true);
   // A name being renamed sits inside its row's button: a Space typed into it would also press the button (its pressed
-  // look, and in some browsers a click that opens the page or folds the folder). The space is typed here instead.
+  // look, and in some browsers a click that opens the board or folds the folder). The space is typed here instead.
   for(const type of ['keydown','keyup'])sections.addEventListener(type,event=>{
     if(event.key!==' '||!event.target.isContentEditable||!event.target.closest('[data-layer-id]'))return;
     event.preventDefault();if(type==='keydown')document.execCommand('insertText',false,' ');
@@ -308,24 +308,24 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     const action=event.target.closest?.('[data-action]');if(!action||event.target!==action||(event.key!=='Enter'&&event.key!==' '))return;
     event.preventDefault();event.stopPropagation();folding=true;onAction?.(action.dataset.action);folding=false;
   });
-  // Enter or Space on a focused page or folder; the menu, Delete, F2 and a middle click are for pages and folders too.
-  const pageButton=event=>{const button=event.target.closest?.('[data-layer-id]');return button&&isPageRow(button.dataset.layerId)?button:null;};
+  // Enter or Space on a focused board or folder; the menu, Delete, F2 and a middle click are for boards and folders too.
+  const boardButton=event=>{const button=event.target.closest?.('[data-layer-id]');return button&&isBoardRow(button.dataset.layerId)?button:null;};
   sections.addEventListener('click',event=>{
     // A space typed into a name being renamed also reaches its row as a keyboard click: it is part of the name, not a press.
-    const button=event.detail===0?pageButton(event):null;if(!button||button.querySelector('[contenteditable]'))return;
-    const id=button.dataset.layerId;if(info.get(id).kind==='page')pages.open?.(id);else{folding=true;onFold?.(id);folding=false;}
+    const button=event.detail===0?boardButton(event):null;if(!button||button.querySelector('[contenteditable]'))return;
+    const id=button.dataset.layerId;if(info.get(id).kind==='board')boards.open?.(id);else{folding=true;onFold?.(id);folding=false;}
   });
-  sections.addEventListener('auxclick',event=>{const button=event.button===1?pageButton(event):null;if(!button||info.get(button.dataset.layerId).kind!=='page')return;event.preventDefault();pages.open?.(button.dataset.layerId,{newTab:true});});
+  sections.addEventListener('auxclick',event=>{const button=event.button===1?boardButton(event):null;if(!button||info.get(button.dataset.layerId).kind!=='board')return;event.preventDefault();boards.open?.(button.dataset.layerId,{newTab:true});});
   sections.addEventListener('contextmenu',event=>{
-    const button=pageButton(event);if(!button)return;
+    const button=boardButton(event);if(!button)return;
     event.preventDefault();cancel();
     const box=button.getBoundingClientRect(),keyboard=event.clientX===0&&event.clientY===0;
-    pages.menu?.(button.dataset.layerId,keyboard?box.left+24:event.clientX,keyboard?box.bottom:event.clientY);
+    boards.menu?.(button.dataset.layerId,keyboard?box.left+24:event.clientX,keyboard?box.bottom:event.clientY);
   });
   sections.addEventListener('keydown',event=>{
-    const button=pageButton(event);if(!button||event.target!==button)return;
+    const button=boardButton(event);if(!button||event.target!==button)return;
     const id=button.dataset.layerId;
-    if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();event.stopPropagation();pages.remove?.(id);}
+    if(event.key==='Delete'||event.key==='Backspace'){event.preventDefault();event.stopPropagation();boards.remove?.(id);}
     else if(event.key==='F2'){event.preventDefault();onRename(id,button.querySelector('.layer-label'));}
   });
   sections.addEventListener('dblclick',event=>{
@@ -346,11 +346,11 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
     if(!drag.moved){
       root.setPointerCapture(event.pointerId);
       drag.moved=true;
-      // A page or folder moves with the pages and folders chosen with it, and a press on one that is not chosen takes just that one (a click would open it).
-      if(isPageRow(drag.id))drag.ids=info.get(drag.id)?.chosen?current.filter(id=>info.get(id)?.chosen&&isPageRow(id)):[drag.id];
+      // A board or folder moves with the boards and folders chosen with it, and a press on one that is not chosen takes just that one (a click would open it).
+      if(isBoardRow(drag.id))drag.ids=info.get(drag.id)?.chosen?current.filter(id=>info.get(id)?.chosen&&isBoardRow(id)):[drag.id];
       else{
         if(!selected.has(drag.id))onSelect(drag.id,false);
-        drag.ids=current.filter(id=>selected.has(id)&&!FIXED.has(info.get(id)?.kind)&&!isPageRow(id));
+        drag.ids=current.filter(id=>selected.has(id)&&!FIXED.has(info.get(id)?.kind)&&!isBoardRow(id));
       }
       if(line.parentNode!==drag.list)drag.list.append(line);
       document.body.dataset.layerDrag='';
@@ -375,9 +375,9 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
   root.addEventListener('pointerup',event=>{
     if(!drag || event.pointerId!==drag.pointer)return;
     const old=drag;cancel();
-    // A page or folder let go over its own row, without going sideways (which picks a folder level), was a click
+    // A board or folder let go over its own row, without going sideways (which picks a folder level), was a click
     // that wobbled: it would go back where it was, so it opens or chooses the row instead.
-    if(old.moved&&isPageRow(old.id)&&old.y>=old.top&&old.y<=old.bottom&&Math.abs(old.pointerX-old.x)<12)old.moved=false;
+    if(old.moved&&isBoardRow(old.id)&&old.y>=old.top&&old.y<=old.bottom&&Math.abs(old.pointerX-old.x)<12)old.moved=false;
     if(old.moved){
       if(old.target){
         const tops=new Map([...rows].map(([id,row])=>[id,row.getBoundingClientRect().top]));
@@ -388,12 +388,12 @@ export function createLayerDrawer({root,presets,collapsed=false,width=0,onResize
         }
       }
     }
-    else if(isPageRow(old.id)){
-      // Only Shift or Command (Ctrl) chooses a page or folder. A plain press lets go of the chosen rows, and opens a page;
+    else if(isBoardRow(old.id)){
+      // Only Shift or Command (Ctrl) chooses a board or folder. A plain press lets go of the chosen rows, and opens a board;
       // on a folder it does nothing else (a folder folds only by its arrow, like a section).
       const modified=old.shiftKey||old.metaKey||old.ctrlKey;
-      if(modified)pageSelection.select(old.id,old);
-      else{pages.select?.([]);if(info.get(old.id).kind==='page')pages.open?.(old.id);}
+      if(modified)boardSelection.select(old.id,old);
+      else{boards.select?.([]);if(info.get(old.id).kind==='board')boards.open?.(old.id);}
     }
     else rangeSelection.select(old.id,old);
     rows.get(old.id)?.firstElementChild.focus({preventScroll:true});

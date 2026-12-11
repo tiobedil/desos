@@ -1,20 +1,20 @@
 // What an agent does with states: `tio-canvas state <action>` and the MCP tools state_<action>. There is no button for any
 // of this on the canvas, on purpose: which states a frame has, and whether a prototype's states move to production,
-// is decided by an agent following the skill (`tio-canvas skill states`). Placing a state frame on a page is a
+// is decided by an agent following the skill (`tio-canvas skill states`). Placing a state frame on a board is a
 // frame.add like any other (its source is "state:<frame>/<name>").
 import path from "node:path";
 import { readFile, stat, writeFile as write } from "node:fs/promises";
 import { resolveProject, loadProject } from "../project.js";
 import { createCanvasDocument } from "../document/index.js";
 import { DocumentError } from "../document/format.js";
-import { PageError } from "../pages.js";
+import { BoardError } from "../boards.js";
 import { STATE_NAME, RecipeError, stateId, parseStateId, bootUrl } from "./recipe.js";
 import { listStates, loadRecipe, readRecipeFile, recipeFile, recipeTemplate, writeRecipe, removeRecipe, moveStates } from "./store.js";
 import { stateSource } from "../../client/registry.js";
 
 const wrap = async work => {
   try { return await work(); }
-  catch (error) { if (error instanceof RecipeError) throw new DocumentError(error.message); if (error instanceof PageError) throw new DocumentError(error.message); throw error; }
+  catch (error) { if (error instanceof RecipeError) throw new DocumentError(error.message); if (error instanceof BoardError) throw new DocumentError(error.message); throw error; }
 };
 
 async function open(options) {
@@ -23,30 +23,30 @@ async function open(options) {
   return { project, loaded, frameOf: id => loaded.screens.find(screen => screen.id === id) };
 }
 
-/** Every placed frame of these states, on every page of every canvas: [{ canvas, page, ref, source }]. */
+/** Every placed frame of these states, on every board of every canvas: [{ canvas, board, ref, source }]. */
 async function placed(project, loaded, ids) {
   const doc = createCanvasDocument(project, loaded), found = [];
   for (const { id: canvasId } of await doc.canvases.list().catch(() => [])) {
     const canvas = await doc.canvases.open(canvasId);
-    for (const page of (await canvas.pages.list()).pages) {
-      const { state } = await canvas.pages.read(page.id);
-      for (const instance of state?.instances ?? []) if (ids.includes(instance?.sourceId)) found.push({ canvas: canvasId, page: page.id, ref: `frame:${instance.id}`, source: instance.sourceId });
+    for (const board of (await canvas.boards.list()).boards) {
+      const { state } = await canvas.boards.read(board.id);
+      for (const instance of state?.instances ?? []) if (ids.includes(instance?.sourceId)) found.push({ canvas: canvasId, board: board.id, ref: `frame:${instance.id}`, source: instance.sourceId });
     }
   }
   return found;
 }
 
-/** Points the placed frames of one frame's states at another frame's (promote), on every page. Returns how many changed. */
+/** Points the placed frames of one frame's states at another frame's (promote), on every board. Returns how many changed. */
 async function repoint(project, loaded, from, to, names) {
   const doc = createCanvasDocument(project, loaded), map = new Map(names.map(name => [stateId(from, name), stateId(to, name)]));
   let count = 0;
   for (const { id: canvasId } of await doc.canvases.list().catch(() => [])) {
     const canvas = await doc.canvases.open(canvasId);
-    for (const page of (await canvas.pages.list()).pages) {
-      const { state, hash } = await canvas.pages.read(page.id);
+    for (const board of (await canvas.boards.list()).boards) {
+      const { state, hash } = await canvas.boards.read(board.id);
       if (!Array.isArray(state?.instances) || !state.instances.some(instance => map.has(instance?.sourceId))) continue;
       const next = { ...state, instances: state.instances.map(instance => map.has(instance?.sourceId) ? (count++, { ...instance, sourceId: map.get(instance.sourceId) }) : instance) };
-      await canvas.pages.writeState(page.id, next, { base: hash });
+      await canvas.boards.writeState(board.id, next, { base: hash });
     }
   }
   return count;
@@ -142,7 +142,7 @@ export const stateActions = [
   },
   {
     name: "promote",
-    summary: "Moves every state of a prototype frame to the production frame its code was merged into, and points the placed state frames on every canvas page at the production states. Do it only after the prototype's code is in the production page.",
+    summary: "Moves every state of a prototype frame to the production frame its code was merged into, and points the placed state frames on every canvas board at the production states. Do it only after the prototype's code is in the production page.",
     args: { from: { type: "string", required: true, description: "the prototype frame whose states move" }, to: { type: "string", required: true, description: "the production frame that now has the prototype's code" } },
     async run(options, args) {
       const { project, loaded, frameOf } = await open(options);

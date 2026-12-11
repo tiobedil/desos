@@ -1,4 +1,4 @@
-// Frames: what is put on a page of the canvas, from the project's web pages and components. Adding, naming, sizing, turning, and a component's dials.
+// Frames: what is put on a board of the canvas, from the project's web pages and components. Adding, naming, sizing, turning, and a component's dials.
 import { presets, componentProps } from "../../../client/registry.js";
 import { extent } from "../../../client/extent.js";
 import { DocumentError } from "../format.js";
@@ -42,7 +42,7 @@ export function checkProps(model, screen, props) {
 export default [
   command({
     name: "frame.add",
-    summary: "Puts one of the project's frames (a web page) or a component on the page as a new frame. Without x and y it goes beside what is already there (to the right of `near` when given), or in the middle of an empty canvas, never on top of something. With x and y it goes there, and the result carries `warnings` when that overlaps something or is far from everything.",
+    summary: "Puts one of the project's frames (a web page) or a component on the board as a new frame. Without x and y it goes beside what is already there (to the right of `near` when given), or in the middle of an empty canvas, never on top of something. With x and y it goes there, and the result carries `warnings` when that overlaps something or is far from everything.",
     ui: "Add frame (Command+K), then click the canvas",
     args: {
       source: { type: "string", required: true, description: "a frame id or title, a component id or title, or a state (\"state:<frame>/<name>\" or \"<frame>/<name>\"; `sources` lists them)" },

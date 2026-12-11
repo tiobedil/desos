@@ -16,7 +16,7 @@ export function parseStateId(id) {
 
 /**
  * The host name of one state frame on the canvas: every frame has its own, so its cookies, storage and service
- * worker are its own. Two frames of the same state are two hosts. (`instance` is the frame's id on the page.)
+ * worker are its own. Two frames of the same state are two hosts. (`instance` is the frame's id on the board.)
  */
 export function frameLabel(instance) {
   const clean = String(instance).toLowerCase().replace(/[^a-z0-9]/g, "");

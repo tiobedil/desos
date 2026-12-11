@@ -1,16 +1,17 @@
-// The canvases of a project, for programs: an AI agent, the command line, a script. It reads and writes the page files of the
-// project (see src/pages.js and src/canvases.js) and runs commands on them (run.js). It needs no browser and no server.
+// The canvases of a project, for programs: an AI agent, the command line, a script. It reads and writes the board files of the
+// project (see src/boards.js and src/canvases.js) and runs commands on them (run.js). It needs no browser and no server.
 //
 //   const canvas = await openCanvas({ root: process.cwd() });
-//   await canvas.apply([{ command: "frame.add", source: "home" }], { canvas: "main", page: "Page 1" });
+//   await canvas.apply([{ command: "frame.add", source: "home" }], { canvas: "main", board: "Board 1" });
 //   const state = await canvas.describe({ canvas: "main" });
 //
-// `canvas` and `page` name where a call works, by id or by name. Left out, the only canvas is used, and the first page of it.
+// `canvas` and `board` name where a call works, by id or by name. Left out, the only canvas is used, and the first board of it.
 import { resolveProject, loadProject } from "../project.js";
 import { createCanvasStore } from "../canvases.js";
-import { PageError } from "../pages.js";
-import { listRows } from "../../client/pages-tree.js";
+import { BoardError } from "../boards.js";
+import { listRows } from "../../client/boards-tree.js";
 import { DocumentError } from "./format.js";
+import { refuseOldBoardOption } from "./words.js";
 import { createModel, toState } from "./model.js";
 import { createHistory } from "./history.js";
 import { runCommands } from "./run.js";
@@ -31,76 +32,77 @@ export function createCanvasDocument(project, loaded) {
     legacy: { documentFile: project.legacyDocumentFile, layoutsDir: project.legacyLayoutsDir },
   });
   const histories = new Map();
-  const historyOf = (canvasId, pageId) => { const key = `${canvasId}/${pageId}`; if (!histories.has(key)) histories.set(key, createHistory(project, key)); return histories.get(key); };
+  const historyOf = (canvasId, boardId) => { const key = `${canvasId}/${boardId}`; if (!histories.has(key)) histories.set(key, createHistory(project, key)); return histories.get(key); };
 
   /** The canvas a call means: the one named, or the only one. */
   async function canvasOf(wanted) {
     const all = await canvases.list();
     if (wanted !== undefined && wanted !== null && wanted !== "") {
-      try { return await canvases.open((await canvases.find(String(wanted))).id); } catch (error) { if (error instanceof PageError) throw new DocumentError(error.message); throw error; }
+      try { return await canvases.open((await canvases.find(String(wanted))).id); } catch (error) { if (error instanceof BoardError) throw new DocumentError(error.message); throw error; }
     }
     if (all.length === 1) return canvases.open(all[0].id);
     if (!all.length) throw new DocumentError("This project has no canvas yet. Make one with the canvas.create command, or open /canvas/ and choose New canvas.");
     throw new DocumentError(`This project has ${all.length} canvases; say which one (canvas): ${all.map(item => `${item.id} ("${item.name}")`).join(", ")}.`);
   }
-  /** The page a call means in a canvas: the one named (by id or by name), or the first one the Pages panel lists. */
-  async function pageOf(canvas, wanted) {
-    const { pages, folders, order } = await canvas.pages.list();
+  /** The board a call means in a canvas: the one named (by id or by name), or the first one the Boards panel lists. */
+  async function boardOf(canvas, wanted) {
+    const { boards, folders, order } = await canvas.boards.list();
     if (wanted !== undefined && wanted !== null && wanted !== "") {
-      const byId = pages.find(page => page.id === wanted);
+      const byId = boards.find(board => board.id === wanted);
       if (byId) return byId;
-      const byName = pages.filter(page => page.name.toLowerCase() === String(wanted).trim().toLowerCase());
+      const byName = boards.filter(board => board.name.toLowerCase() === String(wanted).trim().toLowerCase());
       if (byName.length === 1) return byName[0];
-      throw new DocumentError(byName.length ? `More than one page is called "${wanted}". Use its id.` : `There is no page "${wanted}" in the canvas "${canvas.name}". Its pages: ${pages.map(page => `${page.id} ("${page.name}")`).join(", ") || "none"}.`);
+      throw new DocumentError(byName.length ? `More than one board is called "${wanted}". Use its id.` : `There is no board "${wanted}" in the canvas "${canvas.name}". Its boards: ${boards.map(board => `${board.id} ("${board.name}")`).join(", ") || "none"}.`);
     }
-    const first = listRows({ items: pages, folders, order, open: new Set(folders) }).find(row => row.kind === "page");
-    if (!first) throw new DocumentError(`The canvas "${canvas.name}" has no pages.`);
+    const first = listRows({ items: boards, folders, order, open: new Set(folders) }).find(row => row.kind === "board");
+    if (!first) throw new DocumentError(`The canvas "${canvas.name}" has no boards.`);
     return first.item;
   }
-  /** Where a call works: the canvas and the page, with the page's contents. */
+  /** Where a call works: the canvas and the board, with the board's contents. */
   async function target(options = {}) {
-    const canvas = await canvasOf(options.canvas), summary = await pageOf(canvas, options.page);
-    const page = await canvas.pages.read(summary.id);
-    return { canvas, page, history: historyOf(canvas.id, page.id) };
+    refuseOldBoardOption(options);
+    const canvas = await canvasOf(options.canvas), summary = await boardOf(canvas, options.board);
+    const board = await canvas.boards.read(summary.id);
+    return { canvas, board, history: historyOf(canvas.id, board.id) };
   }
-  const where = ({ canvas, page }) => ({ canvas: { id: canvas.id, name: canvas.name }, page: { id: page.id, name: page.name, folder: page.folder } });
+  const where = ({ canvas, board }) => ({ canvas: { id: canvas.id, name: canvas.name }, board: { id: board.id, name: board.name, folder: board.folder } });
 
   return {
     project, canvases, emptyState,
-    /** Which canvas and page a call with these options works on (ids and names). */
-    async locate(options) { const { canvas, page } = await target(options); return where({ canvas, page }); },
-    /** What is on the page, as plain data (see describe.js), with the canvas and page it is. */
+    /** Which canvas and board a call with these options works on (ids and names). */
+    async locate(options) { const { canvas, board } = await target(options); return where({ canvas, board }); },
+    /** What is on the board, as plain data (see describe.js), with the canvas and board it is. */
     async describe(options = {}) {
       const found = await target(options);
-      return { ...where(found), ...describeCanvas(createModel(found.page.state, modelProject), { zoom: options.zoom }), pages: (await found.canvas.pages.list()).pages.map(({ id, name, folder }) => ({ id, name, folder })) };
+      return { ...where(found), ...describeCanvas(createModel(found.board.state, modelProject), { zoom: options.zoom }), boards: (await found.canvas.boards.list()).boards.map(({ id, name, folder }) => ({ id, name, folder })) };
     },
-    /** The frames and components that can be put on the page. */
-    async sources(options = {}) { const { page } = await target(options); return describeSources(createModel(page.state, modelProject)); },
+    /** The frames and components that can be put on the board. */
+    async sources(options = {}) { const { board } = await target(options); return describeSources(createModel(board.state, modelProject)); },
     schema: () => schemaOf(),
-    /** { canvas, page, state, hash } of one page. */
-    async read(options = {}) { const found = await target(options); return { ...where(found), state: found.page.state, hash: found.page.hash }; },
+    /** { canvas, board, state, hash } of one board. */
+    async read(options = {}) { const found = await target(options); return { ...where(found), state: found.board.state, hash: found.board.hash }; },
     /**
-     * Runs commands on a page and keeps the result. All or nothing. With `dryRun` nothing is written.
-     * Returns { canvas, page, results, changed, written, hash }. A write is refused when the page changed since it was read (another writer), so run again.
+     * Runs commands on a board and keeps the result. All or nothing. With `dryRun` nothing is written.
+     * Returns { canvas, board, results, changed, written, hash }. A write is refused when the board changed since it was read (another writer), so run again.
      */
     async apply(commands, options = {}) {
       const { dryRun = false, zoom } = options;
-      // The canvas commands (canvas.list, canvas.create ...) work on the project, not on a page: they run before any canvas exists.
+      // The canvas commands (canvas.list, canvas.create ...) work on the project, not on a board: they run before any canvas exists.
       if (Array.isArray(commands) && commands.length && commands.every(entry => typeof entry?.command === "string" && entry.command.startsWith("canvas."))) {
         const outcome = await runCommands(null, modelProject, commands, { zoom, scope: { canvases, emptyState } });
         return { results: outcome.results, changed: false, written: false };
       }
-      const found = await target(options), { canvas, page, history } = found;
-      const outcome = await runCommands(page.state, modelProject, commands, {
+      const found = await target(options), { canvas, board, history } = found;
+      const outcome = await runCommands(board.state, modelProject, commands, {
         zoom, history: dryRun ? undefined : history,
-        scope: { canvases, pages: canvas.pages, canvasId: canvas.id, pageId: page.id, emptyState },
+        scope: { canvases, boards: canvas.boards, canvasId: canvas.id, boardId: board.id, emptyState },
       });
       const base = { ...where(found), results: outcome.results, changed: outcome.changed };
-      if (!outcome.changed || dryRun) return { ...base, written: false, hash: page.hash };
+      if (!outcome.changed || dryRun) return { ...base, written: false, hash: board.hash };
       let hash;
-      try { hash = await canvas.pages.writeState(page.id, outcome.state, { base: page.hash }); }
-      catch (error) { if (error instanceof PageError) throw new DocumentError(error.message, error.status === 409 ? { conflict: true, hash: error.details?.hash } : undefined); throw error; }
-      if (!outcome.skipHistory) await history.record(page.state, outcome.state);
+      try { hash = await canvas.boards.writeState(board.id, outcome.state, { base: board.hash }); }
+      catch (error) { if (error instanceof BoardError) throw new DocumentError(error.message, error.status === 409 ? { conflict: true, hash: error.details?.hash } : undefined); throw error; }
+      if (!outcome.skipHistory) await history.record(board.state, outcome.state);
       return { ...base, written: true, hash };
     },
   };

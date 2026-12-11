@@ -1,10 +1,10 @@
 // The home page: every canvas of the project, to open, make, rename, copy, export, import or delete. A canvas is a folder of
-// page files in the project (see src/canvases.js); opening one goes to the editor at /canvas/?canvas=<id>.
+// board files in the project (see src/canvases.js); opening one goes to the editor at /canvas/?canvas=<id>.
 // /canvas/ always lands here, also when there is one canvas or none: opening a canvas takes its address or a click.
 import { h, Icon, Button, Input, Field, Callout, Dialog, DialogBody, DialogFooter, Menu, MenuItem, openDialog, menuKeys } from './ui/index.js';
 import './tooltip.js';
 import { call, ApiError, API, UNAVAILABLE, editorUrl } from './canvas-api.js';
-import { canvasFileName, cleanName } from './page-file.js';
+import { canvasFileName, cleanName } from './board-file.js';
 import { matchRange } from './ui/spotlight-model.js';
 import { marked } from './ui/spotlight.js';
 
@@ -80,7 +80,7 @@ async function load() {
 // ---- Rows ----
 const shown = () => query.trim() ? canvases.map(item => ({ item, range: matchRange(item.name, query) })).filter(row => row.range) : canvases.map(item => ({ item, range: null }));
 function card({ item, range }) {
-  const meta = [plural(item.pages, 'page'), item.changed ? `Changed ${ago(item.changed)}` : ''].filter(Boolean).join(' · ');
+  const meta = [plural(item.boards, 'board'), item.changed ? `Changed ${ago(item.changed)}` : ''].filter(Boolean).join(' · ');
   const open = h('a', { class: 'home-open', href: editorUrl(item.id) },
     Icon('document', { className: 'home-icon' }),
     h('span', { class: 'home-text' }, h('strong', { class: 'home-name' }, ...marked(item.name, range)), h('span', { class: 'home-meta' }, meta)));
@@ -102,7 +102,7 @@ function render() {
   if (none) {
     empty.replaceChildren(
       h('h2', {}, 'No canvas yet'),
-      h('p', {}, `A canvas is a folder of page files in your project (${folder}), so it travels with your code and shows up in git. Make one to start, or import a canvas file you were sent.`),
+      h('p', {}, `A canvas is a folder of board files in your project (${folder}), so it travels with your code and shows up in git. Make one to start, or import a canvas file you were sent.`),
       h('div', { class: 'home-empty-actions' }, ...(connected ? [Button({ variant: 'primary', icon: 'plus', onClick: () => askName('new') }, 'New canvas'), Button({ icon: 'upload', onClick: () => fileInput.click() }, 'Import canvas file')] : [])));
     list.replaceChildren(); return;
   }
@@ -168,7 +168,7 @@ menu.addEventListener('click', async event => {
     else if (choice.id === 'home-duplicate') { const copy = await call('POST', `${API}/canvases/${encodeURIComponent(item.id)}/duplicate`, {}); await load(); render(); say(`Made “${copy.name}”.`); }
     else if (choice.id === 'home-export') { download(JSON.stringify(await call('GET', `${API}/canvases/${encodeURIComponent(item.id)}/export`), null, 2) + '\n', canvasFileName(item.name)); say(`Exported “${item.name}”.`); }
     else {
-      sureText.textContent = `“${item.name}” and all ${plural(item.pages, 'page')} in it will be deleted from the project. The only way back is an earlier commit in git; if it was never committed, it is gone for good.`;
+      sureText.textContent = `“${item.name}” and all ${plural(item.boards, 'board')} in it will be deleted from the project. The only way back is an earlier commit in git; if it was never committed, it is gone for good.`;
       openDialog(sureDialog); sureDialog.querySelector('#home-delete-keep').focus({ preventScroll: true });
     }
   } catch (error) { if (!(error instanceof ApiError)) throw error; say(error.message, { error: true }); }

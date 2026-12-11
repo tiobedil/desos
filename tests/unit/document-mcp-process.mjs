@@ -39,9 +39,9 @@ try {
   assert.equal(result.written, true); assert.equal(result.results.length, 3);
   const seen = JSON.parse((await call("canvas_describe", {})).text);
   assert.deepEqual([seen.counts.frames, seen.counts.texts, seen.counts.sections], [1, 1, 1]);
-  const pageFiles = await readdir(path.join(dir, "dev/canvas/canvases/main/pages"));
-  const file = JSON.parse(await readFile(path.join(dir, "dev/canvas/canvases/main/pages", pageFiles.find(name => name.endsWith(".json"))), "utf8"));
-  assert.equal(file.format, "tio-canvas-page", "the agent's work is in a page file of the project");
+  const boardFiles = await readdir(path.join(dir, "dev/canvas/canvases/main/boards"));
+  const file = JSON.parse(await readFile(path.join(dir, "dev/canvas/canvases/main/boards", boardFiles.find(name => name.endsWith(".json"))), "utf8"));
+  assert.equal(file.format, "tio-canvas-board", "the agent's work is in a board file of the project");
   const bad = await call("canvas_do", { commands: [{ command: "frame.add", source: "nope" }] });
   assert.equal(bad.isError, true); assert.match(bad.text, /no frame or component "nope"/);
   assert.equal(JSON.parse((await call("canvas_do", { commands: [{ command: "object.delete", refs: ["Home"] }], dryRun: true })).text).written, false);

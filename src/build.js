@@ -30,17 +30,17 @@ export async function copyCanvas({ target, ...options }) {
     await writeFile(path.join(target, "components", file.path), file.text);
   }
   // The canvases as committed, for a first visit to start from (a copy without a dev server cannot save changes; they stay in the visitor's browser):
-  // canvases/index.json lists them, canvases/<id>/index.json lists the pages of one, and canvases/<id>/<page>.json holds a page.
+  // canvases/index.json lists them, canvases/<id>/index.json lists the boards of one, and canvases/<id>/<board>.json holds a board.
   const store = createCanvasStore({ dir: project.canvasesDir, root: project.root, emptyState: () => ({ version: 1 }) });
   const listed = await store.list().catch(() => []);
   if (listed.length) {
     await mkdir(path.join(target, "canvases"), { recursive: true });
     await writeFile(path.join(target, "canvases", "index.json"), JSON.stringify({ canvases: listed }));
     for (const item of listed) {
-      const canvas = await store.open(item.id), { pages, folders, order } = await canvas.pages.list();
+      const canvas = await store.open(item.id), { boards, folders, order } = await canvas.boards.list();
       await mkdir(path.join(target, "canvases", item.id), { recursive: true });
-      await writeFile(path.join(target, "canvases", item.id, "index.json"), JSON.stringify({ id: item.id, name: item.name, pages, folders, order }));
-      for (const page of pages) await writeFile(path.join(target, "canvases", item.id, `${page.id}.json`), JSON.stringify({ state: (await canvas.pages.read(page.id)).state }));
+      await writeFile(path.join(target, "canvases", item.id, "index.json"), JSON.stringify({ id: item.id, name: item.name, boards, folders, order }));
+      for (const board of boards) await writeFile(path.join(target, "canvases", item.id, `${board.id}.json`), JSON.stringify({ state: (await canvas.boards.read(board.id)).state }));
     }
   }
   await mkdir(path.join(target, "thumbnails"), { recursive: true });

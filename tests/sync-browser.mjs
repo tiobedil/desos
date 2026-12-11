@@ -23,9 +23,9 @@ const api = async (method, url, body) => {
 };
 try {
   const canvas = await api("POST", "/canvases", { name: "Sync" });
-  const pageId = (await api("GET", `/canvases/${canvas.id}`)).pages[0].id;
-  const pageUrl = `/canvases/${canvas.id}/pages/${pageId}`;
-  const editor = `${server.url}/canvas/?canvas=${canvas.id}&page=${pageId}`;
+  const boardId = (await api("GET", `/canvases/${canvas.id}`)).boards[0].id;
+  const boardUrl = `/canvases/${canvas.id}/boards/${boardId}`;
+  const editor = `${server.url}/canvas/?canvas=${canvas.id}&board=${boardId}`;
   chrome = await launchChrome();
   const { send } = chrome;
   const evaluate = async expression => {
@@ -45,15 +45,15 @@ try {
     await send("Input.insertText", { text: words });
     await key("keyDown", { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await key("keyUp", { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   };
-  const onDisk = async () => (await api("GET", pageUrl)).state;
+  const onDisk = async () => (await api("GET", boardUrl)).state;
   await open();
   const marker = `m${Date.now()}`;
   await evaluate(`window.${marker} = true; 1`);
   const texts = async () => (await onDisk()).texts.map(text => htmlText(text.html)).sort();
   const htmlText = html => html.replace(/<[^>]*>/g, "");
-  const doOutside = async command => { const answer = await api("POST", `${pageUrl}/commands`, { commands: [command] }); assert.ok(!answer.error, JSON.stringify(answer)); };
+  const doOutside = async command => { const answer = await api("POST", `${boardUrl}/commands`, { commands: [command] }); assert.ok(!answer.error, JSON.stringify(answer)); };
   const reloaded = () => until("the tab shows the file again", async () => !(await evaluate(`window.${marker} === true`)) && await evaluate("document.body.hasAttribute('data-ready')"));
-  const tabTexts = () => evaluate("import('/canvas/document-sync.js').then(module => JSON.parse(localStorage.getItem(module.pageKey)).texts.map(text => text.html.replace(/<[^>]*>/g, '')).sort())");
+  const tabTexts = () => evaluate("import('/canvas/document-sync.js').then(module => JSON.parse(localStorage.getItem(module.boardKey)).texts.map(text => text.html.replace(/<[^>]*>/g, '')).sort())");
 
   // ---- The file changes from outside (an agent, git): the tab shows it within a moment, not at the next look ----
   const wrote = Date.now();

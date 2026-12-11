@@ -2,18 +2,18 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createPageStore, PageError } from "../../src/pages.js";
+import { createBoardStore, BoardError } from "../../src/boards.js";
 
-const root = await mkdtemp(path.join(tmpdir(), "tio-pages-"));
+const root = await mkdtemp(path.join(tmpdir(), "tio-boards-"));
 const state = { version: 1, camera: { x: 1, y: 2, scale: 1 }, layersWidth: 320, order: ["a", "b"], texts: [{ id: "t" }], arrows: [], screens: { a: { x: 0 } } };
 try {
   // ---- The store ----
   const dir = path.join(root, "store");
-  const store = createPageStore({ dir, root, author: async () => "Tio" });
-  assert.deepEqual(await store.list(), { pages: [], folders: [], unreadable: [], order: {} }, "no folder yet means nothing saved");
-  const made = await store.create({ name: "  First\n page ", state });
-  assert.match(made.id, /^pg-[0-9a-f]{8}$/);
-  assert.deepEqual({ ...made, id: undefined, createdAt: undefined }, { id: undefined, name: "First page", folder: "", createdAt: undefined, createdBy: "Tio", frames: 2, texts: 1, sections: 0 });
+  const store = createBoardStore({ dir, root, author: async () => "Tio" });
+  assert.deepEqual(await store.list(), { boards: [], folders: [], unreadable: [], order: {} }, "no folder yet means nothing saved");
+  const made = await store.create({ name: "  First\n board ", state });
+  assert.match(made.id, /^bd-[0-9a-f]{8}$/);
+  assert.deepEqual({ ...made, id: undefined, createdAt: undefined }, { id: undefined, name: "First board", folder: "", createdAt: undefined, createdBy: "Tio", frames: 2, texts: 1, sections: 0 });
   const text = await readFile(path.join(dir, `${made.id}.json`), "utf8");
   assert.equal(JSON.parse(text).state.camera, undefined, "the personal view is not kept in the project");
   assert.equal(JSON.parse(text).state.layersWidth, undefined);
@@ -21,33 +21,33 @@ try {
   assert.equal((await store.read(made.id)).state.order.length, 2);
   await new Promise(resolve => setTimeout(resolve, 5));
   const second = await store.create({ name: "Second", state });
-  assert.deepEqual((await store.list()).pages.map(item => item.name), ["First page", "Second"], "oldest first");
+  assert.deepEqual((await store.list()).boards.map(item => item.name), ["First board", "Second"], "oldest first");
   const renamed = await store.rename(made.id, "Renamed");
   assert.equal(renamed.name, "Renamed"); assert.equal(renamed.createdAt, made.createdAt, "renaming keeps the date");
   assert.equal(JSON.parse(await readFile(path.join(dir, `${made.id}.json`), "utf8")).name, "Renamed");
-  await assert.rejects(store.create({ name: "   ", state }), error => error instanceof PageError && error.status === 400);
+  await assert.rejects(store.create({ name: "   ", state }), error => error instanceof BoardError && error.status === 400);
   await assert.rejects(store.create({ name: "x", state: { version: 2 } }), error => error.status === 422);
   await assert.rejects(store.create({ name: "x", state: { version: 1, texts: ["y".repeat(1_000_000)] } }), error => error.status === 422);
   for (const bad of ["../../etc/passwd", "pg-zzzzzzzz", "pg-0a1b2c3d/../x"]) await assert.rejects(store.read(bad), error => error.status === 400, `${bad} is refused`);
   await assert.rejects(store.read("pg-00000000"), error => error.status === 404);
   await writeFile(path.join(dir, "pg-deadbeef.json"), "<<<<<<< HEAD\n{}");
-  await writeFile(path.join(dir, "notes.txt"), "not a page");
+  await writeFile(path.join(dir, "notes.txt"), "not a board");
   assert.deepEqual((await store.list()).unreadable, ["pg-deadbeef.json"], "a file a merge broke is named, not hidden; other files are ignored");
   await store.remove(second.id);
-  assert.deepEqual((await store.list()).pages.map(item => item.id), [made.id]);
+  assert.deepEqual((await store.list()).boards.map(item => item.id), [made.id]);
   await assert.rejects(store.remove(second.id), error => error.status === 404);
-  // Undoing a delete puts the same page back: same id, date and author.
+  // Undoing a delete puts the same board back: same id, date and author.
   const before = await store.read(made.id);
   await store.remove(made.id);
   const back = await store.restore(made.id, before);
   assert.deepEqual({ ...back }, { id: made.id, name: before.name, createdAt: before.createdAt, createdBy: before.createdBy, folder: "", frames: 2, texts: 1, sections: 0 });
-  assert.equal(await readFile(path.join(dir, `${made.id}.json`), "utf8"), text.replace('"First page"', '"Renamed"'), "the file is byte for byte what it was");
+  assert.equal(await readFile(path.join(dir, `${made.id}.json`), "utf8"), text.replace('"First board"', '"Renamed"'), "the file is byte for byte what it was");
   await assert.rejects(store.restore(made.id, before), error => error.status === 409, "an id in use is not overwritten");
   await assert.rejects(store.restore("pg-0a0a0a0a", { ...before, createdAt: "never" }), error => error.status === 422);
   await assert.rejects(store.restore("../x", before), error => error.status === 400);
 
-  // ---- Folders: real folders inside the pages folder ----
-  const tree = createPageStore({ dir: path.join(root, "tree"), root, author: async () => "Tio" });
+  // ---- Folders: real folders inside the boards folder ----
+  const tree = createBoardStore({ dir: path.join(root, "tree"), root, author: async () => "Tio" });
   const top = await tree.create({ name: "Top", state });
   assert.deepEqual(await tree.createFolder({ name: "  Launch: 1/2 " }), { path: "Launch-1-2" }, "a name a file system refuses is cleaned, and a space is a dash");
   assert.deepEqual(await tree.createFolder({ name: "Launch-1-2" }), { path: "Launch-1-2-2" }, "a name that is taken gets a number");
@@ -60,13 +60,13 @@ try {
   assert.ok((await readdir(path.join(root, "tree", "Launch-1-2", "Inner"))).includes(".gitkeep"), "an empty folder is kept by git");
   const placed = await tree.create({ name: "Placed", state, folder: inner.path });
   assert.equal(placed.folder, inner.path);
-  assert.ok((await readdir(path.join(root, "tree", "Launch-1-2", "Inner"))).includes(`${placed.id}.json`), "the page is a file in that folder");
+  assert.ok((await readdir(path.join(root, "tree", "Launch-1-2", "Inner"))).includes(`${placed.id}.json`), "the board is a file in that folder");
   await assert.rejects(tree.create({ name: "x", state, folder: "Missing" }), error => error.status === 404);
   let listed = await tree.list();
   assert.deepEqual(listed.folders, ["Launch-1-2", "Launch-1-2-2", "Launch-1-2/Inner"]);
-  assert.deepEqual(listed.pages.map(item => [item.name, item.folder]).sort(), [["Placed", "Launch-1-2/Inner"], ["Top", ""]]);
+  assert.deepEqual(listed.boards.map(item => [item.name, item.folder]).sort(), [["Placed", "Launch-1-2/Inner"], ["Top", ""]]);
   assert.equal((await tree.read(placed.id)).folder, inner.path, "reading says where it is");
-  // Moving a page moves its file; its id stays.
+  // Moving a board moves its file; its id stays.
   assert.equal((await tree.move(top.id, "Launch-1-2-2")).folder, "Launch-1-2-2");
   assert.ok((await readdir(path.join(root, "tree", "Launch-1-2-2"))).includes(`${top.id}.json`));
   assert.ok(!(await readdir(path.join(root, "tree"))).includes(`${top.id}.json`));
@@ -76,7 +76,7 @@ try {
   assert.equal((await tree.rename(placed.id, "Placed again")).folder, inner.path, "renaming keeps the folder");
   // Folders: rename, move (with contents), refuse to go inside themselves, delete.
   assert.deepEqual(await tree.renameFolder("Launch-1-2", "Launch"), { path: "Launch" });
-  assert.equal((await tree.read(placed.id)).folder, "Launch/Inner", "pages follow their renamed folder");
+  assert.equal((await tree.read(placed.id)).folder, "Launch/Inner", "boards follow their renamed folder");
   await assert.rejects(tree.renameFolder("Launch", "Launch-1-2-2"), error => error.status === 409);
   assert.deepEqual(await tree.renameFolder("Launch", "launch"), { path: "launch" }, "only the case changes");
   await assert.rejects(tree.moveFolder("launch", "launch/Inner"), error => error.status === 400, "not into its own child");
@@ -92,13 +92,13 @@ try {
   await tree.removeFolder("Clash");
   await assert.rejects(tree.renameFolder("", "x"), error => error.status === 400, "the top is not a folder");
   const hoisted = await tree.removeFolder("Inner");
-  assert.deepEqual(hoisted, { path: "Inner", parent: "", pages: [placed.id], folders: [] }, "deleting a folder says what moved up");
-  assert.equal((await tree.read(placed.id)).folder, "", "deleting a folder keeps its pages: they move up a level");
+  assert.deepEqual(hoisted, { path: "Inner", parent: "", boards: [placed.id], folders: [] }, "deleting a folder says what moved up");
+  assert.equal((await tree.read(placed.id)).folder, "", "deleting a folder keeps its boards: they move up a level");
   assert.ok(!(await tree.list()).folders.includes("Inner"), "the folder itself is gone");
   await tree.remove(placed.id);
   await assert.rejects(tree.removeFolder("Inner"), error => error.status === 404);
   await assert.rejects(tree.removeFolder(""), error => error.status === 400);
-  // Putting a deleted page back also needs its folder to exist again.
+  // Putting a deleted board back also needs its folder to exist again.
   await assert.rejects(tree.restore(placed.id, { ...(await tree.read(top.id)), folder: "Inner" }), error => error.status === 404);
   await tree.createFolder({ name: "Inner", exact: true });
   assert.equal((await tree.restore(placed.id, { ...(await tree.read(top.id)), folder: "Inner" })).folder, "Inner");
@@ -115,8 +115,8 @@ try {
   assert.equal((await tree.create({ name: "In a spaced folder", state, folder: "Made by hand" })).folder, "Made by hand");
   assert.equal((await tree.list()).folders.includes(".hidden"), false, "a folder that starts with a dot is left alone");
 
-  // ---- Replacing a page: the same file, name, folder, date and place; new contents ----
-  const rep = createPageStore({ dir: path.join(root, "rep"), root, author: async () => "Dewi" });
+  // ---- Replacing a board: the same file, name, folder, date and place; new contents ----
+  const rep = createBoardStore({ dir: path.join(root, "rep"), root, author: async () => "Dewi" });
   await rep.createFolder({ name: "Shop" });
   const old = await rep.create({ name: "Checkout", state, folder: "Shop" });
   const other = await rep.create({ name: "Other", state, folder: "Shop" });
@@ -133,16 +133,16 @@ try {
   await assert.rejects(rep.replaceState("pg-00000000", fresh), error => error.status === 404);
   assert.equal((await rep.read(old.id)).state.order.length, 3, "a refused replace changes nothing");
 
-  // ---- The custom order: kept in a file in the pages folder, and it follows renames, moves and deletes ----
-  const ord = createPageStore({ dir: path.join(root, "ord"), root, author: async () => "Tio" });
+  // ---- The custom order: kept in a file in the boards folder, and it follows renames, moves and deletes ----
+  const ord = createBoardStore({ dir: path.join(root, "ord"), root, author: async () => "Tio" });
   const o1 = await ord.create({ name: "One", state }), o2 = await ord.create({ name: "Two", state });
   await ord.createFolder({ name: "Alpha" }); await ord.createFolder({ name: "Beta" });
   assert.deepEqual((await ord.list()).order, {}, "no order until someone sets one");
   await assert.rejects(ord.setOrder("", [o2.id, "Beta/", o1.id, "Alpha/", o1.id, "../x/", 5]), error => error.status === 400, "a bad key refuses the whole order");
   assert.deepEqual(await ord.setOrder("", [o2.id, "Beta/", o1.id, "Alpha/", o1.id]), { "": [o2.id, "Beta/", o1.id, "Alpha/"] }, "kept, each entry once");
   const file = JSON.parse(await readFile(path.join(root, "ord", ".order.json"), "utf8"));
-  assert.deepEqual(file, { version: 1, order: { "": [o2.id, "Beta/", o1.id, "Alpha/"] } }, "a plain file in the pages folder");
-  assert.deepEqual((await ord.list()).pages.length, 2, "the order file is not mistaken for a page");
+  assert.deepEqual(file, { version: 1, order: { "": [o2.id, "Beta/", o1.id, "Alpha/"] } }, "a plain file in the boards folder");
+  assert.deepEqual((await ord.list()).boards.length, 2, "the order file is not mistaken for a board");
   await assert.rejects(ord.setOrder("Nope", [o1.id]), error => error.status === 404);
   await ord.createFolder({ parent: "Alpha", name: "Deep" });
   await ord.setOrder("Alpha", ["Deep/"]); await ord.setOrder("Alpha/Deep", [o1.id]);
@@ -151,13 +151,13 @@ try {
   await ord.moveFolder("Omega", "Beta");
   assert.deepEqual((await ord.list()).order, { "": [o2.id, "Beta/", o1.id], "Beta/Omega": ["Deep/"], "Beta/Omega/Deep": [o1.id] }, "a moved folder leaves its old list and takes its own order along");
   await ord.move(o2.id, "Beta");
-  assert.deepEqual((await ord.list()).order[""], ["Beta/", o1.id], "a moved page leaves the old list");
-  assert.deepEqual(await ord.removeFolder("Beta/Omega"), { path: "Beta/Omega", parent: "Beta", pages: [], folders: [{ from: "Deep", to: "Deep" }] }, "what a folder held moves up");
+  assert.deepEqual((await ord.list()).order[""], ["Beta/", o1.id], "a moved board leaves the old list");
+  assert.deepEqual(await ord.removeFolder("Beta/Omega"), { path: "Beta/Omega", parent: "Beta", boards: [], folders: [{ from: "Deep", to: "Deep" }] }, "what a folder held moves up");
   assert.deepEqual((await ord.list()).order, { "": ["Beta/", o1.id], "Beta/Deep": [o1.id] }, "a deleted folder's own list goes, a folder that moved up keeps its order");
   // An order written with other letter case than the folder has on disk (a file system that ignores case reaches the folder either way)
   // still applies, and the next change spells it the way the folder is called.
-  const cs = createPageStore({ dir: path.join(root, "case"), root, author: async () => "Tio" });
-  const c1 = await cs.create({ name: "Top", state }), c2 = await cs.create({ name: "Deep page", state });
+  const cs = createBoardStore({ dir: path.join(root, "case"), root, author: async () => "Tio" });
+  const c1 = await cs.create({ name: "Top", state }), c2 = await cs.create({ name: "Deep board", state });
   await cs.createFolder({ name: "folder-1" }); await cs.createFolder({ parent: "folder-1", name: "folder-2" });
   await cs.move(c2.id, "folder-1/folder-2");
   await writeFile(path.join(root, "case", ".order.json"), JSON.stringify({ version: 1, order: { "": ["Folder-1/", c1.id], "Folder-1": ["Folder-2/"], "Folder-1/Folder-2": [c2.id] } }));
@@ -171,7 +171,7 @@ try {
   await ord.setOrder("Hold", [h2.id, h1.id, "Beta/"]); await ord.setOrder("", ["Beta/", "Hold/", o1.id]);
   const gone = await ord.removeFolder("Hold");
   assert.deepEqual(gone.folders, [{ from: "Beta", to: "Beta-2" }], "a folder name that is taken above becomes name-2");
-  assert.deepEqual(gone.pages.sort(), [h1.id, h2.id].sort());
+  assert.deepEqual(gone.boards.sort(), [h1.id, h2.id].sort());
   assert.deepEqual((await ord.list()).order[""], ["Beta/", h2.id, h1.id, "Beta-2/", o1.id], "what the folder held goes where the folder was, in its own order");
   assert.equal((await ord.read(h1.id)).folder, "");
   await ord.remove(h1.id); await ord.remove(h2.id); await ord.removeFolder("Beta-2");
@@ -183,21 +183,21 @@ try {
   assert.deepEqual((await ord.list()).order, {}, "a file a merge broke is ignored");
 
 
-  // ---- Versions and conflict-checked writes: two writers on different pages never meet; on one page the second is refused ----
-  const ver = createPageStore({ dir: path.join(root, "ver"), root, author: async () => "Tio" });
+  // ---- Versions and conflict-checked writes: two writers on different boards never meet; on one board the second is refused ----
+  const ver = createBoardStore({ dir: path.join(root, "ver"), root, author: async () => "Tio" });
   const v1 = await ver.create({ name: "One", state }), v2 = await ver.create({ name: "Two", state });
   const seen = await ver.versions();
-  assert.deepEqual(Object.keys(seen.pages).sort(), [v1.id, v2.id].sort());
+  assert.deepEqual(Object.keys(seen.boards).sort(), [v1.id, v2.id].sort());
   const read1 = await ver.read(v1.id);
-  assert.equal(read1.hash, seen.pages[v1.id], "the hash a page is read with is the one the version list gives");
+  assert.equal(read1.hash, seen.boards[v1.id], "the hash a board is read with is the one the version list gives");
   const next = await ver.writeState(v1.id, { ...state, order: ["x"] }, { base: read1.hash });
   const after = await ver.versions();
-  assert.notEqual(after.pages[v1.id], seen.pages[v1.id], "a written page moves its own hash");
-  assert.equal(after.pages[v2.id], seen.pages[v2.id], "and no other page's");
+  assert.notEqual(after.boards[v1.id], seen.boards[v1.id], "a written board moves its own hash");
+  assert.equal(after.boards[v2.id], seen.boards[v2.id], "and no other board's");
   assert.equal(after.structure, seen.structure, "a change of contents is not a change of structure");
-  assert.equal(next, after.pages[v1.id]);
+  assert.equal(next, after.boards[v1.id]);
   await assert.rejects(ver.writeState(v1.id, { ...state, order: ["y"] }, { base: read1.hash }), error => error.status === 409 && error.details.hash === next, "a stale base is refused, with the newer hash");
-  assert.equal((await ver.writeState(v2.id, { ...state, order: ["y"] }, { base: seen.pages[v2.id] })), (await ver.versions()).pages[v2.id], "another page takes its own write");
+  assert.equal((await ver.writeState(v2.id, { ...state, order: ["y"] }, { base: seen.boards[v2.id] })), (await ver.versions()).boards[v2.id], "another board takes its own write");
   await ver.writeState(v1.id, { ...state, order: ["z"] });
   assert.equal((await ver.read(v1.id)).state.order[0], "z", "without a base the write is unconditional");
   await ver.rename(v1.id, "Uno");
@@ -219,4 +219,4 @@ try {
 } finally {
   await rm(root, { recursive: true, force: true });
 }
-console.log("pages: store, folders, order, versions and conflicts");
+console.log("boards: store, folders, order, versions and conflicts");

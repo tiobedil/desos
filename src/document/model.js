@@ -10,7 +10,7 @@ import { readArrows } from "../../client/arrow-geometry.js";
 import { readTexts, readDecisions } from "./read.js";
 
 export const MAX_SCREEN_SIZE = 3840, MIN_SCREEN_SIZE = 160, MAX_SOURCE_SCREENS = 200;
-// A saved page names a frame's layer "screen:<id>" (what the pages in git hold); here, and for every agent, it is "frame:<id>".
+// A saved board names a frame's layer "screen:<id>" (what the boards in git hold); here, and for every agent, it is "frame:<id>".
 const keyIn = key => typeof key === "string" && key.startsWith("screen:") ? `frame:${key.slice(7)}` : key;
 const keyOut = key => key.startsWith("frame:") ? `screen:${key.slice(6)}` : key;
 const parentsIn = parents => parents && typeof parents === "object" && !Array.isArray(parents) ? Object.fromEntries(Object.entries(parents).map(([key, value]) => [keyIn(key), value])) : parents;

@@ -38,7 +38,7 @@ export function describeCanvas(model, { zoom = 1 } = {}) {
   };
 }
 
-/** The frames (the project's web pages) and components the project offers, and how many of each are on the page. */
+/** The frames (the project's web pages) and components the project offers, and how many of each are on the board. */
 export function describeSources(model) {
   const onCanvas = id => model.frames.filter(screen => (screen.sourceId ?? screen.id) === id).length;
   return [...model.sources.values()].map(source => ({
