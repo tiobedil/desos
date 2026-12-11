@@ -62,7 +62,10 @@ export function createModel(state, project) {
   const removed = new Set(state ? saved.removedSources ?? [] : [...project.screens.map(page => page.id)]);
   const screens = [];
   const byId = id => screens.find(screen => screen.id === id);
-  if (state) for (const page of project.screens) if (!removed.has(page.id)) screens.push(resolveScreen(page, saved.screens?.[page.id]));
+  // Only the pages this board holds (its `order`): a page added to pages.js later goes on no board by itself. A board saved
+  // without `order` (an older version) still shows every page but the removed ones.
+  const onBoard = Array.isArray(saved.order) ? new Set(saved.order) : null;
+  if (state) for (const page of project.screens) if (!removed.has(page.id) && (!onBoard || onBoard.has(page.id))) screens.push(resolveScreen(page, saved.screens?.[page.id]));
   // Copies: the first screen of a page carries no number; when the original was removed, the lowest saved copy stands in for it.
   const instances = Array.isArray(saved.instances) ? saved.instances.slice(0, 200) : [];
   const hasFirst = new Set(instances.filter(instance => instance?.number === 0).map(instance => instance.sourceId));

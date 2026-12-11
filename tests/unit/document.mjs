@@ -36,6 +36,13 @@ assert.equal(htmlToPlain("<div>one</div><div>two</div>x<br>y"), "one\ntwox\ny");
   const empty = toState(createModel(null, project));
   assert.deepEqual(empty.removedSources, ["home", "sample", "login"], "an empty canvas has every page removed, as a first visit shows");
   assert.deepEqual(norm(toState(createModel(empty, project))), norm(empty));
+  // A page added to pages.js later goes on no board by itself: a board holds only the pages in its order.
+  const withHome = (await ok(empty, [{ command: "frame.add", source: "home" }])).state;
+  const grown = { ...project, screens: [...project.screens, { id: "pricing", kind: "production", title: "Pricing", src: "/pricing.html", x: 0, y: 0, width: 1440, height: 900, preset: "laptop" }] };
+  assert.deepEqual(createModel(withHome, grown).frames.map(frame => frame.sourceId ?? frame.id), ["home"], "a new page is not put on an existing board");
+  assert.deepEqual(createModel(empty, grown).frames.map(frame => frame.id), [], "nor on an empty one");
+  const { order: _order, ...older } = { ...empty, removedSources: ["sample", "login"] };
+  assert.deepEqual(createModel(older, grown).frames.map(frame => frame.id).sort(), ["home", "pricing"], "a board saved without an order keeps the old rule");
   // A state saved by the page: a removed page whose first copy stands in for it, a missing screen, an orphaned component.
   const legacy = {
     version: 1, order: ["c1", "gone", "orph", "login"], removedSources: ["home", "sample"],

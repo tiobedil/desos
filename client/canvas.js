@@ -229,7 +229,10 @@ function createEntry(definition, loadSaved = true) {
 }
 // A first visit (nothing saved on this device) opens an empty canvas; pages are
 // added from the picker. Saved state lives in this browser's localStorage only.
-const entries = saved.version===1 ? screens.map(definition=>createEntry(definition)) : [];
+// A board shows the pages it holds, never every page of the project: a page added to pages.js later goes on no board until
+// someone puts it there. A board saved by an older version without `order` still shows what it did (all but removedSources).
+const onBoard = Array.isArray(saved.order) ? new Set(saved.order) : null;
+const entries = saved.version===1 ? screens.filter(definition=>!onBoard||onBoard.has(definition.id)).map(definition=>createEntry(definition)) : [];
 // Restore instances only from known local sources, never a stored URL.
 // Copies keep the page's title: no number is added to a name. The count stays only to order the copies; when the
 // original was removed, the lowest saved copy stands in as the first frame.
