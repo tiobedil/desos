@@ -4,11 +4,11 @@
     [
       "@semantic-release/commit-analyzer",
       {
+        "preset": "conventionalcommits",
         "releaseRules": [
           { "breaking": true, "release": "major" },
-          { "header": "*!:*", "release": "major" },
           { "type": "feat", "release": "minor" },
-          { "header": "*", "release": "patch" }
+          { "release": "patch" }
         ]
       }
     ],
