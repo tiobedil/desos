@@ -22,7 +22,7 @@
       "@semantic-release/exec",
       {
         "prepareCmd": "npm version ${nextRelease.version} --no-git-tag-version && node scripts/stamp-changelog.mjs ${nextRelease.version} && node scripts/stamp-version.mjs ${nextRelease.version}",
-        "publishCmd": "npm publish --provenance --access public"
+        "publishCmd": "node scripts/publish-npm.mjs"
       }
     ],
     [
