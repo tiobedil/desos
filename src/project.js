@@ -43,7 +43,7 @@ export function resolveProject({ root = process.cwd(), config: given, thumbnails
 }
 
 /**
- * How a program can start the project's own dev server to look at the canvas (`tio-canvas screenshot`):
+ * How a program can start the project's own dev server to look at the canvas (`desos screenshot`):
  *   export const devServer = { command: "pnpm dev --port {port}", ready: "/canvas/" };
  * `{port}` is replaced with a free port (and PORT is set), `ready` is a path that answers once the server is up.
  */
@@ -57,7 +57,7 @@ let loadCount = 0;
 const warned = new Set();
 /** Says each warning once per process (the dev server reads the config on every request), on stderr. */
 function warnOnce(warnings) {
-  for (const warning of warnings) if (!warned.has(warning)) { warned.add(warning); console.warn(`tio-canvas: ${warning}`); }
+  for (const warning of warnings) if (!warned.has(warning)) { warned.add(warning); console.warn(`desos: ${warning}`); }
 }
 
 /**
@@ -99,7 +99,7 @@ export async function loadProject(project, { scan = true } = {}) {
   if (scan) {
     try { ({ auto, issues, scan: componentScan } = await scanComponents(project, { dirs: module.componentDirs, exclude: module.componentExclude, manual: listed })); }
     catch (error) {
-      console.warn(`tio-canvas: scanning for components failed: ${error?.message ?? error}`);
+      console.warn(`desos: scanning for components failed: ${error?.message ?? error}`);
       componentScan = { error: String(error?.message ?? error) };
     }
   }

@@ -1,5 +1,5 @@
 // How a command is written down. One definition gives the command everything: what it does, what it takes (checked
-// before it runs, in words the caller can act on), and the line `tio-canvas schema` prints for an agent.
+// before it runs, in words the caller can act on), and the line `desos schema` prints for an agent.
 import { DocumentError } from "../format.js";
 
 /**

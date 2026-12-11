@@ -1,5 +1,5 @@
 // Folders for pages (per kind, and the states of each page) and for canvases, as commands: what the Page Manager and the Canvas
-// app do, and what an agent does with `tio-canvas do`.
+// app do, and what an agent does with `desos do`.
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

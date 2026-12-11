@@ -6,7 +6,7 @@
 //     view of it, the camera and panel sizes, stays this browser's).
 //   - Every save of the canvas is sent to the board's file. The tab checks whether anything changed on disk the moment the dev
 //     server says so (a stream of events from a watcher on the boards folder) and every second as well, in case the stream is cut:
-//     this board (an agent, `tio-canvas do`, another tab, a git checkout) is loaded again once nothing is being dragged or typed;
+//     this board (an agent, `desos do`, another tab, a git checkout) is loaded again once nothing is being dragged or typed;
 //     the list of boards (a name, a folder, a new board) is only told to whoever listens (`onBoards`), and a board that is
 //     deleted moves this tab to another one. A change to another board never disturbs this one.
 //   - A change that could not be sent (the server restarting) is kept and tried again; one still waiting when the tab is hidden or
@@ -34,7 +34,7 @@ export let boards = { boards: [], folders: [], order: {}, unreadable: [] };
 export let connected = false;
 
 const POLL_MS = 1000, PUSH_MS = 250, RETRY_MS = 1000;
-// A picture taken by `tio-canvas screenshot` only looks: it never writes the file (its tab measures things and would correct them).
+// A picture taken by `desos screenshot` only looks: it never writes the file (its tab measures things and would correct them).
 const LOOK_ONLY = query.has('tio-canvas-picture');
 
 /** True when this board started from a file that differs from what the browser had (or reloaded because the file changed). */

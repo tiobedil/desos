@@ -88,7 +88,7 @@ export function PageManager({ say, storageKey, run }) {
     notice() {
       const notes = [];
       if (!connected) notes.push('This copy only shows the pages it was published with. Folders change from your dev server, opened as localhost.');
-      notes.push(...(data.warnings ?? []).map(text => text.replace(/^tio-canvas: /, '')));
+      notes.push(...(data.warnings ?? []).map(text => text.replace(/^desos: /, '')));
       return notes.join(' ') || null;
     },
     empty(place, query) {

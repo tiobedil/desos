@@ -1,4 +1,4 @@
-// A three-way merge of a board's state, for when the file changed on disk (an agent, `tio-canvas do`, git, another tab) while this
+// A three-way merge of a board's state, for when the file changed on disk (an agent, `desos do`, git, another tab) while this
 // tab had changes of its own that were not saved yet. `base` is the state both started from, `mine` what this tab has and `theirs`
 // what the file has now. What only one side changed is kept; what both changed is merged piece by piece, and where both changed the
 // very same value, this tab's wins (the person is at the keyboard). Nothing here touches the DOM: pure, shared by the browser and the tests.

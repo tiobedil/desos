@@ -1,6 +1,6 @@
 // Takes small snapshots of pages with a Chromium that is already on this
 // computer (no browser dependency is added). Used by the dev server, which makes
-// a missing thumbnail on demand, and by `tio-canvas thumbnails`.
+// a missing thumbnail on demand, and by `desos thumbnails`.
 import { spawn } from "node:child_process";
 import { access, readdir, mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";

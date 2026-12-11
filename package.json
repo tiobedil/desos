@@ -1,5 +1,5 @@
 {
-  "name": "@tio-canvas/canvas",
+  "name": "@tiodihan/desos",
   "version": "2.0.1",
   "description": "Design your website in code on an infinite canvas. See every page, screen size and component state side by side as real working frames, annotate user flows with arrows and sections, and review responsive layouts. A development-only tool that ships nothing to visitors.",
   "keywords": [
@@ -25,14 +25,14 @@
   "author": "Tio Putra",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tiobedil/tio-canvas.git"
+    "url": "git+https://github.com/tiobedil/desos.git"
   },
-  "homepage": "https://github.com/tiobedil/tio-canvas#readme",
+  "homepage": "https://github.com/tiobedil/desos#readme",
   "bugs": {
-    "url": "https://github.com/tiobedil/tio-canvas/issues"
+    "url": "https://github.com/tiobedil/desos/issues"
   },
   "bin": {
-    "tio-canvas": "./bin/tio-canvas.mjs"
+    "desos": "./bin/desos.mjs"
   },
   "exports": {
     ".": "./src/index.js",
@@ -42,6 +42,7 @@
     "./thumbnails": "./src/thumbnails.js",
     "./document": "./src/document/index.js",
     "./state-preload": "./src/states/preload.js",
+    "./bin/desos.mjs": "./bin/desos.mjs",
     "./client/*": "./client/*",
     "./package.json": "./package.json"
   },

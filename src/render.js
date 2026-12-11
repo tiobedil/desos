@@ -1,4 +1,4 @@
-// A picture of the canvas, for a program that cannot look at a screen (`tio-canvas screenshot`, the MCP tool). It
+// A picture of the canvas, for a program that cannot look at a screen (`desos screenshot`, the MCP tool). It
 // starts what it needs, takes the picture and stops it all again, within a time limit:
 //   - the project's own dev server when its config says how (`devServer`, see project.js), so every page is drawn;
 //   - otherwise the canvas alone (standalone.js): layout, components and text are drawn, a page's frame is empty.

@@ -3,7 +3,7 @@
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { createCanvasHost } from "@tio-canvas/canvas/server";
+import { createCanvasHost } from "@tiodihan/desos/server";
 
 const root = process.cwd();
 const port = Number(process.env.PORT ?? 4400);

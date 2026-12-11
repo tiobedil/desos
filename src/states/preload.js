@@ -1,5 +1,5 @@
 // Server-side mocks for state frames. Load it into the project's dev server, in development only:
-//   NODE_OPTIONS="--import @tio-canvas/canvas/state-preload" next dev      (or nuxt dev, astro dev, vite, ...)
+//   NODE_OPTIONS="--import @tiodihan/desos/state-preload" next dev      (or nuxt dev, astro dev, vite, ...)
 // Every request of a state frame carries the cookie tio-canvas-state=<state>. While the dev server answers such a request,
 // a `fetch` it makes (to an API, a CMS, its own routes) gets the recipe's mock when one matches; anything else goes out
 // as usual. Requests of ordinary frames and of the real site are never touched. Works in any server that runs on Node
@@ -13,7 +13,7 @@ import { parseStateId, STATE_COOKIE } from "./recipe.js";
 import { findMock, mockResponseParts } from "../../client/state/match.js";
 
 const project = resolveProject({ root: process.env.TIO_CANVAS_ROOT || process.cwd(), config: process.env.TIO_CANVAS_CONFIG || undefined, states: process.env.TIO_CANVAS_STATES || undefined });
-const debug = process.env.TIO_CANVAS_STATE_DEBUG ? (...parts) => console.error("[tio-canvas state]", ...parts) : () => {};
+const debug = process.env.TIO_CANVAS_STATE_DEBUG ? (...parts) => console.error("[desos state]", ...parts) : () => {};
 const current = new AsyncLocalStorage();
 const MARK = Symbol.for("tio-canvas.state-preload");
 

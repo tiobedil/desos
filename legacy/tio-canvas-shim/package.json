@@ -1,0 +1,24 @@
+{
+  "name": "@tio-canvas/canvas",
+  "version": "2.0.2",
+  "description": "Renamed to @tiodihan/desos. This package only points at it, so projects that still use the old name keep working.",
+  "license": "MIT",
+  "author": "Tio Putra",
+  "repository": { "type": "git", "url": "git+https://github.com/tiobedil/desos.git" },
+  "bin": { "tio-canvas": "./bin/tio-canvas.mjs" },
+  "exports": {
+    ".": "./index.js",
+    "./server": "./server.js",
+    "./build": "./build.js",
+    "./project": "./project.js",
+    "./thumbnails": "./thumbnails.js",
+    "./document": "./document.js",
+    "./state-preload": "./state-preload.js",
+    
+    "./package.json": "./package.json"
+  },
+  "files": ["bin", "*.js", "README.md"],
+  "dependencies": { "@tiodihan/desos": "^2.1.0" },
+  "engines": { "node": ">=22" },
+  "publishConfig": { "access": "public" }
+}

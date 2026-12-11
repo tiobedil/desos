@@ -1,6 +1,6 @@
-// What an agent does with states: `tio-canvas state <action>` and the MCP tools state_<action>. There is no button for any
+// What an agent does with states: `desos state <action>` and the MCP tools state_<action>. There is no button for any
 // of this on the canvas, on purpose: which states a page has, and whether a prototype's states move to production,
-// is decided by an agent following the skill (`tio-canvas skill states`). Placing a state frame on a board is a
+// is decided by an agent following the skill (`desos skill states`). Placing a state frame on a board is a
 // frame.add like any other (its source is "state:<page>/<name>").
 import path from "node:path";
 import { readFile, stat, writeFile as write } from "node:fs/promises";
@@ -120,7 +120,7 @@ export const stateActions = [
       try {
         const recipe = await readRecipeFile(file, project.root);
         return { id: stateId(args.page, args.name), title: recipe.title, file: path.relative(project.root, file), steps: recipe.steps.length, mocks: recipe.mocks.length,
-          next: args.source === undefined ? "Fill in cookies, localStorage, mocks and steps in the file, then run `tio-canvas state check --base <dev server>`." : "Run `tio-canvas state check --base <dev server>` to see it reach its state." };
+          next: args.source === undefined ? "Fill in cookies, localStorage, mocks and steps in the file, then run `desos state check --base <dev server>`." : "Run `desos state check --base <dev server>` to see it reach its state." };
       } catch (error) {
         // A recipe that cannot be read is not kept: the folder never holds a broken state.
         if (previous === null) await removeRecipe(project, args.page, args.name); else await write(file, previous);
@@ -153,7 +153,7 @@ export const stateActions = [
       if (to.kind !== "production") throw new DocumentError(`"${args.to}" is a ${to.kind} page. States are promoted to a production page.`);
       const names = await moveStates(project, args.from, args.to);
       const repointed = await repoint(project, loaded, args.from, args.to, names);
-      return { moved: names.map(name => stateId(args.to, name)), repointed, next: "Run `tio-canvas state check --base <dev server>`: the steps now run on the production page." };
+      return { moved: names.map(name => stateId(args.to, name)), repointed, next: "Run `desos state check --base <dev server>`: the steps now run on the production page." };
     },
   },
   {

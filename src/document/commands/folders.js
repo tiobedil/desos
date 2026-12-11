@@ -52,7 +52,7 @@ function itemsTree(ctx, items, wanted) {
     const inPage = typeof wanted === "string" && wanted.startsWith("states:") && !item.includes("/") && !item.startsWith("state:") ? wanted.slice("states:".length) : null;
     const state = parseStateId(item.startsWith("state:") ? item : `state:${inPage ? `${inPage}/${item}` : item}`);
     if (state && statesOf(ctx).some(entry => entry.page === state.page && entry.name === state.name)) return { tree: `states:${state.page}`, id: state.name, label: `state "${state.page}/${state.name}"` };
-    throw new DocumentError(`"${item}" is not a page in pages.js or a state of one. page.list and \`tio-canvas state list\` list them.`);
+    throw new DocumentError(`"${item}" is not a page in pages.js or a state of one. page.list and \`desos state list\` list them.`);
   });
   const trees = [...new Set(resolved.map(item => item.tree))];
   if (trees.length > 1) throw new DocumentError(`These items are in different lists (${trees.join(", ")}); move the ones of each list on their own. A page never moves between production and prototype.`);

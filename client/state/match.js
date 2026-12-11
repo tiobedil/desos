@@ -1,5 +1,5 @@
 // Which mock of a state's recipe answers a request. Plain code with no imports: Node uses it (the server-side
-// mocks, `tio-canvas state check`) and the state frame's service worker gets this same text (src/states/routes.js).
+// mocks, `desos state check`) and the state frame's service worker gets this same text (src/states/routes.js).
 //
 // A mock's `url` is either a path ("/api/login", matched against the frame's own site, on any host when it runs on
 // the server) or a whole address ("https://api.example.com/users"). `*` stands for any run of characters. Without a

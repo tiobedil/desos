@@ -1,8 +1,11 @@
 # Tio Canvas: design your website in code, on an infinite canvas
 
-[![npm version](https://img.shields.io/npm/v/@tio-canvas/canvas)](https://www.npmjs.com/package/@tio-canvas/canvas)
-[![license: MIT](https://img.shields.io/npm/l/@tio-canvas/canvas)](LICENSE)
-[![node](https://img.shields.io/node/v/@tio-canvas/canvas)](https://nodejs.org)
+[![npm version](https://img.shields.io/npm/v/@tiodihan/desos)](https://www.npmjs.com/package/@tiodihan/desos)
+[![license: MIT](https://img.shields.io/npm/l/@tiodihan/desos)](LICENSE)
+[![node](https://img.shields.io/node/v/@tiodihan/desos)](https://nodejs.org)
+
+> **Renamed.** This package was `@tio-canvas/canvas` with the command `tio-canvas`. It is now `@tiodihan/desos` with the command
+> `desos`. Updating the old package installs the new one, and the old command keeps working. Nothing in your project has to change.
 
 **See every page, screen size and component state of your website at once, as
 the real, working thing.** Tio Canvas is a development tool for designing and
@@ -94,12 +97,12 @@ Open your project in a coding agent (Claude Code, Cursor, Codex, and so on),
 paste this, and let it work:
 
 ```text
-Install the @tio-canvas/canvas package in this project as a development tool.
+Install the @tiodihan/desos package in this project as a development tool.
 
-1. Add it as a dev dependency with this project's package manager: @tio-canvas/canvas.
-2. Read node_modules/@tio-canvas/canvas/docs/integration.md and follow its "Use it in a project" section.
+1. Add it as a dev dependency with this project's package manager: @tiodihan/desos.
+2. Read node_modules/@tiodihan/desos/docs/integration.md and follow its "Use it in a project" section.
 3. Create dev/canvas/pages.js exporting "pages": the real pages of this project, one entry each (id, kind, title, src, x, y, width, height, preset). Give storageKey a name unique to this project. The file must not import anything.
-4. Wire the dev server: serve the package client at /canvas with createCanvasHost from "@tio-canvas/canvas/server" (locate, projectModule, pageScripts, interfaceKitBundle, watchTargets, layoutsApi). Do this for development only.
+4. Wire the dev server: serve the package client at /canvas with createCanvasHost from "@tiodihan/desos/server" (locate, projectModule, pageScripts, interfaceKitBundle, watchTargets, layoutsApi). Do this for development only.
 5. Do not link /canvas from any public page, and do not publish it unless I ask.
 6. Copy the rules block from the "Prototypes" section of that integration.md into this project's AGENTS.md (or CLAUDE.md), and follow it for every prototype.
 7. Start the dev server, open /canvas, put every page on a board, and confirm each one loads. Tell me the URL and anything you could not verify.
@@ -128,12 +131,12 @@ WordPress, use Option 1.
    (`package.json`). The second one adds the canvas.
    ```bash
    npm init -y
-   npm install --save-dev @tio-canvas/canvas
+   npm install --save-dev @tiodihan/desos
    ```
 5. **Download two files** and put them in the same folder as your `index.html`
    (open each link, then save the page with the same name):
-   - [`canvas-server.mjs`](https://raw.githubusercontent.com/tiobedil/tio-canvas/main/client/templates/canvas-server.mjs) starts your site with the canvas.
-   - [`canvas-pages.mjs`](https://raw.githubusercontent.com/tiobedil/tio-canvas/main/client/templates/canvas-pages.mjs) lists the pages the canvas can show.
+   - [`canvas-server.mjs`](https://raw.githubusercontent.com/tiobedil/desos/main/client/templates/canvas-server.mjs) starts your site with the canvas.
+   - [`canvas-pages.mjs`](https://raw.githubusercontent.com/tiobedil/desos/main/client/templates/canvas-pages.mjs) lists the pages the canvas can show.
 6. **Tell the canvas which pages to show.** Open `canvas-pages.mjs` in a text
    editor (Notepad, or a free editor such as Visual Studio Code; not Word). Each
    block between `{` and `}` is one page. Change `src` to the address of your
@@ -161,7 +164,7 @@ appears there when a newer version is out. Click **Update** for steps, or run
 this in the Terminal in your project folder, then start the canvas again:
 
 ```bash
-npm install --save-dev @tio-canvas/canvas@latest
+npm install --save-dev @tiodihan/desos@latest
 ```
 
 ## Something more advanced?

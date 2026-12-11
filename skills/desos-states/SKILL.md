@@ -1,9 +1,9 @@
 ---
-name: tio-canvas-states
-description: Mandatory for any work on the states of tio-canvas pages (a page shown in one state - empty, filled, error, signed in or out - and put on a board as a state frame), for adding, changing, checking, removing, sorting into folders or promoting them, and for any change to a page that has states.
+name: desos-states
+description: Mandatory for any work on the states of desos pages (a page shown in one state - empty, filled, error, signed in or out - and put on a board as a state frame), for adding, changing, checking, removing, sorting into folders or promoting them, and for any change to a page that has states.
 ---
 
-# States of pages (tio-canvas)
+# States of pages (desos)
 
 **Words** (they changed in tio-canvas 2.0; trust these over an older note): a **page** is one of the project's own web
 pages, listed in `dev/canvas/pages.js` (it was called a "frame" before 2.0). A **state** is a page in one state. A
@@ -29,14 +29,14 @@ Use them; never write the board files by hand. Every command prints JSON; `ok: f
 
 | Command (MCP tool) | What it does |
 | --- | --- |
-| `npx tio-canvas state list` (`state_list`) | every state: page, title, recipe file, read errors, where it is placed |
-| `npx tio-canvas state add <page> <name> --title "Wrong password" [--start /login] [--from file] [--replace]` (`state_add`) | writes the recipe (a template, or the file given) and checks it can be read; a recipe that cannot be read is not kept |
-| `npx tio-canvas state remove <page> <name>` (`state_remove`) | deletes the recipe; its state frames on boards stay as removed frames |
-| `npx tio-canvas state promote <prototype> <production>` (`state_promote`) | moves a prototype page's states to the production page and repoints their frames on every board of every canvas |
-| `npx tio-canvas state check [<page>/<name>] [--base http://localhost:3000]` (`state_check`) | reads the recipes; with `--base` it also runs each one in a headless browser and reports if it reached its state |
-| `npx tio-canvas do frame.add --source state:<page>/<name>` (`canvas_do`) | puts a state on a board as a frame; the same state can be put there many times |
-| `npx tio-canvas do pageFolder.create --in states:<page> --path Error` and `pageFolder.put --in states:<page> --items '["wrong-password"]' --folder Error` (`canvas_do`) | sorts a page's states into folders (shown in the Page Manager and the Add pages panel); the recipe files do not move |
-| `npx tio-canvas skill states` (`state_skill`) | prints this skill |
+| `npx desos state list` (`state_list`) | every state: page, title, recipe file, read errors, where it is placed |
+| `npx desos state add <page> <name> --title "Wrong password" [--start /login] [--from file] [--replace]` (`state_add`) | writes the recipe (a template, or the file given) and checks it can be read; a recipe that cannot be read is not kept |
+| `npx desos state remove <page> <name>` (`state_remove`) | deletes the recipe; its state frames on boards stay as removed frames |
+| `npx desos state promote <prototype> <production>` (`state_promote`) | moves a prototype page's states to the production page and repoints their frames on every board of every canvas |
+| `npx desos state check [<page>/<name>] [--base http://localhost:3000]` (`state_check`) | reads the recipes; with `--base` it also runs each one in a headless browser and reports if it reached its state |
+| `npx desos do frame.add --source state:<page>/<name>` (`canvas_do`) | puts a state on a board as a frame; the same state can be put there many times |
+| `npx desos do pageFolder.create --in states:<page> --path Error` and `pageFolder.put --in states:<page> --items '["wrong-password"]' --folder Error` (`canvas_do`) | sorts a page's states into folders (shown in the Page Manager and the Add pages panel); the recipe files do not move |
+| `npx desos skill states` (`state_skill`) | prints this skill |
 
 ## Procedure: add states to a page
 
@@ -51,7 +51,7 @@ Use them; never write the board files by hand. Every command prints JSON; `ok: f
 3. **Write shared fixtures** in `dev/canvas/states/_shared/*.mjs` (beside `pages.js`): realistic people,
    products, messages, in the shape the real API returns, with plausible values (real-looking names, emails, prices,
    dates; the language of the site). Never `foo`, `test`, `lorem`. Recipes import them, so one change updates all.
-4. **Add each state**: `npx tio-canvas state add <page> <name> --title "<Title>"`, then edit the file it names
+4. **Add each state**: `npx desos state add <page> <name> --title "<Title>"`, then edit the file it names
    (`dev/canvas/states/<page>/<name>.mjs`):
 
    ```js
@@ -93,7 +93,7 @@ Use them; never write the board files by hand. Every command prints JSON; `ok: f
      no cookies; every state frame starts with none.
 5. **Make the server side answer too.** Mocks reach the browser always. They reach the dev server's own requests
    only when the dev server runs with the preload; check the project's dev script and add it once if it is missing:
-   `NODE_OPTIONS="--import @tio-canvas/canvas/state-preload" <the dev command>`. It works for servers on Node that
+   `NODE_OPTIONS="--import @tiodihan/desos/state-preload" <the dev command>`. It works for servers on Node that
    use `fetch` (Next.js, Nuxt, SvelteKit, Astro, Remix, Vite). Mock what leaves the app (the external API, the CMS),
    because a framework's call to its own API route may never go over the network (Nuxt's `$fetch('/api/...')` on
    the server). **When the project's framework or data layer is not covered** (another HTTP client such as axios,
@@ -102,27 +102,27 @@ Use them; never write the board files by hand. Every command prints JSON; `ok: f
    changing what production does (for example a dev-only adapter that reads the `tio-canvas-state` cookie of the
    request and answers from the recipe), and prove it with `state check --base`. Never leave a state that only works
    in the browser half without saying so.
-6. **Check it**: `npx tio-canvas state check --base <dev server address>` (the dev server must be running with the
+6. **Check it**: `npx desos state check --base <dev server address>` (the dev server must be running with the
    preload). Every state must be `ok`. A failed step says which one and why; fix the recipe, or the page when the
    page is wrong.
-7. **Sort it** when the page has many states or the user asks: `npx tio-canvas do pageFolder.create --in states:<page> --path Error`
+7. **Sort it** when the page has many states or the user asks: `npx desos do pageFolder.create --in states:<page> --path Error`
    then `pageFolder.put --in states:<page> --items '["<name>"]' --folder Error`. Folders are names only (kept in
    `dev/canvas/page-folders.json`); the recipe file stays in `dev/canvas/states/<page>/`, so its id never changes.
-8. **Put it on a board** when the user wants it on the canvas: `npx tio-canvas do frame.add --source state:<page>/<name>`
+8. **Put it on a board** when the user wants it on the canvas: `npx desos do frame.add --source state:<page>/<name>`
    (give `near` the page's frame ref to put it beside it), then look: open `/canvas/?canvas=<id>` (it moves itself to
-   `canvas.localhost` when the project has states) or `npx tio-canvas screenshot --base <dev server>`.
+   `canvas.localhost` when the project has states) or `npx desos screenshot --base <dev server>`.
 9. **Report** the states added, their files, the check result, and anything that needed project-specific work.
 
 ## Changing a page that has states
 
-Run `npx tio-canvas state check --base <dev server>` after the change. A label or button text that changed breaks the
+Run `npx desos state check --base <dev server>` after the change. A label or button text that changed breaks the
 steps that use it: update those recipes in the same change. A new request the page makes needs a mock in every
 recipe where it matters.
 
 ## Prototypes
 
 A prototype page can have states too, written the same way. They never touch production. When the prototype is
-approved and its code is merged into a production page: `npx tio-canvas state promote <prototype> <production>`,
+approved and its code is merged into a production page: `npx desos state promote <prototype> <production>`,
 then `state check --base`; fix any step the production page answers differently. Promote only after the code is
 merged.
 
