@@ -1,5 +1,6 @@
 import path from "node:path";
-import { access, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolveProject, loadProject, DEFAULT_STORAGE_KEY } from "./project.js";
 import { createCapturer } from "./capture.js";
@@ -9,6 +10,9 @@ import { componentErrorModule } from "./component-bundle.js";
 import { BoardError } from "./boards.js";
 import { defaultBoardName } from "../client/board-file.js";
 import { createCanvasDocument } from "./document/index.js";
+import { PROJECT_GROUPS } from "./document/commands/index.js";
+import { cleanTree } from "../client/folder-tree.js";
+import { createFolderFile, PAGE_FOLDERS_FORMAT } from "./folder-file.js";
 import { DocumentError } from "./document/format.js";
 import { stateRoute, STATE_PATH } from "./states/routes.js";
 import { bootUrl, CANVAS_HOST } from "./states/recipe.js";
@@ -133,13 +137,36 @@ export function createCanvasHost(options = {}) {
 
   const canvasDocument = async () => createCanvasDocument(project, await recent());
 
+  /**
+   * What the Page Manager shows: every page of the project (read afresh, an agent may have just added one), every state, and
+   * the folder trees. The config is imported without scanning for components, so it stays quick.
+   */
+  async function pagesListing() {
+    const loaded = await loadProject(project, { scan: false });
+    const doc = createCanvasDocument(project, loaded);
+    const { trees, hash } = await doc.pageFolders.read();
+    const pages = loaded.screens.map(page => ({ id: page.id, title: page.title, kind: page.kind, src: page.src, preset: page.preset, width: page.width, height: page.height, thumbnail: `/canvas/thumbnails/${encodeURIComponent(page.id)}.webp` }));
+    const states = loaded.states.map(({ id, page, name, title, description, error }) => ({ id, page, name, title: title ?? name, ...(description ? { description } : {}), ...(error ? { error } : {}), thumbnail: `/canvas/thumbnails/${encodeURIComponent(stateThumbnailId(id))}.webp` }));
+    const kept = Object.fromEntries(Object.entries(trees).map(([name, tree]) => [name, cleanTree(tree)]));
+    return { pages, states, trees: kept, hash, warnings: loaded.warnings ?? [], config: path.relative(project.root, project.configFile), file: path.relative(project.root, project.pageFoldersFile) };
+  }
+  /** A cheap fingerprint of what the Page Manager shows, so an open window can ask every few seconds without reading it all. */
+  async function pagesVersion() {
+    const parts = [];
+    const add = async file => { const info = await stat(file).catch(() => null); parts.push(`${file}:${info ? `${info.size}:${info.mtimeMs}` : "-"}`); };
+    await add(project.configFile); await add(project.pageFoldersFile);
+    const walk = async folder => { for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) { const full = path.join(folder, entry.name); if (entry.isDirectory()) await walk(full); else await add(full); } };
+    await walk(project.statesDir);
+    return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 16);
+  }
+
   /** `board` and `canvas` ids come from the address; the store refuses anything that is not one. */
   const part = value => decodeURIComponent(value);
 
   /**
    * The canvases over HTTP: the list, one canvas, its boards and folders, and each board's contents. The tab keeps the board
    * it shows in step with its file, and a tool can run commands (see src/document).
-   *   GET    /canvas/api/canvases                       { canvases, folder }
+   *   GET    /canvas/api/canvases                       { canvases, folder, tree }  (tree: the folders of canvases)
    *   POST   /canvas/api/canvases                       { name } makes one; { file, name? } makes one from an exported file
    *   GET    /canvas/api/canvases/<c>                   { id, name, boards, folders, order, unreadable, folder }
    *   PATCH  /canvas/api/canvases/<c>                   { name }
@@ -161,6 +188,9 @@ export function createCanvasHost(options = {}) {
    *   PATCH  /canvas/api/canvases/<c>/folders/<path>    { name?, parent? }
    *   DELETE /canvas/api/canvases/<c>/folders/<path>    deletes the folder; its boards and folders move up. { path, parent, boards, folders }
    *   PUT    /canvas/api/canvases/<c>/order             { folder, keys }
+   *   POST   /canvas/api/commands                       { commands } runs canvas.*, canvasFolder.* and pageFolder.* commands (the home screen)
+   *   GET    /canvas/api/pages                          { pages, states, trees, hash, warnings, version }: what the Page Manager shows
+   *   GET    /canvas/api/pages/version                  { version }: changes when pages.js, a state or the page folders change
    *   GET    /canvas/api/schema
    * A folder's path is its names joined by "/", percent-encoded as one piece.
    */
@@ -169,9 +199,24 @@ export function createCanvasHost(options = {}) {
     const segments = rest.split("/").filter(Boolean).map(part);
     const [first, canvasId, sub, ...tail] = segments;
     if (first === "schema" && method === "GET") { reply(response, 200, doc.schema()); return; }
+    // The home screen's apps change the project through the same commands an agent runs (canvas.*, canvasFolder.*, pageFolder.*).
+    if (first === "commands" && method === "POST") {
+      const body = await readJson(request) ?? {};
+      const commands = Array.isArray(body.commands) ? body.commands : [];
+      if (!commands.length || !commands.every(entry => typeof entry?.command === "string" && PROJECT_GROUPS.has(entry.command.split(".")[0]))) throw new BoardError(400, "Only canvas.*, canvasFolder.* and pageFolder.* commands run here; a board's commands go to its own address.");
+      const fresh = createCanvasDocument(project, await loadProject(project, { scan: false }));
+      reply(response, 200, await fresh.apply(commands));
+      return;
+    }
+    if (first === "pages" && method === "GET") {
+      if (canvasId === "version") reply(response, 200, { version: await pagesVersion() });
+      else if (canvasId === undefined) reply(response, 200, { ...(await pagesListing()), version: await pagesVersion() });
+      else throw new BoardError(404, "That is not something the pages can do.");
+      return;
+    }
     if (first !== "canvases") throw new BoardError(404, "That is not something the canvases can do.");
     if (canvasId === undefined) {
-      if (method === "GET") reply(response, 200, { canvases: await store.list(), folder: path.relative(project.root, store.dir) });
+      if (method === "GET") reply(response, 200, { canvases: await store.list(), folder: path.relative(project.root, store.dir), tree: cleanTree((await doc.canvasFolders.read()).trees.canvases) });
       else if (method === "POST") {
         const body = await readJson(request) ?? {};
         reply(response, 201, typeof body.file === "string" ? await store.importFile(body.file, { name: body.name }) : await store.create({ name: body.name }));
@@ -283,7 +328,9 @@ export function createCanvasHost(options = {}) {
       const source = await readFile(project.configFile, "utf8");
       const { autoComponents, componentIssues, componentScan, states } = await load();
       const storage = DEFAULT_STORAGE_EXPORT.test(source) ? "" : `export const storageKey = ${JSON.stringify(DEFAULT_STORAGE_KEY)};\n`;
-      return `${source}\n${storage}export const autoComponents = ${JSON.stringify(autoComponents)};\nexport const componentIssues = ${JSON.stringify(componentIssues)};\nexport const componentScan = ${JSON.stringify(componentScan)};\nexport const states = ${JSON.stringify(states.map(({ recipe, file, ...state }) => state))};\n`;
+      // The page folders (the Page Manager's), so the Add pages panel shows the same folders.
+      const folders = (await createFolderFile({ file: project.pageFoldersFile, format: PAGE_FOLDERS_FORMAT }).read()).trees;
+      return `${source}\n${storage}export const autoComponents = ${JSON.stringify(autoComponents)};\nexport const componentIssues = ${JSON.stringify(componentIssues)};\nexport const componentScan = ${JSON.stringify(componentScan)};\nexport const states = ${JSON.stringify(states.map(({ recipe, file, ...state }) => state))};\nexport const pageFolders = ${JSON.stringify(folders)};\n`;
     },
 
     /** `bridge` goes into every framed screen; `tools` only into one framed by the canvas itself. */

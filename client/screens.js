@@ -14,6 +14,8 @@ const componentIssues = project.componentIssues ?? [];
 const componentScan = project.componentScan ?? null;
 // The states of the pages (src/states): only a development server sends them; a recipe that cannot be read has an `error`.
 const states = (project.states ?? []).filter(state => !state.error);
+// How the Page Manager sorts the pages into folders (and each page's states): { production, prototype, 'states:<id>' }.
+const pageFolders = project.pageFolders ?? {};
 validateScreens(screens);
 validateComponents(components);
-export { screens, components, componentIssues, componentScan, states, screenKinds, presets, storageKey };
+export { screens, components, componentIssues, componentScan, states, screenKinds, presets, storageKey, pageFolders };

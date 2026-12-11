@@ -12,7 +12,9 @@ import { BoardError } from "../boards.js";
 import { listRows } from "../../client/boards-tree.js";
 import { DocumentError } from "./format.js";
 import { refuseOldBoardOption, unknownCommand } from "./words.js";
-import { commandByName } from "./commands/index.js";
+import { commandByName, PROJECT_GROUPS } from "./commands/index.js";
+import { createFolderFile, PAGE_FOLDERS_FORMAT, CANVAS_FOLDERS_FORMAT } from "../folder-file.js";
+import path from "node:path";
 import { createModel, toState } from "./model.js";
 import { createHistory } from "./history.js";
 import { runCommands } from "./run.js";
@@ -32,6 +34,9 @@ export function createCanvasDocument(project, loaded) {
     dir: project.canvasesDir, root: project.root, emptyState,
     legacy: { documentFile: project.legacyDocumentFile, layoutsDir: project.legacyLayoutsDir },
   });
+  // How pages (and the states of each page) are sorted into folders, and canvases too: names only, see folder-file.js.
+  const pageFolders = createFolderFile({ file: project.pageFoldersFile, format: PAGE_FOLDERS_FORMAT });
+  const canvasFolders = createFolderFile({ file: path.join(project.canvasesDir, ".folders.json"), format: CANVAS_FOLDERS_FORMAT });
   const histories = new Map();
   const historyOf = (canvasId, boardId) => { const key = `${canvasId}/${boardId}`; if (!histories.has(key)) histories.set(key, createHistory(project, key)); return histories.get(key); };
 
@@ -69,7 +74,7 @@ export function createCanvasDocument(project, loaded) {
   const where = ({ canvas, board }) => ({ canvas: { id: canvas.id, name: canvas.name }, board: { id: board.id, name: board.name, folder: board.folder } });
 
   return {
-    project, canvases, emptyState,
+    project, canvases, emptyState, pageFolders, canvasFolders,
     /** Which canvas and board a call with these options works on (ids and names). */
     async locate(options) { const { canvas, board } = await target(options); return where({ canvas, board }); },
     /** What is on the board, as plain data (see describe.js), with the canvas and board it is. */
@@ -90,15 +95,15 @@ export function createCanvasDocument(project, loaded) {
       const { dryRun = false, zoom } = options;
       // A name that is not a command (an old one, say) is refused before anything is opened, with its new name when it has one.
       for (const entry of Array.isArray(commands) ? commands : []) if (typeof entry?.command === "string" && !commandByName.has(entry.command)) throw unknownCommand(entry.command, "`schema`");
-      // The canvas commands (canvas.list, canvas.create ...) work on the project, not on a board: they run before any canvas exists.
-      if (Array.isArray(commands) && commands.length && commands.every(entry => typeof entry?.command === "string" && entry.command.startsWith("canvas."))) {
-        const outcome = await runCommands(null, modelProject, commands, { zoom, scope: { canvases, emptyState } });
+      // The project commands (canvas.*, canvasFolder.*, pageFolder.*) work on the project, not on a board: they run before any canvas exists.
+      if (Array.isArray(commands) && commands.length && commands.every(entry => typeof entry?.command === "string" && PROJECT_GROUPS.has(entry.command.split(".")[0]))) {
+        const outcome = await runCommands(null, modelProject, commands, { zoom, scope: { canvases, emptyState, pageFolders, canvasFolders } });
         return { results: outcome.results, changed: false, written: false };
       }
       const found = await target(options), { canvas, board, history } = found;
       const outcome = await runCommands(board.state, modelProject, commands, {
         zoom, history: dryRun ? undefined : history,
-        scope: { canvases, boards: canvas.boards, canvasId: canvas.id, boardId: board.id, emptyState },
+        scope: { canvases, boards: canvas.boards, canvasId: canvas.id, boardId: board.id, emptyState, pageFolders, canvasFolders },
       });
       const base = { ...where(found), results: outcome.results, changed: outcome.changed };
       if (!outcome.changed || dryRun) return { ...base, written: false, hash: board.hash };
