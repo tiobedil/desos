@@ -43,13 +43,19 @@ try {
   chrome = await launchChrome();
   const { send } = chrome;
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  // Any error a page throws fails the test at the next check.
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__errors = []; addEventListener('error', e => window.__errors.push(String(e.message))); addEventListener('unhandledrejection', e => window.__errors.push(String(e.reason?.stack ?? e.reason)));" });
   const evaluate = async expression => {
     const answer = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
     if (answer.exceptionDetails) throw new Error(answer.exceptionDetails.exception?.description ?? answer.exceptionDetails.text);
     return answer.result.value;
   };
-  const until = async (what, test, ms = 6000) => { const stop = Date.now() + ms; while (Date.now() < stop) { if (await test().catch(() => false)) return; await sleep(20); } throw new Error(`Timed out: ${what}`); };
-  const key = async (name, code, keyCode, modifiers = 0) => { await send("Input.dispatchKeyEvent", { type: "keyDown", key: name, code, windowsVirtualKeyCode: keyCode, modifiers }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: name, code, windowsVirtualKeyCode: keyCode, modifiers }); };
+  const until = async (what, test, ms = 6000) => {
+    const stop = Date.now() + ms;
+    while (Date.now() < stop) { if (await test().catch(() => false)) return; await sleep(20); }
+    throw new Error(`Timed out: ${what}. Page errors: ${JSON.stringify(await evaluate("window.__errors").catch(() => null))}`);
+  };
+  const key = async (name, code, keyCode, modifiers = 0) => { await send("Input.dispatchKeyEvent", { type: "keyDown", key: name, code, windowsVirtualKeyCode: keyCode, modifiers, ...(name === "Enter" ? { text: "\r" } : {}) }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: name, code, windowsVirtualKeyCode: keyCode, modifiers }); };
   const shot = async name => { if (!shots) return; const { data } = await send("Page.captureScreenshot", { format: "png" }); await mkdir(shots, { recursive: true }); await writeFile(path.join(shots, `${name}.png`), Buffer.from(data, "base64")); };
   const type = async text => send("Input.insertText", { text });
 
@@ -85,6 +91,218 @@ try {
   await key("Enter", "Enter", 13);
   await until("the page is placed on the board", async () => JSON.stringify(await placed()).includes('"reset"'), 4000);
   console.log("the Add pages panel: folders unfold in place, searches show paths, Enter folds a folder and adds a page");
+
+  // ---- The home screen: a desktop, a dock, no window at load ----
+  await send("Page.navigate", { url: `${server.url}/canvas/` });
+  await until("the home screen is ready", () => evaluate("document.body.hasAttribute('data-ready')"));
+  const box = selector => evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r ? { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) } : null; })()`);
+  assert.equal(await evaluate("document.querySelectorAll('.os-window').length"), 0, "no window is open at load");
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager"], "the dock has the two apps");
+  await shot("home-empty");
+  const click = async (x, y, { count = 1, modifiers = 0, button = "left" } = {}) => {
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, modifiers });
+    for (let i = 1; i <= count; i++) {
+      await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button, clickCount: i, modifiers });
+      await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button, clickCount: i, modifiers });
+    }
+  };
+  const center = async selector => { const b = await box(selector); assert.ok(b, `${selector} is on screen`); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  await click(...await center("#os-dock-canvas"));
+  await until("the Canvas window opens", () => evaluate("Boolean(document.querySelector('#os-window-canvas .fm-entry'))"));
+  await click(...await center("#os-dock-pages"));
+  await until("the Page Manager opens", () => evaluate("Boolean(document.querySelector('#os-window-pages .fm-entry'))"));
+  await sleep(300);
+  await shot("home-two-windows");
+  const front = () => evaluate("document.querySelector('.os-window[data-focused]')?.dataset.app ?? null");
+  assert.equal(await front(), "pages", "the last opened is in front");
+  const canvasFrame = await box("#os-window-canvas"), pagesFrame = await box("#os-window-pages");
+  assert.deepEqual([pagesFrame.x - canvasFrame.x, pagesFrame.y - canvasFrame.y], [32, 32], "the second window opens a step down and right");
+  assert.ok(canvasFrame.width >= 1000 && canvasFrame.width <= 1100 && canvasFrame.height >= 560, `a medium-large window: ${JSON.stringify(canvasFrame)}`);
+  console.log("windows:", JSON.stringify({ canvas: canvasFrame, pages: pagesFrame }));
+  const drag = async (from, to, { steps = 8, modifiers = 0 } = {}) => {
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from[0], y: from[1], modifiers });
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: from[0], y: from[1], button: "left", clickCount: 1, modifiers });
+    for (let i = 1; i <= steps; i++) await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from[0] + (to[0] - from[0]) * i / steps, y: from[1] + (to[1] - from[1]) * i / steps, button: "left", buttons: 1, modifiers });
+    await sleep(60);
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: to[0], y: to[1], button: "left", clickCount: 1, modifiers });
+  };
+
+  // The first press on the window behind only brings it forward: the entry under it is not chosen.
+  const canvasEntry = await center("#os-window-canvas .fm-entry");
+  const behind = await box("#os-window-canvas .fm-entry");
+  // A part of the Canvas window that the Page Manager does not cover: its left edge.
+  await click(canvasFrame.x + 20, canvasFrame.y + 300);
+  assert.equal(await front(), "canvas", "a press on the window behind brings it to the front");
+  assert.equal(await evaluate("document.querySelectorAll('#os-window-canvas .fm-entry[aria-selected=\"true\"]').length"), 0, "and does nothing else");
+  await click(canvasEntry[0], canvasEntry[1]);
+  assert.equal(await evaluate("document.querySelectorAll('#os-window-canvas .fm-entry[aria-selected=\"true\"]').length"), 1, "once in front, a click chooses");
+  assert.ok(behind.width > 0);
+  // Clicking the dock icon of an open app only brings its window forward.
+  await click(...await center("#os-dock-pages"));
+  assert.equal(await front(), "pages");
+  assert.equal(await evaluate("document.querySelectorAll('.os-window').length"), 2, "no second window");
+  // Move by the title bar, resize by the corner; both are kept for the next visit.
+  const title = await box("#os-window-pages .os-title");
+  await drag([title.x + title.width / 2, title.y + title.height / 2], [title.x + title.width / 2 - 100, title.y + title.height / 2 + 40]);
+  const moved = await box("#os-window-pages");
+  assert.deepEqual([moved.x - pagesFrame.x, moved.y - pagesFrame.y, moved.width, moved.height], [-100, 40, pagesFrame.width, pagesFrame.height], "the title bar moves the window");
+  await drag([moved.x + moved.width - 2, moved.y + moved.height - 2], [moved.x + moved.width - 202, moved.y + moved.height - 102]);
+  const resized = await box("#os-window-pages");
+  assert.deepEqual([resized.x, resized.y, resized.width, resized.height], [moved.x, moved.y, moved.width - 200, moved.height - 100], "the corner resizes it, the far edges stay");
+  await drag([resized.x + resized.width - 2, resized.y + resized.height - 2], [resized.x + 100, resized.y + 100]);
+  const smallest = await box("#os-window-pages");
+  assert.deepEqual([smallest.width, smallest.height], [560, 360], "never smaller than the minimum");
+  await drag([smallest.x + smallest.width - 2, smallest.y + smallest.height - 2], [resized.x + resized.width - 2, resized.y + resized.height - 2]);
+  console.log("moved and resized:", JSON.stringify(await box("#os-window-pages")));
+  await shot("home-moved");
+  // Close: the other window comes forward.
+  await click(...await center("#os-window-pages .os-close"));
+  assert.equal(await evaluate("document.querySelectorAll('.os-window').length"), 1, "the close button closes it");
+  assert.equal(await front(), "canvas", "and the other comes forward");
+  await send("Page.reload", {});
+  await until("the home screen is ready again", () => evaluate("document.body.hasAttribute('data-ready')"));
+  assert.equal(await evaluate("document.querySelectorAll('.os-window').length"), 0, "a reload opens no window");
+  await click(...await center("#os-dock-pages"));
+  await until("the Page Manager opens", () => evaluate("Boolean(document.querySelector('#os-window-pages .fm-entry'))"));
+  assert.deepEqual(await box("#os-window-pages"), resized, "it opens where it was left, at the size it was left");
+  console.log("windows: open empty, first press only focuses, move, resize, minimum, close, remembered after a reload");
+
+  // ---- The Page Manager ----
+  const W = "#os-window-pages";
+  const names = () => evaluate(`[...document.querySelectorAll('${W} .fm-entry')].map(e => (e.dataset.kind === 'folder' ? e.querySelector('.fm-name').textContent + '/' : e.querySelector('.fm-name').textContent) + (e.querySelector('.fm-badge') ? '[' + e.querySelector('.fm-badge').textContent + ']' : ''))`);
+  const crumbs = () => evaluate(`[...document.querySelectorAll('${W} .os-crumb')].map(c => c.textContent)`);
+  const entry = async name => center(`${W} .fm-entry[aria-label="${name}"]`);
+  const pagesOnDisk = async () => (await api("GET", "/pages")).trees;
+  assert.deepEqual(await names(), ["Auth/", "Home"], "Production at the top: folders first");
+  await click(...await entry("Folder Auth"), { count: 2 });
+  await until("the folder opens", async () => (await crumbs()).join("/") === "Production/Auth");
+  assert.deepEqual(await names(), ["Recovery/", "Login[3]", "Sign up"], "inside a folder; a page with states shows how many");
+  await click(...await entry("Login"), { count: 2 });
+  await until("the states open", async () => (await crumbs()).join("/") === "Production/Auth/Login");
+  assert.deepEqual(await names(), ["Error/", "Empty"], "a page's states, with their own folders");
+  await click(...await entry("Folder Error"), { count: 2 });
+  await until("the state folder opens", async () => (await crumbs()).join("/") === "Production/Auth/Login/Error");
+  assert.deepEqual(await names(), ["Locked", "Wrong password"]);
+  await shot("page-manager-states");
+  // Back, Forward, and a crumb.
+  await click(...await center(`${W} .fm-nav[aria-label="Back"]`));
+  assert.deepEqual(await crumbs(), ["Production", "Auth", "Login"], "Back goes one step back");
+  await click(...await center(`${W} .fm-nav[aria-label="Forward"]`));
+  assert.deepEqual(await crumbs(), ["Production", "Auth", "Login", "Error"], "Forward goes forward again");
+  await click(...await center(`${W} .os-crumb`));
+  assert.deepEqual(await names(), ["Auth/", "Home"], "a crumb goes there");
+  // Search: a folder name brings its contents, each result says where it is.
+  await click(...await center(`${W} input[type="search"]`));
+  await type("auth");
+  await until("the search runs", async () => (await names()).length === 5);
+  assert.deepEqual(await names(), ["Auth/", "Recovery/", "Reset password", "Login[3]", "Sign up"]);
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${W} .fm-where')].map(e => e.textContent)`), ["Auth", "Auth / Recovery", "Auth", "Auth"], "each result says which folder it is in");
+  await shot("page-manager-search");
+  await key("Escape", "Escape", 27);
+  await until("the search clears", async () => (await names()).length === 2);
+  // New folder, from the toolbar: a name, then it is there (and in the file an agent reads).
+  await click(...await center(`${W} .fm-new-folder`));
+  await until("the name dialog opens", () => evaluate("document.querySelector('#page-manager-name-dialog').open"));
+  await evaluate("document.querySelector('#page-manager-name').select()");
+  await type("Marketing");
+  await key("Enter", "Enter", 13);
+  await until("the folder is made", async () => (await names()).includes("Marketing/"));
+  assert.ok((await pagesOnDisk()).production.folders.includes("Marketing"), "kept in page-folders.json");
+  // Drag Home onto Marketing: it goes in.
+  await drag(await entry("Home"), await entry("Folder Marketing"));
+  await until("the page moves into the folder", async () => !(await names()).includes("Home"));
+  assert.equal((await pagesOnDisk()).production.place.home, "Marketing", "the move is kept");
+  // Drag a page onto Prototypes in the sidebar: refused, with words.
+  await click(...await entry("Folder Marketing"), { count: 2 });
+  await until("in Marketing", async () => (await names()).join() === "Home");
+  await drag(await entry("Home"), await center(`${W} .fm-space[data-space="prototype"]`));
+  await until("the refusal shows", () => evaluate("!document.querySelector('.os-toast').hidden && document.querySelector('.os-toast').textContent.includes('never moves between Production and Prototypes')"));
+  assert.equal((await pagesOnDisk()).production.place.home, "Marketing", "nothing moved");
+  // Drag onto the top crumb: back to the top.
+  await drag(await entry("Home"), await center(`${W} .os-crumb`));
+  await until("the page is at the top again", async () => (await pagesOnDisk()).production.place.home === undefined);
+  await click(...await center(`${W} .os-crumb`));
+  // Right-click, Move to: Sign up into Marketing.
+  await click(...await entry("Folder Auth"), { count: 2 });
+  await until("in Auth", async () => (await crumbs()).join("/") === "Production/Auth");
+  await click(...await entry("Sign up"), { button: "right" });
+  await until("the menu opens", () => evaluate("document.querySelector('#page-manager-menu').matches(':popover-open')"));
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('#page-manager-menu [data-action]')].map(b => b.textContent)"), ["Open page in new tab", "Move to…"], "a page has no Delete and no Rename");
+  await click(...await center('#page-manager-menu [data-action="move"]'));
+  await until("Move to opens", () => evaluate("document.querySelector('#page-manager-move-dialog').open"));
+  await click(...await center('#page-manager-move-dialog .fm-move-option[data-path="Marketing"]'));
+  await click(...await center("#page-manager-move-save"));
+  await until("Sign up moved", async () => (await pagesOnDisk()).production.place.signup === "Marketing");
+  // A new order by a drag between two entries.
+  assert.deepEqual(await names(), ["Recovery/", "Login[3]"]);
+  const recovery = await box(`${W} .fm-entry[aria-label="Folder Recovery"]`);
+  await drag(await entry("Login"), [recovery.x + 6, recovery.y + recovery.height / 2]);
+  await until("the order changes", async () => (await names()).join() === "Login[3],Recovery/");
+  assert.deepEqual((await pagesOnDisk()).production.order.Auth, ["login", "Recovery/"], "the order is kept for everyone");
+  // Delete a folder: what it held moves up, no page is deleted.
+  await click(...await center(`${W} .os-crumb`));
+  await click(...await entry("Folder Marketing"), { button: "right" });
+  await until("the menu opens", () => evaluate("document.querySelector('#page-manager-menu').matches(':popover-open')"));
+  await click(...await center('#page-manager-menu [data-action="delete-folder"]'));
+  await until("the folder is gone", async () => !(await names()).includes("Marketing/"));
+  assert.ok((await names()).includes("Sign up"), "its page moved up");
+  assert.equal((await api("GET", "/pages")).pages.length, 7, "every page is still there");
+  // List view.
+  await click(...await center(`${W} .fm-view-option[data-value="list"]`));
+  assert.equal(await evaluate(`document.querySelector('${W} .fm').dataset.view`), "list");
+  await shot("page-manager-list");
+  // An agent's change shows by itself.
+  await run([{ command: "pageFolder.create", in: "production", path: "From an agent" }]);
+  await until("the agent's folder shows", async () => (await names()).includes("From an agent/"), 5000);
+  console.log("Page Manager: folders, states, Back and Forward, search with paths, new folder, drag in, refused kind change, Move to, order, delete folder, list, live changes");
+
+  // ---- The Canvas app ----
+  const C = "#os-window-canvas";
+  const canvasNames = () => evaluate(`[...document.querySelectorAll('${C} .fm-entry')].map(e => e.querySelector('.fm-name').textContent + (e.dataset.kind === 'folder' ? '/' : ''))`);
+  const canvasEntry2 = async name => center(`${C} .fm-entry[aria-label="${name}"]`);
+  await click(...await center("#os-dock-canvas"));
+  await until("the Canvas window opens", async () => (await canvasNames()).includes("Home test"));
+  assert.equal(await front(), "canvas");
+  // A folder, a new canvas made inside it, a canvas dragged into it.
+  await click(...await center(`${C} .fm-new-folder`));
+  await until("the name dialog opens", () => evaluate("document.querySelector('#canvas-app-name-dialog').open"));
+  await evaluate("document.querySelector('#canvas-app-name').select()");
+  await type("Clients");
+  await key("Enter", "Enter", 13);
+  await until("the folder is made", async () => (await canvasNames()).includes("Clients/"));
+  await drag(await canvasEntry2("Home test"), await canvasEntry2("Folder Clients"));
+  await until("the canvas moves into the folder", async () => (await api("GET", "/canvases")).tree.place[canvas.id] === "Clients");
+  assert.deepEqual(await canvasNames(), ["Clients/"]);
+  await click(...await canvasEntry2("Folder Clients"), { count: 2 });
+  await until("inside Clients", async () => (await canvasNames()).join() === "Home test");
+  await click(...await canvasEntry2("Home test"), { button: "right" });
+  await until("the menu opens", () => evaluate("document.querySelector('#canvas-app-menu').matches(':popover-open')"));
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('#canvas-app-menu [data-action]')].map(b => b.textContent)"), ["Open", "Open in new tab", "Rename", "Duplicate", "Export", "Delete", "Move to…"]);
+  await click(...await center('#canvas-app-menu [data-action="duplicate"]'));
+  await until("the copy is made in the same folder", async () => (await canvasNames()).length === 2);
+  assert.deepEqual((await canvasNames()).sort(), ["Home test", "Home test copy"]);
+  const listing = await api("GET", "/canvases");
+  assert.equal(listing.tree.place[listing.canvases.find(item => item.name === "Home test copy").id], "Clients", "a copy stays in the folder");
+  await shot("canvas-app");
+  // Delete the copy, with a question first.
+  await click(...await canvasEntry2("Home test copy"), { button: "right" });
+  await until("the menu opens", () => evaluate("document.querySelector('#canvas-app-menu').matches(':popover-open')"));
+  await click(...await center('#canvas-app-menu [data-action="delete-canvas"]'));
+  await until("it asks first", () => evaluate("document.querySelector('#canvas-delete-dialog').open"));
+  await click(...await center("#canvas-delete-confirm"));
+  await until("the copy is deleted", async () => (await canvasNames()).join() === "Home test");
+  // Double-click opens the canvas; the browser's Back comes home.
+  await click(...await canvasEntry2("Home test"), { count: 2 });
+  await until("the canvas opens", () => evaluate("location.search.includes('canvas=') && document.body.hasAttribute('data-ready')"));
+  await send("Runtime.evaluate", { expression: "history.back()" });
+  await until("back home", () => evaluate("!location.search.includes('canvas=') && document.body.hasAttribute('data-ready') && Boolean(document.querySelector('.os-dock'))"));
+  console.log("Canvas app: folders, drag in, menu, duplicate keeps the folder, delete asks, double-click opens, Back comes home");
+  assert.deepEqual(await evaluate("window.__errors"), [], "no page threw");
+  // Desktop only: a phone-sized window gets the device notice over the home screen.
+  await send("Emulation.setDeviceMetricsOverride", { width: 420, height: 800, deviceScaleFactor: 1, mobile: false });
+  await until("the device notice shows", () => evaluate("document.documentElement.hasAttribute('data-device-blocked') && document.querySelector('#device-gate').matches(':popover-open')"));
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await until("and goes away again", () => evaluate("!document.documentElement.hasAttribute('data-device-blocked')"));
   console.log("PASS the home screen in a browser");
 } finally {
   await chrome?.stop();
