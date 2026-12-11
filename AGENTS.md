@@ -63,15 +63,19 @@ Every commit that lands on `main` publishes a new npm version (see
 
 ## Prototypes
 
-Every prototype is a frame on this repository's own canvas (`pnpm dev`, then
-/canvas/). Never a separate server, port, or standalone page.
+Every prototype is a prototype page of this repository's own canvas (`pnpm dev`, then
+/canvas/), shown as a frame on a board. Never a separate server, port, or standalone page.
+(Words, since 2.0: a **page** is one of the project's web pages in `dev/canvas/pages.js`, a
+"frame" before; a **board** is a sheet of a canvas, a "page" before; a **frame** is only a page
+put on a board. `src/document/words.js` holds them.)
 
 - Code: `dev/prototypes/<name>.jsx` (React, DialKit for tuning controls inside
   the page). `dev/serve.mjs` builds it at `/prototypes/<name>.js` and `.css`.
 - Page: `dev/site/<name>.html`, loading the canvas tokens and that script, like
   the existing ones.
-- Frame: an entry in `dev/canvas/frames.js` with `kind: 'prototype'`, placed
-  where it overlaps no other frame.
+- Page entry: an entry in `dev/canvas/pages.js` with `kind: 'prototype'` (in a
+  page folder when the user asks: `tio-canvas do pageFolder.put --in prototype ...`),
+  put on a board with `tio-canvas do frame.add` where it overlaps no other frame.
 - Check it loads through your own `dev/serve.mjs` on a free port, then tell the
   user to restart their dev server to see the new frame.
 - Projects that install the package follow the rules in `docs/integration.md`
@@ -83,7 +87,7 @@ Tio Canvas is an npm package installed in many projects. Nothing may depend on t
 
 - New logic lives in `src/` or `bin/` (and `client/`), and is reachable from `package.json` (`exports`, `files`). No import
   from `dev/`, `tests/` or `scripts/` in shipped code.
-- The location of the canvases folder (each canvas is a folder of page files) and the thumbnails is configurable per project, with a default.
+- The location of the canvases folder (each canvas is a folder of board files) and the thumbnails is configurable per project, with a default.
 - Stored formats carry a version and migrate on their own (`src/document/format.js`).
 - A headless browser is never a hard dependency: use one if present, and say clearly what to install when it is not.
 - New API routes go through `layoutsApi`, so a host needs no change. Update `README.md`, `docs/integration.md`, `docs/agents.md`
@@ -100,10 +104,22 @@ A person can do nothing on the canvas that an agent cannot do from `tio-canvas d
   that does it, or a reason it needs none (view only, personal). `tests/unit/document-parity.mjs` fails otherwise.
 - Say in the final message which commands were added or why none.
 
-## States of frames
+## Pages and folders
 
-A state frame shows a frame's real page in one state (empty, filled, an error, signed in or out), driven by a recipe in
-`dev/canvas/states/<frame>/<state>.mjs`. Code: `src/states/` (recipes, store, routes, preload, commands, CLI) and
+The home screen (`client/home.js`, `client/home/`) has the Canvas app and the Page Manager. Folders of pages, of each page's
+states and of canvases are names only (`src/folder-file.js`, `client/folder-tree.js`), changed by `pageFolder.*` and
+`canvasFolder.*` commands; a page id, a recipe file or a canvas never moves.
+
+- Nothing in the interface or the folder commands deletes a page or moves it between production and prototype. Only an
+  agent's edit of `dev/canvas/pages.js`, when the user asks, does that.
+- The Add pages panel (Spotlight) and the Page Manager search the same way: a folder name brings all it holds, and every
+  result says which folders it is in. Keep them in step.
+- Check the home screen end to end with `node tests/home-browser.mjs [--shots <folder>]` (its own server on a free port).
+
+## States of pages
+
+A state shows a page in one state (empty, filled, an error, signed in or out), driven by a recipe in
+`dev/canvas/states/<page>/<state>.mjs`; put on a board it is a state frame. Code: `src/states/` (recipes, store, routes, preload, commands, CLI) and
 `client/state/` (boot page, service worker, step runner). Only agents attach states; there is no button for it.
 
 - **Use the skill.** Any work on states, in this repository or in a project that installs the package, follows

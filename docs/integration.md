@@ -378,7 +378,7 @@ export const components = [
   `exports` is everything `module` exports. Return a React element, or a DOM node.
   There is no JSX here, because the browser also loads this file as it stands.
 
-What a frame shows is saved with the page, per frame, so the same component can
+What a frame shows is saved with the board, per frame, so the same component can
 be on the canvas several times with different props.
 
 ### 3. Styles and theme
