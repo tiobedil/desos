@@ -20,6 +20,8 @@ export const pages = [
     src: '/toolbar-motion.html', x: 6900, y: 1160, width: 1440, height: 900, preset: 'laptop' },
   { id: 'loading-frames', kind: 'prototype', title: 'Frame loading',
     src: '/loading-frames.html', x: 8440, y: 1160, width: 1440, height: 900, preset: 'laptop' },
+  { id: 'wallpaper-dither', kind: 'prototype', title: 'Wallpaper dither',
+    src: '/wallpaper-dither.html', x: 9980, y: 1160, width: 1440, height: 900, preset: 'laptop' },
 ];
 
 // The canvas's own components, listed here so this repository can try the

@@ -1,4 +1,4 @@
-// The home screen (/canvas/ without a canvas in the address): a desktop with a dock of two apps, Canvas (every canvas of
+// The home screen (/canvas/ without a canvas in the address): a desktop (a faded dithered photo, home/wallpaper.js) with a dock of two apps, Canvas (every canvas of
 // the project) and Page Manager (the project's pages and their states, in folders). No window is open when it loads; each
 // app opens in a window that moves, resizes and closes (home/windows.js). Desktop only: a phone gets the device notice.
 import { h, Icon } from './ui/index.js';
@@ -7,6 +7,7 @@ import { call, API } from './canvas-api.js';
 import { createDesktop } from './home/windows.js';
 import { CanvasApp } from './home/canvas-app.js';
 import { PageManager } from './home/page-manager.js';
+import { mountWallpaper } from './home/wallpaper.js';
 
 document.title = 'Tio Canvas';
 let storageKey = 'tio-canvas';
@@ -28,7 +29,7 @@ const run = commands => call('POST', `${API}/commands`, { commands });
 // ---- The desktop and its dock ----
 const layer = h('div', { class: 'os-windows' });
 const apps = [
-  { id: 'canvas', title: 'Canvas', icon: 'section', make: () => CanvasApp({ say, storageKey, run }) },
+  { id: 'canvas', title: 'Canvas', icon: 'canvas', make: () => CanvasApp({ say, storageKey, run }) },
   { id: 'pages', title: 'Page Manager', icon: 'folder', make: () => PageManager({ say, storageKey, run }) },
 ].map(app => ({
   ...app,
@@ -44,6 +45,7 @@ const dockButtons = new Map(apps.map(app => [app.id, h('button', { type: 'button
   h('span', { class: 'os-dock-icon', dataset: { app: app.id } }, Icon(app.icon)), h('span', { class: 'os-dock-dot', 'aria-hidden': 'true' }))]));
 const dock = h('nav', { class: 'os-dock', 'aria-label': 'Apps' }, ...dockButtons.values());
 const desktop = h('main', { class: 'os-desktop', 'aria-label': 'Home screen' }, layer, toast, dock);
+mountWallpaper(desktop);
 document.body.append(desktop,
   h('div', { id: 'device-gate', popover: 'manual', role: 'alert' },
     h('div', { class: 'device-gate-icons', 'aria-hidden': 'true' }, Icon('desktop'), Icon('tablet')),

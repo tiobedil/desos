@@ -143,6 +143,9 @@ export const parity = {
   "Choose several rows": selection,
   // ---- The home screen (client/home.js) ----
   "Bring a window to the front": view("which window is in front is one person's view of the home screen"),
+  "Snap a window to half the screen": view("where a window sits is kept in one browser only; it changes nothing in the project"),
+  "Snap a window to the left or right half": view("where a window sits is kept in one browser only; it changes nothing in the project"),
+  "Fill the screen with a window, or bring it back": view("where a window sits is kept in one browser only; it changes nothing in the project"),
   "Move or resize a window": view("where a window sits is kept in one browser only; it changes nothing in the project"),
   "Search every folder of the list": view("finding a file is a way of looking; pageFolder.list and canvasFolder.list give every item with its folder"),
   "Back, Forward": view("going between folders is one person's view; pageFolder.list and canvasFolder.list read every folder at once"),

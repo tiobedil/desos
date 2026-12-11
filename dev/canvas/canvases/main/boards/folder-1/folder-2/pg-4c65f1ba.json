@@ -1,8 +1,8 @@
 {
-  "format": "tio-canvas-page",
+  "format": "tio-canvas-board",
   "version": 1,
   "id": "pg-4c65f1ba",
-  "name": "Page 1",
+  "name": "Board 1",
   "createdAt": "2026-12-09T18:17:21.018Z",
   "createdBy": "tiobedil",
   "state": {

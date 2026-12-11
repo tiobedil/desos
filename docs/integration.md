@@ -115,12 +115,14 @@ and write the same files.
 
 ### The home screen: Canvas and Page Manager
 
-`/canvas/` with no canvas named is the home screen: a plain desktop with a dock of two apps. Each opens in a window that can be
-moved, resized and closed (there is no minimize and no full screen). Both can be open at once; the one in front has focus, and a
-click on the other one only brings it to the front. Where each window was is remembered in the browser.
+`/canvas/` with no canvas named is the home screen: a desktop (a very faded, dithered photo in the canvas colours, drawn by
+`client/home/wallpaper.js`) with a dock of two apps. Each opens in a 900 × 600 window that can be moved, resized, closed, snapped to
+the left or right half (drag it until the pointer touches that edge) and made full screen above the dock (the green button, or a
+double click on the title bar). There is no minimize. Both can be open at once; the one in front has focus, and a click on the
+other one only brings it to the front. Where each window was, and how it was snapped, is remembered in the browser.
 
 - **Canvas** lists the canvases like a file manager, in folders. Folders of canvases are kept in `canvases/.folders.json`
-  (`{ "format": "tio-canvas-folders", "version": 1, "folders": [...], "place": { "<canvas id>": "<folder>" }, "order": {...} }`).
+  (`{ "format": "tio-canvas-folders", "version": 1, "trees": { "canvases": { "folders": [...], "place": { "<canvas id>": "<folder>" }, "order": {...} } } }`).
   Opening a canvas (double click) leaves the home screen; the browser's Back button comes back.
 - **Page Manager** sorts the project's pages into folders, separately for Production and for Prototypes, as deep as you like, and
   the states of each page into folders of their own inside that page. It never deletes a page and never moves one between

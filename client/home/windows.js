@@ -1,11 +1,15 @@
-// The home screen's windows: each app opens in one window that can be moved by its title bar, resized by any edge or corner
-// and closed. There is no minimise and no full screen. The window in front is the one you work in; the others are dimmed,
+// The home screen's windows: each app opens in one window that can be moved by its title bar, resized by any edge or corner,
+// closed, and made full screen (above the dock, never over it) with the green button or a double click on the title bar.
+// Dragged until the pointer touches the left or right edge, a window snaps to that half; a guide shows where first.
+// There is no minimise. The window in front is the one you work in; the others are dimmed,
 // and the first click on one only brings it to the front (a button under the pointer is not pressed). Where each window sits
 // is kept in this browser. The logic (sizes, keeping it on screen, which is in front) is in windows-model.js.
 import { h } from '../ui/index.js';
-import { defaultFrame, clampFrame, moveFrame, resizeFrame, createStack, readFrames } from './windows-model.js';
+import { defaultFrame, clampFrame, moveFrame, resizeFrame, createStack, readFrames, snapFrame, snapSide, unsnapFrame } from './windows-model.js';
 
 const EDGES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+// What in a title bar is a control, not a place to drag or double-click.
+const CONTROLS = 'button, input, a, [role="radio"], .os-crumbs [data-place], .ui-input-wrap';
 
 /**
  * The desktop: `layer` holds the windows. apps: [{ id, title, mount(window) }] where mount builds the app into
@@ -21,6 +25,25 @@ export function createDesktop({ layer, apps, storageKey, room, onChange = () => 
   try { saved = readFrames(localStorage.getItem(saveKey)); } catch { /* private mode: nothing is kept */ }
   const keep = () => { try { localStorage.setItem(saveKey, JSON.stringify(saved)); } catch { /* a courtesy only */ } };
 
+  // Where a dragged window would snap: shown while the pointer touches the left or right edge.
+  const guide = h('div', { class: 'os-snap-guide', hidden: true, 'aria-hidden': 'true' });
+  layer.append(guide);
+  function showGuide(mode) {
+    guide.hidden = !mode;
+    if (!mode) return;
+    const frame = snapFrame(mode, room());
+    Object.assign(guide.style, { transform: `translate(${frame.x}px, ${frame.y}px)`, width: `${frame.width}px`, height: `${frame.height}px` });
+  }
+  const remember = win => { saved[win.id] = win.mode ? { ...win.frame, mode: win.mode, restore: win.restore } : win.frame; keep(); };
+  /** Snaps a window to 'left', 'right' or 'full', or back to the frame it had (null). */
+  function setMode(win, mode, restore = win.mode ? win.restore : win.frame) {
+    if (mode) { win.restore = restore; win.mode = mode; place(win, snapFrame(mode, room())); }
+    else { const back = win.restore; win.mode = null; win.restore = null; if (back) place(win, clampFrame(back, room())); }
+    win.el.dataset.mode = win.mode ?? '';
+    win.zoom.setAttribute('aria-label', win.mode === 'full' ? 'Exit full screen' : 'Full screen');
+    win.zoom.dataset.tooltip = win.mode === 'full' ? 'Exit full screen' : 'Full screen';
+    remember(win);
+  }
   function place(win, frame) {
     win.frame = frame;
     Object.assign(win.el.style, { transform: `translate(${frame.x}px, ${frame.y}px)`, width: `${frame.width}px`, height: `${frame.height}px` });
@@ -33,6 +56,7 @@ export function createDesktop({ layer, apps, storageKey, room, onChange = () => 
       win.el.toggleAttribute('data-focused', front);
       win.shield.hidden = front;
       win.close.tabIndex = front ? 0 : -1;
+      win.zoom.tabIndex = front ? 0 : -1;
       win.el.inert = false;
     });
     onChange({ open: [...open.keys()], front: stack.front });
@@ -49,43 +73,76 @@ export function createDesktop({ layer, apps, storageKey, room, onChange = () => 
     const index = apps.indexOf(app);
     const title = h('span', { class: 'os-title', id: `os-title-${app.id}` }, app.title);
     const close = h('button', { type: 'button', class: 'os-close', 'aria-label': `Close ${app.title}`, 'data-tooltip': 'Close' });
+    const zoom = h('button', { type: 'button', class: 'os-zoom', 'aria-label': 'Full screen', 'data-tooltip': 'Full screen' });
     const toolbar = h('div', { class: 'os-toolbar' });
     const body = h('div', { class: 'os-body' });
     // Over a window that is not in front: takes the first press, which only brings it forward.
     const shield = h('div', { class: 'os-shield', hidden: true, 'aria-hidden': 'true' });
-    const titlebar = h('header', { class: 'os-titlebar' }, close, title, toolbar);
+    const titlebar = h('header', { class: 'os-titlebar' }, h('div', { class: 'os-lights' }, close, zoom), title, toolbar);
     const el = h('section', { class: 'os-window', id: `os-window-${app.id}`, dataset: { app: app.id }, tabIndex: -1, 'aria-labelledby': title.id },
       titlebar, body, shield, ...EDGES.map(edge => h('div', { class: 'os-resize', dataset: { edge }, 'aria-hidden': 'true' })));
-    const win = { id: app.id, el, body, toolbar, titlebar, close, shield, frame: null, app: {} };
+    const win = { id: app.id, el, body, toolbar, titlebar, close, zoom, shield, frame: null, mode: null, restore: null, app: {} };
     open.set(app.id, win);
     layer.append(el);
-    place(win, clampFrame(saved[app.id] ?? defaultFrame(room(), index), room()));
+    const kept = saved[app.id];
+    place(win, clampFrame(kept ?? defaultFrame(room(), index), room()));
+    if (kept?.mode) setMode(win, kept.mode, kept.restore);
     win.app = app.mount(win) ?? {};
 
     close.addEventListener('click', () => closeWindow(app.id));
+    // Full screen and back: back to the half it was snapped to, if it was, or to its own frame.
+    const toggleFull = () => {
+      if (win.mode === 'full') { const back = win.beforeFull; win.beforeFull = null; if (back) setMode(win, back.mode, back.restore); else setMode(win, null); }
+      else { win.beforeFull = win.mode ? { mode: win.mode, restore: win.restore } : null; setMode(win, 'full'); }
+    };
+    zoom.addEventListener('click', toggleFull);
+    titlebar.addEventListener('dblclick', event => { if (!event.target.closest(CONTROLS)) toggleFull(); });
     // A press anywhere on a window behind brings it to the front. On the shield (the content) or its close button, that
     // press does nothing else; on the title bar it may also start a move, like a window on a desktop.
     el.addEventListener('pointerdown', event => {
       if (stack.front === app.id) return;
-      const onlyFocus = event.target === shield || event.target === close;
+      const onlyFocus = event.target === shield || event.target === close || event.target === zoom;
       focusWindow(app.id);
       if (onlyFocus) { event.preventDefault(); event.stopPropagation(); swallowClick(); }
     }, true);
     el.addEventListener('focusin', () => { if (stack.front !== app.id) focusWindow(app.id, { moveFocus: false }); });
-    drag(titlebar, event => !event.target.closest('button, input, a, [role="radio"], .os-crumbs [data-place], .ui-input-wrap'), (start, dx, dy) => place(win, moveFrame(start, dx, dy, room())));
-    for (const handle of el.querySelectorAll('.os-resize')) drag(handle, () => true, (start, dx, dy) => place(win, resizeFrame(start, handle.dataset.edge, dx, dy, room())));
-    function drag(handle, accept, change) {
+    // Moving: a snapped or full window first goes back to its old size under the pointer; touching the left or right edge
+    // shows where it would snap, and letting go there snaps it.
+    let snapTo = null, before = null;
+    drag(titlebar, event => !event.target.closest(CONTROLS), {
+      begin() { snapTo = null; win.beforeFull = null; before = win.mode ? win.restore : { ...win.frame }; },
+      change(start, dx, dy, next) {
+        if (win.mode && Math.hypot(dx, dy) > 3) {
+          const back = unsnapFrame(win.restore, win.frame, next.clientX, room());
+          win.mode = null; win.restore = null; el.dataset.mode = '';
+          Object.assign(start, back, { x: back.x - dx, y: back.y - dy });
+        }
+        if (win.mode) return;
+        place(win, moveFrame(start, dx, dy, room()));
+        snapTo = snapSide(next.clientX, room());
+        showGuide(snapTo);
+      },
+      end(cancelled) { showGuide(null); if (snapTo && !cancelled) setMode(win, snapTo, before); else remember(win); },
+    });
+    for (const handle of el.querySelectorAll('.os-resize')) drag(handle, () => true, {
+      // A resize makes a snapped window an ordinary one, at the size it is given.
+      begin() { if (win.mode) { win.mode = null; win.restore = null; el.dataset.mode = ''; } },
+      change: (start, dx, dy) => place(win, resizeFrame(start, handle.dataset.edge, dx, dy, room())),
+      end: () => remember(win),
+    });
+    function drag(handle, accept, { begin, change, end: finish }) {
       handle.addEventListener('pointerdown', event => {
         if (event.button !== 0 || !accept(event)) return;
         event.preventDefault();
+        begin();
         const start = { ...win.frame }, x = event.clientX, y = event.clientY;
         handle.setPointerCapture(event.pointerId);
         el.dataset.moving = handle === titlebar ? 'move' : 'resize';
-        const move = next => change(start, next.clientX - x, next.clientY - y);
-        const end = () => {
+        const move = next => change(start, next.clientX - x, next.clientY - y, next);
+        const end = done => {
           handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end);
           delete el.dataset.moving;
-          saved[app.id] = win.frame; keep();
+          finish(done?.type === 'pointercancel');
         };
         handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
       });
@@ -112,7 +169,7 @@ export function createDesktop({ layer, apps, storageKey, room, onChange = () => 
   }
 
   // A smaller window (the browser resized) never leaves a window out of reach.
-  addEventListener('resize', () => { for (const win of open.values()) place(win, clampFrame(win.frame, room())); });
+  addEventListener('resize', () => { for (const win of open.values()) place(win, win.mode ? snapFrame(win.mode, room()) : clampFrame(win.frame, room())); });
 
   return {
     open(id) {
@@ -123,6 +180,7 @@ export function createDesktop({ layer, apps, storageKey, room, onChange = () => 
     },
     close: closeWindow,
     focus: focusWindow,
+    setMode: (id, mode) => { const win = open.get(id); if (win) setMode(win, mode); },
     get front() { return stack.front; },
     isOpen: id => open.has(id),
     window: id => open.get(id),

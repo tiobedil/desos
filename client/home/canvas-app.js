@@ -6,6 +6,7 @@ import { h, Button, Dialog, DialogBody, DialogFooter, Input, Field, openDialog }
 import { canvasFileName, cleanName } from '../board-file.js';
 import { emptyTree, cleanTree } from '../folder-tree.js';
 import { FileBrowser } from './files.js';
+import { NO_RESULTS } from '../ui/spotlight-model.js';
 
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -107,10 +108,11 @@ export function CanvasApp({ say, storageKey, run }) {
     editable: () => connected,
     has: space => space === 'canvases',
     tree: () => tree,
-    topName: () => 'Canvases',
-    items: () => canvases.map(item => ({ id: item.id, title: item.name, icon: 'section', meta: [plural(item.boards, 'board'), item.changed ? ago(item.changed) : ''].filter(Boolean).join(' · '), canvas: item })),
+    topName: () => 'Library',
+    items: () => canvases.map(item => ({ id: item.id, title: item.name, icon: 'canvas', meta: [plural(item.boards, 'board'), item.changed ? ago(item.changed) : ''].filter(Boolean).join(' · '), canvas: item })),
     crumbs(place) {
-      const out = [{ label: 'Canvases', place: { space: 'canvases', folder: '' } }];
+      // The top is the Library, so the path never reads like the window's own title (Canvas).
+      const out = [{ label: 'Library', place: { space: 'canvases', folder: '' } }];
       let path = '';
       for (const part of place.folder ? place.folder.split('/') : []) { path = path ? `${path}/${part}` : part; out.push({ label: part, place: { space: 'canvases', folder: path } }); }
       return out;
@@ -127,7 +129,7 @@ export function CanvasApp({ say, storageKey, run }) {
       if (entries.length !== 1) return connected ? [] : [];
       const item = entries[0].item.canvas;
       return [
-        { id: 'open', label: 'Open', icon: 'folder-open', run: () => source.open(entries[0], null) },
+        { id: 'open', label: 'Open', icon: 'open', run: () => source.open(entries[0], null) },
         { id: 'open-tab', label: 'Open in new tab', icon: 'external-link', run: () => source.open(entries[0], null, { newTab: true }) },
         ...(connected ? [
           { id: 'rename-canvas', label: 'Rename', icon: 'edit', run: () => askName('rename', item) },
@@ -145,7 +147,7 @@ export function CanvasApp({ say, storageKey, run }) {
     notice: () => connected ? null : `${UNAVAILABLE} This copy only shows the canvases that were published with it.`,
     empty(place, query) {
       if (!loaded) return h('p', {}, 'Loading…');
-      if (query.trim()) return [h('strong', {}, 'No results'), h('p', {}, `No canvas or folder is called “${query.trim()}”.`)];
+      if (query.trim()) return [h('strong', {}, NO_RESULTS.title), h('p', {}, NO_RESULTS.text)];
       if (place.folder) return [h('strong', {}, 'This folder is empty'), h('p', {}, 'Drag canvases here, or right-click a canvas and choose Move to.')];
       return [h('strong', {}, 'No canvas yet'),
         h('p', {}, `A canvas is a folder of board files in your project (${folder}), so it travels with your code and shows up in git. Make one to start, or import a canvas file you were sent.`),
@@ -157,7 +159,7 @@ export function CanvasApp({ say, storageKey, run }) {
       return JSON.stringify([data.canvases, data.tree]);
     },
   };
-  const browser = FileBrowser({ id: 'canvas-app', label: 'Canvases', source, run, say, viewKey: `${storageKey}:canvas-app-view` });
+  const browser = FileBrowser({ id: 'canvas-app', label: 'Library', source, run, say, viewKey: `${storageKey}:canvas-app-view`, defaultView: 'list' });
   const close = browser.close;
   browser.close = () => { close(); nameDialog.remove(); sureDialog.remove(); fileInput.remove(); };
   return browser;

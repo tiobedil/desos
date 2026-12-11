@@ -82,6 +82,8 @@ const sections = [
   ['Home screen · Canvas and Page Manager', [
     ['Bring a window to the front', [[{ g: 'Click it, or its icon in the dock' }]]],
     ['Move or resize a window', [[{ g: 'Drag its title bar, or an edge or corner' }]]],
+    ['Snap a window to the left or right half', [[{ g: 'Drag its title bar to the edge' }]]],
+    ['Fill the screen with a window, or bring it back', [[{ g: 'Double-click its title bar, or the green button' }]]],
     ['Search every folder of the list', [['mod', 'F']]],
     ['Back, Forward', [['mod', '['], ['mod', ']']]],
     ['Up one folder', [['mod', '↑']]],

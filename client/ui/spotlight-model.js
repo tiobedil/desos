@@ -3,6 +3,9 @@
 
 const fold = text => String(text).toLowerCase();
 
+/** What every search says when it finds nothing. Never repeat the query in it: the same words fit every search. */
+export const NO_RESULTS = { title: 'No results', text: 'Try a different search.' };
+
 /**
  * Where `query` sits in `text`, as [start, end], or null. Case does not matter.
  * Every letter of the query must appear in the text, in the same order, but letters

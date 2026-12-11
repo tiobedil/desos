@@ -53,7 +53,7 @@ you. These are the problems this tool exists to solve:
   board has its own file, in folders that are real folders in your repository, so a team shares them through git. Open one
   canvas in two tabs, one on each board, and both stay in step. Export a whole canvas as one file.
 - **A home screen like a desktop.** The home screen has a dock with two apps, Canvas and Page Manager, each in a window
-  you can move and resize. Canvas lists your canvases like files, in folders. Page Manager sorts your production and
+  you can move, resize, snap to half the screen or make full screen. Canvas lists your canvases like files, in folders. Page Manager sorts your production and
   prototype pages, and the states of each page, into folders, so a project with hundreds of pages stays easy to search.
 - **Agents can use it too.** The canvas lives in files in your project, and an AI agent can read and change all of it from the
   command line or over MCP, with nothing running. See [Letting an AI agent work on the canvas](docs/agents.md).

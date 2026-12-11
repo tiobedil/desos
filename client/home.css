@@ -6,26 +6,33 @@ html, body { height: 100%; }
 body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans-serif; color: var(--canvas-text); background: var(--canvas-surface); }
 
 :root {
-  --os-dock-icon: 52px; --os-dock-pad: 8px; --os-window-radius: 12px; --os-titlebar: 48px; --os-sidebar: 188px;
+  --os-dock-icon: 40px; --os-dock-pad: 10px; --os-dock-gap: 10px; --os-dock-icon-radius: 10px;
+  --os-indigo: oklch(0.52 0.19 275); --os-amber: oklch(0.8 0.15 75); --os-amber-ink: oklch(0.36 0.08 60); --os-window-radius: 12px; --os-titlebar: 48px; --os-sidebar: 188px;
   --os-close: 12px; --os-close-color: oklch(0.68 0.19 25); --os-tile: 132px; --os-row: 40px;
 }
 
-/* ---- Desktop: a plain wallpaper in the canvas's own surface colour ---- */
+/* ---- Desktop: the surface colour, with a very faded dither of a photo drawn on it (home/wallpaper.js) ---- */
 .os-desktop { position: fixed; inset: 0; overflow: hidden; background: var(--canvas-surface); }
+.os-wallpaper { position: absolute; inset: 0; display: block; pointer-events: none; }
 .os-windows { position: absolute; inset: 0; pointer-events: none; }
 .os-windows > * { pointer-events: auto; }
 
-/* ---- Dock ---- */
-.os-dock { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; z-index: 1000; display: flex; gap: 6px; padding: var(--os-dock-pad); border-radius: calc(var(--os-dock-icon) / 3 + var(--os-dock-pad)); background: color-mix(in oklch, var(--canvas-panel) 82%, transparent); backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge), 0 8px 24px var(--canvas-drop); }
-.os-dock-app { position: relative; display: grid; place-items: center; width: var(--os-dock-icon); height: var(--os-dock-icon); padding: 0; border: 0; background: none; border-radius: calc(var(--os-dock-icon) / 4.2); cursor: pointer; transition: transform var(--tactile-press) var(--tactile-ease); }
+/* ---- Dock: tactile app icons; the dock's corners are the icons' corners plus its padding, so they run parallel ---- */
+.os-dock { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; z-index: 1000; display: flex; gap: var(--os-dock-gap); padding: var(--os-dock-pad); border-radius: calc(var(--os-dock-icon-radius) + var(--os-dock-pad)); background: color-mix(in oklch, var(--canvas-panel) 80%, transparent); backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge), inset 0 1px 0 color-mix(in oklch, white 50%, transparent), 0 8px 24px var(--canvas-drop); }
+:root[data-dark] .os-dock { box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge), inset 0 1px 0 color-mix(in oklch, white 8%, transparent), 0 8px 24px var(--canvas-drop); }
+.os-dock-app { position: relative; display: grid; place-items: center; width: var(--os-dock-icon); height: var(--os-dock-icon); padding: 0; border: 0; background: none; border-radius: var(--os-dock-icon-radius); cursor: pointer; transition: transform var(--tactile-press) var(--tactile-ease); }
 .os-dock-app:active { transform: scale(.94); }
-.os-dock-app:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 2px; }
-.os-dock-icon { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge), 0 1px 3px var(--canvas-drop); }
-.os-dock-icon .ui-icon { width: 26px; height: 26px; }
-.os-dock-icon[data-app="canvas"] { background: var(--canvas-primary); color: var(--canvas-on-primary); }
-.os-dock-icon[data-app="pages"] { background: var(--canvas-panel); color: var(--canvas-text); }
-.os-dock-dot { position: absolute; bottom: -6px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--canvas-text); opacity: 0; transition: opacity var(--tactile-in) var(--tactile-ease); }
-.os-dock-app[data-running] .os-dock-dot { opacity: .7; }
+.os-dock-app:focus-visible { outline: var(--canvas-ring) solid var(--canvas-accent); outline-offset: 2px; }
+/* Lit from above: a lighter top, a highlight along the top edge, a darker bottom edge and a small drop. */
+.os-dock-icon { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; --tone: var(--os-indigo); color: white;
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--tone) 82%, white), var(--tone) 55%, color-mix(in oklch, var(--tone) 88%, black));
+  box-shadow: inset 0 1px 0 color-mix(in oklch, white 45%, transparent), inset 0 -1px 0 color-mix(in oklch, black 18%, transparent), 0 0 0 .5px color-mix(in oklch, var(--tone) 60%, black), 0 1px 2px color-mix(in oklch, black 22%, transparent), 0 3px 8px color-mix(in oklch, var(--tone) 30%, transparent); }
+.os-dock-icon .ui-icon { width: 22px; height: 22px; filter: drop-shadow(0 1px 0 color-mix(in oklch, black 22%, transparent)); }
+.os-dock-icon[data-app="pages"] { --tone: var(--os-amber); color: var(--os-amber-ink); }
+.os-dock-icon[data-app="pages"] .ui-icon { filter: drop-shadow(0 1px 0 color-mix(in oklch, white 40%, transparent)); }
+/* An open app: a short bar under its icon, fully rounded. */
+.os-dock-dot { position: absolute; bottom: -7px; left: 50%; width: 12px; height: 4px; margin-left: -6px; border-radius: 999px; background: var(--canvas-text); opacity: 0; transition: opacity var(--tactile-in) var(--tactile-ease); }
+.os-dock-app[data-running] .os-dock-dot { opacity: .6; }
 
 .os-toast { position: absolute; left: 50%; bottom: calc(var(--os-dock-icon) + 2 * var(--os-dock-pad) + 24px); translate: -50% 0; z-index: 1001; max-width: min(560px, calc(100vw - 48px)); margin: 0; padding: 8px 14px; border-radius: var(--canvas-radius); background: var(--canvas-primary); color: var(--canvas-on-primary); box-shadow: 0 4px 16px var(--canvas-drop-modal); text-align: center; text-wrap: balance; }
 .os-toast[data-tone="error"] { background: var(--canvas-danger); color: oklch(1 0 0); }
@@ -38,10 +45,21 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .os-titlebar { flex: none; display: flex; align-items: center; gap: 10px; height: var(--os-titlebar); padding: 0 10px 0 16px; border-bottom: var(--canvas-hairline) solid var(--canvas-line); background: var(--canvas-panel); cursor: default; user-select: none; }
 .os-title { flex: none; font-weight: 600; font-size: 13px; }
 .os-toolbar { flex: 1; min-width: 0; display: flex; align-items: center; }
+.os-lights { flex: none; display: flex; align-items: center; gap: 8px; }
+.os-zoom { flex: none; position: relative; width: var(--os-close); height: var(--os-close); padding: 0; border: 0; border-radius: 50%; background: oklch(0.74 0.17 145); box-shadow: inset 0 0 0 .5px oklch(0 0 0 / .18); cursor: pointer; }
+/* Two small corner triangles while hovered: grow (or, full already, shrink). */
+.os-zoom::before, .os-zoom::after { content: ''; position: absolute; width: 4px; height: 4px; background: oklch(0.32 0.08 145); opacity: 0; transition: opacity var(--tactile-press); }
+.os-zoom::before { left: 3px; bottom: 3px; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.os-zoom::after { right: 3px; top: 3px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.os-window[data-mode="full"] .os-zoom::before { clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.os-window[data-mode="full"] .os-zoom::after { clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.os-lights:hover .os-zoom::before, .os-lights:hover .os-zoom::after, .os-zoom:focus-visible::before, .os-zoom:focus-visible::after { opacity: 1; }
+.os-zoom:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 2px; }
+.os-window:not([data-focused]) .os-zoom { background: var(--canvas-line); box-shadow: none; }
 .os-close { flex: none; position: relative; width: var(--os-close); height: var(--os-close); padding: 0; border: 0; border-radius: 50%; background: var(--os-close-color); box-shadow: inset 0 0 0 .5px oklch(0 0 0 / .18); cursor: pointer; }
 .os-close::before, .os-close::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 1.3px; margin: -.65px 0 0 -3.5px; border-radius: 1px; background: oklch(0.3 0.08 25); opacity: 0; transition: opacity var(--tactile-press); }
 .os-close::before { rotate: 45deg; } .os-close::after { rotate: -45deg; }
-.os-close:hover::before, .os-close:hover::after, .os-close:focus-visible::before, .os-close:focus-visible::after { opacity: 1; }
+.os-lights:hover .os-close::before, .os-lights:hover .os-close::after, .os-close:focus-visible::before, .os-close:focus-visible::after { opacity: 1; }
 .os-close:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 2px; }
 .os-window:not([data-focused]) .os-close { background: var(--canvas-line); box-shadow: none; }
 .os-window:not([data-focused]) .os-title, .os-window:not([data-focused]) .os-toolbar { opacity: .55; }
@@ -49,6 +67,9 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 /* A window behind: dimmed a little, and its first press only brings it forward. */
 .os-shield { position: absolute; inset: var(--os-titlebar) 0 0; z-index: 5; background: color-mix(in oklch, var(--canvas-surface) 28%, transparent); }
 .os-resize { position: absolute; z-index: 6; }
+.os-window[data-mode="full"] .os-resize { display: none; }
+/* Where a dragged window will snap. */
+.os-snap-guide { position: absolute; left: 0; top: 0; z-index: 900; border-radius: var(--os-window-radius); background: color-mix(in oklch, var(--canvas-accent) 10%, transparent); box-shadow: inset 0 0 0 var(--canvas-ring) color-mix(in oklch, var(--canvas-accent) 55%, transparent); pointer-events: none; }
 .os-resize[data-edge="n"] { top: -3px; left: 10px; right: 10px; height: 7px; cursor: ns-resize; }
 .os-resize[data-edge="s"] { bottom: -3px; left: 10px; right: 10px; height: 7px; cursor: ns-resize; }
 .os-resize[data-edge="e"] { right: -3px; top: 10px; bottom: 10px; width: 7px; cursor: ew-resize; }
@@ -72,7 +93,9 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .os-crumb { min-width: 0; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--canvas-muted); font: inherit; font-size: 13px; cursor: pointer; }
 .os-crumb:hover { background: var(--canvas-button-hover); color: var(--canvas-text); }
 .os-crumb[aria-current="location"] { color: var(--canvas-text); font-weight: 600; }
-.os-crumb:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); }
+.os-crumb:focus { outline: none; }
+/* Inside the box, never cut off by the path's own clipping. */
+.os-crumb:focus-visible { box-shadow: inset 0 0 0 var(--canvas-ring) var(--canvas-accent); }
 .fm-actions { flex: none; display: flex; align-items: center; gap: 2px; }
 .fm-view { display: flex; gap: 2px; margin-left: 6px; padding-left: 8px; border-left: var(--canvas-hairline) solid var(--canvas-line); }
 .fm-view-option[aria-checked="true"] { background: var(--canvas-selected); color: var(--canvas-text); }
@@ -86,16 +109,16 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .fm-space-count { color: var(--canvas-muted); font-variant-numeric: tabular-nums; font-size: var(--canvas-font); }
 .fm-space:hover { background: var(--canvas-button-hover); }
 .fm-space[data-current] { background: var(--canvas-selected); font-weight: 600; }
-.fm-space:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); }
+.fm-space:focus-visible { outline: var(--canvas-ring) solid var(--canvas-accent); outline-offset: -2px; }
 .fm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .fm-content { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 16px; }
 .fm-notice { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--canvas-radius); background: var(--canvas-well); color: var(--canvas-muted); }
 .fm-status { flex: none; height: 28px; display: flex; align-items: center; padding: 0 16px; border-top: var(--canvas-hairline) solid var(--canvas-line); color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
 .fm-list { outline: none; }
-.fm-list:focus-visible .fm-entry[data-active] { box-shadow: 0 0 0 var(--canvas-ring) var(--canvas-focus); }
+.fm-list:focus-visible .fm-entry[data-active] { box-shadow: 0 0 0 var(--canvas-ring) var(--canvas-accent); }
 
 /* Big pictures */
-.fm[data-view="grid"] .fm-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--os-tile), 1fr)); gap: 12px; align-content: start; }
+.fm[data-view="grid"] .fm-list { display: grid; grid-template-columns: repeat(auto-fill, var(--os-tile)); gap: 12px; align-content: start; justify-content: start; }
 .fm-entry { position: relative; border-radius: 10px; cursor: default; user-select: none; -webkit-user-select: none; }
 .fm[data-view="grid"] .fm-entry { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 8px 8px; text-align: center; }
 .fm[data-view="grid"] .fm-icon, .fm[data-view="grid"] .fm-thumb { width: 100%; aspect-ratio: 4 / 3; display: grid; place-items: center; border-radius: 8px; overflow: hidden; }
@@ -154,7 +177,7 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .fm-move-option:hover { background: var(--canvas-button-hover); }
 .fm-move-option[aria-selected="true"] { background: var(--canvas-selected); font-weight: 600; }
 .fm-move-option[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
-.fm-move-list:focus-visible .fm-move-option[aria-selected="true"] { box-shadow: 0 0 0 var(--canvas-ring) var(--canvas-focus); }
+.fm-move-list:focus-visible .fm-move-option[aria-selected="true"] { box-shadow: 0 0 0 var(--canvas-ring) var(--canvas-accent); }
 
 /* Phone-sized viewport: a notice over everything (see device-gate.js). */
 #device-gate { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 24px; border: 0; background: var(--canvas-surface); color: var(--canvas-text); overflow: auto; }
@@ -164,6 +187,6 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .device-gate-icons .ui-icon { width: 32px; height: 32px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .os-dock-app, .os-dock-dot, .os-close::before, .os-close::after { transition: none; }
+  .os-dock-app, .os-dock-dot, .os-close::before, .os-close::after, .os-zoom::before, .os-zoom::after { transition: none; }
   .os-dock-app:active { transform: none; }
 }

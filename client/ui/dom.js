@@ -8,6 +8,8 @@ const PROPERTIES = new Set(['hidden', 'disabled', 'value', 'id', 'type', 'popove
 export function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props ?? {})) {
+    // draggable: false must be written (an image is draggable unless told it is not).
+    if (value === false && key === 'draggable') { node.draggable = false; continue; }
     if (value === false || value == null) continue;
     if (key === 'class') node.className = value;
     else if (key === 'dataset') { for (const [name, item] of Object.entries(value)) if (item !== undefined && item !== null && item !== false) node.dataset[name] = item === true ? '' : String(item); }

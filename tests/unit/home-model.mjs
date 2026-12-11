@@ -1,22 +1,22 @@
 // The home screen's logic without a browser: the windows (client/home/windows-model.js) and the file lists of the Canvas app
 // and the Page Manager (client/home/files-model.js).
 import assert from 'node:assert/strict';
-import { defaultFrame, clampFrame, moveFrame, resizeFrame, createStack, readFrames, MIN_WIDTH, MIN_HEIGHT, KEEP_VISIBLE } from '../../client/home/windows-model.js';
+import { defaultFrame, clampFrame, moveFrame, resizeFrame, createStack, readFrames, snapFrame, snapSide, unsnapFrame, MIN_WIDTH, MIN_HEIGHT, KEEP_VISIBLE } from '../../client/home/windows-model.js';
 import { entriesAt, searchEntries, entryId, reorderKeys, dropCommands, canDropInto, createHistory, createChoice, stepIndex, folderChoices } from '../../client/home/files-model.js';
 
 // ---- Windows ----
 const view = { width: 1440, height: 900, margin: 24, bottom: 96 };
 const first = defaultFrame(view, 0), second = defaultFrame(view, 1);
-assert.deepEqual(first, { x: 180, y: 101, width: 1080, height: 627 }, 'three quarters of the room, centred above the dock');
+assert.deepEqual(first, { x: 270, y: 114, width: 900, height: 600 }, '900 × 600, centred above the dock');
 assert.deepEqual([second.x - first.x, second.y - first.y], [32, 32], 'the second app opens a step down and right');
 const small = defaultFrame({ width: 700, height: 500, margin: 24, bottom: 96 });
 assert.ok(small.width <= 652 && small.width >= Math.min(MIN_WIDTH, 652), 'a small screen gets a window that fits');
 assert.deepEqual(clampFrame({ x: -5000, y: -40, width: 100, height: 50 }, view), { x: KEEP_VISIBLE - MIN_WIDTH, y: 0, width: MIN_WIDTH, height: MIN_HEIGHT }, 'never smaller than the minimum, never lost off the left or the top');
 assert.equal(clampFrame({ x: 5000, y: 5000, width: 800, height: 500 }, view).x, 1440 - KEEP_VISIBLE, 'part of it stays on screen on the right');
 assert.equal(clampFrame({ x: 0, y: 5000, width: 800, height: 500 }, view).y, 900 - 96 - 44, 'its title bar stays above the dock');
-assert.deepEqual(moveFrame(first, 10, 20, view), { ...first, x: 190, y: 121 }, 'a drag moves it');
+assert.deepEqual(moveFrame(first, 10, 20, view), { ...first, x: 280, y: 134 }, 'a drag moves it');
 const resized = resizeFrame(first, 'se', 40, 30, view);
-assert.deepEqual(resized, { ...first, width: 1120, height: 657 }, 'the bottom right corner grows it');
+assert.deepEqual(resized, { ...first, width: 940, height: 630 }, 'the bottom right corner grows it');
 const fromLeft = resizeFrame(first, 'nw', 2000, 2000, view);
 assert.deepEqual([fromLeft.width, fromLeft.height, fromLeft.x + fromLeft.width, fromLeft.y + fromLeft.height], [MIN_WIDTH, MIN_HEIGHT, first.x + first.width, first.y + first.height], 'the minimum stops a resize and the far edges stay put');
 assert.equal(resizeFrame(first, 'e', 5000, 0, view).width, 1440 - first.x, 'a resize stops at the edge of the screen');
@@ -27,6 +27,13 @@ stack.remove('canvas');
 assert.equal(stack.front, 'pages', 'closing the front one brings the next forward');
 assert.deepEqual(readFrames('{"canvas":{"x":1,"y":2,"width":600,"height":400},"bad":{"x":"1"},"pages":null}'), { canvas: { x: 1, y: 2, width: 600, height: 400 } }, 'only well-formed places are read back');
 assert.deepEqual(readFrames('not json'), {}, 'a broken saved value is ignored');
+assert.deepEqual(snapFrame('left', view), { x: 8, y: 8, width: 708, height: 796 }, 'the left half, above the dock');
+assert.deepEqual(snapFrame('right', view), { x: 724, y: 8, width: 708, height: 796 }, 'the right half, with a gap between the two');
+assert.deepEqual(snapFrame('full', view), { x: 8, y: 8, width: 1424, height: 796 }, 'full: the whole screen above the dock');
+assert.deepEqual([snapSide(0, view), snapSide(4, view), snapSide(5, view), snapSide(1439, view), snapSide(700, view)], ['left', 'left', null, 'right', null], 'only an edge the pointer touches snaps');
+assert.deepEqual(unsnapFrame({ x: 0, y: 0, width: 900, height: 600 }, snapFrame('left', view), 362, view), { x: 362 - 450, y: 8, width: 900, height: 600 }, 'pulled away it takes its old size, the pointer at the same place across it');
+assert.deepEqual(readFrames(JSON.stringify({ pages: { ...snapFrame('right', view), mode: 'right', restore: first }, odd: { ...first, mode: 'up', restore: first } })),
+  { pages: { ...snapFrame('right', view), mode: 'right', restore: first }, odd: first }, 'a snapped window is read back snapped; an unknown mode is dropped');
 
 // ---- What a folder shows ----
 const items = [{ id: 'home', title: 'Home' }, { id: 'login', title: 'Login' }, { id: 'signup', title: 'Sign up' }, { id: 'reset', title: 'Reset password' }];

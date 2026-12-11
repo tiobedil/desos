@@ -1,5 +1,5 @@
 import { h, Section, Disclosure, Input, Icon } from './ui/index.js';
-import { matchRange } from './ui/spotlight-model.js';
+import { matchRange, NO_RESULTS } from './ui/spotlight-model.js';
 import { marked } from './ui/spotlight.js';
 
 // Guide (More menu, in the code still "tips"): how to do the things the interface does not say out loud. One accordion row per
@@ -77,7 +77,8 @@ const groups = [
     ['Choose several rows', 'In the Boards section, Command (Ctrl) + click adds or removes one board or folder, and Shift + click chooses everything between the last one you clicked and this one (only these choose: a plain click on a board opens it, a plain click on a folder does nothing, and a folder opens and closes only by the arrow on its row). A click anywhere else, a plain click on a row or a click on the arrow of a folder lets go of the chosen rows. The ones you choose fill with a faded accent color, and the board you are on shows a deeper shade of it when you choose it too, so you still see which one is open. You can start from the board you are on. Drag one of them to move them all, or right-click to delete them.'],
   ]],
   ['Home screen', [
-    ['Canvas and Page Manager', 'The home screen is a desktop with two apps in its dock: Canvas, for your canvases, and Page Manager, for the pages of your project. Click an icon to open its window, and click it again to bring that window to the front. Drag a window by its title bar to move it, and by any edge or corner to resize it; the close button at its top left shuts it. Both can be open at once: the one in front is the one you work in, and the first click on the one behind only brings it to the front. Each window opens where you left it in this browser.'],
+    ['Canvas and Page Manager', 'The home screen is a desktop with two apps in its dock: Canvas, for your canvases, and Page Manager, for the pages of your project. Click an icon to open its window, and click it again to bring that window to the front. Drag a window by its title bar to move it, and by any edge or corner to resize it. The red button at its top left shuts it; the green one beside it fills the screen above the dock (a double click on the title bar does the same), and pressing it again brings the window back. Both can be open at once: the one in front is the one you work in, and the first click on the one behind only brings it to the front. Each window opens where you left it in this browser.'],
+    ['Snap a window to half the screen', 'Drag a window by its title bar until the pointer touches the left or right edge of the screen: a tinted outline shows the half it will fill, and letting go puts it there. Drag it away again and it takes back the size it had.'],
     ['Open a canvas', 'In Canvas, double-click a canvas (or press Enter on it) to open it. Right-click it for Open in new tab, Rename, Duplicate, Export, Move to and Delete. Your browser\u2019s Back button brings you back to the home screen.'],
     ['Folders for canvases', 'New folder in the Canvas toolbar makes a folder where you are and lets you name it. Double-click a folder to go in; Back, or a folder in the path at the top, takes you out. Drag canvases onto a folder, or right-click and choose Move to. Deleting a folder never deletes a canvas: what it held moves up one level.'],
     ['Folders for pages', 'Page Manager lists your Production and Prototype pages, chosen in the sidebar. New folder makes a folder where you are; folders go inside folders as deep as you like. Drag pages onto a folder (or onto a folder in the path at the top, or onto their own list in the sidebar), or right-click and choose Move to. Rename a folder with F2, or right-click it and choose Rename; Delete removes a chosen folder. Pages are never deleted here and never move between Production and Prototypes; deleting a folder keeps its pages.'],
@@ -104,7 +105,7 @@ input.setAttribute('autofocus', '');
 body.before(h('div', { class: 'ui-spotlight-search tips-search' }, Icon('search'), input));
 body.id = 'tips-list';
 body.setAttribute('role', 'listbox');
-const empty = h('div', { class: 'tips-empty' }, h('strong', {}, 'No results'), h('p', {}, 'Try a tip or group name.'));
+const empty = h('div', { class: 'tips-empty' }, h('strong', {}, NO_RESULTS.title), h('p', {}, NO_RESULTS.text));
 empty.hidden = true;
 
 const rows = [], sections = [];

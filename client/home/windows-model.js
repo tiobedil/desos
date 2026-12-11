@@ -4,16 +4,42 @@
 /** The smallest a window gets, and how much of its title bar always stays on screen so it can be dragged back. */
 export const MIN_WIDTH = 560, MIN_HEIGHT = 360, KEEP_VISIBLE = 96, TITLE_HEIGHT = 44;
 
+/** The size a window first opens at, when the screen has room for it. */
+export const DEFAULT_WIDTH = 900, DEFAULT_HEIGHT = 600;
+/** The gap a snapped or full window keeps from the screen's edges and from the dock. */
+export const SNAP_GAP = 8;
+
 /**
- * Where a window first opens: about three quarters of the room above the dock (never smaller than the minimum, never larger
- * than the room), centred, and each further app a step down and right so two windows never sit exactly on top of each other.
+ * Where a window first opens: 900 × 600 (smaller when the room above the dock is smaller), centred in that room, and each
+ * further app a step down and right so two windows never sit exactly on top of each other.
  */
 export function defaultFrame(view, index = 0) {
   const room = { width: view.width - 2 * view.margin, height: view.height - view.margin - view.bottom };
-  const width = Math.round(Math.min(room.width, Math.max(MIN_WIDTH, view.width * 0.75)));
-  const height = Math.round(Math.min(room.height, Math.max(MIN_HEIGHT, (view.height - view.bottom) * 0.78)));
+  const width = Math.round(Math.min(room.width, DEFAULT_WIDTH));
+  const height = Math.round(Math.min(room.height, DEFAULT_HEIGHT));
   const step = 32 * index;
   return clampFrame({ x: Math.round((view.width - width) / 2) + step, y: Math.round(view.margin + (room.height - height) / 2) + step, width, height }, view);
+}
+
+/**
+ * The frame of a window snapped to the left or right half of the screen, or filling it ('full'), above the dock and never
+ * over it, with a small gap all round (and between two halves).
+ */
+export function snapFrame(mode, view) {
+  const top = SNAP_GAP, height = Math.round(view.height - view.bottom - top);
+  const full = view.width - 2 * SNAP_GAP;
+  if (mode === 'full') return { x: SNAP_GAP, y: top, width: Math.round(full), height };
+  const half = Math.round((full - SNAP_GAP) / 2);
+  return { x: mode === 'right' ? Math.round(view.width - SNAP_GAP - half) : SNAP_GAP, y: top, width: half, height };
+}
+
+/** Which half a window dragged with the pointer at `x` snaps to: 'left' or 'right' while the pointer touches that edge. */
+export const snapSide = (x, view, reach = 4) => x <= reach ? 'left' : x >= view.width - 1 - reach ? 'right' : null;
+
+/** Where a snapped or full window goes back to when a drag pulls it away: its old size, with the pointer at the same place across it. */
+export function unsnapFrame(restore, current, pointerX, view) {
+  const across = (pointerX - current.x) / current.width;
+  return clampFrame({ ...restore, x: Math.round(pointerX - across * restore.width), y: current.y }, view);
 }
 
 /**
@@ -57,14 +83,19 @@ export function createStack() {
   };
 }
 
-/** The saved places of the windows, read back: only well-formed frames survive. */
+/** The saved places of the windows, read back: only well-formed frames survive, with how each was snapped ('left', 'right' or 'full') and the frame it goes back to. */
 export function readFrames(text) {
   let data;
   try { data = JSON.parse(text ?? 'null'); } catch { return {}; }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+  const frameOf = value => value && ['x', 'y', 'width', 'height'].every(key => Number.isFinite(value[key])) ? { x: value.x, y: value.y, width: value.width, height: value.height } : null;
   const out = {};
-  for (const [id, frame] of Object.entries(data)) {
-    if (frame && ['x', 'y', 'width', 'height'].every(key => Number.isFinite(frame[key]))) out[id] = { x: frame.x, y: frame.y, width: frame.width, height: frame.height };
+  for (const [id, saved] of Object.entries(data)) {
+    const frame = frameOf(saved);
+    if (!frame) continue;
+    const mode = ['left', 'right', 'full'].includes(saved.mode) ? saved.mode : null;
+    const restore = mode ? frameOf(saved.restore) : null;
+    out[id] = mode && restore ? { ...frame, mode, restore } : frame;
   }
   return out;
 }

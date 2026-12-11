@@ -99,6 +99,9 @@ try {
   assert.equal(await evaluate("document.querySelectorAll('.os-window').length"), 0, "no window is open at load");
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager"], "the dock has the two apps");
   await shot("home-empty");
+  const dockLook = await evaluate(`(() => { const dock = getComputedStyle(document.querySelector('.os-dock')), app = document.querySelector('.os-dock-app'), icon = getComputedStyle(app); const bar = document.querySelector('.os-dock-dot').getBoundingClientRect();
+    return { size: app.getBoundingClientRect().width, padding: dock.paddingTop, gap: dock.columnGap, dockRadius: dock.borderTopLeftRadius, iconRadius: icon.borderTopLeftRadius, bar: [bar.width, bar.height], wallpaper: Boolean(document.querySelector('.os-wallpaper')) }; })()`);
+  assert.deepEqual(dockLook, { size: 40, padding: "10px", gap: "10px", dockRadius: "20px", iconRadius: "10px", bar: [12, 4], wallpaper: true }, "dock: 40 px icons, 10 px padding and gap, corners 10 inside 20, a 12 × 4 bar");
   const click = async (x, y, { count = 1, modifiers = 0, button = "left" } = {}) => {
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, modifiers });
     for (let i = 1; i <= count; i++) {
@@ -117,7 +120,7 @@ try {
   assert.equal(await front(), "pages", "the last opened is in front");
   const canvasFrame = await box("#os-window-canvas"), pagesFrame = await box("#os-window-pages");
   assert.deepEqual([pagesFrame.x - canvasFrame.x, pagesFrame.y - canvasFrame.y], [32, 32], "the second window opens a step down and right");
-  assert.ok(canvasFrame.width >= 1000 && canvasFrame.width <= 1100 && canvasFrame.height >= 560, `a medium-large window: ${JSON.stringify(canvasFrame)}`);
+  assert.deepEqual([canvasFrame.width, canvasFrame.height], [900, 600], "a window opens at 900 × 600");
   console.log("windows:", JSON.stringify({ canvas: canvasFrame, pages: pagesFrame }));
   const drag = async (from, to, { steps = 8, modifiers = 0 } = {}) => {
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from[0], y: from[1], modifiers });
@@ -166,6 +169,50 @@ try {
   await until("the Page Manager opens", () => evaluate("Boolean(document.querySelector('#os-window-pages .fm-entry'))"));
   assert.deepEqual(await box("#os-window-pages"), resized, "it opens where it was left, at the size it was left");
   console.log("windows: open empty, first press only focuses, move, resize, minimum, close, remembered after a reload");
+
+  // Snap: dragged until the pointer touches the left edge, a guide shows the half, and letting go snaps the window there.
+  const before = await box("#os-window-pages");
+  const bar = await box("#os-window-pages .os-title");
+  const grab = [bar.x + bar.width / 2, bar.y + bar.height / 2];
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: grab[0], y: grab[1] });
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", x: grab[0], y: grab[1], button: "left", clickCount: 1 });
+  for (const x of [grab[0] - 100, 200, 40, 0]) await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y: grab[1], button: "left", buttons: 1 });
+  assert.deepEqual(await box(".os-snap-guide"), { x: 8, y: 8, width: 708, height: await evaluate("innerHeight - document.querySelector('.os-dock').offsetHeight - 24 - 8") }, "the guide shows the left half");
+  await shot("home-snap-guide");
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 0, y: grab[1], button: "left", clickCount: 1 });
+  const snapped = await box("#os-window-pages");
+  assert.deepEqual(snapped, await box(".os-snap-guide").then(() => evaluate("(() => { const r = document.querySelector('#os-window-pages').getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }; })()")));
+  assert.deepEqual([snapped.x, snapped.y, snapped.width], [8, 8, 708], "snapped to the left half");
+  assert.equal(await evaluate("document.querySelector('.os-snap-guide').hidden"), true, "the guide goes away");
+  const dockTop = await evaluate("Math.round(document.querySelector('.os-dock').getBoundingClientRect().top)");
+  assert.ok(snapped.y + snapped.height <= dockTop, "a snapped window never covers the dock");
+  // Pulled away, it takes back its old size.
+  const top = await box("#os-window-pages .os-title");
+  await drag([top.x + top.width / 2, top.y + top.height / 2], [700, 300]);
+  const unsnapped = await box("#os-window-pages");
+  assert.deepEqual([unsnapped.width, unsnapped.height], [before.width, before.height], "pulled away, it is its old size again");
+  // The right edge snaps to the right half.
+  const top2 = await box("#os-window-pages .os-title");
+  await drag([top2.x + top2.width / 2, top2.y + top2.height / 2], [1439, 300]);
+  assert.deepEqual((await box("#os-window-pages")).x, 1440 - 8 - 708, "snapped to the right half");
+  // Full screen: the green button, then again to come back; a double click on the title bar does the same.
+  await click(...await center("#os-window-pages .os-zoom"));
+  const full = await box("#os-window-pages");
+  assert.deepEqual([full.x, full.y, full.width], [8, 8, 1424], "full screen fills the screen");
+  assert.ok(full.y + full.height <= dockTop, "and leaves the dock free");
+  await shot("home-full");
+  await click(...await center("#os-window-pages .os-zoom"));
+  assert.deepEqual((await box("#os-window-pages")).x, 1440 - 8 - 708, "the green button again brings back the snapped half");
+  const title3 = await box("#os-window-pages .os-title");
+  await click(title3.x + title3.width / 2, title3.y + title3.height / 2, { count: 2 });
+  assert.equal((await box("#os-window-pages")).width, 1424, "a double click on the title bar fills the screen");
+  await send("Page.reload", {});
+  await until("the home screen is ready again", () => evaluate("document.body.hasAttribute('data-ready')"));
+  await click(...await center("#os-dock-pages"));
+  await until("the Page Manager opens", () => evaluate("Boolean(document.querySelector('#os-window-pages .fm-entry'))"));
+  assert.equal((await box("#os-window-pages")).width, 1424, "full screen is remembered");
+  await click(...await center("#os-window-pages .os-zoom"));
+  console.log("snap: guide, left and right halves, old size when pulled away; full screen by button and double click, remembered");
 
   // ---- The Page Manager ----
   const W = "#os-window-pages";
@@ -260,6 +307,24 @@ try {
   await click(...await entry("Home"), { count: 2 });
   await until("the page opens in a new tab", async () => (await evaluate("window.__opened")).length === 1);
   assert.equal(await evaluate("window.__opened[0]"), await evaluate("location.origin + '/home.html'"), "the page's own address, on the host the canvas runs on");
+  // Big pictures keep their size when the window narrows: the grid wraps and the list scrolls.
+  const tile = (await box(`${W} .fm-entry`)).width;
+  const winBox = await box(W);
+  await drag([winBox.x + winBox.width - 2, winBox.y + winBox.height - 2], [winBox.x + 600, winBox.y + 400]);
+  assert.equal((await box(`${W} .fm-entry`)).width, tile, "a tile is the same size in a smaller window");
+  await drag([winBox.x + 598, winBox.y + 398], [winBox.x + winBox.width - 2, winBox.y + winBox.height - 2]);
+  assert.equal(await evaluate(`[...document.querySelectorAll('${W} .fm-entry img')].every(img => img.draggable === false)`), true, "no picture is dragged by the browser");
+  // A search that finds nothing says so in the same words as every search, without the query.
+  await click(...await center(`${W} input[type="search"]`));
+  await type("zzzz");
+  await until("nothing found", () => evaluate(`!document.querySelector('${W} .fm-empty').hidden`));
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-empty').textContent`), "No resultsTry a different search.");
+  await key("Escape", "Escape", 27);
+  // After going somewhere from the sidebar, no focus ring is left on the path.
+  await click(...await center(`${W} .fm-space[data-space="prototype"]`));
+  await key("ArrowRight", "ArrowRight", 39);
+  assert.equal(await evaluate("Boolean(document.activeElement.closest('.os-crumbs, .fm-sidebar, .fm-toolbar'))"), false, "the list has focus, not the path");
+  await click(...await center(`${W} .fm-space[data-space="production"]`));
   // List view.
   await click(...await center(`${W} .fm-view-option[data-value="list"]`));
   assert.equal(await evaluate(`document.querySelector('${W} .fm').dataset.view`), "list");

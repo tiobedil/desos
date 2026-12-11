@@ -6,6 +6,7 @@ import { h } from '../ui/index.js';
 import { bootUrl } from '../state/names.js';
 import { emptyTree, cleanTree, folderOf } from '../folder-tree.js';
 import { FileBrowser } from './files.js';
+import { NO_RESULTS } from '../ui/spotlight-model.js';
 
 const SPACES = [{ id: 'production', label: 'Production', icon: 'desktop' }, { id: 'prototype', label: 'Prototypes', icon: 'sparkles' }];
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
@@ -92,7 +93,7 @@ export function PageManager({ say, storageKey, run }) {
     },
     empty(place, query) {
       if (!loaded) return h('p', {}, 'Loading…');
-      if (query.trim()) return [h('strong', {}, 'No results'), h('p', {}, `Nothing here is called “${query.trim()}”. A folder name finds everything in it.`)];
+      if (query.trim()) return [h('strong', {}, NO_RESULTS.title), h('p', {}, NO_RESULTS.text)];
       const page = pageOf(place.space);
       if (page) return [h('strong', {}, 'This folder is empty'), h('p', {}, 'Drag states onto a folder, or use Move to.')];
       if (place.folder) return [h('strong', {}, 'This folder is empty'), h('p', {}, 'Drag pages here, or right-click a page and choose Move to.')];

@@ -27,10 +27,11 @@ const DRAG_START = 5;
  *   source.empty(place, query)     what an empty list says
  *   source.spaces                  the sidebar: [{ id, label, icon }], or none
  *   source.version()               a cheap fingerprint; when it changes, the list loads again
+ * defaultView ('grid' or 'list') is how it shows until the person picks the other one (kept in this browser under viewKey).
  */
-export function FileBrowser({ id, label, source, run, say, viewKey }) {
-  let place = { ...source.start }, query = '', view = 'grid', entries = [], dragging = null;
-  try { view = localStorage.getItem(viewKey) === 'list' ? 'list' : 'grid'; } catch { /* a courtesy only */ }
+export function FileBrowser({ id, label, source, run, say, viewKey, defaultView = 'grid' }) {
+  let place = { ...source.start }, query = '', view = defaultView, entries = [], dragging = null;
+  try { const kept = localStorage.getItem(viewKey); if (kept === 'list' || kept === 'grid') view = kept; } catch { /* a courtesy only */ }
   const history = createHistory(place, samePlace);
   const choice = createChoice();
 
@@ -145,7 +146,11 @@ export function FileBrowser({ id, label, source, run, say, viewKey }) {
     if (record && !history.go(next)) return;
     place = next; active = null; choice.clear();
     if (query) { query = ''; search.value = ''; }
+    // The path is drawn again, so a crumb or a Back button that had focus is gone or disabled: the list takes it, so no
+    // stray focus ring is left on the toolbar.
+    const lost = toolbar.contains(document.activeElement) && document.activeElement !== search || sidebar?.contains(document.activeElement);
     render();
+    if (lost || !el.contains(document.activeElement) && document.activeElement === document.body) list.focus({ preventScroll: true });
   }
   back.addEventListener('click', () => { const next = history.back(); if (next) go(next, { record: false }); });
   forward.addEventListener('click', () => { const next = history.forward(); if (next) go(next, { record: false }); });
@@ -172,6 +177,8 @@ export function FileBrowser({ id, label, source, run, say, viewKey }) {
   }
 
   // ---- Choosing ----
+  // A picture is never dragged by the browser itself: the drag below carries a small label, the same for every file.
+  el.addEventListener('dragstart', event => event.preventDefault());
   list.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
     const node = event.target.closest('.fm-entry');
@@ -354,7 +361,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey }) {
     const add = (key, text, icon, action, { danger = false, disabled = false } = {}) => rows.push({ key, text, icon, action, danger, disabled });
     if (menuFor.length) {
       const one = menuFor.length === 1 ? menuFor[0] : null;
-      if (one?.kind === 'folder') add('open', 'Open', 'folder-open', () => openEntry(one));
+      if (one?.kind === 'folder') add('open', 'Open', 'open', () => openEntry(one));
       for (const action of one?.kind === 'item' || menuFor.every(entry => entry.kind === 'item') ? source.itemMenu(menuFor.filter(entry => entry.kind === 'item'), place) : []) add(action.id, action.label, action.icon, action.run, action);
       if (editable()) {
         if (one?.kind === 'folder') add('rename', 'Rename', 'edit', () => rename(one));

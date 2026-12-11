@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Wallpaper dither</title>
+  <link rel="stylesheet" href="/canvas/ui/tokens.css">
+  <link rel="stylesheet" href="/canvas/ui/ui.css">
+  <link rel="stylesheet" href="/canvas/home.css">
+  <link rel="stylesheet" href="/prototypes/wallpaper-dither.css">
+  <style>
+    .proto-desk { position: fixed; inset: 0; overflow: hidden; background: var(--canvas-surface); }
+    .proto-window { position: absolute; left: 50%; top: 46%; width: 560px; height: 360px; translate: -50% -50%; border-radius: 12px; background: var(--canvas-panel); box-shadow: 0 0 0 1px var(--canvas-edge-modal), 0 18px 50px var(--canvas-drop-modal); }
+    .proto-window header { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px; border-bottom: .5px solid var(--canvas-line); font: 600 13px system-ui, sans-serif; color: var(--canvas-text); }
+    .proto-window i { width: 12px; height: 12px; border-radius: 50%; background: oklch(0.68 0.19 25); }
+    .proto-window i.proto-green { background: oklch(0.74 0.17 145); margin-right: 4px; }
+    .proto-dock { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; display: flex; gap: 10px; padding: 10px; border-radius: 20px; background: color-mix(in oklch, var(--canvas-panel) 80%, transparent); backdrop-filter: blur(16px); box-shadow: 0 0 0 1px var(--canvas-edge), 0 8px 24px var(--canvas-drop); }
+    .proto-app { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; color: white; background: oklch(0.52 0.19 275); }
+    .proto-app[data-app="pages"] { background: oklch(0.8 0.15 75); color: oklch(0.36 0.08 60); }
+    .proto-app .ui-icon { width: 22px; height: 22px; }
+  </style>
+</head>
+<body data-ready>
+  <!-- The dials (top right) change the wallpaper live; "Copy values" copies them for WALLPAPER_DEFAULTS. -->
+  <script type="module" src="/prototypes/wallpaper-dither.js"></script>
+</body>
+</html>

@@ -4,7 +4,7 @@ import { Input } from './field.js';
 import { Button } from './button.js';
 import { Checkbox } from './list.js';
 import { Pill } from './content.js';
-import { searchGroups, createSpotlightState, entryId } from './spotlight-model.js';
+import { searchGroups, createSpotlightState, entryId, NO_RESULTS } from './spotlight-model.js';
 
 const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -197,7 +197,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     list.hidden = !results.length;
     emptyEl.hidden = !(none || !items.length);
     if (!items.length) emptyEl.replaceChildren(empty ?? `No ${noun[1]}`);
-    else if (none) emptyEl.replaceChildren(h('strong', {}, 'No results'), h('p', {}, `Try a ${noun[0]} or group name.`));
+    else if (none) emptyEl.replaceChildren(h('strong', {}, NO_RESULTS.title), h('p', {}, NO_RESULTS.text));
     sync();
   }
 
