@@ -1,6 +1,6 @@
 // Asking npm whether a newer version of the package exists.
-export const PACKAGE_NAME = '@tio-canvas/canvas';
-const LATEST_URL = 'https://registry.npmjs.org/@tio-canvas%2Fcanvas/latest';
+export const PACKAGE_NAME = '@tiodihan/desos';
+const LATEST_URL = 'https://registry.npmjs.org/@tiodihan%2Fdesos/latest';
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
 
 // 1 when a is newer than b, -1 when older, 0 when equal. Anything that is not

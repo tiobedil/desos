@@ -44,15 +44,15 @@ The home screen's **Page Manager** sorts the project's pages into folders, and t
 the same with commands; nothing has to be running:
 
 ```bash
-npx tio-canvas do pageFolder.list                                          # every page and state with its folder
-npx tio-canvas do pageFolder.create --in prototype --path "Onboarding/Variant A"   # folders inside folders, made in one go
-npx tio-canvas do pageFolder.put --in prototype --items '["onboarding-a1","onboarding-a2"]' --folder "Onboarding/Variant A"
-npx tio-canvas do pageFolder.create --in states:login --path Error          # folders for the states of one page
-npx tio-canvas do pageFolder.put --in states:login --items '["wrong-password","locked"]' --folder Error
-npx tio-canvas do canvasFolder.create --path Clients
-npx tio-canvas do canvas.create --name "Checkout flow" --folder Clients
-npx tio-canvas do canvas.delete --id checkout-flow                           # answers { restore, folder }
-npx tio-canvas do canvas.restore --restore checkout-flow~1a2b3c4d --folder Clients   # brings it back (kept a week)
+npx desos do pageFolder.list                                          # every page and state with its folder
+npx desos do pageFolder.create --in prototype --path "Onboarding/Variant A"   # folders inside folders, made in one go
+npx desos do pageFolder.put --in prototype --items '["onboarding-a1","onboarding-a2"]' --folder "Onboarding/Variant A"
+npx desos do pageFolder.create --in states:login --path Error          # folders for the states of one page
+npx desos do pageFolder.put --in states:login --items '["wrong-password","locked"]' --folder Error
+npx desos do canvasFolder.create --path Clients
+npx desos do canvas.create --name "Checkout flow" --folder Clients
+npx desos do canvas.delete --id checkout-flow                           # answers { restore, folder }
+npx desos do canvas.restore --restore checkout-flow~1a2b3c4d --folder Clients   # brings it back (kept a week)
 ```
 
 - Undo and Redo on the home screen are commands too: `pageFolder.set` and `canvasFolder.set` write a whole folder tree back
@@ -72,15 +72,15 @@ npx tio-canvas do canvas.restore --restore checkout-flow~1a2b3c4d --folder Clien
 ## The commands
 
 ```bash
-npx tio-canvas describe                      # everything on the canvas, as JSON; every object has a "ref"
-npx tio-canvas sources                       # the pages, states and components that can be put on a board
-npx tio-canvas schema                        # every command and its arguments (schema frame.add for one)
-npx tio-canvas do frame.add --source home --x 200 --y 300 --as a
-npx tio-canvas do canvas.create --name "Checkout flow"
-npx tio-canvas do board.create --name "Mobile" --canvas checkout-flow
-npx tio-canvas do frame.add --source home --canvas checkout-flow --board Mobile
-npx tio-canvas do '[{"command":"frame.add","source":"home","as":"a"},{"command":"section.wrap","refs":["$a"],"title":"Home"}]'
-npx tio-canvas do '...' --dry-run            # see the result, write nothing
+npx desos describe                      # everything on the canvas, as JSON; every object has a "ref"
+npx desos sources                       # the pages, states and components that can be put on a board
+npx desos schema                        # every command and its arguments (schema frame.add for one)
+npx desos do frame.add --source home --x 200 --y 300 --as a
+npx desos do canvas.create --name "Checkout flow"
+npx desos do board.create --name "Mobile" --canvas checkout-flow
+npx desos do frame.add --source home --canvas checkout-flow --board Mobile
+npx desos do '[{"command":"frame.add","source":"home","as":"a"},{"command":"section.wrap","refs":["$a"],"title":"Home"}]'
+npx desos do '...' --dry-run            # see the result, write nothing
 ```
 
 - A batch is **all or nothing**: if command 3 fails nothing is written, and the error names the command.
@@ -96,7 +96,7 @@ npx tio-canvas do '...' --dry-run            # see the result, write nothing
 Commands cover the whole interface: adding and changing frames and their dials, moving, copying and deleting, aligning,
 distributing and setting gaps, measuring, sections (create, wrap, fit, set), texts, arrows (ends, kind, route, style),
 decisions, the order of Layers, boards (create, duplicate, rename, move, delete, order, folders), canvases (create, rename, duplicate, delete, export, import, folders) and the folders of pages and states. Run
-`tio-canvas schema` for the list and each argument; `src/document/parity.js` maps every row of Hotkeys and the Guide to its command.
+`desos schema` for the list and each argument; `src/document/parity.js` maps every row of Hotkeys and the Guide to its command.
 
 ## Placing things
 
@@ -124,14 +124,14 @@ Look at the canvas before you say it is done. Pick whichever is easiest where yo
 1. **Your own browser tool (Playwright, a browser MCP, anything that opens a page).** If the project's dev server is running,
    open `/canvas/?canvas=<id>` on it (the project's own address, for example `http://localhost:3000/canvas/?canvas=main`) and take
    a screenshot (`/canvas/` alone is the home screen). This shows the real pages in their frames, and the tab picks up your
-   `tio-canvas do` changes within a second, so there is no need to reload. If the first view is empty, press Fit all (Shift+1) or call `tio-canvas describe` to see where things are.
-2. **`tio-canvas screenshot`**, which needs nothing running and no setup, and writes a PNG you can open:
+   `desos do` changes within a second, so there is no need to reload. If the first view is empty, press Fit all (Shift+1) or call `desos describe` to see where things are.
+2. **`desos screenshot`**, which needs nothing running and no setup, and writes a PNG you can open:
 
 ```bash
-npx tio-canvas screenshot --out canvas.png                         # the whole canvas
-npx tio-canvas screenshot --refs section:ab12 --width 1600         # part of it (refs, or --region x,y,width,height)
-npx tio-canvas screenshot --base http://localhost:3000             # draw the real pages from a dev server that is already running
-npx tio-canvas screenshot --chrome                                 # with the panels and toolbars
+npx desos screenshot --out canvas.png                         # the whole canvas
+npx desos screenshot --refs section:ab12 --width 1600         # part of it (refs, or --region x,y,width,height)
+npx desos screenshot --base http://localhost:3000             # draw the real pages from a dev server that is already running
+npx desos screenshot --chrome                                 # with the panels and toolbars
 ```
 
 It starts its own headless Chrome, Chromium or Edge for a moment (set `CHROME_BIN` to choose one) and stops it; it never writes
@@ -149,11 +149,11 @@ already run is never touched.
 ## MCP
 
 ```bash
-claude mcp add tio-canvas -- npx tio-canvas mcp
+claude mcp add desos -- npx desos mcp
 ```
 
 MCP is optional: the command line does everything it does. There is **nothing to start by hand**. The agent program (Claude Code,
-Cursor, Codex…) launches `npx tio-canvas mcp` itself when it starts, talks to it over stdin and stdout, and stops it when it
+Cursor, Codex…) launches `npx desos mcp` itself when it starts, talks to it over stdin and stdout, and stops it when it
 closes; the command above only tells it that command. Any MCP client works the same way. It gives the agent five canvas tools (each takes `canvas` and `board`):
 `canvas_describe`, `canvas_sources`, `canvas_schema`, `canvas_do` and `canvas_screenshot`, and the state tools below.
 
@@ -163,14 +163,14 @@ A state shows a page in one state (empty, filled, an error, signed in or out), d
 with realistic mock data. Only agents attach states, following the skill that ships with the package:
 
 ```bash
-npx tio-canvas skill states             # the procedure; mandatory before any state work (MCP: state_skill)
-npx tio-canvas skill states --install   # pointer stubs in .agents/skills and .claude/skills
-npx tio-canvas state list               # MCP: state_list
-npx tio-canvas state add <page> <name> --title "Wrong password"    # state_add
-npx tio-canvas state check --base http://localhost:3000            # state_check: runs each recipe in a headless browser
-npx tio-canvas state promote <prototype> <production>              # state_promote
-npx tio-canvas state remove <page> <name>                          # state_remove
-npx tio-canvas do frame.add --source state:<page>/<name>           # put one on a board as a frame
+npx desos skill states             # the procedure; mandatory before any state work (MCP: state_skill)
+npx desos skill states --install   # pointer stubs in .agents/skills and .claude/skills
+npx desos state list               # MCP: state_list
+npx desos state add <page> <name> --title "Wrong password"    # state_add
+npx desos state check --base http://localhost:3000            # state_check: runs each recipe in a headless browser
+npx desos state promote <prototype> <production>              # state_promote
+npx desos state remove <page> <name>                          # state_remove
+npx desos do frame.add --source state:<page>/<name>           # put one on a board as a frame
 ```
 
 `sources` lists every state as `type: "state"` with `stateOf`, its page. See [States of pages](integration.md#6-states-of-pages)

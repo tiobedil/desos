@@ -1,5 +1,5 @@
 // Refresh the development-only page catalog snapshots with a running dev server:
-//   tio-canvas thumbnails [http://localhost:4321] [--missing|--check] [--config dev/canvas/pages.js] [--out dev/canvas/thumbnails]
+//   desos thumbnails [http://localhost:4321] [--missing|--check] [--config dev/canvas/pages.js] [--out dev/canvas/thumbnails]
 // Uses a Chromium already on this computer, without adding a browser dependency.
 // The dev server also makes a missing thumbnail on its own; this refreshes them all.
 import { access, mkdir, writeFile } from 'node:fs/promises';

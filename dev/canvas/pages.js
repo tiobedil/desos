@@ -98,8 +98,8 @@ export const components = [
   dom('Content', 'badge', 'Badge', {}, m => m.Badge()),
   dom('Content', 'callout', 'Callout', { variant: ['accent', 'neutral'], strong: 'Heads up.', text: 'Restart the dev server after you change the config.' },
     (m, p) => { const callout = m.Callout({ variant: p.variant }, m.h('strong', {}, p.strong), ` ${p.text}`); callout.style.margin = '0'; callout.style.maxWidth = '360px'; return callout; }),
-  dom('Content', 'code-block', 'CodeBlock', { code: 'pnpm add -D @tio-canvas/canvas\npnpm dev' }, (m, p) => m.CodeBlock(p.code)),
-  dom('Content', 'command-row', 'CommandRow', { command: 'npx tio-canvas thumbnails' }, (m, p) => { const row = m.CommandRow(p.command); row.style.margin = '0'; return row; }),
+  dom('Content', 'code-block', 'CodeBlock', { code: 'pnpm add -D @tiodihan/desos\npnpm dev' }, (m, p) => m.CodeBlock(p.code)),
+  dom('Content', 'command-row', 'CommandRow', { command: 'npx desos thumbnails' }, (m, p) => { const row = m.CommandRow(p.command); row.style.margin = '0'; return row; }),
   dom('Content', 'section', 'Section', { title: 'Shortcuts', tone: ['default', 'muted'], text: 'A block of a dialog under its own heading.' },
     (m, p) => m.Section({ title: p.title, tone: p.tone === 'muted' ? 'muted' : undefined }, m.h('p', { style: { margin: '0' } }, p.text))),
 

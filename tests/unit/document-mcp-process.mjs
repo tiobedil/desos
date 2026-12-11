@@ -1,5 +1,5 @@
-// The MCP server as a client really starts it: `tio-canvas mcp` as a child process, spoken to over stdin and stdout.
-// Nothing is started by hand; the client does it. This is also what `claude mcp add tio-canvas -- npx tio-canvas mcp` runs.
+// The MCP server as a client really starts it: `desos mcp` as a child process, spoken to over stdin and stdout.
+// Nothing is started by hand; the client does it. This is also what `claude mcp add desos -- npx desos mcp` runs.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const dir = await mkdtemp(path.join(tmpdir(), "tio-mcp-"));
 await mkdir(path.join(dir, "dev/canvas"), { recursive: true });
 await writeFile(path.join(dir, "dev/canvas/pages.js"), `export const pages = [{ id: "home", kind: "production", title: "Home", src: "/", x: 160, y: 160, width: 1440, height: 900, preset: "laptop" }];`);
-const child = spawn(process.execPath, [fileURLToPath(new URL("../../bin/tio-canvas.mjs", import.meta.url)), "mcp", "--root", dir, "--no-scan"], { stdio: ["pipe", "pipe", "pipe"] });
+const child = spawn(process.execPath, [fileURLToPath(new URL("../../bin/desos.mjs", import.meta.url)), "mcp", "--root", dir, "--no-scan"], { stdio: ["pipe", "pipe", "pipe"] });
 const watchdog = setTimeout(() => { child.kill("SIGKILL"); console.error("FAIL: the MCP server did not answer in time"); process.exit(1); }, 30000);
 let stderr = "", done = false; child.on("exit", code => { if (code && !done) { console.error(`FAIL: the MCP server exited with ${code}: ${stderr}`); process.exit(1); } });
 child.stderr.on("data", chunk => { stderr += chunk; });
@@ -23,7 +23,7 @@ const call = async (name, args) => { const reply = await ask("tools/call", { nam
 
 try {
   const init = await ask("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
-  assert.equal(init.result.serverInfo.name, "tio-canvas");
+  assert.equal(init.result.serverInfo.name, "desos");
   tell("notifications/initialized");
   const list = await ask("tools/list");
   assert.deepEqual(list.result.tools.map(tool => tool.name), ["canvas_describe", "canvas_sources", "canvas_schema", "canvas_do", "canvas_screenshot", "state_skill", "state_list", "state_add", "state_remove", "state_promote", "state_check"]);

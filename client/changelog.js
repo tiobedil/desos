@@ -13,8 +13,10 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'The package has a new name: it is now @tiodihan/desos and its command is desos. Nothing else changes: your canvases, pages and states stay as they are, and the old tio-canvas package and command keep working by pointing at the new one.',
+    items: [
+      { type: 'improved', text: 'The package is now called @tiodihan/desos and its command is desos; updating the old package installs the new one and the tio-canvas command still works.' },
+    ],
   },
   {
     version: '2.0.0',
@@ -451,7 +453,7 @@ const formatDate = value => {
     ? new Date(value).toLocaleDateString('en-GB', options)
     : new Date(`${value}T00:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
 };
-export const RELEASES_URL = 'https://github.com/tiobedil/tio-canvas/releases';
+export const RELEASES_URL = 'https://github.com/tiobedil/desos/releases';
 // The dialog lists the newest releases only; the rest is on GitHub.
 const SHOWN_RELEASES = 7;
 // Each release lists its items grouped by type, in this order, under the type as a heading.

@@ -182,7 +182,7 @@ export function createCanvasHost(options = {}) {
    *   PATCH  /canvas/api/canvases/<c>/boards/<b>         { name?, folder? } renames it, moves it, or both
    *   DELETE /canvas/api/canvases/<c>/boards/<b>
    *   POST   /canvas/api/canvases/<c>/boards/<b>/duplicate    { name? }
-   *   POST   /canvas/api/canvases/<c>/boards/<b>/commands     { commands, dryRun?, zoom? }  runs commands, as `tio-canvas do` does
+   *   POST   /canvas/api/canvases/<c>/boards/<b>/commands     { commands, dryRun?, zoom? }  runs commands, as `desos do` does
    *   GET    /canvas/api/canvases/<c>/boards/<b>/describe | /sources
    *   POST   /canvas/api/canvases/<c>/folders           { parent?, name, exact? }
    *   PATCH  /canvas/api/canvases/<c>/folders/<path>    { name?, parent? }

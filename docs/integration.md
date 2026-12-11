@@ -12,7 +12,7 @@ in [`exploration-canvas.md`](exploration-canvas.md).
 ## Install
 
 ```bash
-pnpm add -D @tio-canvas/canvas     # or: npm i -D @tio-canvas/canvas
+pnpm add -D @tiodihan/desos     # or: npm i -D @tiodihan/desos
 ```
 
 ## Use it in a project
@@ -57,7 +57,7 @@ Page thumbnails live in `dev/canvas/thumbnails/<id>.webp` and are made for you (
 The package does not own a server. Your dev server asks it where things are:
 
 ```js
-import { createCanvasHost } from '@tio-canvas/canvas/server';
+import { createCanvasHost } from '@tiodihan/desos/server';
 const canvas = createCanvasHost({ root, config: 'dev/canvas/pages.js' });
 
 // For a request under /canvas:
@@ -84,7 +84,7 @@ your pages file (`dev/canvas/canvases/<canvas>/`; pass `canvases: 'some/folder'`
 `/canvas/` is the home screen (see below); `/canvas/?canvas=<id>&board=<id>` opens one board (an old `&page=<id>` link still
 works). Several tabs can be open on the same canvas, each on its own board, and stay in step.
 `canvas.layoutsApi(request, response)` answers everything under `/canvas/api/` (see [docs/agents.md](agents.md) for the routes),
-and resolves `true` when it did, so call it first in your request handler. The browser and the `tio-canvas` command line read
+and resolves `true` when it did, so call it first in your request handler. The browser and the `desos` command line read
 and write the same files.
 
 - **Folders are real folders.** People can make folders in the Boards section of the panel and move boards between them. They are
@@ -140,7 +140,7 @@ See [docs/agents.md](agents.md) for the commands, MCP and screenshots.
 ### 3. Publish it with your site (optional)
 
 ```js
-import { copyCanvas } from '@tio-canvas/canvas/build';
+import { copyCanvas } from '@tiodihan/desos/build';
 const pages = await copyCanvas({ root, config: 'dev/canvas/pages.js', target: 'dist/canvas' });
 ```
 
@@ -155,7 +155,7 @@ The Add pages panel and the Page Manager show a small picture of each page and e
 1 KB, 96px on the short side; a component's file is `component-<id>.webp`). The dev server makes a missing one by itself the first time the
 canvas asks for it, so a page you add to `pages.js` gets its thumbnail on the
 next load. A component's picture is also made again once its source file is newer
-than the picture; a page's stays until you refresh it with `tio-canvas thumbnails`. Pass the request to the host before you serve a file under `/canvas`:
+than the picture; a page's stays until you refresh it with `desos thumbnails`. Pass the request to the host before you serve a file under `/canvas`:
 
 ```js
 await canvas.ensureThumbnail(pathname, `http://${request.headers.host}`);
@@ -168,9 +168,9 @@ none of them the panel just shows no picture. A thumbnail is made once and kept;
 to refresh them after a page changes, with the dev server running:
 
 ```bash
-npx tio-canvas thumbnails http://localhost:4321            # all of them
-npx tio-canvas thumbnails http://localhost:4321 --missing
-npx tio-canvas thumbnails --check          # fails when a page has no thumbnail
+npx desos thumbnails http://localhost:4321            # all of them
+npx desos thumbnails http://localhost:4321 --missing
+npx desos thumbnails --check          # fails when a page has no thumbnail
 ```
 
 Options: `--config <file>`, `--out <dir>`.
@@ -184,7 +184,7 @@ canvas follow these rules; copy them into the project's `AGENTS.md` (or
 `CLAUDE.md`) so every agent sees them:
 
 ```md
-## Prototypes (tio-canvas)
+## Prototypes (desos)
 
 - Every prototype is a prototype page, shown as a frame on the canvas. Never start
   a separate server, port or standalone page for it, and never hand the user a URL
@@ -195,7 +195,7 @@ canvas follow these rules; copy them into the project's `AGENTS.md` (or
 - List it in `dev/canvas/pages.js` with `kind: 'prototype'`, a stable `id`,
   a clear `title`, and a free spot (x, y) that overlaps no other page.
 - When the user names a folder for it (in the home screen's Page Manager), make the
-  folders and put it there with `npx tio-canvas do pageFolder.create` and
+  folders and put it there with `npx desos do pageFolder.create` and
   `pageFolder.put`; otherwise it stays at the top of Prototypes.
 - Put tuning controls (for example DialKit sliders) inside the prototype page,
   so they work in its frame on the canvas.
@@ -207,13 +207,13 @@ canvas follow these rules; copy them into the project's `AGENTS.md` (or
 When an agent should also arrange the canvas (sections, arrows, positions), add this block as well:
 
 ```md
-## Canvas (tio-canvas)
+## Canvas (desos)
 
 - Words: a canvas holds boards (a board was a "page" before tio-canvas 2.0); a page is one of this project's web pages in `dev/canvas/pages.js` (a "frame" before 2.0); a frame is a page, state or component put on a board.
-- Change the canvas only with `npx tio-canvas do ...` (or the MCP tools); never edit the board files in `dev/canvas/canvases/` or `dev/canvas/page-folders.json` by hand.
-- Run `npx tio-canvas describe` first, and `npx tio-canvas schema` to see every command. A batch is all or nothing.
+- Change the canvas only with `npx desos do ...` (or the MCP tools); never edit the board files in `dev/canvas/canvases/` or `dev/canvas/page-folders.json` by hand.
+- Run `npx desos describe` first, and `npx desos schema` to see every command. A batch is all or nothing.
 - Leave `x` and `y` out so things land beside the others (the middle of an empty canvas); read the `warnings` in a result when you do give them. Never scatter things or push them to the edges.
-- Check the result before saying it is done: open `/canvas/` on the running dev server with your browser tool (Playwright or similar) and take a screenshot, or run `npx tio-canvas screenshot --out canvas.png` (add `--base <dev server address>` to draw the real pages) and look at it.
+- Check the result before saying it is done: open `/canvas/` on the running dev server with your browser tool (Playwright or similar) and take a screenshot, or run `npx desos screenshot --out canvas.png` (add `--base <dev server address>` to draw the real pages) and look at it.
 - Commit the changed board files (and `page-folders.json`) with the change that made them.
 - To put pages in folders (the home screen's Page Manager), use the `pageFolder.*` commands. Never delete a page or move it between production and prototype to tidy up: only an explicit request does that, by editing `dev/canvas/pages.js`.
 ```
@@ -229,10 +229,10 @@ A **state** is the page in one of them. Put on a board it is a **state frame**, 
   states, and a change made for one state is a change real users meet in that case. The app's code never changes for a state.
 - **Files.** `dev/canvas/states/<page>/<state>.mjs`, one recipe each, and `dev/canvas/states/_shared/` for fixtures
   several recipes import (pass `states: 'some/folder'` to `createCanvasHost` to put them elsewhere). Commit them.
-- **Only agents attach states**, with `tio-canvas state ...` or MCP, following the skill (`npx tio-canvas skill states`).
+- **Only agents attach states**, with `desos state ...` or MCP, following the skill (`npx desos skill states`).
   A person unfolds a page's states in the Add pages panel and places them like any page, and sorts them into folders in the
   Page Manager (folders never change a state's id or its recipe file). Prototypes can have states too;
-  `tio-canvas state promote` moves them to production once the prototype's code is merged.
+  `desos state promote` moves them to production once the prototype's code is merged.
 - **Each frame is a browser of its own.** With states, the canvas opens on `http://canvas.localhost:<port>/canvas/` (it moves
   there by itself) and each state frame on `http://s-<id>.canvas.localhost:<port>/`: its cookies, storage and service worker
   are its own, and the same state can be placed many times. Browsers send `*.localhost` to this computer by themselves. Your dev
@@ -248,23 +248,23 @@ the browser side. Mocks reach the page's own requests in the browser always. For
 server components, Nuxt/Nitro, SvelteKit or Remix loaders, Astro pages), start it with the preload, in development only:
 
 ```bash
-NODE_OPTIONS="--import @tio-canvas/canvas/state-preload" next dev     # or nuxt dev, astro dev, vite, ...
+NODE_OPTIONS="--import @tiodihan/desos/state-preload" next dev     # or nuxt dev, astro dev, vite, ...
 ```
 
 It answers a server-side `fetch` from the recipe only while the server handles a request of a state frame (it carries the
 cookie `tio-canvas-state`); every other request goes out as usual. It covers servers on Node that use `fetch`. Another HTTP
 client, a backend that is not Node, a direct database read or a data cache shared between requests needs a dev-only
-adapter in the project; the skill tells the agent to build it and prove it with `tio-canvas state check --base`.
+adapter in the project; the skill tells the agent to build it and prove it with `desos state check --base`.
 
 Copy this into the project's `AGENTS.md` (or `CLAUDE.md`) so every agent follows the skill:
 
 ```md
-## States of pages (tio-canvas)
+## States of pages (desos)
 
 - Before any work on the states of pages (adding, changing, checking, removing or promoting a state), and before
-  changing a page that has states, run `npx tio-canvas skill states` and follow it step by step. It is mandatory.
+  changing a page that has states, run `npx desos skill states` and follow it step by step. It is mandatory.
 - Never change app code to reach a state: recipes in `dev/canvas/states/` drive the real page with realistic mock data.
-- Every state passes `npx tio-canvas state check --base <dev server>` before you say it is done.
+- Every state passes `npx desos state check --base <dev server>` before you say it is done.
 ```
 
 ## Components
@@ -427,7 +427,7 @@ a `render` function that supplies it, or will not draw.
 
 ## Updating
 
-Releases follow semver. A project updates with `pnpm update @tio-canvas/canvas`.
+Releases follow semver. A project updates with `pnpm update @tiodihan/desos`.
 Nothing else needs to change as long as the major version stays the same.
 
 ## Development

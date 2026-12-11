@@ -1,6 +1,6 @@
 // The states of a project, as files: `<states folder>/<page id>/<state name>.mjs`, one recipe each, and
 // `<states folder>/_shared/` for fixtures (realistic data several recipes import). The states folder sits beside the
-// pages file (dev/canvas/states/) unless the project names another. Only agents write here, with `tio-canvas state`.
+// pages file (dev/canvas/states/) unless the project names another. Only agents write here, with `desos state`.
 import path from "node:path";
 import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
@@ -64,7 +64,7 @@ export async function loadRecipe(project, page, name) {
 /** The starting text of a new recipe: valid as it stands, to be filled in by the agent. */
 export function recipeTemplate({ title, start, pageTitle }) {
   return `// State of the page "${pageTitle}". Shown on the canvas as a frame of its own: the real page, put into this state.
-// \`tio-canvas skill states\` explains every field. Check it with \`tio-canvas state check\`.
+// \`desos skill states\` explains every field. Check it with \`desos state check\`.
 export default {
   title: ${JSON.stringify(title)},
   start: ${JSON.stringify(start)},

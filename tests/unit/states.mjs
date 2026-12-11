@@ -130,11 +130,11 @@ export default { title: "Wrong password", mocks: [{ method: "POST", url: "/api/l
   assert.deepEqual(JSON.parse(out).states.map(state => state.id), ["state:login/error", "state:login/filled"]);
   out = "";
   assert.equal(await main(["skill", "states"], io), 0);
-  assert.match(out, /^---\nname: tio-canvas-states/);
+  assert.match(out, /^---\nname: desos-states/);
   out = "";
   assert.equal(await main(["skill", "states", "--install", "--root", dir], io), 0);
-  assert.match(await readFile(path.join(dir, ".claude/skills/tio-canvas-states/SKILL.md"), "utf8"), /npx tio-canvas skill states/);
-  assert.match(await readFile(path.join(dir, ".agents/skills/tio-canvas-states/SKILL.md"), "utf8"), /name: tio-canvas-states/);
+  assert.match(await readFile(path.join(dir, ".claude/skills/desos-states/SKILL.md"), "utf8"), /npx desos skill states/);
+  assert.match(await readFile(path.join(dir, ".agents/skills/desos-states/SKILL.md"), "utf8"), /name: desos-states/);
 
   // The boot page and the service worker
   const answer = async url => {
@@ -159,7 +159,7 @@ export default { title: "Wrong password", mocks: [{ method: "POST", url: "/api/l
 } finally { await rm(dir, { recursive: true, force: true }); }
 
 // ---- The skill covers what agents can do ----
-const skill = await readFile(new URL("../../skills/tio-canvas-states/SKILL.md", import.meta.url), "utf8");
+const skill = await readFile(new URL("../../skills/desos-states/SKILL.md", import.meta.url), "utf8");
 for (const action of stateActions) assert.ok(skill.includes(`state ${action.name}`) && skill.includes(`state_${action.name}`), `the skill explains \`state ${action.name}\` (and its MCP tool)`);
 for (const step of Object.keys(STEP_ACTIONS)) assert.ok(new RegExp(`\`${step}\``).test(skill), `the skill names the step "${step}"`);
 for (const field of ["title", "description", "start", "preset", "cookies", "localStorage", "sessionStorage", "mocks", "steps"]) assert.ok(skill.includes(`\`${field}\``), `the skill names the recipe field "${field}"`);

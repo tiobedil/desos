@@ -24,7 +24,7 @@ export const RENAMED_COMMANDS = Object.freeze({
 export const BOARD_WAS_PAGE = "Boards were called pages before tio-canvas 2.0; a \"page\" is now one of the project's own web pages (dev/canvas/pages.js).";
 
 /** The refusal for a command that does not exist, naming its new name when it was renamed. */
-export function unknownCommand(name, where = "`tio-canvas schema`") {
+export function unknownCommand(name, where = "`desos schema`") {
   const renamed = RENAMED_COMMANDS[name];
   if (renamed) return new DocumentError(`"${name}" is now "${renamed}". ${BOARD_WAS_PAGE} Run ${where} to see every command.`);
   return new DocumentError(`There is no command "${name}". ${where} lists them.`);

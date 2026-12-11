@@ -41,7 +41,7 @@ if (hasNew && !changed.has(TIPS) && noTip === -1) {
 if (noTip !== -1) console.log(`Tips skipped on purpose: ${process.argv[noTip + 1] ?? '(no reason given)'}`);
 
 // The states skill is how agents learn the state commands: a change to states must keep it right (see AGENTS.md).
-const SKILL = 'skills/tio-canvas-states/SKILL.md';
+const SKILL = 'skills/desos-states/SKILL.md';
 const noSkill = process.argv.indexOf('--no-skill');
 const stateCode = [...changed].filter(file => /^(src\/states\/|client\/state\/)/.test(file));
 if (stateCode.length && !changed.has(SKILL) && noSkill === -1) {

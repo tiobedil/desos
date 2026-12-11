@@ -74,8 +74,8 @@ put on a board. `src/document/words.js` holds them.)
 - Page: `dev/site/<name>.html`, loading the canvas tokens and that script, like
   the existing ones.
 - Page entry: an entry in `dev/canvas/pages.js` with `kind: 'prototype'` (in a
-  page folder when the user asks: `tio-canvas do pageFolder.put --in prototype ...`),
-  put on a board with `tio-canvas do frame.add` where it overlaps no other frame.
+  page folder when the user asks: `desos do pageFolder.put --in prototype ...`),
+  put on a board with `desos do frame.add` where it overlaps no other frame.
 - Check it loads through your own `dev/serve.mjs` on a free port, then tell the
   user to restart their dev server to see the new frame.
 - Projects that install the package follow the rules in `docs/integration.md`
@@ -96,7 +96,7 @@ Tio Canvas is an npm package installed in many projects. Nothing may depend on t
 
 ## Agents must be able to do everything
 
-A person can do nothing on the canvas that an agent cannot do from `tio-canvas do` / MCP, without a browser.
+A person can do nothing on the canvas that an agent cannot do from `desos do` / MCP, without a browser.
 
 - A feature that changes the canvas is added as a command in `src/document/commands/` (pure code: no DOM), with a `summary`
   and a `ui` line saying how a person does the same. The page and the command share the same pure helpers; do not copy logic.
@@ -123,10 +123,10 @@ A state shows a page in one state (empty, filled, an error, signed in or out), d
 `client/state/` (boot page, service worker, step runner). Only agents attach states; there is no button for it.
 
 - **Use the skill.** Any work on states, in this repository or in a project that installs the package, follows
-  `skills/tio-canvas-states/SKILL.md` (`tio-canvas skill states` prints it). Read it before you add, change, check,
+  `skills/desos-states/SKILL.md` (`desos skill states` prints it). Read it before you add, change, check,
   remove or promote a state, and before you change a page that has states.
 - **The skill moves with the package.** It ships in the package and is the only copy; projects hold pointer stubs
-  (`tio-canvas skill states --install`). When you change what states do (a command, a recipe field, a step, a mock
+  (`desos skill states --install`). When you change what states do (a command, a recipe field, a step, a mock
   rule, the preload, how the canvas shows them), update the skill in the same change. `pnpm check:changelog` fails
   when `src/states/` or `client/state/` changed and the skill did not (`--no-skill "reason"` only when nothing an agent
   does changed), and `tests/unit/states.mjs` fails when a state command, step or recipe field is missing from it.

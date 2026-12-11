@@ -1,5 +1,5 @@
 // Undo and redo for what commands do to a board. The browser has its own undo for what a person does in it; this one
-// is for what runs through `tio-canvas` (an agent, a script), and every board has its own. It keeps the states before each write in a cache folder
+// is for what runs through `desos` (an agent, a script), and every board has its own. It keeps the states before each write in a cache folder
 // (not in the project), and refuses to go back over a change it does not know about: if the board changed since the last
 // command (somebody dragged something), undo would lose that, so it says so instead.
 import path from "node:path";

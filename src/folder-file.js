@@ -3,7 +3,7 @@
 //
 //   { "format": "<format>", "version": 1, "trees": { "<name>": { "folders": [...], "place": {...}, "order": {...} } } }
 //
-// Two writers (the Page Manager in a browser and an agent's `tio-canvas do`) never lose each other's change: an edit holds a
+// Two writers (the Page Manager in a browser and an agent's `desos do`) never lose each other's change: an edit holds a
 // lock file beside it (made with O_EXCL, so only one process has it) while it reads, changes and writes the file. A lock older
 // than a few seconds was left by a process that died, and is taken over.
 import path from "node:path";

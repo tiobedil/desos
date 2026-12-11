@@ -76,7 +76,7 @@ export const components = [{ id: "card", title: "Card", module: "./card.js", con
   assert.equal((await run("describe")).json.counts.texts, 0, "a batch that fails changes nothing");
   assert.equal((await run("do", "bogus")).code, 1);
   assert.equal((await run("do")).code, 1);
-  const help = await run("help"); assert.match(help.out, /tio-canvas describe/); assert.equal(help.code, 0);
+  const help = await run("help"); assert.match(help.out, /desos describe/); assert.equal(help.code, 0);
   assert.equal((await run("unknown")).code, 1);
 
   // undo through the command line
@@ -93,7 +93,7 @@ export const components = [{ id: "card", title: "Card", module: "./card.js", con
   assert.ok(tools.find(tool => tool.name === "canvas_do").description.includes("frame.add:"), "the commands are listed where an agent reads the tool");
   const call = (id, name, args) => handle({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } }, tools);
   const init = await handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }, tools);
-  assert.equal(init.result.serverInfo.name, "tio-canvas"); assert.deepEqual(Object.keys(init.result.capabilities), ["tools"]);
+  assert.equal(init.result.serverInfo.name, "desos"); assert.deepEqual(Object.keys(init.result.capabilities), ["tools"]);
   assert.equal(await handle({ jsonrpc: "2.0", method: "notifications/initialized" }, tools), null, "a notification gets no answer");
   assert.equal((await handle({ jsonrpc: "2.0", id: 2, method: "tools/list" }, tools)).result.tools.length, 11);
   const described = await call(3, "canvas_describe", {});

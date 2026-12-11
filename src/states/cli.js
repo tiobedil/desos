@@ -1,11 +1,11 @@
-// The command line of states: `tio-canvas state <action> ...` (see commands.js) and `tio-canvas skill states`.
+// The command line of states: `desos state <action> ...` (see commands.js) and `desos skill states`.
 import path from "node:path";
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { readFile, mkdir, writeFile, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { DocumentError } from "../document/format.js";
 
 /** The skills the package ships, by name: the file is the one true copy, and moves with the package's version. */
-export const SKILLS = { states: fileURLToPath(new URL("../../skills/tio-canvas-states/SKILL.md", import.meta.url)) };
+export const SKILLS = { states: fileURLToPath(new URL("../../skills/desos-states/SKILL.md", import.meta.url)) };
 
 const OWN = new Set(["title", "start", "from", "replace", "base"]);
 
@@ -16,7 +16,7 @@ export async function stateArgs(action, words, flags) {
   if (action === "add" || action === "remove") two("page", "name");
   else if (action === "promote") two("from", "to");
   else if (action === "check" && words[0] !== undefined) args.state = words[0];
-  if (words.length > (action === "check" ? 1 : action === "list" ? 0 : 2)) throw new DocumentError(`Unexpected "${words.at(-1)}". \`tio-canvas help\` shows how to write state ${action}.`);
+  if (words.length > (action === "check" ? 1 : action === "list" ? 0 : 2)) throw new DocumentError(`Unexpected "${words.at(-1)}". \`desos help\` shows how to write state ${action}.`);
   for (const [name, value] of Object.entries(flags)) {
     if (!OWN.has(name)) continue;
     if (name === "from") args.source = await readFile(String(value), "utf8").catch(() => { throw new DocumentError(`Cannot read ${value}.`); });
@@ -28,16 +28,16 @@ export async function stateArgs(action, words, flags) {
 
 /** A pointer an agent's skill folder holds: short, so it never goes stale; the skill itself comes from the installed package. */
 export const skillStub = name => `---
-name: tio-canvas-${name}
-description: Mandatory for any work on the states of tio-canvas pages (a page shown in one state - empty, filled, error, signed in or out - as a frame on the canvas), for adding, changing, checking, removing or promoting them, and for any change to a page that has states. Read the full procedure from the installed package before acting.
+name: desos-${name}
+description: Mandatory for any work on the states of desos pages (a page shown in one state - empty, filled, error, signed in or out - as a frame on the canvas), for adding, changing, checking, removing or promoting them, and for any change to a page that has states. Read the full procedure from the installed package before acting.
 ---
 
-# tio-canvas ${name}
+# desos ${name}
 
 The procedure lives in the installed package, so it always matches its version. Before doing anything with states, run:
 
 \`\`\`bash
-npx tio-canvas skill ${name}
+npx desos skill ${name}
 \`\`\`
 
 and follow what it prints, step by step.
@@ -45,14 +45,18 @@ and follow what it prints, step by step.
 
 export async function skillCommand(words, flags, { out, root }) {
   const [name] = words;
-  if (!name || !Object.hasOwn(SKILLS, name)) throw new DocumentError(`Say which skill: ${Object.keys(SKILLS).join(", ")}. For example \`tio-canvas skill states\`.`);
+  if (!name || !Object.hasOwn(SKILLS, name)) throw new DocumentError(`Say which skill: ${Object.keys(SKILLS).join(", ")}. For example \`desos skill states\`.`);
   if (flags.install) {
     const written = [];
     for (const folder of [".agents/skills", ".claude/skills"]) {
-      const file = path.join(root, folder, `tio-canvas-${name}`, "SKILL.md");
+      const file = path.join(root, folder, `desos-${name}`, "SKILL.md");
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, skillStub(name));
       written.push(path.relative(root, file));
+      // Before the rename (the package was tio-canvas) the stub had another name; drop it when it is only our pointer.
+      const old = path.join(root, folder, `tio-canvas-${name}`);
+      const oldStub = await readFile(path.join(old, "SKILL.md"), "utf8").catch(() => "");
+      if (oldStub.includes(`npx tio-canvas skill ${name}`)) { await rm(old, { recursive: true, force: true }); written.push(`${path.relative(root, old)} (removed: renamed)`); }
     }
     out(`${JSON.stringify({ ok: true, written, note: "These point at the package's skill. Commit them, and keep the rule in AGENTS.md that makes the skill mandatory (docs/integration.md has it)." }, null, 2)}\n`);
     return 0;

@@ -79,7 +79,7 @@ GET    /canvas/api/canvases/<c>/export                    the whole canvas as on
 GET    /canvas/api/canvases/<c>/version                   hashes (polled)
 GET|PUT /canvas/api/canvases/<c>/pages/<p>                a page's state ({ state, base } on PUT)
 POST   /canvas/api/canvases/<c>/ops                       { op: "page.create" | "page.rename" | "page.move" | "page.delete" | "folder.*" ... }
-POST   /canvas/api/canvases/<c>/pages/<p>/commands        runs commands, as `tio-canvas do` does
+POST   /canvas/api/canvases/<c>/pages/<p>/commands        runs commands, as `desos do` does
 GET    /canvas/api/canvases/<c>/pages/<p>/describe | /sources | /schema
 ```
 
@@ -140,5 +140,5 @@ prototype on this canvas (see AGENTS.md, "Prototypes"), because it is a visual d
 
 - This changes stored layout and the agent command set: a breaking release (`feat!:` publishes a major). Nothing lands on `main` without a decision to release.
 - `frame` is already a word in the code for the component frame (`component.html`, the preview frame). Only user-visible text and commands change in phase 6; internal names change one by one when touched.
-- The canvas is shared by everything that reads the old paths (`tio-canvas` CLI, MCP, the screenshot capture, `copyCanvas`, the dev server's `layoutsApi`): each is covered in phases 2, 3 and 8.
+- The canvas is shared by everything that reads the old paths (`desos` CLI, MCP, the screenshot capture, `copyCanvas`, the dev server's `layoutsApi`): each is covered in phases 2, 3 and 8.
 - Layout export files in the old format can still be imported as a new canvas with one page, so nobody's downloaded layouts are stranded (decide in phase 4 whether this is worth keeping).

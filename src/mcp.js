@@ -2,7 +2,7 @@
 // the like can read and change the canvas with nothing running but this process. It is a thin layer over
 // src/document: the same commands, the same file.
 //
-//   claude mcp add tio-canvas -- npx tio-canvas mcp
+//   claude mcp add desos -- npx desos mcp
 import { openCanvas, DocumentError, documentCommands } from "./document/index.js";
 import { describeCommand } from "./document/commands/define.js";
 import { unknownCommand, RENAMED_COMMANDS, WORDS } from "./document/words.js";
@@ -96,7 +96,7 @@ export async function handle(message, tools) {
   const { id, method, params } = message;
   const reply = result => id === undefined ? null : { jsonrpc: "2.0", id, result };
   const error = (code, text) => id === undefined ? null : { jsonrpc: "2.0", id, error: { code, message: text } };
-  if (method === "initialize") return reply({ protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0], capabilities: { tools: {} }, serverInfo: { name: "tio-canvas", version: JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version } });
+  if (method === "initialize") return reply({ protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0], capabilities: { tools: {} }, serverInfo: { name: "desos", version: JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version } });
   if (method === "ping") return reply({});
   if (method === "tools/list") return reply({ tools: tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
   if (method === "tools/call") {
