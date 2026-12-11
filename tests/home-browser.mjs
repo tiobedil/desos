@@ -247,6 +247,19 @@ try {
   await until("the folder is gone", async () => !(await names()).includes("Marketing/"));
   assert.ok((await names()).includes("Sign up"), "its page moved up");
   assert.equal((await api("GET", "/pages")).pages.length, 7, "every page is still there");
+  // Keys: the arrows walk the files, Enter opens a folder, Command+[ goes back.
+  await evaluate(`document.querySelector('${W} .fm-list').focus()`);
+  await key("ArrowRight", "ArrowRight", 39);
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-entry[data-active]')?.getAttribute('aria-label')`), "Folder Auth", "the first arrow picks the first file");
+  await key("Enter", "Enter", 13);
+  await until("Enter opens the folder", async () => (await crumbs()).join("/") === "Production/Auth");
+  await key("[", "BracketLeft", 219, 4);
+  await until("Command+[ goes back", async () => (await crumbs()).join("/") === "Production");
+  // A page without states opens the real page in a new tab; one with states opens them.
+  await evaluate("window.__opened = []; window.open = (url) => { window.__opened.push(url); return null; }; 1");
+  await click(...await entry("Home"), { count: 2 });
+  await until("the page opens in a new tab", async () => (await evaluate("window.__opened")).length === 1);
+  assert.equal(await evaluate("window.__opened[0]"), await evaluate("location.origin + '/home.html'"), "the page's own address, on the host the canvas runs on");
   // List view.
   await click(...await center(`${W} .fm-view-option[data-value="list"]`));
   assert.equal(await evaluate(`document.querySelector('${W} .fm').dataset.view`), "list");

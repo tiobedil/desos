@@ -10,8 +10,8 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
   --os-close: 12px; --os-close-color: oklch(0.68 0.19 25); --os-tile: 132px; --os-row: 40px;
 }
 
-/* ---- Desktop: the wallpaper is the canvas's own surface, with its dots ---- */
-.os-desktop { position: fixed; inset: 0; overflow: hidden; background-color: var(--canvas-surface); background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1.2px); background-size: 20px 20px; }
+/* ---- Desktop: a plain wallpaper in the canvas's own surface colour ---- */
+.os-desktop { position: fixed; inset: 0; overflow: hidden; background: var(--canvas-surface); }
 .os-windows { position: absolute; inset: 0; pointer-events: none; }
 .os-windows > * { pointer-events: auto; }
 
