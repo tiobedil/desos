@@ -117,9 +117,10 @@ and write the same files.
 
 `/canvas/` with no canvas named is the home screen: a desktop (a very faded, dithered photo in the canvas colours, drawn by
 `client/home/wallpaper.js`) with a dock of two apps. Each opens in a 900 × 600 window that can be moved, resized, closed, snapped to
-the left or right half (drag it until the pointer touches that edge) and made full screen above the dock (the green button, or a
-double click on the title bar). There is no minimize. Both can be open at once; the one in front has focus, and a click on the
-other one only brings it to the front. Where each window was, and how it was snapped, is remembered in the browser.
+the left or right half (drag it until the pointer touches that edge) and made full screen, edge to edge above the dock (the green
+button, or a double click on the title bar; leaving it puts a snapped window back in its half). The whole title bar moves a window,
+its buttons and fields included. There is no minimize. Both can be open at once; the one in front has focus, and a click on the
+other one only brings it to the front. Which windows are open, where each was, and how it was snapped, is remembered in the browser: a reload opens them again.
 
 - **Canvas** lists the canvases like a file manager, in folders. Folders of canvases are kept in `canvases/.folders.json`
   (`{ "format": "tio-canvas-folders", "version": 1, "trees": { "canvases": { "folders": [...], "place": { "<canvas id>": "<folder>" }, "order": {...} } } }`).

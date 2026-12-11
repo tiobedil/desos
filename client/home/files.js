@@ -91,11 +91,12 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     const name = folder ? entry.name : item.title;
     const meta = folder ? plural(entry.count, 'item') : item.meta ?? '';
     const where = searching() && entry.in ? h('span', { class: 'fm-where' }, entry.in.split('/').join(' / ')) : null;
+    // The badge has a place of its own on every row, empty or not, so the columns of a list line up.
     const badge = !folder && item.badge ? h('span', { class: 'fm-badge', dataset: { tooltip: item.badge.tooltip ?? '' } }, Icon(item.badge.icon), h('span', {}, item.badge.text)) : null;
     return h('div', { class: 'fm-entry', role: 'option', id: `${id}-entry-${entries.indexOf(entry)}`, dataset: { id: key, kind: entry.kind }, 'aria-selected': String(choice.has(key)), 'aria-label': `${folder ? 'Folder ' : ''}${name}` },
       picture,
       h('span', { class: 'fm-text' }, h('span', { class: 'fm-name' }, ...marked(name, entry.range)), where, h('span', { class: 'fm-meta' }, meta)),
-      badge);
+      h('span', { class: 'fm-badge-slot' }, badge));
   }
   function image(item) {
     const img = h('img', { src: item.thumbnail, alt: '', loading: 'lazy', decoding: 'async', draggable: false });

@@ -164,10 +164,33 @@ try {
   assert.equal(await front(), "canvas", "and the other comes forward");
   await send("Page.reload", {});
   await until("the home screen is ready again", () => evaluate("document.body.hasAttribute('data-ready')"));
-  assert.equal(await evaluate("document.querySelectorAll('.os-window').length"), 0, "a reload opens no window");
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-window')].map(w => w.dataset.app)"), ["canvas"], "a reload opens again what was open, and only that");
   await click(...await center("#os-dock-pages"));
   await until("the Page Manager opens", () => evaluate("Boolean(document.querySelector('#os-window-pages .fm-entry'))"));
   assert.deepEqual(await box("#os-window-pages"), resized, "it opens where it was left, at the size it was left");
+  // Both open, Page Manager in front: a reload keeps both, in the same places, the same one in front.
+  const placesBefore = { canvas: await box("#os-window-canvas"), pages: await box("#os-window-pages") };
+  await send("Page.reload", {});
+  await until("the home screen is ready again", () => evaluate("document.body.hasAttribute('data-ready') && document.querySelectorAll('.os-window').length === 2 && Boolean(document.querySelector('#os-window-pages .os-crumb'))"));
+  assert.deepEqual({ canvas: await box("#os-window-canvas"), pages: await box("#os-window-pages") }, placesBefore, "a reload keeps every open window where it was");
+  assert.equal(await front(), "pages", "and the same one in front");
+  // The whole title bar moves the window, its buttons and fields too; a click on them still works.
+  const crumbBox = await box("#os-window-pages .os-crumb");
+  const fieldBox = await box("#os-window-pages input[type=search]");
+  const startAt = await box("#os-window-pages");
+  await drag([crumbBox.x + 10, crumbBox.y + crumbBox.height / 2], [crumbBox.x + 70, crumbBox.y + crumbBox.height / 2 + 30]);
+  assert.deepEqual([(await box("#os-window-pages")).x - startAt.x, (await box("#os-window-pages")).y - startAt.y], [60, 30], "a drag from a crumb moves the window");
+  const fieldNow = await box("#os-window-pages input[type=search]");
+  await drag([fieldNow.x + 20, fieldNow.y + fieldNow.height / 2], [fieldNow.x - 40, fieldNow.y + fieldNow.height / 2 - 30]);
+  assert.deepEqual([(await box("#os-window-pages")).x - startAt.x, (await box("#os-window-pages")).y - startAt.y], [0, 0], "and from the search field");
+  assert.ok(fieldBox.width > 0);
+  const newFolderButton = await box("#os-window-pages .fm-new-folder");
+  await drag([newFolderButton.x + 8, newFolderButton.y + 8], [newFolderButton.x + 8, newFolderButton.y + 48]);
+  assert.equal(await evaluate("document.querySelector('#page-manager-name-dialog').open"), false, "a drag from a button moves, it does not press it");
+  assert.equal((await box("#os-window-pages")).y - startAt.y, 40, "from a button too");
+  await drag([newFolderButton.x + 8, newFolderButton.y + 48], [newFolderButton.x + 8, newFolderButton.y + 8]);
+  await click(...await center("#os-window-pages .fm-search, #os-window-pages input[type=search]"));
+  assert.equal(await evaluate("document.activeElement?.type"), "search", "a click on the field still types in it");
   console.log("windows: open empty, first press only focuses, move, resize, minimum, close, remembered after a reload");
 
   // Snap: dragged until the pointer touches the left edge, a guide shows the half, and letting go snaps the window there.
@@ -198,20 +221,29 @@ try {
   // Full screen: the green button, then again to come back; a double click on the title bar does the same.
   await click(...await center("#os-window-pages .os-zoom"));
   const full = await box("#os-window-pages");
-  assert.deepEqual([full.x, full.y, full.width], [8, 8, 1424], "full screen fills the screen");
+  assert.deepEqual([full.x, full.y, full.width], [0, 0, 1440], "full screen fills the screen, no margin");
   assert.ok(full.y + full.height <= dockTop, "and leaves the dock free");
   await shot("home-full");
   await click(...await center("#os-window-pages .os-zoom"));
   assert.deepEqual((await box("#os-window-pages")).x, 1440 - 8 - 708, "the green button again brings back the snapped half");
   const title3 = await box("#os-window-pages .os-title");
   await click(title3.x + title3.width / 2, title3.y + title3.height / 2, { count: 2 });
-  assert.equal((await box("#os-window-pages")).width, 1424, "a double click on the title bar fills the screen");
+  assert.equal((await box("#os-window-pages")).width, 1440, "a double click on the title bar fills the screen");
   await send("Page.reload", {});
   await until("the home screen is ready again", () => evaluate("document.body.hasAttribute('data-ready')"));
   await click(...await center("#os-dock-pages"));
   await until("the Page Manager opens", () => evaluate("Boolean(document.querySelector('#os-window-pages .fm-entry'))"));
-  assert.equal((await box("#os-window-pages")).width, 1424, "full screen is remembered");
+  assert.equal((await box("#os-window-pages")).width, 1440, "full screen is remembered");
+  // A double click leaves full screen back to the half it was snapped to, also after the reload.
+  const title4 = await box("#os-window-pages .os-title");
+  await click(title4.x + title4.width / 2, title4.y + title4.height / 2, { count: 2 });
+  assert.deepEqual([(await box("#os-window-pages")).x, (await box("#os-window-pages")).width], [1440 - 8 - 708, 708], "leaving full screen snaps it back to its half");
   await click(...await center("#os-window-pages .os-zoom"));
+  await click(...await center("#os-window-pages .os-zoom"));
+  assert.equal((await box("#os-window-pages")).width, 708, "the green button does the same");
+  // Back to an ordinary window for what follows.
+  const title5 = await box("#os-window-pages .os-title");
+  await drag([title5.x + title5.width / 2, title5.y + title5.height / 2], [700, 300]);
   console.log("snap: guide, left and right halves, old size when pulled away; full screen by button and double click, remembered");
 
   // ---- The Page Manager ----
@@ -280,6 +312,7 @@ try {
   await click(...await center('#page-manager-move-dialog .fm-move-option[data-path="Marketing"]'));
   await click(...await center("#page-manager-move-save"));
   await until("Sign up moved", async () => (await pagesOnDisk()).production.place.signup === "Marketing");
+  await until("the window shows it moved", async () => !(await names()).includes("Sign up"));
   // A new order by a drag between two entries.
   assert.deepEqual(await names(), ["Recovery/", "Login[3]"]);
   const recovery = await box(`${W} .fm-entry[aria-label="Folder Recovery"]`);
@@ -328,6 +361,12 @@ try {
   // List view.
   await click(...await center(`${W} .fm-view-option[data-value="list"]`));
   assert.equal(await evaluate(`document.querySelector('${W} .fm').dataset.view`), "list");
+  await run([{ command: "pageFolder.put", in: "production", items: ["login"], folder: "" }]);
+  await until("Login is at the top", async () => (await names()).includes("Login[3]"), 5000);
+  const metaLefts = await evaluate(`[...document.querySelectorAll('${W} .fm-entry[data-kind="item"] .fm-meta')].map(m => Math.round(m.getBoundingClientRect().left))`);
+  assert.ok(metaLefts.length >= 3 && new Set(metaLefts).size === 1, `the columns line up with and without states: ${metaLefts}`);
+  await shot("page-manager-list-aligned");
+  await run([{ command: "pageFolder.put", in: "production", items: ["login"], folder: "Auth" }]);
   await shot("page-manager-list");
   // An agent's change shows by itself.
   await run([{ command: "pageFolder.create", in: "production", path: "From an agent" }]);

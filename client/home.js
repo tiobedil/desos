@@ -60,6 +60,7 @@ const windows = createDesktop({
     document.title = front ? `${apps.find(app => app.id === front).title} · Tio Canvas` : 'Tio Canvas';
   },
 });
+windows.reopen();
 dock.addEventListener('click', event => { const button = event.target.closest('.os-dock-app'); if (button) windows.open(button.dataset.app); });
 // A press on the bare desktop puts no window in front (like clicking the wallpaper), but keeps them all open.
 desktop.addEventListener('pointerdown', event => { if (event.target === desktop || event.target === layer) document.activeElement?.blur(); });

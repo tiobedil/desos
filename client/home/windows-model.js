@@ -22,13 +22,14 @@ export function defaultFrame(view, index = 0) {
 }
 
 /**
- * The frame of a window snapped to the left or right half of the screen, or filling it ('full'), above the dock and never
- * over it, with a small gap all round (and between two halves).
+ * The frame of a window snapped to the left or right half of the screen (with a small gap all round and between the two),
+ * or filling it ('full', no gap at all), above the dock and never over it.
  */
 export function snapFrame(mode, view) {
+  // Full screen has no margin: edge to edge, from the top down to the room kept for the dock.
+  if (mode === 'full') return { x: 0, y: 0, width: Math.round(view.width), height: Math.round(view.height - view.bottom) };
   const top = SNAP_GAP, height = Math.round(view.height - view.bottom - top);
   const full = view.width - 2 * SNAP_GAP;
-  if (mode === 'full') return { x: SNAP_GAP, y: top, width: Math.round(full), height };
   const half = Math.round((full - SNAP_GAP) / 2);
   return { x: mode === 'right' ? Math.round(view.width - SNAP_GAP - half) : SNAP_GAP, y: top, width: half, height };
 }
@@ -95,7 +96,9 @@ export function readFrames(text) {
     if (!frame) continue;
     const mode = ['left', 'right', 'full'].includes(saved.mode) ? saved.mode : null;
     const restore = mode ? frameOf(saved.restore) : null;
-    out[id] = mode && restore ? { ...frame, mode, restore } : frame;
+    // A full window that was snapped before keeps that, so leaving full screen snaps it back.
+    const beforeFull = mode === 'full' && ['left', 'right'].includes(saved.beforeFull?.mode) && frameOf(saved.beforeFull.restore) ? { mode: saved.beforeFull.mode, restore: frameOf(saved.beforeFull.restore) } : null;
+    out[id] = mode && restore ? { ...frame, mode, restore, ...(beforeFull ? { beforeFull } : {}) } : frame;
   }
   return out;
 }

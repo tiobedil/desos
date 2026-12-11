@@ -48,12 +48,10 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .os-lights { flex: none; display: flex; align-items: center; gap: 8px; }
 .os-zoom { flex: none; position: relative; width: var(--os-close); height: var(--os-close); padding: 0; border: 0; border-radius: 50%; background: oklch(0.74 0.17 145); box-shadow: inset 0 0 0 .5px oklch(0 0 0 / .18); cursor: pointer; }
 /* Two small corner triangles while hovered: grow (or, full already, shrink). */
-.os-zoom::before, .os-zoom::after { content: ''; position: absolute; width: 4px; height: 4px; background: oklch(0.32 0.08 145); opacity: 0; transition: opacity var(--tactile-press); }
-.os-zoom::before { left: 3px; bottom: 3px; clip-path: polygon(0 0, 0 100%, 100% 100%); }
-.os-zoom::after { right: 3px; top: 3px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
-.os-window[data-mode="full"] .os-zoom::before { clip-path: polygon(0 0, 100% 0, 100% 100%); }
-.os-window[data-mode="full"] .os-zoom::after { clip-path: polygon(0 0, 0 100%, 100% 100%); }
-.os-lights:hover .os-zoom::before, .os-lights:hover .os-zoom::after, .os-zoom:focus-visible::before, .os-zoom:focus-visible::after { opacity: 1; }
+.os-zoom svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: oklch(0.32 0.08 145); opacity: 0; transition: opacity var(--tactile-press); }
+.os-zoom-exit, .os-window[data-mode="full"] .os-zoom-enter { display: none; }
+.os-window[data-mode="full"] .os-zoom-exit { display: inline; }
+.os-lights:hover .os-zoom svg, .os-zoom:focus-visible svg { opacity: 1; }
 .os-zoom:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 2px; }
 .os-window:not([data-focused]) .os-zoom { background: var(--canvas-line); box-shadow: none; }
 .os-close { flex: none; position: relative; width: var(--os-close); height: var(--os-close); padding: 0; border: 0; border-radius: 50%; background: var(--os-close-color); box-shadow: inset 0 0 0 .5px oklch(0 0 0 / .18); cursor: pointer; }
@@ -68,6 +66,8 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .os-shield { position: absolute; inset: var(--os-titlebar) 0 0; z-index: 5; background: color-mix(in oklch, var(--canvas-surface) 28%, transparent); }
 .os-resize { position: absolute; z-index: 6; }
 .os-window[data-mode="full"] .os-resize { display: none; }
+/* Full screen touches the top and the sides: square corners up there. */
+.os-window[data-mode="full"], .os-window[data-mode="full"] > .os-titlebar { border-top-left-radius: 0; border-top-right-radius: 0; }
 /* Where a dragged window will snap. */
 .os-snap-guide { position: absolute; left: 0; top: 0; z-index: 900; border-radius: var(--os-window-radius); background: color-mix(in oklch, var(--canvas-accent) 10%, transparent); box-shadow: inset 0 0 0 var(--canvas-ring) color-mix(in oklch, var(--canvas-accent) 55%, transparent); pointer-events: none; }
 .os-resize[data-edge="n"] { top: -3px; left: 10px; right: 10px; height: 7px; cursor: ns-resize; }
@@ -135,7 +135,10 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .fm-entry mark { padding: 0; background: none; color: var(--canvas-accent); }
 .fm-badge { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px 0 5px; border-radius: 999px; background: color-mix(in oklab, var(--canvas-accent) 14%, var(--canvas-panel)); color: var(--canvas-accent); font-variant-numeric: tabular-nums; font-weight: 600; }
 .fm-badge .ui-icon { width: 13px; height: 13px; }
-.fm[data-view="grid"] .fm-badge { position: absolute; top: 16px; right: 14px; box-shadow: 0 1px 2px var(--canvas-drop); }
+.fm[data-view="grid"] .fm-badge-slot { position: absolute; top: 16px; right: 14px; }
+.fm[data-view="grid"] .fm-badge { box-shadow: 0 1px 2px var(--canvas-drop); }
+.fm[data-view="grid"] .fm-badge-slot:empty { display: none; }
+.fm[data-view="list"] .fm-badge-slot { flex: 0 0 52px; display: flex; justify-content: flex-end; }
 .fm-entry:hover { background: var(--canvas-button-hover); }
 .fm-entry[aria-selected="true"] { background: color-mix(in oklab, var(--canvas-accent) 13%, var(--canvas-panel)); }
 .fm-entry[aria-selected="true"] .fm-name { color: var(--canvas-text); }
@@ -187,6 +190,6 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .device-gate-icons .ui-icon { width: 32px; height: 32px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .os-dock-app, .os-dock-dot, .os-close::before, .os-close::after, .os-zoom::before, .os-zoom::after { transition: none; }
+  .os-dock-app, .os-dock-dot, .os-close::before, .os-close::after, .os-zoom svg { transition: none; }
   .os-dock-app:active { transform: none; }
 }

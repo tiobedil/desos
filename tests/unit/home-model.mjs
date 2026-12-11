@@ -29,11 +29,12 @@ assert.deepEqual(readFrames('{"canvas":{"x":1,"y":2,"width":600,"height":400},"b
 assert.deepEqual(readFrames('not json'), {}, 'a broken saved value is ignored');
 assert.deepEqual(snapFrame('left', view), { x: 8, y: 8, width: 708, height: 796 }, 'the left half, above the dock');
 assert.deepEqual(snapFrame('right', view), { x: 724, y: 8, width: 708, height: 796 }, 'the right half, with a gap between the two');
-assert.deepEqual(snapFrame('full', view), { x: 8, y: 8, width: 1424, height: 796 }, 'full: the whole screen above the dock');
+assert.deepEqual(snapFrame('full', view), { x: 0, y: 0, width: 1440, height: 804 }, 'full: the whole screen above the dock, no margin');
 assert.deepEqual([snapSide(0, view), snapSide(4, view), snapSide(5, view), snapSide(1439, view), snapSide(700, view)], ['left', 'left', null, 'right', null], 'only an edge the pointer touches snaps');
 assert.deepEqual(unsnapFrame({ x: 0, y: 0, width: 900, height: 600 }, snapFrame('left', view), 362, view), { x: 362 - 450, y: 8, width: 900, height: 600 }, 'pulled away it takes its old size, the pointer at the same place across it');
 assert.deepEqual(readFrames(JSON.stringify({ pages: { ...snapFrame('right', view), mode: 'right', restore: first }, odd: { ...first, mode: 'up', restore: first } })),
   { pages: { ...snapFrame('right', view), mode: 'right', restore: first }, odd: first }, 'a snapped window is read back snapped; an unknown mode is dropped');
+assert.deepEqual(readFrames(JSON.stringify({ pages: { ...snapFrame('full', view), mode: 'full', restore: first, beforeFull: { mode: 'left', restore: first } } })).pages.beforeFull, { mode: 'left', restore: first }, 'full screen remembers the half it came from');
 
 // ---- What a folder shows ----
 const items = [{ id: 'home', title: 'Home' }, { id: 'login', title: 'Login' }, { id: 'signup', title: 'Sign up' }, { id: 'reset', title: 'Reset password' }];
