@@ -120,7 +120,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     if (row) return row;
     row = { title: h('span', { class: 'ui-spotlight-title' }), count: h('span', { class: 'ui-spotlight-folder-count' }), chevron: Chevron() };
     row.el = h('div', { class: 'ui-row ui-spotlight-row ui-spotlight-folder', role: 'option', id: `${id}-folder-${pane.id}-${pane.folderRows.size}`, 'aria-selected': 'false', dataset: { id: folder.key, folder: 'true' } },
-      h('span', { class: 'ui-spotlight-folder-chevron', 'aria-hidden': 'true' }, row.chevron), h('span', { class: 'ui-spotlight-thumb ui-spotlight-folder-icon', 'aria-hidden': 'true' }, Icon('folder')),
+      h('span', { class: 'ui-spotlight-folder-chevron', 'aria-hidden': 'true' }, row.chevron), h('span', { class: 'ui-spotlight-thumb ui-spotlight-folder-icon', 'aria-hidden': 'true' }, Icon('folder-fill')),
       h('span', { class: 'ui-spotlight-label' }, row.title), row.count);
     pane.folderRows.set(folder.key, row);
     return row;

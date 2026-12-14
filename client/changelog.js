@@ -17,6 +17,7 @@ export const entries = [
     items: [
       { type: 'new', text: 'In the Page Manager list, a page that has states has an arrow: unfold it to see its states below it, in their own folders, and double-click one to open it.' },
       { type: 'fixed', text: 'In the list, you can now drag a page or canvas out of an unfolded folder: drop it between two rows, or on the empty space, and it leaves the folder.' },
+      { type: 'improved', text: 'Folders in the Add pages panel now look like the ones in the Page Manager: the same solid, tinted folder, without the box around it.' },
       { type: 'fixed', text: 'New folder shows the folder right away, also when a search is typed. The search clears first, so the folder is not hidden until you reload.' },
     ],
   },

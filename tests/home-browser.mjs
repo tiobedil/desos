@@ -72,6 +72,9 @@ try {
   assert.deepEqual(await rows(), ["Auth/+", "Home", "Lab", "Onboarding A", "Onboarding B"], "folders start folded, before the pages");
   await evaluate("document.querySelector('#add-pages-list .ui-spotlight-folder').click()");
   assert.deepEqual(await rows(), ["Auth/-", "  Recovery/+", "  Login", "  Sign up", "Home", "Lab", "Onboarding A", "Onboarding B"], "a click unfolds a folder in place");
+  const folderLook = await evaluate(`(() => { const box = document.querySelector('#add-pages-list .ui-spotlight-folder-icon'), icon = box.querySelector('.ui-icon'), page = getComputedStyle(document.querySelector('#add-pages-list .ui-spotlight-thumb:not(.ui-spotlight-folder-icon)') ?? box); const c = getComputedStyle(box); return { fill: icon.dataset.icon, box: c.boxShadow, background: c.backgroundColor, border: c.borderTopColor, color: c.color }; })()`);
+  assert.deepEqual([folderLook.fill, folderLook.box, folderLook.background, folderLook.border], ["folder-fill", "none", "rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"], `a folder in the panel is the file manager's solid folder with no box: ${JSON.stringify(folderLook)}`);
+  await shot("spotlight-folders");
   await type("reset");
   await until("the search runs", async () => (await rows()).length === 3);
   assert.deepEqual(await rows(), ["Auth/-", "  Recovery/-", "    Reset password @Auth / Recovery"], "a found page shows with its folders and its path");

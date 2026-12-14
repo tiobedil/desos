@@ -4,17 +4,20 @@
   "trees": {
     "production": {
       "folders": [
-        "New folder",
-        "State test"
+        "State test",
+        "Test folder"
       ],
       "place": {
-        "home": "New folder",
+        "home": "Test folder",
         "login": "State test"
       },
       "order": {
         "": [
-          "New folder/",
+          "Test folder/",
           "State test/"
+        ],
+        "Test folder": [
+          "home"
         ]
       }
     },
