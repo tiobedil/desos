@@ -13,8 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'In the Page Manager list, a page with states now unfolds to show them right below it. Dragging a page or canvas out of an unfolded folder works, and New folder shows up at once when a search is typed.',
+    items: [
+      { type: 'new', text: 'In the Page Manager list, a page that has states has an arrow: unfold it to see its states below it, in their own folders, and double-click one to open it.' },
+      { type: 'fixed', text: 'In the list, you can now drag a page or canvas out of an unfolded folder: drop it between two rows, or on the empty space, and it leaves the folder.' },
+      { type: 'fixed', text: 'New folder shows the folder right away, also when a search is typed. The search clears first, so the folder is not hidden until you reload.' },
+    ],
   },
   {
     version: '3.0.0',

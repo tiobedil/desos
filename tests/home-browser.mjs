@@ -432,6 +432,68 @@ try {
   // An agent's change shows by itself.
   await run([{ command: "pageFolder.create", in: "production", path: "From an agent" }]);
   await until("the agent's folder shows", async () => (await names()).includes("From an agent/"), 5000);
+  // In the list a page with states unfolds, like a folder: its states follow it, in their own folders, to look at and open.
+  const loginFold = `${W} .fm-entry[aria-label="Login"] .fm-twisty`;
+  if (!(await names()).includes("Login[3]")) await click(...await center(`${W} .fm-entry[aria-label="Folder Auth"] .fm-twisty`));
+  await until("Login shows inside Auth", async () => (await names()).includes("Login[3]"));
+  assert.equal(await evaluate(`document.querySelector('${loginFold}').dataset.fold`), "closed", "a page with states has a fold arrow, folded to begin with");
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-entry[aria-label="Home"] .fm-twisty')?.dataset.fold ?? null`), null, "a page without states has none");
+  await click(...await center(loginFold));
+  await until("the states unfold", async () => (await names()).includes("Empty"));
+  const listed = await names();
+  assert.deepEqual(listed.slice(listed.indexOf("Login[3]"), listed.indexOf("Login[3]") + 3), ["Login[3]", "Error/", "Empty"], "its states follow it, in their own folders");
+  assert.equal(await evaluate(`document.querySelector('${loginFold}').dataset.fold`), "open");
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-entry[aria-label="Login"]').getAttribute('aria-expanded')`), "true");
+  assert.equal(await evaluate(`document.querySelectorAll('${W} .fm-entry[aria-selected="true"]').length`), 0, "the arrow chooses nothing");
+  await shot("page-manager-states-unfolded");
+  const stateRow = `${W} .fm-entry[aria-label="Empty"]`, pageLeft = await box(`${W} .fm-entry[aria-label="Login"] .fm-twisty`);
+  assert.ok((await box(`${stateRow} .fm-twisty`)).x - pageLeft.x >= 16, "a state sits further in than its page");
+  assert.equal(await evaluate(`document.querySelector('${stateRow}').hasAttribute('data-readonly')`), true, "states are only for looking and opening here");
+  await click(...await center(stateRow));
+  await drag(await center(stateRow), await entry("Folder Auth"));
+  assert.equal((await pagesOnDisk())["states:login"]?.place?.empty ?? null, null, "a state is not dragged out of its page");
+  await click(...await center(stateRow), { count: 2 });
+  await until("a state opens in a new tab", async () => (await evaluate("window.__opened")).length === 2);
+  assert.ok((await evaluate("window.__opened[1]")).includes("state"), "on the host of its own");
+  await click(...await center(`${W} .fm-entry[aria-label="Login"]`));
+  await key("ArrowLeft", "ArrowLeft", 37);
+  await until("Left folds the page", async () => !(await names()).includes("Empty"));
+  await key("ArrowRight", "ArrowRight", 39);
+  await until("Right unfolds it", async () => (await names()).includes("Empty"));
+  // A folder of states unfolds in place too, on its own.
+  await click(...await center(`${W} .fm-entry[aria-label="Folder Error"] .fm-twisty`));
+  await until("the state folder unfolds", async () => (await names()).includes("Locked"));
+  assert.deepEqual((await names()).filter(name => ["Error/", "Locked", "Wrong password", "Empty"].includes(name)), ["Error/", "Locked", "Wrong password", "Empty"], "its states are in it, further in");
+  await click(...await center(`${W} .fm-entry[aria-label="Folder Error"] .fm-twisty`));
+  await until("the state folder folds", async () => !(await names()).includes("Locked"));
+  await click(...await center(loginFold));
+  await until("it folds again", async () => !(await names()).includes("Empty"));
+  // A page is dragged out of an unfolded folder: onto the empty space below the list, or between two rows of the top level.
+  assert.equal((await pagesOnDisk()).production.place.login, "Auth", "Login starts inside Auth");
+  const below = await box(`${W} .fm-content`);
+  await drag(await entry("Login"), [below.x + below.width / 2, below.y + below.height - 20]);
+  await until("Login leaves Auth for the top level", async () => (await pagesOnDisk()).production.place.login === undefined);
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-entry[aria-label="Login"] .fm-twisty').dataset.depth`), "0", "and shows at the top level of the list");
+  await run([{ command: "pageFolder.put", in: "production", items: ["login"], folder: "Auth" }]);
+  await until("Login is back in Auth", async () => (await pagesOnDisk()).production.place.login === "Auth");
+  await until("and the list shows it there", () => evaluate(`document.querySelector('${W} .fm-entry[aria-label="Login"] .fm-twisty')?.dataset.depth === "1"`));
+  const homeRow = await box(`${W} .fm-entry[aria-label="Home"]`);
+  await drag(await entry("Login"), [homeRow.x + homeRow.width / 2, homeRow.y + 4]);
+  await until("Login leaves Auth and sits above Home", async () => (await pagesOnDisk()).production.place.login === undefined && (await pagesOnDisk()).production.order[""]?.indexOf("login") === (await pagesOnDisk()).production.order[""]?.indexOf("home") - 1);
+  await run([{ command: "pageFolder.put", in: "production", items: ["login"], folder: "Auth" }]);
+  await until("Login is back in Auth again", async () => (await pagesOnDisk()).production.place.login === "Auth");
+  await until("and the list shows it there", () => evaluate(`document.querySelector('${W} .fm-entry[aria-label="Login"] .fm-twisty')?.dataset.depth === "1"`));
+  // New folder with a search typed: the search ends and the folder shows at once, with its name open to type over.
+  await click(...await center(`${W} input[type="search"]`));
+  await type("login");
+  await until("the search runs", async () => (await names()).length < 4);
+  await click(...await center(`${W} .fm-new-folder`));
+  await until("the new folder's name is a field with focus", () => evaluate("document.activeElement?.classList.contains('fm-rename')"));
+  assert.equal(await evaluate(`document.querySelector('${W} input[type="search"]').value`), "", "the search ended first");
+  assert.equal(await evaluate(`Boolean(document.querySelector('${W} .fm-entry[data-id="folder:New folder"]'))`), true, "the folder is in the list at once");
+  await key("Escape", "Escape", 27);
+  await run([{ command: "pageFolder.delete", in: "production", path: "New folder" }]);
+  await until("the new folder is gone again", async () => !(await names()).includes("New folder/"), 5000);
   console.log("Page Manager: folders, states, Back and Forward, search with paths, new folder, drag in, refused kind change, Move to, order, delete folder, list, live changes, undo and redo");
 
   // ---- The Canvas app ----
