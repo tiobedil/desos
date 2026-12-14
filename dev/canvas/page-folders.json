@@ -4,20 +4,15 @@
   "trees": {
     "production": {
       "folders": [
-        "State test",
-        "Test folder"
+        "State test"
       ],
       "place": {
-        "home": "Test folder",
         "login": "State test"
       },
       "order": {
         "": [
-          "Test folder/",
+          "home",
           "State test/"
-        ],
-        "Test folder": [
-          "home"
         ]
       }
     },
@@ -35,7 +30,12 @@
         "update-states": "Canvas",
         "wallpaper-dither": "Canvas"
       },
-      "order": {}
+      "order": {
+        "": [
+          "sample",
+          "Canvas/"
+        ]
+      }
     }
   }
 }

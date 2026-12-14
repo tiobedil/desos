@@ -486,6 +486,46 @@ try {
   await run([{ command: "pageFolder.put", in: "production", items: ["login"], folder: "Auth" }]);
   await until("Login is back in Auth again", async () => (await pagesOnDisk()).production.place.login === "Auth");
   await until("and the list shows it there", () => evaluate(`document.querySelector('${W} .fm-entry[aria-label="Login"] .fm-twisty')?.dataset.depth === "1"`));
+  // The line is always there and has levels, like Layers and Boards: below a page's unfolded states, the pointer's place from left to right
+  // picks the folder the drop lands in (Auth, or the top level).
+  await click(...await center(loginFold));
+  await until("Login's states unfold", async () => (await names()).includes("Empty"));
+  const hold = async (from, to, test) => {
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from[0], y: from[1] });
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: from[0], y: from[1], button: "left", clickCount: 1 });
+    for (let i = 1; i <= 8; i++) await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from[0] + (to[0] - from[0]) * i / 8, y: from[1] + (to[1] - from[1]) * i / 8, button: "left", buttons: 1 });
+    await sleep(60);
+    const seen = await test();
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: to[0], y: to[1], button: "left", clickCount: 1 });
+    return seen;
+  };
+  const lineAt = () => evaluate(`(() => { const l = document.querySelector('${W} .fm-drop-line'); if (l.hidden) return null; const r = l.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top) }; })()`);
+  const stateBox = await box(`${W} .fm-entry[aria-label="Empty"]`), lastBox = await box(`${W} .fm-entry:last-child`);
+  const authLeft = (await box(`${W} .fm-entry[aria-label="Folder Auth"] .fm-twisty`)).x;
+  // Over the states of the page: one gap, after the page (the states belong to it).
+  await until("the list shows Home inside Auth to begin with", () => evaluate(`document.querySelector('${W} .fm-entry[aria-label="Home"] .fm-twisty')?.dataset.depth === "0"`));
+  const inAuth = await hold(await entry("Home"), [authLeft + 3 * 20 + 6, stateBox.y + stateBox.height / 2], async () => { await shot('page-manager-drop-level-inside'); return lineAt(); });
+  assert.ok(inAuth, "the line shows over the states of a page");
+  await until("Home goes to the end of Auth", async () => (await pagesOnDisk()).production.place.home === "Auth");
+  await until("and the list shows it there", () => evaluate(`document.querySelector('${W} .fm-entry[aria-label="Home"] .fm-twisty')?.dataset.depth === "1"`));
+  await run([{ command: "pageFolder.put", in: "production", items: ["home"], folder: "" }]);
+  await until("Home is back at the top", async () => (await pagesOnDisk()).production.place.home === undefined);
+  await until("and the list shows it there", () => evaluate(`document.querySelector('${W} .fm-entry[aria-label="Home"] .fm-twisty')?.dataset.depth === "0"`));
+  const stateBox2 = await box(`${W} .fm-entry[aria-label="Empty"]`);
+  const outside = await hold(await entry("Home"), [authLeft + 2, stateBox2.y + stateBox2.height / 2], async () => { await shot('page-manager-drop-level-outside'); return lineAt(); });
+  assert.ok(outside && outside.left < inAuth.left, `further left, the line is at a lower level: ${JSON.stringify({ outside, inAuth })}`);
+  await sleep(300);
+  assert.equal((await pagesOnDisk()).production.place.home, undefined, "dropped at the top level, Home stays out of Auth");
+  const topOrder = (await pagesOnDisk()).production.order[""];
+  assert.ok(topOrder.indexOf("home") > topOrder.indexOf("Auth/") && topOrder.indexOf("home") < topOrder.indexOf("From an agent/"), `right after Auth: ${topOrder}`);
+  assert.ok(lastBox && stateBox);
+  // A folder dragged to the very bottom shows the line too.
+  const bottom = await box(`${W} .fm-content`);
+  const folderLine = await hold(await entry("Folder From an agent"), [authLeft + 4, bottom.y + bottom.height - 20], async () => { await shot('page-manager-drop-level-bottom'); return lineAt(); });
+  assert.ok(folderLine, "a folder dragged below the last row shows the line");
+  await sleep(300);
+  await click(...await center(loginFold));
+  await until("Login folds", async () => !(await names()).includes("Empty"));
   // New folder with a search typed: the search ends and the folder shows at once, with its name open to type over.
   await click(...await center(`${W} input[type="search"]`));
   await type("login");

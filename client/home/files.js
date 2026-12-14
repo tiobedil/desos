@@ -623,6 +623,8 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       if (!canDropInto(carried, to.folder)) return null;
       return { node: crumb, crumb: true, target: { into: to.folder } };
     }
+    // In a list the line is always there, at the level the pointer picks (see levelDrop).
+    if (view === 'list' && !searching() && content.contains(under)) return levelDrop(x, y, carried);
     const node = under.closest('.fm-entry');
     if (node) {
       const entry = entries.find(item => entryId(item) === node.dataset.id);
@@ -648,9 +650,63 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     }
     return null;
   }
+  /**
+   * A drop in a list, like the Layers and Boards sections: the pointer picks a gap between two rows, and how far right it is
+   * picks the level of the gap (inside the folder above, or one folder out, or two). The middle of a folder row drops into it.
+   * Rows that are moving do not count, and the rows of another list shown under a page (its states) belong to that page, so
+   * a gap among them is the gap after the page. Returns { node?, target, line? } where line = { x, y, right } is where it draws.
+   */
+  const NEST = 20;
+  function levelDrop(x, y, carried) {
+    const nodes = new Map([...list.children].map(node => [node.dataset.id, node]));
+    const byId = new Map(entries.map(entry => [entryId(entry), entry]));
+    const carriedIds = new Set(carried.map(entryId));
+    const moves = entry => carriedIds.has(entryId(entry)) || entry.under.some(id => carriedIds.has(id));
+    const logical = entries.filter(entry => !entry.readonly && !moves(entry));
+    const rect = entry => nodes.get(entryId(entry)).getBoundingClientRect();
+    // The bottom of a row with the rows of another list under it.
+    const ownerOf = row => byId.get([...row.under].reverse().find(id => !byId.get(id)?.readonly));
+    const blockBottom = entry => { let bottom = rect(entry).bottom; for (const other of entries) if (other.readonly && ownerOf(other) === entry) bottom = Math.max(bottom, rect(other).bottom); return bottom; };
+    const here = [...list.children].length ? list.getBoundingClientRect() : content.getBoundingClientRect();
+    const first = entries[0] && nodes.get(entryId(entries[0]))?.querySelector('.fm-twisty');
+    const base = first ? first.getBoundingClientRect().left : here.left;
+    const keysIn = folder => entries.filter(entry => !entry.space && entry.in === folder).map(entry => entry.key);
+    let gap = logical.length;
+    for (const [index, entry] of logical.entries()) {
+      const box = rect(entry);
+      if (y >= blockBottom(entry)) continue;
+      if (entry.kind === 'folder' && y > box.top + box.height / 4 && y < box.bottom - box.height / 4) {
+        const node = nodes.get(entryId(entry));
+        return canDropInto(carried, entry.path) ? { node, target: { into: entry.path } } : null;
+      }
+      gap = y < box.top + box.height / 2 ? index : index + 1;
+      break;
+    }
+    const above = logical[gap - 1], below = logical[gap];
+    const emptyOpen = above?.kind === 'folder' && isUnfolded(above) && !logical.some(entry => entry.in === above.path);
+    const min = below ? below.depth : 0, max = Math.max(min, above ? above.depth + (emptyOpen ? 1 : 0) : 0);
+    const depth = Math.min(max, Math.max(min, Math.floor((x - base) / NEST)));
+    let folder = place.folder, before = null;
+    if (below && below.depth === depth) { folder = below.in; before = below.key; }
+    else if (above && depth === above.depth + 1) { folder = above.path; }
+    else {
+      let at = above;
+      while (at && at.depth > depth) at = byId.get(at.under.at(-1));
+      if (at) folder = at.in;
+    }
+    if (!canDropInto(carried, folder)) return null;
+    const top = above ? blockBottom(above) : below ? rect(below).top : here.top;
+    return { target: { reorder: { folder, keys: keysIn(folder), before } }, line: { x: base + depth * NEST, y: top, right: here.right } };
+  }
   function showDrop(drop) {
     for (const node of el.querySelectorAll('[data-drop]')) delete node.dataset.drop;
     line.hidden = true;
+    if (drop?.line) {
+      const frame = content.getBoundingClientRect();
+      line.hidden = false; line.dataset.axis = 'row';
+      Object.assign(line.style, { left: `${drop.line.x - frame.left}px`, top: `${drop.line.y - frame.top + content.scrollTop - 1}px`, width: `${Math.max(24, drop.line.right - drop.line.x)}px`, height: '' });
+      return;
+    }
     if (!drop?.node) return;
     if (drop.refuse) { drop.node.dataset.drop = 'refuse'; return; }
     if (drop.target.into !== undefined) { drop.node.dataset.drop = 'into'; return; }
