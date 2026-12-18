@@ -5,7 +5,11 @@ import { fileURLToPath } from "node:url";
 import { DocumentError } from "../document/format.js";
 
 /** The skills the package ships, by name: the file is the one true copy, and moves with the package's version. */
-export const SKILLS = { states: fileURLToPath(new URL("../../skills/desos-states/SKILL.md", import.meta.url)) };
+export const SKILLS = {
+  states: fileURLToPath(new URL("../../skills/desos-states/SKILL.md", import.meta.url)),
+  "product-changelog": fileURLToPath(new URL("../../skills/desos-product-changelog/SKILL.md", import.meta.url)),
+};
+const PRODUCT_CHANGELOG_WORK = "Mandatory for the product change log of a desos project (what changed in the product the project builds, per page, per state and globally, by day): for filling it from the project's git history when it is new or the package was just updated, and for adding an entry after every change a user would notice.";
 
 const OWN = new Set(["title", "start", "from", "replace", "base"]);
 
@@ -27,14 +31,19 @@ export async function stateArgs(action, words, flags) {
 }
 
 /** A pointer an agent's skill folder holds: short, so it never goes stale; the skill itself comes from the installed package. */
+const STUB_DESCRIPTION = {
+  states: `Mandatory for any work on the states of desos pages (a page shown in one state - empty, filled, error, signed in or out - as a frame on the canvas), for adding, changing, checking, removing or promoting them, and for any change to a page that has states. Read the full procedure from the installed package before acting.`,
+  "product-changelog": PRODUCT_CHANGELOG_WORK,
+};
+const STUB_BEFORE = { states: "Before doing anything with states", "product-changelog": "Before filling or changing the product change log, or after a change to the product that a user would notice" };
 export const skillStub = name => `---
 name: desos-${name}
-description: Mandatory for any work on the states of desos pages (a page shown in one state - empty, filled, error, signed in or out - as a frame on the canvas), for adding, changing, checking, removing or promoting them, and for any change to a page that has states. Read the full procedure from the installed package before acting.
+description: ${STUB_DESCRIPTION[name]}
 ---
 
 # desos ${name}
 
-The procedure lives in the installed package, so it always matches its version. Before doing anything with states, run:
+The procedure lives in the installed package, so it always matches its version. ${STUB_BEFORE[name]}, run:
 
 \`\`\`bash
 npx desos skill ${name}

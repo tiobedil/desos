@@ -90,7 +90,8 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
   }
 
   function create(app, { animated = false } = {}) {
-    const index = apps.indexOf(app);
+    // A window opened on the fly (a change log) cascades from the middle, a little further for each one open.
+    const index = app.dynamic ? 1 + (open.size % 6) : apps.indexOf(app);
     const title = h('span', { class: 'os-title', id: `os-title-${app.id}` }, app.title);
     const close = h('button', { type: 'button', class: 'os-close', 'aria-label': `Close ${app.title}`, 'data-tooltip': 'Close' });
     const zoom = h('button', { type: 'button', class: 'os-zoom', 'aria-label': 'Full screen', 'data-tooltip': 'Full screen' });
@@ -229,6 +230,11 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
 
   return {
     reopen,
+    /** Opens a window for an app that is not in the dock (made when it is needed): { id, title, dynamic: true, mount(window) }. The same id brings the open one to the front. */
+    openApp(app) {
+      if (!open.has(app.id)) create({ ...app, dynamic: true }, { animated: true });
+      focusWindow(app.id);
+    },
     open(id) {
       const app = apps.find(item => item.id === id);
       if (!app) return;

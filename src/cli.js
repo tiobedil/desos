@@ -30,11 +30,14 @@ Words (they changed in 2.0, so read them before trusting an older note):
       state promote <prototype page> <production page>
       state check [<page>/<name>] [--base http://localhost:3000]
   desos skill states [--install] the skill for working with states (--install points .agents/skills and .claude/skills at it)
+  desos skill product-changelog [--install]
+                                 the skill for the product change log: fill it from the git history, keep it current (agents only)
 
 Every command that changes what is on a board works on one board: --canvas and --board name it (by id or by name). Left out,
 the only canvas is used, and its first board. canvas.* and board.* commands make, rename, move and delete canvases and boards;
 canvasFolder.* sorts canvases into folders and pageFolder.* sorts pages and states into folders (the home screen's Canvas and
-Page Manager). No command deletes a page or moves it between production and prototype: that is an edit of pages.js.
+Page Manager). productChangelog.* writes and reads what changed in the product, per page, state and globally (the home screen's
+Product change log; read \`desos skill product-changelog\` first). No command deletes a page or moves it between production and prototype: that is an edit of pages.js.
 
 Options: --canvas <id|name>  --board <id|name>  --root <dir>  --config <file>  --canvases <dir>  --dry-run  --zoom <n>  --no-scan
 Examples:

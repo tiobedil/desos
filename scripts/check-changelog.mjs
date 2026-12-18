@@ -49,6 +49,14 @@ if (stateCode.length && !changed.has(SKILL) && noSkill === -1) {
   console.error('Update the skill so agents do states the new way, or run with --no-skill "reason" when nothing an agent does changed.');
   process.exit(1);
 }
+// The product change log skill is how agents learn to fill and keep the product change log: a change to its commands or file must keep it right.
+const LOG_SKILL = 'skills/desos-product-changelog/SKILL.md';
+const logCode = [...changed].filter(file => /^(src\/product-changelog\.js|src\/document\/commands\/productChangelog\.js)$/.test(file));
+if (logCode.length && !changed.has(LOG_SKILL) && noSkill === -1) {
+  console.error(`The product change log changed but ${LOG_SKILL} did not:\n${logCode.map(file => `  ${file}`).join('\n')}\n`);
+  console.error('Update the skill so agents use the product change log the new way, or run with --no-skill "reason" when nothing an agent does changed.');
+  process.exit(1);
+}
 if (noSkill !== -1) console.log(`Skill skipped on purpose: ${process.argv[noSkill + 1] ?? '(no reason given)'}`);
 
 if (!visible.length || changed.has(LOG)) { console.log('Change log: ok'); process.exit(0); }

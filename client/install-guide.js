@@ -28,7 +28,8 @@ export const agentPrompt = `Install the @tiodihan/desos package in this project 
 4. Wire the dev server: serve the package client at /desos with createCanvasHost from "@tiodihan/desos/server" (locate, projectModule, pageScripts, interfaceKitBundle, watchTargets, layoutsApi). Do this for development only.
 5. Do not link /desos from any public page, and do not publish it unless I ask.
 6. Copy the rules block from the "Prototypes" section of that integration.md into this project's AGENTS.md (or CLAUDE.md), and follow it for every prototype.
-7. Start the dev server, open /desos, put every page on a board, and confirm each one loads. Tell me the URL and anything you could not verify.`;
+7. Run npx desos skill product-changelog, copy the rules block from the "Product change log" section of that integration.md into this project's AGENTS.md (or CLAUDE.md), and fill the product change log from every commit of this project's git history, following the skill.
+8. Start the dev server, open /desos, put every page on a board, and confirm each one loads. Tell me the URL and anything you could not verify.`;
 
 export function renderInstallGuide(body) {
   body.replaceChildren();

@@ -96,6 +96,11 @@ const sections = [
     ['Clear the search, then the choice', [['Esc']]],
     ['Undo, Redo a change to folders or canvases', [['mod', 'Z'], ['mod', 'shift', 'Z']]],
   ]],
+  ['Home screen · Product change log', [
+    ['Find in a change log', [['mod', 'F']]],
+    ['Next or previous result in a change log', [['Enter'], ['shift', 'Enter'], ['mod', 'G']]],
+    ['Choose a day of a change log', [[{ g: 'Click it' }], [arrows]]],
+  ]],
   ['Layers', [
     ['Bring forward', [['mod', ']']]],
     ['Send backward', [['mod', '[']]],

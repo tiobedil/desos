@@ -14,10 +14,11 @@ import { DocumentError } from "./format.js";
 import { refuseOldBoardOption, unknownCommand } from "./words.js";
 import { commandByName, PROJECT_GROUPS } from "./commands/index.js";
 import { createFolderFile, PAGE_FOLDERS_FORMAT, CANVAS_FOLDERS_FORMAT } from "../folder-file.js";
+import { createProductChangelog } from "../product-changelog.js";
 import path from "node:path";
 
 /** Project commands that only read. */
-const READ_ONLY = new Set(["canvas.list", "canvas.export", "canvasFolder.list", "pageFolder.list"]);
+const READ_ONLY = new Set(["canvas.list", "canvas.export", "canvasFolder.list", "pageFolder.list", "productChangelog.list", "productChangelog.get", "productChangelog.search", "productChangelog.commits"]);
 import { createModel, toState } from "./model.js";
 import { createHistory } from "./history.js";
 import { runCommands } from "./run.js";
@@ -40,6 +41,7 @@ export function createCanvasDocument(project, loaded) {
   // How pages (and the states of each page) are sorted into folders, and canvases too: names only, see folder-file.js.
   const pageFolders = createFolderFile({ file: project.pageFoldersFile, format: PAGE_FOLDERS_FORMAT });
   const canvasFolders = createFolderFile({ file: path.join(project.canvasesDir, ".folders.json"), format: CANVAS_FOLDERS_FORMAT });
+  const productChangelog = createProductChangelog({ file: project.productChangelogFile });
   const histories = new Map();
   const historyOf = (canvasId, boardId) => { const key = `${canvasId}/${boardId}`; if (!histories.has(key)) histories.set(key, createHistory(project, key)); return histories.get(key); };
 
@@ -77,7 +79,7 @@ export function createCanvasDocument(project, loaded) {
   const where = ({ canvas, board }) => ({ canvas: { id: canvas.id, name: canvas.name }, board: { id: board.id, name: board.name, folder: board.folder } });
 
   return {
-    project, canvases, emptyState, pageFolders, canvasFolders,
+    project, canvases, emptyState, pageFolders, canvasFolders, productChangelog,
     /** Which canvas and board a call with these options works on (ids and names). */
     async locate(options) { const { canvas, board } = await target(options); return where({ canvas, board }); },
     /** What is on the board, as plain data (see describe.js), with the canvas and board it is. */
@@ -103,11 +105,11 @@ export function createCanvasDocument(project, loaded) {
         // They write files as they run, so a dry run cannot preview them, and a batch that fails puts the folder files back.
         const writes = commands.filter(entry => !READ_ONLY.has(entry.command));
         if (dryRun && writes.length) throw new DocumentError(`A dry run cannot preview ${writes[0].command}: canvas.*, canvasFolder.* and pageFolder.* commands write files as they run. Run it without --dry-run, or read the result first with canvas.list, canvasFolder.list or pageFolder.list.`);
-        const before = await Promise.all([pageFolders.snapshot(), canvasFolders.snapshot()]);
+        const before = await Promise.all([pageFolders.snapshot(), canvasFolders.snapshot(), productChangelog.snapshot()]);
         let outcome;
-        try { outcome = await runCommands(null, modelProject, commands, { zoom, scope: { canvases, emptyState, pageFolders, canvasFolders } }); }
+        try { outcome = await runCommands(null, modelProject, commands, { zoom, scope: { canvases, emptyState, pageFolders, canvasFolders, productChangelog } }); }
         catch (error) {
-          if (writes.some(entry => !entry.command.startsWith("canvas."))) await Promise.all([pageFolders.restore(before[0]), canvasFolders.restore(before[1])]);
+          if (writes.some(entry => !entry.command.startsWith("canvas."))) await Promise.all([pageFolders.restore(before[0]), canvasFolders.restore(before[1]), productChangelog.restore(before[2])]);
           throw error;
         }
         return { results: outcome.results, changed: writes.length > 0, written: writes.length > 0 };
@@ -115,7 +117,7 @@ export function createCanvasDocument(project, loaded) {
       const found = await target(options), { canvas, board, history } = found;
       const outcome = await runCommands(board.state, modelProject, commands, {
         zoom, history: dryRun ? undefined : history,
-        scope: { canvases, boards: canvas.boards, canvasId: canvas.id, boardId: board.id, emptyState, pageFolders, canvasFolders },
+        scope: { canvases, boards: canvas.boards, canvasId: canvas.id, boardId: board.id, emptyState, pageFolders, canvasFolders, productChangelog },
       });
       const base = { ...where(found), results: outcome.results, changed: outcome.changed };
       if (!outcome.changed || dryRun) return { ...base, written: false, hash: board.hash };

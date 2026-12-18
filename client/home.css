@@ -7,7 +7,7 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 
 :root {
   --os-dock-icon: 40px; --os-dock-pad: 10px; --os-dock-gap: 10px; --os-dock-icon-radius: 10px;
-  --os-indigo: oklch(0.52 0.19 275); --os-amber: oklch(0.8 0.15 75); --os-amber-ink: oklch(0.36 0.08 60); --os-graphite: oklch(0.5 0.015 260); --os-window-radius: 12px; --os-titlebar: 48px; --os-sidebar: 188px;
+  --os-indigo: oklch(0.52 0.19 275); --os-amber: oklch(0.8 0.15 75); --os-amber-ink: oklch(0.36 0.08 60); --os-graphite: oklch(0.5 0.015 260); --os-emerald: oklch(0.62 0.15 160); --os-window-radius: 12px; --os-titlebar: 48px; --os-sidebar: 188px;
   --os-close: 14px; --os-close-color: oklch(0.68 0.19 25); --os-tile: 132px; --os-row: 40px;
 }
 
@@ -30,6 +30,7 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
   box-shadow: inset 0 1px 0 color-mix(in oklch, white 45%, transparent), inset 0 -1px 0 color-mix(in oklch, black 18%, transparent), 0 0 0 .5px color-mix(in oklch, var(--tone) 60%, black), 0 1px 2px color-mix(in oklch, black 22%, transparent), 0 3px 8px color-mix(in oklch, var(--tone) 30%, transparent); }
 .os-dock-icon .ui-icon { width: 22px; height: 22px; filter: drop-shadow(0 1px 0 color-mix(in oklch, black 22%, transparent)); }
 .os-dock-icon[data-app="pages"] { --tone: var(--os-amber); color: var(--os-amber-ink); }
+.os-dock-icon[data-app="changelog"] { --tone: var(--os-emerald); }
 .os-dock-icon[data-app="settings"] { --tone: var(--os-graphite); }
 .os-dock-icon[data-app="pages"] .ui-icon { filter: drop-shadow(0 1px 0 color-mix(in oklch, white 40%, transparent)); }
 /* An open app: a short bar under its icon, fully rounded. */
@@ -239,3 +240,22 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 .fm-sidebar > .ui-input-wrap { flex: none; margin-bottom: 8px; }
 .settings-app-none { display: grid; gap: 2px; padding: 16px 8px; text-align: center; }
 .settings-app-none p { margin: 0; color: var(--canvas-muted); }
+
+/* ---- The Product change log (home/changelog-app.js): a window per change log, the days on the left and the changes on the right ---- */
+.cl-toolbar { gap: 6px; justify-content: flex-end; }
+.cl-toolbar > .ui-input-wrap { flex: 0 1 260px; min-width: 160px; }
+.cl-count { flex: none; min-width: 5ch; margin-right: 4px; text-align: right; color: var(--canvas-muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cl-count[data-empty="true"] { color: var(--canvas-danger); }
+.cl-steps { flex: none; display: flex; align-items: center; gap: 2px; }
+.cl-steps[hidden] { display: none; }
+.cl-step:disabled { opacity: .35; }
+.cl-days { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; }
+.cl-day span:first-of-type { flex: 1; font-variant-numeric: tabular-nums; }
+.cl-content { padding: 24px 28px; overflow-y: auto; }
+.cl-content > * { max-width: 640px; }
+.cl-day-section h3 { margin: 0 0 14px; font-size: 1.15em; }
+.cl-note { margin: 0; color: var(--canvas-muted); }
+.cl-empty { display: grid; gap: 4px; padding: 48px 8px; text-align: center; justify-items: center; }
+.cl-empty p { margin: 0; max-width: 46ch; color: var(--canvas-muted); text-wrap: balance; }
+.cl-mark { border-radius: 3px; background: color-mix(in oklch, var(--os-emerald) 28%, transparent); color: inherit; }
+.cl-mark[data-mark="current"] { background: color-mix(in oklch, var(--os-emerald) 70%, transparent); box-shadow: 0 0 0 2px color-mix(in oklch, var(--os-emerald) 70%, transparent); }

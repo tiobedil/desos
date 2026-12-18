@@ -114,7 +114,7 @@ try {
     await until(`the wallpaper covers ${width}x${height} at once`, async () => (await wallpaper()).covers);
     await until(`the wallpaper is drawn again at ${width}x${height}`, async () => { const now = await wallpaper(); return now.covers && now.scale === 1 && now.drawn; });
   }
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager", "Settings"], "the dock has the three apps");
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager", "Product change log", "Settings"], "the dock has the four apps");
   await shot("home-empty");
   const dockLook = await evaluate(`(() => { const dock = getComputedStyle(document.querySelector('.os-dock')), app = document.querySelector('.os-dock-app'), icon = getComputedStyle(app); const bar = document.querySelector('.os-dock-dot').getBoundingClientRect();
     return { size: app.getBoundingClientRect().width, padding: dock.paddingTop, gap: dock.columnGap, dockRadius: dock.borderTopLeftRadius, iconRadius: icon.borderTopLeftRadius, bar: [bar.width, bar.height], wallpaper: Boolean(document.querySelector('.os-wallpaper')) }; })()`);

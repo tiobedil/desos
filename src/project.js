@@ -21,7 +21,7 @@ export const DEFAULT_STORAGE_KEY = "desos:v1";
  * (a standalone ES module the browser loads as it stands, so it must import
  * nothing), the thumbnails beside it, and the canvases people work in (`canvases/`, beside it too).
  */
-export function resolveProject({ root = process.cwd(), config: given, thumbnails, canvases, states, pageFolders, layouts, document } = {}) {
+export function resolveProject({ root = process.cwd(), config: given, thumbnails, canvases, states, pageFolders, productChangelog, layouts, document } = {}) {
   let config = given ?? DEFAULT_CONFIG;
   if (given === undefined && !existsSync(path.resolve(root, DEFAULT_CONFIG))) config = LEGACY_CONFIGS.find(file => existsSync(path.resolve(root, file))) ?? DEFAULT_CONFIG;
   const configFile = path.resolve(root, config);
@@ -34,6 +34,8 @@ export function resolveProject({ root = process.cwd(), config: given, thumbnails
     canvasesDir: path.resolve(root, canvases ?? path.join(path.dirname(config), "canvases")),
     // How the pages are sorted into folders, for the Page Manager on the home screen (see page-folders.js). Beside the config.
     pageFoldersFile: path.resolve(root, pageFolders ?? path.join(path.dirname(config), "page-folders.json")),
+    // What changed in the product, per page, state and globally (see product-changelog.js). Beside the config; only agents write it.
+    productChangelogFile: path.resolve(root, productChangelog ?? path.join(path.dirname(config), "product-changelog.json")),
     // The states of its pages: one recipe file each, in a folder per page (see states/store.js). Only agents write them.
     statesDir: path.resolve(root, states ?? path.join(path.dirname(config), "states")),
     // Where a project from before boards kept its canvas and its saved layouts; they are moved into the canvases folder, once.

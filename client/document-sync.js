@@ -17,7 +17,7 @@
 // This is the only place that talks to the board API for the open board; canvas.js only calls `push` and `pushNow`.
 import { storageKey } from './screens.js';
 import { portableState } from './board-file.js';
-import { call, ApiError, canvasUrl, boardUrl, editorUrl } from './canvas-api.js';
+import { call, ApiError, canvasUrl, boardUrl, editorUrl, openEditorInNewTab } from './canvas-api.js';
 import { listRows } from './boards-tree.js';
 import { mergeStates } from './state-merge.js';
 
@@ -60,7 +60,7 @@ export const boardName = id => boards.boards.find(board => board.id === id)?.nam
 /** Goes to a board of this canvas: in this tab, or in a new one (two tabs on two boards of one canvas stay in step with the file). */
 export function openBoard(id, { newTab = false, note = '' } = {}) {
   const url = editorUrl(canvasId, id);
-  if (newTab) { window.open(url, '_blank', 'noopener'); return; }
+  if (newTab) { openEditorInNewTab(url); return; }
   // The tab is on its way: the every-second check must not send it somewhere else meanwhile. `note` is shown once, on the other board.
   leaving = true;
   try { if (note) sessionStorage.setItem(keys().notice, note); } catch { /* the note is only a courtesy */ }

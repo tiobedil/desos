@@ -1,0 +1,263 @@
+// The Product change log app of the home screen: what changed in the product the project builds, kept for each page, for each
+// state of a page, and for the product as a whole (global). It is read only: only an agent writes it (desos skill product-changelog).
+//
+// ChangelogApp is a file window that lists the pages the way the Page Manager does (same folders, same order, same states) with
+// how much each has to tell. Opening one opens a window of its own, ChangelogViewer: the days on the left (newest first, with a
+// search of days) and the changes of the chosen day on the right, with a find bar that walks through the words it finds.
+import { call, ApiError, API } from '../canvas-api.js';
+import { h, Button, Input } from '../ui/index.js';
+import { emptyTree, cleanTree } from '../folder-tree.js';
+import { NO_RESULTS } from '../ui/spotlight-model.js';
+import { groupByType, labels } from '../changelog.js';
+import { filterDays, findMatches, highlight, stepMatch, longDay, shortDay, summaryLine } from '../product-changelog-model.js';
+import { FileBrowser } from './files.js';
+
+const SPACES = [
+  { id: 'global', label: 'Global', icon: 'package' },
+  { id: 'production', label: 'Production', icon: 'global' },
+  { id: 'prototype', label: 'Prototypes', icon: 'flask' },
+  { id: 'deleted', label: 'Deleted pages', icon: 'trash' },
+];
+const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+const ASK_AN_AGENT = 'Ask your agent to fill it: it runs `desos skill product-changelog` and writes what changed from your commits.';
+
+/** The scope of a page and of a state in the change log's file. */
+export const pageScope = id => `page:${id}`;
+
+export function ChangelogApp({ say, storageKey, run, openLog }) {
+  let data = { pages: [], states: [], trees: {}, warnings: [], log: { scopes: [], behind: null, reviewedThrough: null } }, connected = true, loaded = false;
+  const rows = () => new Map(data.log.scopes.map(row => [row.scope, row]));
+  const pageOf = space => space.startsWith('states:') ? data.pages.find(page => page.id === space.slice('states:'.length)) : null;
+  const statesOf = id => data.states.filter(state => state.page === id);
+  const treeNamed = name => data.trees[name] ? cleanTree(data.trees[name]) : emptyTree();
+
+  async function load() {
+    try { data = await call('GET', `${API}/product-changelog`); connected = true; }
+    catch (error) {
+      if (!(error instanceof ApiError) || !error.unavailable) throw error;
+      // A published copy has no change log to read: it comes from the project's own file, through its dev server.
+      connected = false;
+      data = { ...data, pages: [], states: [], trees: {}, log: { scopes: [], behind: null, reviewedThrough: null } };
+    }
+    loaded = true;
+  }
+
+  const withRow = (item, scope, map = rows()) => ({ ...item, scope, meta: summaryLine(map.get(scope)) });
+  const source = {
+    start: { space: 'production', folder: '' },
+    spaces: SPACES,
+    load,
+    // Nothing can be changed here: no folder is made, renamed, moved or deleted. It follows the Page Manager.
+    editable: () => false,
+    has: space => SPACES.some(item => item.id === space) || Boolean(pageOf(space)),
+    spaceOf: space => pageOf(space)?.kind ?? space,
+    tree: name => SPACES.some(item => item.id === name) && name !== 'production' && name !== 'prototype' ? emptyTree() : treeNamed(name),
+    topName: space => pageOf(space)?.title ?? SPACES.find(item => item.id === space)?.label ?? 'Top level',
+    items(space) {
+      const map = rows();
+      if (space === 'global') return [withRow({ id: 'global', title: 'Global', icon: 'package' }, 'global', map)];
+      if (space === 'deleted') return data.log.scopes.filter(row => row.kind === 'deleted').map(row => withRow({ id: row.scope, title: row.title, icon: 'document' }, row.scope, map));
+      const page = pageOf(space);
+      if (page) return statesOf(page.id).map(state => withRow({ id: state.id, key: state.name, title: state.title, icon: 'state', thumbnail: state.thumbnail }, state.id, map));
+      return data.pages.filter(item => item.kind === space).map(item => {
+        const count = statesOf(item.id).length;
+        return withRow({ id: item.id, title: item.title, icon: 'document', thumbnail: item.thumbnail, page: item,
+          ...(count ? { badge: { icon: 'state', text: String(count), tooltip: `${plural(count, 'state')}: right-click to see them` } } : {}) }, pageScope(item.id), map);
+      });
+    },
+    /** In a list a page with states unfolds: its states, with their own change logs, right below it. */
+    children(item) {
+      if (!item.page || !statesOf(item.id).length) return null;
+      const space = `states:${item.id}`;
+      return { space, tree: treeNamed(space), items: source.items(space) };
+    },
+    /** Production / Auth / Login: in a page's states, the path to the page comes first. */
+    crumbs(place) {
+      const page = pageOf(place.space);
+      const kind = page ? page.kind : place.space;
+      const top = SPACES.find(item => item.id === kind) ?? SPACES[0];
+      const out = [{ label: top.label, place: { space: kind, folder: '' } }];
+      const add = (space, folder) => { let path = ''; for (const part of folder ? folder.split('/') : []) { path = path ? `${path}/${part}` : part; out.push({ label: part, place: { space, folder: path } }); } };
+      if (page) { add(kind, folderOfPage(page.id)); out.push({ label: page.title, place: { space: place.space, folder: '' } }); }
+      add(place.space, place.folder);
+      return out;
+    },
+    scope: () => ({ group: 'pageFolder', args: {} }),
+    refuseSpace: () => 'The change log lists only; folders are changed in the Page Manager.',
+    open(entry) { openLog({ scope: entry.item.scope, title: entry.item.title, kind: entry.item.scope === 'global' ? 'global' : entry.item.scope.startsWith('state:') ? 'state' : 'page' }); return null; },
+    itemMenu(entries) {
+      if (entries.length !== 1) return [];
+      const [entry] = entries, item = entry.item;
+      const withStates = item.page && statesOf(item.id).length > 0;
+      return [
+        { id: 'open-log', label: 'Open change log', icon: 'document', run: () => source.open(entry) },
+        ...(withStates ? [{ id: 'open-states', label: 'Show states', icon: 'state', run: () => browser.go({ space: `states:${item.id}`, folder: '' }) }] : []),
+      ];
+    },
+    notice() {
+      if (!connected) return 'The change log is read from your project through its dev server. Open this from localhost to see it.';
+      const behind = data.log.behind;
+      const notes = [];
+      if (behind) notes.push(`${plural(behind, 'commit')} ${behind === 1 ? 'is' : 'are'} not in the change log yet. ${ASK_AN_AGENT}`);
+      return notes.join(' ') || null;
+    },
+    empty(place, query) {
+      if (!loaded) return h('p', {}, 'Loading…');
+      if (query.trim()) return [h('strong', {}, NO_RESULTS.title), h('p', {}, NO_RESULTS.text)];
+      if (place.space === 'deleted') return [h('strong', {}, 'No deleted pages'), h('p', {}, 'A page that is removed from the project keeps its change log here.')];
+      if (pageOf(place.space) || place.folder) return [h('strong', {}, 'This folder is empty'), h('p', {}, 'Folders follow the Page Manager.')];
+      return [h('strong', {}, place.space === 'prototype' ? 'No prototypes yet' : 'No pages yet'), h('p', {}, 'Pages come from the project, as in the Page Manager.')];
+    },
+    version: async () => connected ? (await call('GET', `${API}/product-changelog/version`)).version : 'static',
+  };
+  // The folder of a page in the Production or Prototype list, so the path to a page's states starts with its folders.
+  const folderOfPage = id => { const tree = treeNamed(data.pages.find(page => page.id === id)?.kind ?? 'production'); return tree.place[id] ?? ''; };
+  const browser = FileBrowser({ id: 'product-changelog', label: 'Product change log', source, run, say, viewKey: `${storageKey}:product-changelog-view`, defaultView: 'list' });
+  return browser;
+}
+
+/**
+ * One change log in a window of its own. `scope` is "global", "page:<id>" or "state:<page>/<name>"; `title` is what the window and
+ * its heading say. Returns { el, toolbar, focus(), refresh(), close() } like the other apps.
+ */
+export function ChangelogViewer({ scope, title, kind }) {
+  let days = [], day = null, dayQuery = '', findQuery = '', current = -1, matches = [], loaded = false, failed = '', version = null, timer = 0;
+
+  // ---- The find bar (in the window's title bar): how many places, and Next and Previous, like Command-F in a browser ----
+  const findWrap = Input({ icon: 'search', type: 'search', placeholder: 'Find in this change log', 'aria-label': `Find in the change log of ${title}`, autocomplete: 'off', spellcheck: false });
+  const find = findWrap.querySelector('input');
+  const count = h('span', { class: 'cl-count', 'aria-live': 'polite' });
+  const previous = Button({ variant: 'ghost', icon: 'chevron-up', label: 'Previous result', tooltip: true, shortcut: 'shift+enter', className: 'cl-step' });
+  const next = Button({ variant: 'ghost', icon: 'chevron-down', label: 'Next result', tooltip: true, shortcut: 'enter', className: 'cl-step' });
+  // The count and the arrows sit left of the search field, and only show while something is typed in it.
+  const steps = h('div', { class: 'cl-steps', hidden: true }, count, previous, next);
+  const toolbar = h('div', { class: 'fm-toolbar cl-toolbar' }, steps, findWrap);
+
+  // ---- The days on the left, the changes of one day on the right ----
+  const daySearchWrap = Input({ id: `cl-days-${scope}`, icon: 'search', type: 'search', placeholder: 'Search days', 'aria-label': 'Search days', autocomplete: 'off', spellcheck: false });
+  const daySearch = daySearchWrap.querySelector('input');
+  const list = h('div', { class: 'cl-days', role: 'listbox', 'aria-label': 'Days' });
+  const sidebar = h('nav', { class: 'fm-sidebar', 'aria-label': 'Days' }, daySearchWrap, list);
+  const content = h('div', { class: 'fm-content cl-content', tabIndex: -1 });
+  const el = h('div', { class: 'fm cl', dataset: { sidebar: 'true', kind } }, sidebar, h('div', { class: 'fm-main' }, content));
+
+  const shownDays = () => filterDays(days, dayQuery);
+  const mark = () => matches[current] ?? null;
+
+  function drawDays() {
+    const shown = shownDays();
+    list.replaceChildren(...(shown.length
+      ? shown.map(entry => h('button', { type: 'button', role: 'option', class: 'fm-space cl-day', dataset: { day: entry.day, ...(entry.day === day ? { current: '' } : {}) }, 'aria-selected': String(entry.day === day) },
+        h('span', {}, shortDay(entry.day)), h('span', { class: 'fm-space-count' }, String(entry.items.length))))
+      : [h('div', { class: 'settings-app-none', role: 'status' }, days.length ? [h('strong', {}, NO_RESULTS.title), h('p', {}, NO_RESULTS.text)] : [h('p', {}, 'No days yet.')])]));
+  }
+
+  const itemNode = (item, places) => {
+    const text = h('span', { class: 'cl-text' }, ...highlight(item.text, places).map(part => part.mark ? h('mark', { class: 'cl-mark', dataset: { mark: part.mark } }, part.text) : part.text));
+    return h('li', { dataset: { id: item.id } }, text);
+  };
+  function drawContent({ scroll = true } = {}) {
+    if (!loaded) { content.replaceChildren(h('p', { class: 'cl-note' }, 'Loading…')); return; }
+    if (failed) { content.replaceChildren(h('div', { class: 'cl-empty' }, h('strong', {}, 'The change log could not be read'), h('p', {}, failed))); return; }
+    if (!days.length) {
+      content.replaceChildren(h('div', { class: 'cl-empty' }, h('strong', {}, 'No changes yet'),
+        h('p', {}, `Nothing has been written for ${title}. Only an agent writes the change log: it runs \`desos skill product-changelog\` and records what changed from your commits.`)));
+      return;
+    }
+    const entry = days.find(item => item.day === day);
+    if (!entry) { content.replaceChildren(h('p', { class: 'cl-note' }, 'Pick a day on the left.')); return; }
+    const here = current >= 0 ? matches[current] : null;
+    const places = id => matches.map((place, index) => ({ ...place, current: index === current })).filter(place => place.day === entry.day && place.id === id);
+    content.replaceChildren(h('section', { class: 'changelog-entry cl-day-section' },
+      h('h3', {}, h('time', { dateTime: entry.day }, longDay(entry.day))),
+      ...groupByType(entry.items).map(([type, items]) => h('div', { class: 'changelog-group' },
+        h('h4', {}, labels[type] ?? type),
+        h('ul', { class: 'changelog-items' }, ...items.map(item => itemNode(item, places(item.id))))))));
+    if (scroll && here) content.querySelector('mark[data-mark="current"]')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    else if (scroll) content.scrollTop = 0;
+  }
+  function drawCount() {
+    const query = findQuery.trim();
+    steps.hidden = !query;
+    count.textContent = `${matches.length ? current + 1 : 0}/${matches.length}`;
+    count.dataset.empty = String(Boolean(query) && !matches.length);
+    previous.disabled = next.disabled = matches.length < 2;
+  }
+  function draw() { drawDays(); drawContent(); drawCount(); }
+
+  function pickDay(value, { scroll = true } = {}) { day = value; drawDays(); drawContent({ scroll }); list.querySelector('[data-current]')?.scrollIntoView({ block: 'nearest' }); }
+  function search() {
+    matches = findMatches(days, findQuery);
+    // The first place to show is the one at or after the day on screen, so typing does not throw the reader to another day.
+    const first = matches.findIndex(place => place.day === day);
+    current = matches.length ? Math.max(first, 0) : -1;
+    if (current >= 0 && matches[current].day !== day) day = matches[current].day;
+    draw();
+  }
+  function step(direction) {
+    if (matches.length < 1) return;
+    current = stepMatch(current, matches.length, direction);
+    const place = matches[current];
+    if (place.day !== day) { day = place.day; drawDays(); }
+    drawContent();
+    drawCount();
+    list.querySelector('[data-current]')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function refresh() {
+    try {
+      const found = await call('GET', `${API}/product-changelog/${encodeURIComponent(scope)}`);
+      days = found.days ?? []; failed = '';
+    } catch (error) { failed = error instanceof ApiError && error.unavailable ? 'The change log is read from your project through its dev server. Open this from localhost to see it.' : error.message; days = []; }
+    loaded = true;
+    if (!days.some(entry => entry.day === day)) day = days[0]?.day ?? null;
+    if (findQuery.trim()) { const here = mark(); matches = findMatches(days, findQuery); current = matches.length ? Math.max(0, here ? matches.findIndex(place => place.id === here.id && place.start === here.start) : 0) : -1; }
+    draw();
+  }
+  // The window looks again every few seconds while it is open, so what an agent just wrote shows without closing it.
+  async function look() {
+    try {
+      const next = (await call('GET', `${API}/product-changelog/version`)).version;
+      if (version !== null && next !== version) await refresh();
+      version = next;
+    } catch { /* the next look tries again */ }
+  }
+
+  list.addEventListener('click', event => { const button = event.target.closest('.cl-day'); if (button) pickDay(button.dataset.day); });
+  list.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const shown = shownDays(), index = shown.findIndex(entry => entry.day === day);
+    const target = shown[Math.max(0, Math.min(shown.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))];
+    if (target) { event.preventDefault(); pickDay(target.day); list.querySelector('[data-current]')?.focus({ preventScroll: true }); }
+  });
+  daySearch.addEventListener('input', () => { dayQuery = daySearch.value; drawDays(); });
+  daySearch.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && daySearch.value) { event.preventDefault(); event.stopPropagation(); daySearch.value = ''; dayQuery = ''; drawDays(); }
+    else if (event.key === 'Enter') { const [first] = shownDays(); if (first) { event.preventDefault(); pickDay(first.day); } }
+  });
+  find.addEventListener('input', () => { findQuery = find.value; search(); });
+  find.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); step(event.shiftKey ? -1 : 1); }
+    else if (event.key === 'Escape' && find.value) { event.preventDefault(); event.stopPropagation(); find.value = ''; findQuery = ''; search(); }
+  });
+  previous.addEventListener('click', () => step(-1));
+  next.addEventListener('click', () => step(1));
+  // Command-F finds in this change log (the window's own find bar, not the browser's).
+  const onKey = event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') { event.preventDefault(); find.focus(); find.select(); }
+    else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'g') { event.preventDefault(); step(event.shiftKey ? -1 : 1); }
+  };
+  el.addEventListener('keydown', onKey);
+  toolbar.addEventListener('keydown', onKey);
+
+  draw();
+  refresh().then(look);
+  timer = setInterval(() => { if (!document.hidden) look(); }, 4000);
+  return {
+    el, toolbar,
+    focus() { (list.querySelector('[data-current]') ?? daySearch).focus({ preventScroll: true }); },
+    refresh,
+    close() { clearInterval(timer); },
+    get day() { return day; },
+  };
+}

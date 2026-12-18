@@ -55,9 +55,10 @@ you. These are the problems this tool exists to solve:
 - **Canvases and boards.** A project holds canvases, and a canvas holds boards, like the pages of a design file. Each
   board has its own file, in folders that are real folders in your repository, so a team shares them through git. Open one
   canvas in two tabs, one on each board, and both stay in step. Export a whole canvas as one file.
-- **A home screen like a desktop.** The home screen has a dock with three apps, Canvas, Page Manager and Settings, each in a window
+- **A home screen like a desktop.** The home screen has a dock with four apps, Canvas, Page Manager, Product change log and Settings, each in a window
   you can move, resize, snap to half the screen or make full screen. Canvas lists your canvases like files, in folders. Page Manager sorts your production and
-  prototype pages, and the states of each page, into folders, so a project with hundreds of pages stays easy to search.
+  prototype pages, and the states of each page, into folders, so a project with hundreds of pages stays easy to search. Product change log tells, page by page and state by state, what changed in the product you are building and when,
+  written by an agent from your git history.
 - **Agents can use it too.** The canvas lives in files in your project, and an AI agent can read and change all of it from the
   command line or over MCP, with nothing running. See [Letting an AI agent work on the canvas](docs/agents.md).
 - **Prototypes on the same board.** Try an idea as a frame next to the real
@@ -105,7 +106,8 @@ Install the @tiodihan/desos package in this project as a development tool.
 4. Wire the dev server: serve the package client at /desos with createCanvasHost from "@tiodihan/desos/server" (locate, projectModule, pageScripts, interfaceKitBundle, watchTargets, layoutsApi). Do this for development only.
 5. Do not link /desos from any public page, and do not publish it unless I ask.
 6. Copy the rules block from the "Prototypes" section of that integration.md into this project's AGENTS.md (or CLAUDE.md), and follow it for every prototype.
-7. Start the dev server, open /desos, put every page on a board, and confirm each one loads. Tell me the URL and anything you could not verify.
+7. Run npx desos skill product-changelog, copy the rules block from the "Product change log" section of that integration.md into this project's AGENTS.md (or CLAUDE.md), and fill the product change log from every commit of this project's git history, following the skill.
+8. Start the dev server, open /desos, put every page on a board, and confirm each one loads. Tell me the URL and anything you could not verify.
 ```
 
 ### Option 2: Install it yourself
