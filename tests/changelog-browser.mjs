@@ -239,6 +239,12 @@ try {
   assert.equal(await found(), "1/3", "every place the words occur is counted, across all days");
   assert.equal(await evaluate(`document.querySelector('${L} .cl-day[data-current]').dataset.day`), "2026-12-17", "it starts at the day on screen or the next one with a result... and shows the first result");
   assert.equal(await evaluate(`document.querySelectorAll('${L} mark[data-mark="current"]').length`), 1, "one place is the current one");
+  assert.deepEqual(await days(), ["2026-12-17*", "2026-12-10"], "only the days that contain the words stay on the left");
+  await click(...await center(`${L} .cl-day[data-day="2026-12-10"]`));
+  assert.equal(await found(), "3/3", "a day picked on the left selects its first result");
+  await click(...await center(`${L} .cl-day[data-day="2026-12-17"]`));
+  assert.equal(await found(), "1/3", "and back");
+  await click(...await center(`${L} .cl-toolbar input`));
   await key("Enter", "Enter", 13);
   assert.equal(await found(), "2/3");
   await key("Enter", "Enter", 13);

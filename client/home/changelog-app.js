@@ -162,7 +162,13 @@ export function ChangelogViewer({ scope, title, kind }) {
   const content = h('div', { class: 'fm-content cl-content', tabIndex: -1 });
   const el = h('div', { class: 'fm cl', dataset: { sidebar: 'true', kind } }, sidebar, h('div', { class: 'fm-main' }, content));
 
-  const shownDays = () => daysInRange(days, range);
+  // The days on the left: those in the range picked, and, while something is typed in the find bar, only those that contain it.
+  const shownDays = () => {
+    const inRange = daysInRange(days, range);
+    if (!findQuery.trim()) return inRange;
+    const hits = new Set(findMatches(inRange, findQuery).map(place => place.day));
+    return inRange.filter(entry => hits.has(entry.day));
+  };
   const mark = () => matches[current] ?? null;
 
   function drawDays() {
@@ -170,7 +176,7 @@ export function ChangelogViewer({ scope, title, kind }) {
     list.replaceChildren(...(shown.length
       ? shown.map(entry => h('button', { type: 'button', role: 'option', class: 'fm-space cl-day', dataset: { day: entry.day, ...(entry.day === day ? { current: '' } : {}) }, 'aria-selected': String(entry.day === day) },
         h('span', {}, shortDay(entry.day)), h('span', { class: 'fm-space-count' }, String(entry.items.length))))
-      : [h('div', { class: 'settings-app-none', role: 'status' }, days.length ? [h('strong', {}, NO_RESULTS.title), h('p', {}, 'No change log in these days.')] : [h('p', {}, 'No days yet.')])]));
+      : [h('div', { class: 'settings-app-none', role: 'status' }, days.length ? [h('strong', {}, NO_RESULTS.title), h('p', {}, findQuery.trim() ? 'No day has these words.' : 'No change log in these days.')] : [h('p', {}, 'No days yet.')])]));
   }
 
   const itemNode = (item, places) => {
@@ -188,7 +194,7 @@ export function ChangelogViewer({ scope, title, kind }) {
     const entry = days.find(item => item.day === day);
     if (!entry) {
       content.replaceChildren(shownDays().length ? h('p', { class: 'cl-note' }, 'Pick a day on the left.')
-        : h('div', { class: 'cl-empty' }, h('strong', {}, NO_RESULTS.title), h('p', {}, 'Nothing was written in the days you picked.')));
+        : h('div', { class: 'cl-empty' }, h('strong', {}, NO_RESULTS.title), h('p', {}, findQuery.trim() ? 'No day has these words.' : 'Nothing was written in the days you picked.')));
       return;
     }
     const here = current >= 0 ? matches[current] : null;
@@ -212,12 +218,21 @@ export function ChangelogViewer({ scope, title, kind }) {
 
   function pickDay(value, { scroll = true } = {}) { day = value; drawDays(); drawContent({ scroll }); reveal(list, list.querySelector('[data-current]')); }
   function search() {
-    matches = findMatches(shownDays(), findQuery);
-    // The first place to show is the one at or after the day on screen, so typing does not throw the reader to another day.
+    matches = findMatches(daysInRange(days, range), findQuery);
+    // The first place to show is the first one of the day on screen (in the order it is read); when that day has none, the first of the topmost day left.
     const first = matches.findIndex(place => place.day === day);
     current = matches.length ? Math.max(first, 0) : -1;
     if (current >= 0 && matches[current].day !== day) day = matches[current].day;
+    else if (findQuery.trim() && !matches.length) day = null;
+    else if (day === null || !shownDays().some(entry => entry.day === day)) day = shownDays()[0]?.day ?? null;
     draw();
+  }
+  // A day picked on the left puts the selection on the first result of that day.
+  function selectDay(value) {
+    const first = matches.findIndex(place => place.day === value);
+    if (first >= 0) current = first;
+    pickDay(value);
+    drawCount();
   }
   function step(direction) {
     if (matches.length < 1) return;
@@ -232,7 +247,7 @@ export function ChangelogViewer({ scope, title, kind }) {
   async function refresh() {
     try {
       const found = await call('GET', `${API}/product-changelog/${encodeURIComponent(scope)}`);
-      days = found.days ?? []; failed = ''; picker.setDays(days);
+      days = (found.days ?? []).map(entry => ({ ...entry, items: groupByType(entry.items).flatMap(([, group]) => group) })); failed = ''; picker.setDays(days);
       if (found.title && found.title !== title) { title = found.title; titleSaid(title); }
     } catch (error) { failed = error instanceof ApiError && error.unavailable ? 'The change log is read from your project through its dev server. Open this from localhost to see it.' : error.message; days = []; }
     loaded = true;
@@ -251,12 +266,12 @@ export function ChangelogViewer({ scope, title, kind }) {
     } catch { /* the next look tries again */ }
   }
 
-  list.addEventListener('click', event => { const button = event.target.closest('.cl-day'); if (button) pickDay(button.dataset.day); });
+  list.addEventListener('click', event => { const button = event.target.closest('.cl-day'); if (button) selectDay(button.dataset.day); });
   list.addEventListener('keydown', event => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     const shown = shownDays(), index = shown.findIndex(entry => entry.day === day);
     const target = shown[Math.max(0, Math.min(shown.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))];
-    if (target) { event.preventDefault(); pickDay(target.day); list.querySelector('[data-current]')?.focus({ preventScroll: true }); }
+    if (target) { event.preventDefault(); selectDay(target.day); list.querySelector('[data-current]')?.focus({ preventScroll: true }); }
   });
   // The days picked narrow the list, the words found, and what is shown: the topmost day left opens (nothing when none is left).
   function onRange(value) {
