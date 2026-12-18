@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '3.0.3',
+    date: '2026-12-18T10:43:24.183Z',
     summary: 'The home screen dock got more useful: right-click an icon to close its windows, see how many windows an app has open and pick one from a list (or close it there), and close the window in front with Ctrl+W. The update dot on the Settings icon is smaller and has no outline.',
     items: [
       { type: 'new', text: 'Right-click a dock icon on the home screen to close its window, or all of its windows when it has several.' },
