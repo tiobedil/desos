@@ -12,6 +12,7 @@ import { SettingsApp } from './home/settings-app.js';
 import { ChangelogApp, ChangelogViewer } from './home/changelog-app.js';
 import { updateAvailable, onUpdateChange, watchForUpdates } from './home/update-state.js';
 import { mountWallpaper } from './home/wallpaper.js';
+import { mountDockWindows } from './home/dock-windows.js';
 
 document.title = 'desOS';
 let storageKey = 'desos';
@@ -85,8 +86,12 @@ const windows = createDesktop({
   originOf: id => { const box = dockButtons.get(id.startsWith('log:') ? 'changelog' : id)?.getBoundingClientRect(); return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null; },
   onChange({ open, front }) {
     for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id) || (id === 'changelog' && open.some(name => name.startsWith('log:')))); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
+    dockWindows.update(open, front);
   },
 });
+// The count on a dock icon with several windows, the list of them on hover, and the right-click menu (home/dock-windows.js).
+const dockWindows = mountDockWindows({ buttons: dockButtons, appOf: id => id.startsWith('log:') ? 'changelog' : id, titleOf: windows.titleOf, front: () => windows.front, focus: windows.focus, close: windows.close });
+dockWindows.update(windows.openIds, windows.front);
 // A dot on the Settings icon while a newer version of the package is out.
 const settingsDock = dockButtons.get('settings');
 settingsDock.append(h('span', { class: 'os-dock-badge', 'aria-hidden': 'true' }));
@@ -104,6 +109,13 @@ document.addEventListener('keydown', event => {
   if (!browser?.step) return;
   event.preventDefault();
   browser.step(key === 'y' || event.shiftKey ? 'redo' : 'undo');
+});
+// Ctrl-W closes the window in front (Command-W too, in a browser that hands it to the page: Chrome, Edge and Firefox keep it for
+// the tab). With no window open it is left alone.
+document.addEventListener('keydown', event => {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'w' || !windows.front || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  windows.close(windows.front);
 });
 dock.addEventListener('click', event => { const button = event.target.closest('.os-dock-app'); if (button) windows.open(button.dataset.app); });
 // A press on the bare desktop puts no window in front (like clicking the wallpaper), but keeps them all open.

@@ -102,3 +102,13 @@ export function readFrames(text) {
   }
   return out;
 }
+
+/** The open windows under each dock icon, in the order they were opened: `appOf(id)` names the icon a window belongs to. */
+export function dockGroups(open, appOf) {
+  const groups = new Map();
+  for (const id of open) { const app = appOf(id); groups.set(app, [...(groups.get(app) ?? []), id]); }
+  return groups;
+}
+
+/** What the right-click menu of a dock icon closes: its one window, or all of them. */
+export const dockCloseLabel = count => count > 1 ? 'Close all' : 'Close';

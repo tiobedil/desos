@@ -67,9 +67,9 @@ try {
   const shot = async name => { if (!shots) return; const { data } = await send("Page.captureScreenshot", { format: "png" }); await mkdir(shots, { recursive: true }); await writeFile(path.join(shots, `${name}.png`), Buffer.from(data, "base64")); };
   const box = selector => evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r ? { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) } : null; })()`);
   const center = async selector => { const b = await box(selector); assert.ok(b, `${selector} is on screen`); return [b.x + b.width / 2, b.y + b.height / 2]; };
-  const click = async (x, y, { count = 1 } = {}) => {
+  const click = async (x, y, { count = 1, button = "left" } = {}) => {
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-    for (let i = 1; i <= count; i++) { await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: i }); await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: i }); }
+    for (let i = 1; i <= count; i++) { await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button, clickCount: i }); await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button, clickCount: i }); }
   };
 
   // ---- A canvas opened in a new tab has no Back: the editor is the only entry of that tab ----
@@ -325,6 +325,134 @@ try {
   await send("Page.reload");
   await until("two windows after a reload", () => evaluate("document.querySelectorAll('.os-window').length === 2"));
   assert.equal(await evaluate(`Boolean(document.querySelector('[id="os-window-log:page:quiet"]'))`), false, "a closed change log stays closed");
+  // ---- The dock icon with several windows: a count, a list on hover, Command-W, and the right-click menu ----
+  const open = () => evaluate("[...document.querySelectorAll('.os-window:not([data-closing])')].map(w => w.dataset.app)");
+  const frontApp = () => evaluate("document.querySelector('.os-window[data-focused]')?.dataset.app ?? null");
+  const dockBadge = id => evaluate(`(() => { const b = document.querySelector('#os-dock-${id} .os-dock-count'); return b.hidden ? null : b.textContent; })()`);
+  const menuOf = selector => evaluate(`(() => { const m = document.querySelector(${JSON.stringify(selector)}); return m?.matches(':popover-open') ? [...m.querySelectorAll('[role=menuitem]')].map(i => i.textContent.trim()) : null; })()`);
+  assert.equal(await dockBadge("changelog"), "2", "two windows of the app show a count on its icon");
+  assert.equal(await dockBadge("settings"), null, "an icon with no window has none");
+  assert.equal(await evaluate("document.querySelector('#os-dock-changelog').getAttribute('aria-label')"), "Product change log, 2 windows", "and its name says so");
+  await click(...await center("#os-dock-settings"));
+  await until("Settings opens", () => evaluate("Boolean(document.querySelector('#os-window-settings'))"));
+  assert.equal(await dockBadge("settings"), null, "one window shows no count");
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+  const [ix, iy] = await center("#os-dock-changelog");
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ix, y: iy });
+  await until("hovering the icon lists its windows", async () => (await menuOf("#os-dock-windows"))?.length === 2);
+  assert.deepEqual((await menuOf("#os-dock-windows")).sort(), ["Home", "Product change log"], "one row per window: a change log by what it is of, without \"Change log\" after it");
+  assert.equal(await evaluate("document.querySelector('#os-dock-windows').getBoundingClientRect().bottom <= document.querySelector('#os-dock-changelog').getBoundingClientRect().top"), true, "the list opens above the icon");
+  await shot("dock-window-list");
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ix, y: iy - 50 });
+  await sleep(60);
+  assert.equal(await evaluate("document.querySelector('#os-dock-windows').matches(':popover-open')"), true, "moving from the icon up into the list keeps it open");
+  const listOpen = () => evaluate("document.querySelector('#os-dock-windows').matches(':popover-open')");
+  const hoverIcon = async () => { await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 }); await sleep(800); await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ix, y: iy }); };
+  // Leaving the list towards the dock closes it at once, and the icon it lands on does not open it again.
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ix, y: iy });
+  await sleep(60);
+  assert.equal(await listOpen(), false, "leaving the list towards the dock closes it at once");
+  await sleep(400);
+  assert.equal(await listOpen(), false, "and landing on the icon does not flash it open again");
+  await until("but a pause on the icon opens it again", listOpen, 2000);
+  await hoverIcon();
+  await until("after leaving the icon, hovering opens it again", listOpen);
+  // Moving straight to another icon closes the list at once.
+  const [sx, sy] = await center("#os-dock-settings");
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: sx, y: sy });
+  await sleep(60);
+  assert.equal(await listOpen(), false, "moving to another icon closes the list at once");
+  await hoverIcon();
+  await until("and the icon opens it again", listOpen);
+  // A tall list is capped and scrolls.
+  const tall = await evaluate("(() => { const l = document.querySelector('#os-dock-windows'); for (let i = 0; i < 10; i++) l.append(l.firstElementChild.cloneNode(true)); const r = l.getBoundingClientRect(); return [Math.round(r.height), l.scrollHeight > l.clientHeight]; })()");
+  assert.ok(tall[0] <= 240 && tall[1], `a long list is capped and scrolls: ${JSON.stringify(tall)}`);
+  await shot("dock-window-list-tall");
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+  await until("the list closes when the pointer is away", async () => !(await listOpen()));
+  await hoverIcon();
+  await until("and opens again, with its own rows", listOpen);
+  // While the right-click menu is open, no list opens.
+  await click(...await center("#os-dock-changelog"), { button: "right" });
+  await until("the menu opens", async () => (await menuOf("#os-dock-menu"))?.length === 1);
+  assert.equal(await listOpen(), false, "the right-click menu closes the list");
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+  await sleep(300);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ix, y: iy });
+  await sleep(500);
+  assert.equal(await listOpen(), false, "no list opens while the menu is open");
+  await key("Escape", "Escape", 27);
+  await until("Escape closes the menu", async () => (await menuOf("#os-dock-menu")) === null);
+  await hoverIcon();
+  await until("once the menu is closed, hovering opens the list", listOpen);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ix, y: iy - 50 });
+  await click(...await center('#os-dock-windows [data-window="changelog"]'));
+  await until("a click on a row brings that window to the front", async () => (await frontApp()) === "changelog");
+  assert.equal(await evaluate("document.querySelector('#os-dock-windows').matches(':popover-open')"), false, "and the list closes");
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+  await key("w", "KeyW", 87, 2);
+  await until("Ctrl-W closes the window in front", async () => !(await open()).includes("changelog"));
+  assert.deepEqual((await open()).sort(), ["log:page:home", "settings"], "and only that one");
+  assert.equal(await dockBadge("changelog"), null, "one window left, no count");
+  await click(...await center("#os-dock-changelog"), { button: "right" });
+  await until("right-click opens a menu", async () => (await menuOf("#os-dock-menu"))?.length === 1);
+  assert.deepEqual(await menuOf("#os-dock-menu"), ["Close"], "one window: Close");
+  await key("Escape", "Escape", 27);
+  await until("Escape closes the menu", async () => (await menuOf("#os-dock-menu")) === null);
+  assert.equal((await open()).length, 2, "and closes nothing");
+  await click(...await center("#os-dock-changelog"), { button: "right" });
+  await until("the menu opens again", async () => (await menuOf("#os-dock-menu"))?.length === 1);
+  await click(...await center("#os-dock-menu [data-action=close]"));
+  await until("Close closes it", async () => !(await open()).includes("log:page:home"));
+  await click(...await center("#os-dock-changelog"));
+  await until("the app opens again", () => evaluate(`Boolean(${entry("Home")})`));
+  await click(...await evaluate(`(() => { const r = ${entry("Home")}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`), { count: 2 });
+  await until("two windows again", async () => (await dockBadge("changelog")) === "2");
+  // A row of the list has its own close button.
+  await hoverIcon();
+  await until("the list opens", listOpen);
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('#os-dock-windows .os-dock-row-close')).opacity"), "0", "a row's close button is hidden until the pointer is on the row");
+  const [rx, ry] = await center('#os-dock-windows [data-window="log:page:home"]');
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: rx, y: ry });
+  await until("the pointer on a row shows its close button", () => evaluate("getComputedStyle(document.querySelector('#os-dock-windows [data-close-window=\"log:page:home\"]')).opacity === '1'"));
+  const rowLook = await evaluate(`(() => { const rows = [...document.querySelectorAll('#os-dock-windows .os-dock-row')], front = rows.filter(r => r.hasAttribute('data-front')), other = rows.find(r => !r.hasAttribute('data-front')), x = document.querySelector('#os-dock-windows [data-close-window]'); const c = x.getBoundingClientRect(), r = x.closest('.os-dock-row').getBoundingClientRect(); const probe = document.createElement('i'); probe.style.color = 'var(--canvas-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return { fronts: front.length, frontColor: getComputedStyle(front[0]).color, accent, frontBackground: getComputedStyle(front[0]).backgroundColor, otherColor: getComputedStyle(other.querySelector('.ui-menu-item')).color, square: [Math.round(c.width), Math.round(c.height)], inside: c.left >= r.left && c.right <= r.right && c.top >= r.top && c.bottom <= r.bottom }; })()`);
+  assert.equal(rowLook.fronts, 1, "one row is the window in front");
+  assert.equal(rowLook.frontColor, rowLook.otherColor, "the window in front keeps plain text, like the other rows");
+  assert.notEqual(rowLook.frontColor, rowLook.accent, "not the accent colour");
+  assert.notEqual(rowLook.frontBackground, "rgba(0, 0, 0, 0)", "and a tinted background");
+  assert.deepEqual(rowLook.square, [28, 28], "the close button is a square");
+  assert.equal(rowLook.inside, true, "inside its row");
+  const [cx, cy] = await center('#os-dock-windows [data-close-window="log:page:home"]');
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: cx, y: cy });
+  await until("pointing at the close button tints it in the accent", () => evaluate(`(() => { const b = [...document.querySelectorAll('#os-dock-windows [data-close-window]')].find(x => x.dataset.closeWindow === 'log:page:home'); return getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)'; })()`));
+  assert.equal(await evaluate(`(() => { const b = [...document.querySelectorAll('#os-dock-windows [data-close-window]')].find(x => x.dataset.closeWindow === 'log:page:home'), probe = document.createElement('i'); probe.style.color = 'var(--canvas-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(b).color === accent; })()`), false, "the cross stays plain");
+  await sleep(300);
+  await shot("dock-window-list-close");
+  // In a row that is not in front the close button stays neutral.
+  const [ox, oy] = await center('#os-dock-windows [data-close-window="changelog"]');
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: ox, y: oy });
+  await sleep(300);
+  assert.equal(await evaluate(`(() => { const b = document.querySelector('#os-dock-windows [data-close-window="changelog"]'), probe = document.createElement('i'); probe.style.color = 'var(--canvas-accent)'; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(b).color === accent; })()`), false, "the close button of a row not in front stays neutral");
+  await shot("dock-window-list-close-neutral");
+  await click(...await center('#os-dock-windows [data-close-window="log:page:home"]'));
+  await until("a row's close button closes its window", async () => !(await open()).includes("log:page:home"));
+  await until("and the list goes with the second window", async () => !(await listOpen()));
+  await click(...await center("#os-dock-changelog"));
+  await click(...await evaluate(`(() => { const r = ${entry("Home")}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`), { count: 2 });
+  await until("two windows once more", async () => (await dockBadge("changelog")) === "2");
+  await click(...await center("#os-dock-changelog"), { button: "right" });
+  await until("the menu opens", async () => (await menuOf("#os-dock-menu"))?.length === 1);
+  assert.deepEqual(await menuOf("#os-dock-menu"), ["Close all"], "several windows: Close all");
+  await shot("dock-menu");
+  await click(...await center("#os-dock-menu [data-action=close]"));
+  await until("Close all closes every window of the app", async () => (await open()).join() === "settings");
+  await key("w", "KeyW", 87, 4);
+  await until("Command-W closes Settings", async () => (await open()).length === 0);
+  assert.equal(await evaluate("[...document.querySelectorAll('.os-dock-app')].some(b => b.hasAttribute('data-running'))"), false, "no icon says it is open");
+  await click(...await center("#os-dock-settings"), { button: "right" });
+  assert.equal(await evaluate("document.querySelector('#os-dock-menu [data-action=close]').disabled"), true, "an app with no window has nothing to close");
+  await key("Escape", "Escape", 27);
+  console.log("dock icons: count, list on hover, Command-W, Close and Close all");
   assert.deepEqual(await evaluate("window.__errors"), [], "no page threw");
   console.log("PASS the product change log in a browser");
 } finally {
