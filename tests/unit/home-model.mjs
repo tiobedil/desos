@@ -1,10 +1,13 @@
 // The home screen's logic without a browser: the windows (client/home/windows-model.js) and the file lists of the Canvas app
 // and the Page Manager (client/home/files-model.js).
 import assert from 'node:assert/strict';
-import { defaultFrame, clampFrame, moveFrame, resizeFrame, createStack, readFrames, snapFrame, snapSide, unsnapFrame, MIN_WIDTH, MIN_HEIGHT, KEEP_VISIBLE } from '../../client/home/windows-model.js';
+import { defaultFrame, clampFrame, moveFrame, resizeFrame, createStack, readFrames, snapFrame, snapSide, unsnapFrame, dockGroups, dockCloseLabel, MIN_WIDTH, MIN_HEIGHT, KEEP_VISIBLE } from '../../client/home/windows-model.js';
 import { entriesAt, searchEntries, entryId, reorderKeys, dropCommands, canDropInto, createHistory, createChoice, createUndo, stepIndex, folderChoices, marqueeHits, rowsAt, reopenAs } from '../../client/home/files-model.js';
 
 // ---- Windows ----
+const grouped = dockGroups(['canvas', 'log:page:home', 'changelog', 'log:state:login/empty'], id => id.startsWith('log:') ? 'changelog' : id);
+assert.deepEqual([...grouped], [['canvas', ['canvas']], ['changelog', ['log:page:home', 'changelog', 'log:state:login/empty']]], 'windows group under their dock icon, in the order they opened');
+assert.deepEqual([dockCloseLabel(1), dockCloseLabel(3), dockCloseLabel(0)], ['Close', 'Close all', 'Close'], 'several windows: Close all');
 const view = { width: 1440, height: 900, margin: 24, bottom: 96 };
 const first = defaultFrame(view, 0), second = defaultFrame(view, 1);
 assert.deepEqual(first, { x: 270, y: 114, width: 900, height: 600 }, '900 × 600, centred above the dock');

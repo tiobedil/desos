@@ -259,9 +259,12 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
       focusWindow(id);
     },
     close: closeWindow,
+    /** The name of an open window as a list shows it: a change log is just what it is of (its quieter "Change log" is left off). */
+    titleOf: id => { const win = open.get(id); return win ? [...win.title.children].filter(part => !part.classList.contains('os-title-kind')).map(part => part.textContent).join(' ') || win.title.textContent : ''; },
     focus: focusWindow,
     setMode: (id, mode) => { const win = open.get(id); if (win) setMode(win, mode); },
     get front() { return stack.front; },
+    get openIds() { return [...open.keys()]; },
     isOpen: id => open.has(id),
     window: id => open.get(id),
   };

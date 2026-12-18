@@ -142,6 +142,11 @@ export const parity = {
   "Rename or delete a board or folder": by("board.rename", "board.delete", "boardFolder.rename", "boardFolder.delete"),
   "Choose several rows": selection,
   // ---- The home screen (client/home.js) ----
+  "Close the window in front": view("which windows are open is one person's view of the home screen"),
+  "Close the windows of a dock icon": view("which windows are open is one person's view of the home screen"),
+  "Pick one of the windows of a dock icon": view("which window is in front is one person's view of the home screen"),
+  "Several windows of one app": view("windows on the home screen are one person's view of the project"),
+  "Close windows from the dock": view("which windows are open is one person's view of the home screen"),
   "Bring a window to the front": view("which window is in front is one person's view of the home screen"),
   "Snap a window to half the screen": view("where a window sits is kept in one browser only; it changes nothing in the project"),
   "Snap a window to the left or right half": view("where a window sits is kept in one browser only; it changes nothing in the project"),
