@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '3.0.2',
+    date: '2026-12-18T08:04:01.986Z',
     summary: 'In the Product change log, a folder now shows how many changes sit in all its pages and states, and rows with no changes yet stay quiet instead of saying so.',
     items: [
       { type: 'improved', text: 'In the Product change log, a folder shows the total changes of every page and state inside it, and a page, state or folder with no changes leaves its line empty.' },
