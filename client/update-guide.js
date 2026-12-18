@@ -5,8 +5,9 @@ export const updatePrompt = (current, latest) => `Update the ${PACKAGE_NAME} pac
 
 1. Use this project's package manager (npm, pnpm or yarn) to install ${PACKAGE_NAME}@${latest}. Keep it a dev dependency.
 2. After it is installed, read node_modules/${PACKAGE_NAME}/client/changelog.js for the entries between ${current} and ${latest}. If a release needs a change in this project (for example in the canvas frames file or the dev server), make it. If nothing needs changing, leave the project's files alone.
-3. Restart the dev server, open /desos, and confirm every frame still loads.
-4. Tell me the version now installed, what changed in the release, and anything you could not verify.`;
+3. If this release added the product change log (client/changelog.js says so) and this project's product change log is empty or behind (npx desos do productChangelog.list shows behind above 0), run npx desos skill product-changelog, add its rules block from the "Product change log" section of docs/integration.md to this project's AGENTS.md (or CLAUDE.md) if it is not there, and fill the log from every commit of the project's git history, following the skill.
+4. Restart the dev server, open /desos, and confirm every frame still loads.
+5. Tell me the version now installed, what changed in the release, and anything you could not verify.`;
 
 const manualSteps = latest => [
   { title: 'Stop the canvas', text: 'Click the Terminal window where the canvas is running and press Ctrl+C. If you closed that window, skip this step.' },

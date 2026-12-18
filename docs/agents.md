@@ -176,6 +176,25 @@ npx desos do frame.add --source state:<page>/<name>           # put one on a boa
 `sources` lists every state as `type: "state"` with `stateOf`, its page. See [States of pages](integration.md#6-states-of-pages)
 for the setup.
 
+## Product change log
+
+The home screen's **Product change log** shows what changed in the product the project builds, per page, per state and
+globally, by day (not desOS's own change log). Only agents write it, following the skill that ships with the package:
+
+```bash
+npx desos skill product-changelog                     # the procedure; mandatory (MCP: product_changelog_skill)
+npx desos skill product-changelog --install           # pointer stubs in .agents/skills and .claude/skills
+npx desos do productChangelog.list                    # every scope with its count; behind = commits not reviewed into it yet
+npx desos do productChangelog.commits --limit 40      # the next commits to turn into entries, oldest first, with their files
+npx desos do productChangelog.add --scopes '["home","login"]' --type new --text "Sign in remembers you." --day 2026-12-16
+npx desos do productChangelog.review --through <sha>  # the batch is done
+```
+
+`get`, `search`, `edit` and `remove` read and correct it. A change that touched some pages goes into each of them; one that
+touched every page goes into `global` alone (listing every page does that for you); a removed page keeps its history under
+Deleted pages (`page:<id>` with a `title`). The file is `dev/canvas/product-changelog.json`; never edit it by hand. See
+[Product change log](integration.md#product-change-log-desos) for the rules block to copy into AGENTS.md.
+
 ## Over HTTP
 
 A host that serves the canvas answers `/desos/api/canvases` (list with the folder tree, create, import),

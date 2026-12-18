@@ -7,12 +7,16 @@ import { createHistory } from './files-model.js';
 import { renderSettings } from '../settings.js';
 import { renderChangelog, RELEASES_URL } from '../changelog.js';
 import { renderInstallGuide } from '../install-guide.js';
+import { renderUpdate, renderUpdateMessage } from '../update-guide.js';
+import { currentVersion, latestVersion, updateAvailable, checkForUpdate, onUpdateChange } from './update-state.js';
 
 // Words that find a page besides its name.
 const PAGES = [
   { id: 'general', label: 'General', icon: 'gear', words: 'theme mode appearance dark light preference tio sideways scroll zoom' },
   { id: 'changelog', label: 'Change log', icon: 'sparkles', words: 'changelog releases version new improved fixed faster' },
   { id: 'install', label: 'Install in a project', icon: 'package', words: 'setup npm node agent prompt terminal' },
+  // Reached from the version row at the bottom of the list, not listed in it.
+  { id: 'update', label: 'Update', icon: 'package', words: '', hidden: true },
 ];
 
 export function SettingsApp({ storageKey }) {
@@ -30,7 +34,11 @@ export function SettingsApp({ storageKey }) {
   // ---- The list and the page ----
   // The search is the first thing in the list it narrows.
   const pages = h('div', { class: 'settings-app-pages' });
-  const sidebar = h('nav', { class: 'fm-sidebar', 'aria-label': 'Settings' }, searchWrap, pages);
+  // The version row, always at the bottom of the list: the version in use, and a button that checks for a newer one (it turns into Update when there is one).
+  const versionLabel = h('span', { class: 'settings-app-version-label' }, `v${currentVersion}`);
+  const updateButton = Button({ className: 'settings-app-update' }, 'Check for update');
+  const versionRow = h('div', { class: 'settings-app-version' }, versionLabel, updateButton);
+  const sidebar = h('nav', { class: 'fm-sidebar', 'aria-label': 'Settings' }, searchWrap, pages, versionRow);
   const content = h('div', { class: 'fm-content settings-app-content' });
   const el = h('div', { class: 'fm', id: 'settings-app', dataset: { sidebar: 'true' } }, sidebar, h('div', { class: 'fm-main' }, content));
 
@@ -61,6 +69,20 @@ export function SettingsApp({ storageKey }) {
       body.append(h('p', { class: 'settings-app-foot' }, 'Older releases are on GitHub. ', Button({ as: 'a', size: 'xs', href: RELEASES_URL, target: '_blank', rel: 'noopener noreferrer' }, 'View all releases')));
     },
     install(body) { renderInstallGuide(body); },
+    update(body) {
+      const draw = (failed = false) => {
+        body.replaceChildren();
+        if (failed) renderUpdateMessage(body, { title: 'Could not check for updates', text: 'Check your internet connection and try again.', action: { label: 'Try again', run: run } });
+        else if (updateAvailable()) renderUpdate(body, { current: currentVersion, latest: latestVersion() });
+        else renderUpdateMessage(body, { title: 'No updates available', text: `You have the latest version, v${currentVersion}.` });
+      };
+      async function run() {
+        body.replaceChildren();
+        renderUpdateMessage(body, { title: 'Checking for updates…', text: 'This takes a moment.' });
+        try { await checkForUpdate(); if (body.isConnected) draw(); } catch { if (body.isConnected) draw(true); }
+      }
+      if (updateAvailable()) draw(); else run();
+    },
   };
 
   const matches = entry => !query.trim() || `${entry.label} ${entry.words}`.toLowerCase().includes(query.trim().toLowerCase());
@@ -70,7 +92,7 @@ export function SettingsApp({ storageKey }) {
     const current = PAGES.find(entry => entry.id === page);
     // The path starts at the page itself: each setting is its own place, with nothing above it.
     crumbs.replaceChildren(h('li', {}, h('button', { type: 'button', class: 'os-crumb', dataset: { page }, 'aria-current': 'location' }, current.label)));
-    const shown = PAGES.filter(matches);
+    const shown = PAGES.filter(entry => !entry.hidden && matches(entry));
     pages.replaceChildren(...(shown.length
       ? shown.map(entry => h('button', { type: 'button', class: 'fm-space', dataset: { page: entry.id, ...(entry.id === page ? { current: '' } : {}) }, 'aria-current': entry.id === page ? 'page' : 'false' }, Icon(entry.icon), h('span', {}, entry.label)))
       : [h('div', { class: 'settings-app-none', role: 'status' }, h('strong', {}, NO_RESULTS.title), h('p', {}, NO_RESULTS.text))]));
@@ -89,6 +111,15 @@ export function SettingsApp({ storageKey }) {
     if (focused) pages.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
   }
 
+  function showUpdate() {
+    const on = updateAvailable();
+    updateButton.textContent = on ? 'Update' : 'Check for update';
+    updateButton.dataset.variant = on ? 'accent' : 'secondary';
+    versionRow.dataset.update = String(on);
+  }
+  updateButton.addEventListener('click', () => { if (page === 'update') render(); else go('update'); });
+  const stopWatching = onUpdateChange(showUpdate);
+  showUpdate();
   back.addEventListener('click', () => { const next = history.back(); if (next) go(next, { record: false }); });
   forward.addEventListener('click', () => { const next = history.forward(); if (next) go(next, { record: false }); });
   crumbs.addEventListener('click', event => { const crumb = event.target.closest('[data-page]'); if (crumb) go(crumb.dataset.page); });
@@ -112,7 +143,7 @@ export function SettingsApp({ storageKey }) {
     focus() { (pages.querySelector('[aria-current="page"]') ?? search).focus({ preventScroll: true }); },
     refresh: async () => {},
     render,
-    close() {},
+    close() { stopWatching(); },
     get page() { return page; },
     go,
   };

@@ -20,11 +20,13 @@ const DRAG_START = 5;
  *   source.crumbs(place)           [{ label, place }] from the top to where you are
  *   source.scope(space)            { group, args } of the folder commands for that list
  *   source.open(entry, place, { newTab })   what opening an item does; returns a place to go into, or nothing
+ *   source.children(item)          { space, tree, items } when the item unfolds in a list into rows of another list (a page's states), else null
  *   source.itemMenu(entries, place)  [{ id, label, icon, danger?, run() }] for chosen items (Open is added before them)
  *   source.emptyMenu(place)        [{ id, label, icon, run() }] for a right-click on the empty part of the list
  *   source.actionsFirst            toolbar buttons of its own that sit before New folder (Import)
  *   source.actions                 toolbar buttons of its own that sit after it (New canvas)
  *   source.editable()              false when there is no dev server: nothing can change
+ *   source.notice()                a line above the list: text, or { text, action } with a button at its right
  *   source.empty(place, query)     what an empty list says
  *   source.spaces                  the sidebar: [{ id, label, icon }], or none
  *   source.version()               a cheap fingerprint; when it changes, the list loads again
@@ -77,24 +79,35 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   function compute() {
     const items = source.items(place.space);
     // In a list, folders unfold in place; big pictures and a search show one level (a search shows where each result is).
-    entries = searching() ? searchEntries(tree(), items, query) : view === 'list' ? rowsAt(tree(), items, place.folder, opened()) : entriesAt(tree(), items, place.folder).map(entry => ({ ...entry, depth: 0, in: place.folder }));
+    // An item that has a list of its own (a page with states) unfolds in place too: its rows follow it, read only.
+    const expand = item => {
+      const inner = source.children?.(item);
+      return inner && { ...inner, open: opened(inner.space), unfolded: opened(itemFolds(place.space)).has(item.key ?? item.id) };
+    };
+    entries = searching() ? searchEntries(tree(), items, query) : view === 'list' ? rowsAt(tree(), items, place.folder, opened(), expand) : entriesAt(tree(), items, place.folder).map(entry => ({ ...entry, depth: 0, in: place.folder, under: [] }));
   }
-  // Which folders are unfolded in the list (kept in this browser, by list).
+  // Which folders are unfolded in the list, and which items (a page showing its states): kept in this browser, by list.
   const openKey = `${viewKey}:open`;
   let unfolded = {};
   try { unfolded = JSON.parse(localStorage.getItem(openKey)) ?? {}; } catch { unfolded = {}; }
-  const opened = () => new Set(unfolded[place.space] ?? []);
-  function setOpened(set) {
-    unfolded = { ...unfolded, [place.space]: [...set] };
+  const itemFolds = space => `${space}#items`;
+  const opened = (space = place.space) => new Set(unfolded[space] ?? []);
+  function setOpened(set, space = place.space) {
+    unfolded = { ...unfolded, [space]: [...set] };
     try { localStorage.setItem(openKey, JSON.stringify(unfolded)); } catch { /* a courtesy only */ }
   }
   const unfoldable = () => view === 'list' && !searching();
-  function toggleFolder(path, open = !opened().has(path)) {
-    const set = opened();
-    if (open) set.add(path); else set.delete(path);
-    setOpened(set);
-    // A row inside a folder that folds up cannot stay chosen: the folder takes its place.
-    if (!open) { const gone = entries.filter(entry => entry.in === path || entry.in?.startsWith(`${path}/`)).map(entryId); if (gone.some(id => choice.has(id) || id === active)) { choice.set([...[...choice.ids].filter(id => !gone.includes(id)), `folder:${path}`]); if (gone.includes(active)) active = `folder:${path}`; } }
+  /** Folders and items that hold rows fold: which set remembers it, and under what. */
+  const foldOf = entry => entry.kind === 'folder' ? { space: entry.space ?? place.space, key: entry.path } : { space: itemFolds(place.space), key: entry.key };
+  const foldable = entry => entry.kind === 'folder' || Boolean(entry.foldable);
+  const isUnfolded = entry => { const { space, key } = foldOf(entry); return opened(space).has(key); };
+  function toggleFold(entry, open = !isUnfolded(entry)) {
+    const { space, key } = foldOf(entry), set = opened(space);
+    if (open) set.add(key); else set.delete(key);
+    setOpened(set, space);
+    // A row inside something that folds up cannot stay chosen: what folds takes its place.
+    const id = entryId(entry);
+    if (!open) { const gone = entries.filter(row => row.under?.includes(id)).map(entryId); if (gone.some(row => choice.has(row) || row === active)) { choice.set([...[...choice.ids].filter(row => !gone.includes(row)), id]); if (gone.includes(active)) active = id; } }
     render();
   }
   const ids = () => entries.map(entryId);
@@ -110,11 +123,12 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     // The badge has a place of its own on every row, empty or not, so the columns of a list line up.
     const badge = !folder && item.badge ? h('span', { class: 'fm-badge', dataset: { tooltip: item.badge.tooltip ?? '' } }, Icon(item.badge.icon), h('span', {}, item.badge.text)) : null;
     // In a list every row has a place at its left for the fold arrow, a folder's own or an empty one, and a row inside a folder sits further in.
+    const folds = unfoldable() && foldable(entry), open = folds && isUnfolded(entry);
     const twisty = unfoldable() ? h('span', { class: 'fm-twisty', dataset: { depth: String(entry.depth ?? 0) }, 'aria-hidden': 'true' },
-      ...(folder ? [Icon(opened().has(entry.path) ? 'chevron-up' : 'chevron-down')] : [])) : null;
+      ...(folds ? [Icon(open ? 'chevron-up' : 'chevron-down')] : [])) : null;
     twisty?.style.setProperty('--depth', String(entry.depth ?? 0));
-    if (twisty && folder) twisty.dataset.fold = opened().has(entry.path) ? 'open' : 'closed';
-    return h('div', { class: 'fm-entry', role: 'option', id: `${id}-entry-${entries.indexOf(entry)}`, dataset: { id: key, kind: entry.kind }, 'aria-selected': String(choice.has(key)), 'aria-label': `${folder ? 'Folder ' : ''}${name}` },
+    if (twisty && folds) twisty.dataset.fold = open ? 'open' : 'closed';
+    return h('div', { class: 'fm-entry', role: 'option', id: `${id}-entry-${entries.indexOf(entry)}`, dataset: { id: key, kind: entry.kind, ...(entry.readonly ? { readonly: '' } : {}) }, 'aria-selected': String(choice.has(key)), 'aria-label': `${folder ? 'Folder ' : ''}${name}`, ...(folds ? { 'aria-expanded': String(open) } : {}) },
       ...(twisty ? [twisty] : []),
       picture,
       h('span', { class: 'fm-text' }, h('span', { class: 'fm-name' }, ...(editing?.key === key ? [editing.input] : marked(name, entry.range))), where, h('span', { class: 'fm-meta' }, meta)),
@@ -144,7 +158,8 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       button.querySelector('.fm-space-count').textContent = String(source.items(button.dataset.space).length);
     }
     const note = source.notice?.();
-    notice.hidden = !note; notice.textContent = note ?? '';
+    // A notice is text, or { text, action } with a node (a button) at its right.
+    notice.hidden = !note; notice.replaceChildren(...(note ? [typeof note === 'string' ? note : h('span', { class: 'fm-notice-text' }, note.text), ...(note.action ? [note.action] : [])] : []));
     drawing = true;
     list.replaceChildren(...entries.map(tile));
     drawing = false;
@@ -197,7 +212,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
 
   /** Opening: a folder goes in; an item does what its source says (a canvas opens, a page with states shows them). */
   function openEntry(entry, { newTab = false } = {}) {
-    if (entry.kind === 'folder') { go({ space: place.space, folder: entry.path }); return; }
+    if (entry.kind === 'folder') { go({ space: entry.space ?? place.space, folder: entry.path }); return; }
     const next = source.open(entry, place, { newTab });
     if (next) go(next);
   }
@@ -213,12 +228,13 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     choice.press(ids(), node.dataset.id, modifiers);
     active = node.dataset.id;
     showChoice();
-    startDrag(event, node);
+    // What is shown inside another list (the states of a page) is looked at and opened here, never dragged.
+    if (!node.hasAttribute('data-readonly')) startDrag(event, node);
   });
   list.addEventListener('click', event => {
     // The fold arrow only folds or unfolds: the folder is not chosen, and nothing else happens.
     const twisty = event.target.closest('.fm-twisty[data-fold]');
-    if (twisty) { event.stopPropagation(); toggleFolder(twisty.closest('.fm-entry').dataset.id.slice('folder:'.length)); return; }
+    if (twisty) { event.stopPropagation(); const entry = entries.find(item => entryId(item) === twisty.closest('.fm-entry').dataset.id); if (entry) toggleFold(entry); return; }
     const node = event.target.closest('.fm-entry');
     if (!node || dragged || event.metaKey || event.ctrlKey || event.shiftKey) return;
     // A plain click on one of several chosen: only that one stays chosen (once it is clear no drag began).
@@ -305,11 +321,13 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     // In a list, Right unfolds a folder and Left folds it (or goes to the folder a row is in); anywhere else the arrows move.
     if (unfoldable() && (event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !mod && !event.shiftKey) {
       const entry = entries.find(item => entryId(item) === active);
-      const unfolded = entry?.kind === 'folder' && opened().has(entry.path);
-      if (entry?.kind === 'folder' && event.key === 'ArrowRight' && !unfolded) { event.preventDefault(); toggleFolder(entry.path, true); return; }
+      const open = Boolean(entry && foldable(entry) && isUnfolded(entry));
+      if (entry && foldable(entry) && event.key === 'ArrowRight' && !open) { event.preventDefault(); toggleFold(entry, true); return; }
       if (entry && event.key === 'ArrowLeft') {
-        if (unfolded) { event.preventDefault(); toggleFolder(entry.path, false); return; }
-        if (entry.in && entry.in !== place.folder) { event.preventDefault(); active = `folder:${entry.in}`; choice.set([active]); showChoice(); return; }
+        if (open) { event.preventDefault(); toggleFold(entry, false); return; }
+        // Left on a row inside something goes to the row it sits in.
+        const parent = entry.under?.at(-1);
+        if (parent) { event.preventDefault(); active = parent; choice.set([active]); showChoice(); return; }
       }
     }
     if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) && !mod) {
@@ -322,9 +340,9 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       const entry = entries.find(item => entryId(item) === active) ?? (choice.ids.size === 1 ? chosenEntries()[0] : null);
       if (entry) { event.preventDefault(); openEntry(entry); }
     } else if (mod && event.key.toLowerCase() === 'a') { event.preventDefault(); choice.all(order); showChoice(); }
-    else if (event.key === 'F2' && editable()) { const [entry] = chosenEntries(); if (entry) { event.preventDefault(); rename(entry); } }
+    else if (event.key === 'F2' && editable()) { const [entry] = chosenEntries(); if (entry && !entry.readonly) { event.preventDefault(); rename(entry); } }
     else if ((event.key === 'Delete' || event.key === 'Backspace') && editable()) {
-      const folders = chosenEntries().filter(entry => entry.kind === 'folder');
+      const folders = chosenEntries().filter(entry => entry.kind === 'folder' && !entry.readonly);
       if (folders.length && folders.length === choice.ids.size) { event.preventDefault(); removeFolders(folders); }
     } else if (event.key === 'Escape' && choice.ids.size) { event.preventDefault(); choice.clear(); showChoice(); }
     else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
@@ -434,7 +452,9 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
 
   async function makeFolder() {
     if (!editable()) return;
-    const answer = await send([folderCommand('create', { path: joinPath(searching() ? '' : place.folder, 'New folder') })]);
+    // A search lists only what it finds, so a folder made under it would not show: the search ends first, and the folder is made where you are.
+    if (searching()) { query = ''; search.value = ''; active = null; choice.clear(); render(); }
+    const answer = await send([folderCommand('create', { path: joinPath(place.folder, 'New folder') })]);
     if (!answer) return;
     // The folder is there with a name of its own; the name is already open to type over.
     const made = answer.results[0].path, entry = entries.find(item => entryId(item) === `folder:${made}`);
@@ -517,7 +537,8 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       const one = menuFor.length === 1 ? menuFor[0] : null;
       if (one?.kind === 'folder') add('open', 'Open', 'open', () => openEntry(one));
       for (const action of one?.kind === 'item' || menuFor.every(entry => entry.kind === 'item') ? source.itemMenu(menuFor.filter(entry => entry.kind === 'item'), place) : []) add(action.id, action.label, action.icon, action.run, action);
-      if (editable()) {
+      // Rows shown inside another list cannot be renamed, moved or deleted from here.
+      if (editable() && !menuFor.some(entry => entry.readonly)) {
         if (one?.kind === 'folder') add('rename', 'Rename', 'edit', () => rename(one));
         add('move', 'Move to…', 'folder', () => moveTo(menuFor));
         const folders = menuFor.filter(entry => entry.kind === 'folder');
@@ -565,7 +586,8 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       if (next.pointerId !== pointer) return;
       if (!dragging) {
         if (Math.hypot(next.clientX - x, next.clientY - y) < DRAG_START) return;
-        dragging = { entries: chosenEntries().length ? chosenEntries() : entries.filter(entry => entryId(entry) === node.dataset.id), drop: null };
+        const carried = chosenEntries().filter(entry => !entry.readonly);
+        dragging = { entries: carried.length ? carried : entries.filter(entry => entryId(entry) === node.dataset.id), drop: null };
         dragged = true;
         ghost = h('div', { class: 'fm-ghost', 'aria-hidden': 'true' }, Icon(dragging.entries[0].kind === 'folder' ? 'folder' : dragging.entries[0].item.icon ?? 'document'),
           h('span', {}, dragging.entries.length === 1 ? (dragging.entries[0].kind === 'folder' ? dragging.entries[0].name : dragging.entries[0].item.title) : plural(dragging.entries.length, 'item')));
@@ -603,32 +625,90 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       if (!canDropInto(carried, to.folder)) return null;
       return { node: crumb, crumb: true, target: { into: to.folder } };
     }
+    // In a list the line is always there, at the level the pointer picks (see levelDrop).
+    if (view === 'list' && !searching() && content.contains(under)) return levelDrop(x, y, carried);
     const node = under.closest('.fm-entry');
     if (node) {
       const entry = entries.find(item => entryId(item) === node.dataset.id);
-      if (!entry || carried.includes(entry)) return null;
+      if (!entry || entry.readonly || carried.includes(entry)) return null;
       const box = node.getBoundingClientRect();
       const along = view === 'list' ? (y - box.top) / box.height : (x - box.left) / box.width;
       let edge = entry.kind === 'folder' ? (along < 0.25 ? 'before' : along > 0.75 ? 'after' : null) : (along < 0.5 ? 'before' : 'after');
       // The bottom of a folder that is unfolded is its own inside, not the place after it: its rows are right below.
-      if (edge === 'after' && entry.kind === 'folder' && unfoldable() && opened().has(entry.path)) edge = null;
+      if (edge === 'after' && foldable(entry) && unfoldable() && isUnfolded(entry)) edge = entry.kind === 'folder' ? null : 'skip';
+      if (edge === 'skip') return null;
       if (entry.kind === 'folder' && !edge) return canDropInto(carried, entry.path) ? { node, target: { into: entry.path } } : null;
       // A new order only in a folder as it is (a search mixes folders).
       if (searching()) return entry.kind === 'folder' && canDropInto(carried, entry.path) ? { node, target: { into: entry.path } } : null;
       // A new order among the rows of the same folder: a row inside an unfolded folder is ordered there, not at the top.
-      const siblings = entries.filter(item => item.in === entry.in), keys = siblings.map(item => item.key), at = siblings.indexOf(entry);
+      if (!canDropInto(carried, entry.in)) return null;
+      const siblings = entries.filter(item => !item.space && item.in === entry.in), keys = siblings.map(item => item.key), at = siblings.indexOf(entry);
       const before = edge === 'before' ? entry.key : siblings[at + 1]?.key ?? null;
       return { node, edge, target: { reorder: { folder: entry.in, keys, before } } };
     }
     if (content.contains(under) && !searching()) {
       // Past the last entry: to the end of this folder (or into it, for what comes from elsewhere).
-      return { node: null, target: { reorder: { folder: place.folder, keys: entries.filter(item => item.in === place.folder).map(item => item.key), before: null } } };
+      return { node: null, target: { reorder: { folder: place.folder, keys: entries.filter(item => !item.space && item.in === place.folder).map(item => item.key), before: null } } };
     }
     return null;
+  }
+  /**
+   * A drop in a list, like the Layers and Boards sections: the pointer picks a gap between two rows, and how far right it is
+   * picks the level of the gap (inside the folder above, or one folder out, or two). The middle of a folder row drops into it.
+   * Rows that are moving do not count, and the rows of another list shown under a page (its states) belong to that page, so
+   * a gap among them is the gap after the page. Returns { node?, target, line? } where line = { x, y, right } is where it draws.
+   */
+  const NEST = 20;
+  function levelDrop(x, y, carried) {
+    const nodes = new Map([...list.children].map(node => [node.dataset.id, node]));
+    const byId = new Map(entries.map(entry => [entryId(entry), entry]));
+    const carriedIds = new Set(carried.map(entryId));
+    const moves = entry => carriedIds.has(entryId(entry)) || entry.under.some(id => carriedIds.has(id));
+    const logical = entries.filter(entry => !entry.readonly && !moves(entry));
+    const rect = entry => nodes.get(entryId(entry)).getBoundingClientRect();
+    // The bottom of a row with the rows of another list under it.
+    const ownerOf = row => byId.get([...row.under].reverse().find(id => !byId.get(id)?.readonly));
+    const blockBottom = entry => { let bottom = rect(entry).bottom; for (const other of entries) if (other.readonly && ownerOf(other) === entry) bottom = Math.max(bottom, rect(other).bottom); return bottom; };
+    const here = [...list.children].length ? list.getBoundingClientRect() : content.getBoundingClientRect();
+    const first = entries[0] && nodes.get(entryId(entries[0]))?.querySelector('.fm-twisty');
+    const base = first ? first.getBoundingClientRect().left : here.left;
+    const keysIn = folder => entries.filter(entry => !entry.space && entry.in === folder).map(entry => entry.key);
+    let gap = logical.length;
+    for (const [index, entry] of logical.entries()) {
+      const box = rect(entry);
+      if (y >= blockBottom(entry)) continue;
+      if (entry.kind === 'folder' && y > box.top + box.height / 4 && y < box.bottom - box.height / 4) {
+        const node = nodes.get(entryId(entry));
+        return canDropInto(carried, entry.path) ? { node, target: { into: entry.path } } : null;
+      }
+      gap = y < box.top + box.height / 2 ? index : index + 1;
+      break;
+    }
+    const above = logical[gap - 1], below = logical[gap];
+    const emptyOpen = above?.kind === 'folder' && isUnfolded(above) && !logical.some(entry => entry.in === above.path);
+    const min = below ? below.depth : 0, max = Math.max(min, above ? above.depth + (emptyOpen ? 1 : 0) : 0);
+    const depth = Math.min(max, Math.max(min, Math.floor((x - base) / NEST)));
+    let folder = place.folder, before = null;
+    if (below && below.depth === depth) { folder = below.in; before = below.key; }
+    else if (above && depth === above.depth + 1) { folder = above.path; }
+    else {
+      let at = above;
+      while (at && at.depth > depth) at = byId.get(at.under.at(-1));
+      if (at) folder = at.in;
+    }
+    if (!canDropInto(carried, folder)) return null;
+    const top = above ? blockBottom(above) : below ? rect(below).top : here.top;
+    return { target: { reorder: { folder, keys: keysIn(folder), before } }, line: { x: base + depth * NEST, y: top, right: here.right } };
   }
   function showDrop(drop) {
     for (const node of el.querySelectorAll('[data-drop]')) delete node.dataset.drop;
     line.hidden = true;
+    if (drop?.line) {
+      const frame = content.getBoundingClientRect();
+      line.hidden = false; line.dataset.axis = 'row';
+      Object.assign(line.style, { left: `${drop.line.x - frame.left}px`, top: `${drop.line.y - frame.top + content.scrollTop - 1}px`, width: `${Math.max(24, drop.line.right - drop.line.x)}px`, height: '' });
+      return;
+    }
     if (!drop?.node) return;
     if (drop.refuse) { drop.node.dataset.drop = 'refuse'; return; }
     if (drop.target.into !== undefined) { drop.node.dataset.drop = 'into'; return; }

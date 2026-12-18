@@ -52,6 +52,18 @@ assert.deepEqual([...reopenAs(new Set(['Auth', 'Auth/Recovery', 'Other']), 'Auth
 const states = [{ id: 'state:login/empty', key: 'empty', title: 'Empty' }, { id: 'state:login/wrong', key: 'wrong', title: 'Wrong password' }];
 const stateEntries = entriesAt({ folders: ['Error'], place: { wrong: 'Error' }, order: {} }, states, '');
 assert.deepEqual(stateEntries.map(entry => entry.kind === 'folder' ? entry.path : entry.item.id), ['Error', 'state:login/empty'], 'states sit in the tree by their name and keep their own item');
+// An item can unfold too (a page shows its states): its rows follow it, one level in, read only, named after their own list.
+const stateTree = { folders: ['Error'], place: { wrong: 'Error' }, order: {} };
+const expand = open => item => item.id === 'login' ? { space: 'states:login', tree: stateTree, items: states.map(({ id, key, title }) => ({ id, key, title })), open: new Set(), unfolded: open } : null;
+assert.deepEqual(rowsAt(tree, items, 'Auth', new Set(), expand(false)).map(row => [row.key, row.foldable ?? false, row.unfolded ?? false]).filter(([key]) => key === 'login'), [['login', true, false]], 'a page with states can unfold, folded to begin with');
+const withStates = rowsAt(tree, items, 'Auth', new Set(), expand(true));
+const loginAt = withStates.findIndex(row => row.key === 'login');
+assert.deepEqual(withStates.slice(loginAt + 1, loginAt + 3).map(row => [row.space, row.readonly, row.depth, entryId(row), row.under]), [
+  ['states:login', true, 1, 'folder:states:login/Error', ['item:login']],
+  ['states:login', true, 1, 'item:states:login/empty', ['item:login']],
+], 'its states follow it one level in, in their own folders, saying which row they sit under');
+assert.equal(withStates.filter(row => !row.space).every(row => row.under.length === 0 || row.under.every(id => id.startsWith('folder:'))), true, 'rows of the list itself are not read only');
+assert.notEqual(entryId({ kind: 'item', key: 'empty' }), entryId({ kind: 'item', key: 'empty', space: 'states:login' }), 'a state and a page can share a name');
 assert.deepEqual(searchEntries(tree, items, 'auth').map(entry => `${entry.in}:${entry.kind === 'folder' ? entry.path + '/' : entry.key}`), [':Auth/', 'Auth:Auth/Recovery/', 'Auth/Recovery:reset', 'Auth:login', 'Auth:signup'], 'a folder name brings everything in it, each saying where it is');
 assert.deepEqual(searchEntries(tree, items, 'reset').map(entry => entry.in), ['Auth/Recovery'], 'a found page says which folder it is in');
 assert.deepEqual(searchEntries(tree, items, ' '), [], 'a blank search finds nothing (the folder shows instead)');
@@ -71,6 +83,15 @@ assert.deepEqual(dropCommands(pages, [{ ...home, from: '' }, { ...archive }], { 
 assert.deepEqual(dropCommands(pages, [auth], { into: 'Auth/Recovery' }), [], 'a folder never goes into a folder inside it');
 assert.equal(canDropInto([auth], 'Auth/Recovery'), false); assert.equal(canDropInto([home], 'Auth'), true);
 assert.deepEqual(dropCommands(pages, [{ ...home, from: 'Auth' }], { into: 'Auth' }), [], 'a page dropped into the folder it is in moves nowhere');
+// Dragged out of an unfolded folder onto the list itself (between two rows, or past the last one): it is put there, then placed.
+const login = { kind: 'item', key: 'login', in: 'Auth' }, topKeys = atTop.map(entry => entry.key);
+assert.deepEqual(dropCommands(pages, [login], { reorder: { folder: '', keys: topKeys, before: 'Auth/' } }), [
+  { command: 'pageFolder.put', in: 'production', items: ['login'], folder: '' },
+  { command: 'pageFolder.order', in: 'production', folder: '', keys: ['home', 'login', 'Auth/', 'Archive/'] },
+], 'a page dragged out of a folder, dropped between two rows of the list, leaves the folder and takes that place');
+assert.deepEqual(dropCommands(pages, [login], { reorder: { folder: '', keys: topKeys, before: null } }).map(entry => [entry.command, entry.keys?.at(-1)]), [['pageFolder.put', undefined], ['pageFolder.order', 'login']], 'past the last row it goes to the end');
+assert.deepEqual(dropCommands(pages, [{ ...auth, in: '' }], { reorder: { folder: 'Auth', keys: ['Auth/Recovery/', 'login', 'signup'], before: null } }), [], 'a folder is never dropped into itself, in a new order or not');
+assert.deepEqual(dropCommands(pages, [{ kind: 'folder', key: 'Recovery/', path: 'Auth/Recovery', in: 'Auth' }], { reorder: { folder: '', keys: topKeys, before: 'home' } }).map(entry => entry.command), ['pageFolder.move', 'pageFolder.order'], 'a folder dragged out moves up, then takes its place');
 assert.deepEqual(dropCommands({ group: 'canvasFolder', args: {} }, [archive], { reorder: { folder: '', keys: atTop.map(entry => entry.key), before: 'home' } }),
   [{ command: 'canvasFolder.order', folder: '', keys: ['Archive/', 'home', 'Auth/'] }], 'a drop between two entries sets the order');
 assert.deepEqual(dropCommands(pages, [home], { reorder: { folder: '', keys: ['home', 'Auth/'], before: 'Auth/' } }), [], 'no change, no command');

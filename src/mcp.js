@@ -81,6 +81,12 @@ export function createTools(options) {
       inputSchema: { type: "object", properties: {} },
       run: async () => readFile(SKILLS.states, "utf8"),
     },
+    {
+      name: "product_changelog_skill",
+      description: "Prints the skill for the product change log (what changed in the product the project builds, per page, per state and globally, by day). Mandatory: read it and follow it before filling the log from git history, and after any change to the product that a user would notice. The commands are productChangelog.* run with canvas_do.",
+      inputSchema: { type: "object", properties: {} },
+      run: async () => readFile(SKILLS["product-changelog"], "utf8"),
+    },
     ...stateActions.map(action => ({
       name: `state_${action.name}`,
       description: `${action.summary} Follow the skill (state_skill).`,

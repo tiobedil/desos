@@ -16,17 +16,28 @@ export function entriesAt(tree, items, folder) {
 
 /**
  * The rows of a list in which folders unfold: what sits in `folder`, and under each folder in `open` (a Set of paths) what
- * sits in it, one level deeper. Rows are as entriesAt, plus `depth` (0 at the top) and `in` (the folder a row sits in).
+ * sits in it, one level deeper. Rows are as entriesAt, plus `depth` (0 at the top), `in` (the folder a row sits in) and
+ * `under` (the ids of the rows it sits below, outermost first, so folding one takes them all away).
+ *
+ * `expand(item)` lets an item unfold too (a page shows its states): it returns null, or { space, tree, items, open, unfolded }:
+ * the list inside it, which of its folders are open, and whether it is open itself. The item's row is marked `foldable` (and
+ * `unfolded`); the rows inside carry `space` and `readonly`, because they belong to another list than the one in view.
  */
-export function rowsAt(tree, items, folder, open) {
+export function rowsAt(tree, items, folder, open, expand = null) {
   const rows = [];
-  const walk = (at, depth) => {
+  const walk = (tree, items, open, at, depth, under, space) => {
     for (const entry of entriesAt(tree, items, at)) {
-      rows.push({ ...entry, depth, in: at });
-      if (entry.kind === 'folder' && open.has(entry.path)) walk(entry.path, depth + 1);
+      const row = { ...entry, depth, in: at, under, ...(space ? { space, readonly: true } : {}) };
+      rows.push(row);
+      const id = entryId(row);
+      if (entry.kind === 'folder') { if (open.has(entry.path)) walk(tree, items, open, entry.path, depth + 1, [...under, id], space); continue; }
+      const inner = !space && expand?.(entry.item);
+      if (!inner) continue;
+      row.foldable = true; row.unfolded = Boolean(inner.unfolded);
+      if (inner.unfolded) walk(inner.tree, inner.items, inner.open, '', depth + 1, [...under, id], inner.space);
     }
   };
-  walk(folder, 0);
+  walk(tree, items, open, folder, 0, [], null);
   return rows;
 }
 
@@ -46,8 +57,11 @@ export function searchEntries(tree, items, query) {
     : { kind: 'item', key: hit.item.id, item: hit.item.original, in: hit.folder, range: hit.range });
 }
 
-/** A stable id for an entry on screen: folders by path (two folders can share a name in different places). */
-export const entryId = entry => entry.kind === 'folder' ? `folder:${entry.path}` : `item:${entry.key}`;
+/**
+ * A stable id for an entry on screen: folders by path (two folders can share a name in different places). A row that sits
+ * inside another list (the states of a page) is named after that list, as a state and a page can share a name.
+ */
+export const entryId = entry => `${entry.kind === 'folder' ? 'folder' : 'item'}:${entry.space ? `${entry.space}/` : ''}${entry.kind === 'folder' ? entry.path : entry.key}`;
 
 /**
  * The order of a folder after moving `moving` (keys) to sit right before `before` (a key, or null for the end). Keys that
@@ -73,18 +87,25 @@ export function reorderKeys(keys, moving, before) {
  */
 export function dropCommands(scope, moving, target) {
   const command = (name, args) => ({ command: `${scope.group}.${name}`, ...scope.args, ...args });
+  const whereFrom = entry => entry.in ?? entry.from;
+  const fits = (entry, folder) => entry.kind !== 'folder' || (folder !== entry.path && !folder.startsWith(`${entry.path}/`));
+  const putAll = (entries, folder) => {
+    const items = entries.filter(entry => entry.kind === 'item' && whereFrom(entry) !== folder).map(entry => entry.key);
+    const folders = entries.filter(entry => entry.kind === 'folder' && parentOf(entry.path) !== folder && fits(entry, folder));
+    return [
+      ...(items.length ? [command('put', { items, folder })] : []),
+      ...folders.map(entry => command('move', { path: entry.path, parent: folder })),
+    ];
+  };
   if (target.reorder) {
     const { folder, keys, before } = target.reorder;
-    const next = reorderKeys(keys, moving.map(entry => entry.key), before);
-    return next.join('\n') === keys.join('\n') ? [] : [command('order', { folder, keys: next })];
+    // What comes from another folder (dragged out of an unfolded one, say) is put into this one first, then placed.
+    const carried = moving.filter(entry => fits(entry, folder));
+    const foreign = carried.filter(entry => (whereFrom(entry) ?? folder) !== folder);
+    const next = reorderKeys([...keys, ...foreign.map(entry => entry.key).filter(key => !keys.includes(key))], carried.map(entry => entry.key), before);
+    return [...putAll(foreign, folder), ...(foreign.length || next.join('\n') !== keys.join('\n') ? [command('order', { folder, keys: next })] : [])];
   }
-  const into = target.into;
-  const items = moving.filter(entry => entry.kind === 'item' && (entry.in ?? entry.from) !== into).map(entry => entry.key);
-  const folders = moving.filter(entry => entry.kind === 'folder' && parentOf(entry.path) !== into && into !== entry.path && !into.startsWith(`${entry.path}/`));
-  return [
-    ...(items.length ? [command('put', { items, folder: into })] : []),
-    ...folders.map(entry => command('move', { path: entry.path, parent: into })),
-  ];
+  return putAll(moving, target.into);
 }
 
 /** True when `entries` can be dropped into `folder`: no folder would go into itself or a folder inside it. */

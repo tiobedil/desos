@@ -11,7 +11,8 @@
       },
       "order": {
         "": [
-          "home"
+          "home",
+          "State test/"
         ]
       }
     },
@@ -29,7 +30,12 @@
         "update-states": "Canvas",
         "wallpaper-dither": "Canvas"
       },
-      "order": {}
+      "order": {
+        "": [
+          "sample",
+          "Canvas/"
+        ]
+      }
     }
   }
 }

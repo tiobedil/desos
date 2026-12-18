@@ -11,6 +11,8 @@ import { BoardError } from "./boards.js";
 import { defaultBoardName } from "../client/board-file.js";
 import { createCanvasDocument } from "./document/index.js";
 import { PROJECT_GROUPS } from "./document/commands/index.js";
+
+const PRODUCT_CHANGELOG_READS = new Set(["productChangelog.list", "productChangelog.get", "productChangelog.search"]);
 import { cleanTree } from "../client/folder-tree.js";
 import { createFolderFile, PAGE_FOLDERS_FORMAT } from "./folder-file.js";
 import { DocumentError } from "./document/format.js";
@@ -143,8 +145,8 @@ export function createCanvasHost(options = {}) {
    * What the Page Manager shows: every page of the project (read afresh, an agent may have just added one), every state, and
    * the folder trees. The config is imported without scanning for components, so it stays quick.
    */
-  async function pagesListing() {
-    const loaded = await loadProject(project, { scan: false });
+  async function pagesListing(given = null) {
+    const loaded = given ?? await loadProject(project, { scan: false });
     const doc = createCanvasDocument(project, loaded);
     const { trees, hash } = await doc.pageFolders.read();
     const pages = loaded.screens.map(page => ({ id: page.id, title: page.title, kind: page.kind, src: page.src, preset: page.preset, width: page.width, height: page.height, thumbnail: `/desos/thumbnails/${encodeURIComponent(page.id)}.webp` }));
@@ -160,6 +162,12 @@ export function createCanvasHost(options = {}) {
     const walk = async folder => { for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) { const full = path.join(folder, entry.name); if (entry.isDirectory()) await walk(full); else await add(full); } };
     await walk(project.statesDir);
     return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 16);
+  }
+
+  /** A fingerprint of what the Product change log app shows: the pages, and the change log's own file. */
+  async function changelogVersion() {
+    const info = await stat(project.productChangelogFile).catch(() => null);
+    return createHash("sha256").update(`${await pagesVersion()}|${info ? `${info.size}:${info.mtimeMs}` : "-"}`).digest("hex").slice(0, 16);
   }
 
   /** `board` and `canvas` ids come from the address; the store refuses anything that is not one. */
@@ -192,6 +200,9 @@ export function createCanvasHost(options = {}) {
    *   PUT    /desos/api/canvases/<c>/order             { folder, keys }
    *   POST   /desos/api/commands                       { commands } runs canvas.*, canvasFolder.* and pageFolder.* commands (the home screen)
    *   GET    /desos/api/pages                          { pages, states, trees, hash, warnings, version }: what the Page Manager shows
+   *   GET    /desos/api/product-changelog              the Product change log app: { pages, states, trees, log: { scopes, behind, reviewedThrough }, version }
+   *   GET    /desos/api/product-changelog/<scope>      one scope's days: { scope, title, kind, days }  (scope: global, page:<id>, state:<page>/<name>, percent-encoded)
+   *   GET    /desos/api/product-changelog/version      { version }: changes when a page, a state, the page folders or the change log change
    *   GET    /desos/api/pages/version                  { version }: changes when pages.js, a state or the page folders change
    *   GET    /desos/api/schema
    * A folder's path is its names joined by "/", percent-encoded as one piece.
@@ -205,6 +216,7 @@ export function createCanvasHost(options = {}) {
     if (first === "commands" && method === "POST") {
       const body = await readJson(request) ?? {};
       const commands = Array.isArray(body.commands) ? body.commands : [];
+      if (commands.some(entry => typeof entry?.command === "string" && entry.command.startsWith("productChangelog.") && !PRODUCT_CHANGELOG_READS.has(entry.command))) throw new BoardError(403, "Only an agent writes the product change log (desos do), never the canvas.");
       if (!commands.length || !commands.every(entry => typeof entry?.command === "string" && PROJECT_GROUPS.has(entry.command.split(".")[0]))) throw new BoardError(400, "Only canvas.*, canvasFolder.* and pageFolder.* commands run here; a board's commands go to its own address.");
       const fresh = createCanvasDocument(project, await loadProject(project, { scan: false }));
       reply(response, 200, await fresh.apply(commands));
@@ -214,6 +226,19 @@ export function createCanvasHost(options = {}) {
       if (canvasId === "version") reply(response, 200, { version: await pagesVersion() });
       else if (canvasId === undefined) reply(response, 200, { ...(await pagesListing()), version: await pagesVersion() });
       else throw new BoardError(404, "That is not something the pages can do.");
+      return;
+    }
+    if (first === "product-changelog" && method === "GET") {
+      // What the Product change log app shows: the pages as the Page Manager lists them, with how much each has, and one scope's days.
+      if (canvasId === "version") { reply(response, 200, { version: await changelogVersion() }); return; }
+      const loaded = await loadProject(project, { scan: false }), fresh = createCanvasDocument(project, loaded);
+      if (canvasId === undefined) {
+        const [{ results: [log] }, listing] = await Promise.all([fresh.apply([{ command: "productChangelog.list" }]), pagesListing(loaded)]);
+        reply(response, 200, { ...listing, log, file: path.relative(project.root, project.productChangelogFile), version: await changelogVersion() });
+      } else {
+        const { results: [found] } = await fresh.apply([{ command: "productChangelog.get", scope: canvasId }]);
+        reply(response, 200, found);
+      }
       return;
     }
     if (first !== "canvases") throw new BoardError(404, "That is not something the canvases can do.");

@@ -39,7 +39,7 @@ export function folderFileText(trees, format) {
 
 const STALE_LOCK = 5000;
 /** Takes the lock file (waiting up to a few seconds for another process to let go of it). Returns the way to let go. */
-async function lock(target) {
+export async function lock(target) {
   await mkdir(path.dirname(target), { recursive: true });
   const until = Date.now() + 8000;
   for (;;) {

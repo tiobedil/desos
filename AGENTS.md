@@ -116,6 +116,23 @@ states and of canvases are names only (`src/folder-file.js`, `client/folder-tree
   result says which folders it is in. Keep them in step.
 - Check the home screen end to end with `node tests/home-browser.mjs [--shots <folder>]` (its own server on a free port).
 
+## Product change log
+
+The Product change log (home screen, emerald clock) shows what changed in the product a project builds, per page, per state and globally,
+by day. It is not the desOS Change log above. Code: `src/product-changelog.js` (the file `dev/canvas/product-changelog.json`, git history),
+`src/document/commands/productChangelog.js` (the commands), `client/home/changelog-app.js` and `client/product-changelog-model.js` (the app).
+
+- **Only agents write it** (`productChangelog.*`; the dev server refuses writes from the browser). The app only looks and searches.
+- **It follows the Page Manager**: same folders and order (from `page-folders.json`), Global first, a removed page last in Deleted pages.
+- **A change that touched some pages shows in each of them, not in global; one that touched every page is global alone.**
+- **Use the skill.** `skills/desos-product-changelog/SKILL.md` (`desos skill product-changelog`) is the only copy and moves with the
+  package; update it in the same change when a command, an argument or the file changes. `pnpm check:changelog` fails when
+  `src/product-changelog.js` or the commands changed and the skill did not (`--no-skill "reason"` only when nothing an agent does changed).
+- **Write it yourself, every turn.** There is no hook: the rule is the hook. Before you report any piece of work as done, if a person
+  using the product would notice a change, add the entry in the same turn (do not wait to be asked). Then run `productChangelog.list`;
+  when `behind` is above 0, write the missing commits in too. Say in your final message which entries you added, or why none.
+- Check it end to end with `node tests/changelog-browser.mjs [--shots <folder>]` (its own server on a free port) and `tests/unit/product-changelog.mjs`.
+
 ## States of pages
 
 A state shows a page in one state (empty, filled, an error, signed in or out), driven by a recipe in

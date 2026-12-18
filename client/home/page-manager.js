@@ -48,6 +48,12 @@ export function PageManager({ say, storageKey, run }) {
           ...(count ? { badge: { icon: 'state', text: String(count), tooltip: `${plural(count, 'state')}: double-click to see them` } } : {}) };
       });
     },
+    /** In a list a page with states unfolds: its states, in their own folders, show right below it (to open, not to change). */
+    children(item) {
+      if (!item.page || !statesOf(item.id).length) return null;
+      const space = `states:${item.id}`;
+      return { space, tree: treeNamed(space), items: source.items(space) };
+    },
     /** Production / Auth / Login / Error: in a page's states, the path to the page comes first. */
     crumbs(place) {
       const page = pageOf(place.space);

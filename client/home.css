@@ -7,7 +7,7 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 
 :root {
   --os-dock-icon: 40px; --os-dock-pad: 10px; --os-dock-gap: 10px; --os-dock-icon-radius: 10px;
-  --os-indigo: oklch(0.52 0.19 275); --os-amber: oklch(0.8 0.15 75); --os-amber-ink: oklch(0.36 0.08 60); --os-graphite: oklch(0.5 0.015 260); --os-window-radius: 12px; --os-titlebar: 48px; --os-sidebar: 188px;
+  --os-indigo: oklch(0.52 0.19 275); --os-amber: oklch(0.8 0.15 75); --os-amber-ink: oklch(0.36 0.08 60); --os-graphite: oklch(0.5 0.015 260); --os-emerald: oklch(0.62 0.15 160); --os-window-radius: 12px; --os-titlebar: 48px; --os-sidebar: 188px;
   --os-close: 14px; --os-close-color: oklch(0.68 0.19 25); --os-tile: 132px; --os-row: 40px;
 }
 
@@ -30,6 +30,7 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
   box-shadow: inset 0 1px 0 color-mix(in oklch, white 45%, transparent), inset 0 -1px 0 color-mix(in oklch, black 18%, transparent), 0 0 0 .5px color-mix(in oklch, var(--tone) 60%, black), 0 1px 2px color-mix(in oklch, black 22%, transparent), 0 3px 8px color-mix(in oklch, var(--tone) 30%, transparent); }
 .os-dock-icon .ui-icon { width: 22px; height: 22px; filter: drop-shadow(0 1px 0 color-mix(in oklch, black 22%, transparent)); }
 .os-dock-icon[data-app="pages"] { --tone: var(--os-amber); color: var(--os-amber-ink); }
+.os-dock-icon[data-app="changelog"] { --tone: var(--os-emerald); }
 .os-dock-icon[data-app="settings"] { --tone: var(--os-graphite); }
 .os-dock-icon[data-app="pages"] .ui-icon { filter: drop-shadow(0 1px 0 color-mix(in oklch, white 40%, transparent)); }
 /* An open app: a short bar under its icon, fully rounded. */
@@ -55,8 +56,13 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .os-window:not([data-focused]) { box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge), 0 8px 24px var(--canvas-drop); }
 .os-window[data-moving] { user-select: none; }
 .os-window[data-moving="move"] .os-titlebar { cursor: grabbing; }
-.os-titlebar { flex: none; display: flex; align-items: center; gap: 10px; height: var(--os-titlebar); padding: 0 10px 0 16px; border-bottom: var(--canvas-hairline) solid var(--canvas-line); background: var(--canvas-panel); cursor: default; user-select: none; }
+.os-titlebar { flex: none; display: flex; align-items: center; gap: 10px; height: var(--os-titlebar); padding: 0 6px 0 16px; border-bottom: var(--canvas-hairline) solid var(--canvas-line); background: var(--canvas-panel); cursor: default; user-select: none; }
+.os-title-icon { flex: none; display: grid; width: 22px; height: 22px; margin-inline-start: 8px; margin-inline-end: -2px; border-radius: 6px; }
+.os-title-icon .os-dock-icon { box-shadow: inset 0 1px 0 color-mix(in oklch, white 45%, transparent), inset 0 -1px 0 color-mix(in oklch, black 18%, transparent), 0 0 0 .5px color-mix(in oklch, var(--tone) 60%, black); }
+.os-title-icon .os-dock-icon .ui-icon { width: 14px; height: 14px; filter: none; }
+.os-window:not([data-focused]) .os-title-icon { opacity: .55; }
 .os-title { flex: none; font-weight: 600; font-size: 13px; }
+.os-title-kind { margin-inline-start: 10px; font-weight: 400; color: var(--canvas-muted); }
 .os-toolbar { flex: 1; min-width: 0; display: flex; align-items: center; }
 .os-lights { flex: none; display: flex; align-items: center; gap: 6px; }
 .os-zoom { flex: none; position: relative; width: var(--os-close); height: var(--os-close); padding: 0; border: 0; border-radius: 50%; background: oklch(0.74 0.17 145); box-shadow: inset 0 0 0 .5px oklch(0 0 0 / .18); cursor: pointer; }
@@ -99,6 +105,10 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 /* ---- A file window (home/files.js) ---- */
 .fm-toolbar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .fm-history { flex: none; display: flex; gap: 2px; }
+/* A hairline between the window's title and Back / Forward. */
+.fm-history { position: relative; margin-inline-start: 6px; padding-inline-start: 6px; }
+.fm-history > .fm-nav:first-child { margin-inline-start: -2px; }
+.fm-history::before { content: ''; position: absolute; inset-inline-start: 0; top: 50%; translate: 0 -50%; width: var(--canvas-hairline); height: 20px; background: var(--canvas-line); }
 .fm-nav:disabled { opacity: .35; }
 .os-crumbs { --os-crumb-faded: color-mix(in oklab, var(--canvas-muted) 70%, transparent); flex: 1; min-width: 0; display: flex; align-items: center; margin: 0; padding: 0; list-style: none; overflow: hidden; }
 .os-crumbs li { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
@@ -118,7 +128,7 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .fm-toolbar > .ui-input-wrap { flex: 0 1 220px; min-width: 140px; }
 
 .fm { flex: 1; min-width: 0; display: flex; }
-.fm-sidebar { flex: none; width: var(--os-sidebar); display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: var(--canvas-hairline) solid var(--canvas-line); background: color-mix(in oklch, var(--canvas-surface) 55%, var(--canvas-panel)); }
+.fm-sidebar { flex: none; width: var(--os-sidebar); display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: var(--canvas-hairline) solid var(--canvas-line); background: color-mix(in oklch, var(--canvas-surface) 55%, var(--canvas-panel)); min-height: 0; overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; }
 .fm-space { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: var(--canvas-radius); background: none; color: var(--canvas-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .fm-space .ui-icon { width: 16px; height: 16px; color: var(--canvas-muted); }
 .fm-space span:first-of-type { flex: 1; }
@@ -129,7 +139,8 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .fm-space:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: -2px; }
 .fm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .fm-content { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 16px; }
-.fm-notice { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--canvas-radius); background: var(--canvas-well); color: var(--canvas-muted); }
+.fm-notice-text { flex: 1; min-width: 0; text-wrap: pretty; }
+.fm-notice { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 8px 12px; border-radius: var(--canvas-radius); background: var(--canvas-well); color: var(--canvas-muted); }
 .fm-status { flex: none; height: 28px; display: flex; align-items: center; padding: 0 16px; border-top: var(--canvas-hairline) solid var(--canvas-line); color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
 .fm-list { outline: none; }
 /* The ring sits in front of the rows around it, hovered or not, so a neighbour's background never covers it. */
@@ -239,3 +250,80 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 .fm-sidebar > .ui-input-wrap { flex: none; margin-bottom: 8px; }
 .settings-app-none { display: grid; gap: 2px; padding: 16px 8px; text-align: center; }
 .settings-app-none p { margin: 0; color: var(--canvas-muted); }
+
+/* ---- The Product change log (home/changelog-app.js): a window per change log, the days on the left and the changes on the right ---- */
+.cl-toolbar { gap: 6px; justify-content: flex-end; }
+.cl-toolbar > .ui-input-wrap { flex: 0 1 260px; min-width: 160px; }
+.cl-count { flex: none; min-width: 5ch; margin-right: 4px; text-align: right; color: var(--canvas-muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cl-count[data-empty="true"] { color: var(--canvas-danger); }
+.cl-steps { flex: none; display: flex; align-items: center; gap: 2px; }
+.cl-steps[hidden] { display: none; }
+.cl-step:disabled { opacity: .35; }
+/* The days list scrolls right down to the window's edge: no gap under it where an item would be cut off. */
+.fm-sidebar:has(> .cl-days) { padding-bottom: 0; }
+/* Nothing in a side panel shrinks to fit: when there is no room, the panel scrolls. */
+.fm-sidebar > *, .cl-days > * { flex-shrink: 0; }
+/* No gap under the day field: the list starts 8px down (it scrolls away) and fades in under the field as it scrolls. */
+.cl-days { padding-top: 8px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px); mask-image: linear-gradient(to bottom, transparent 0, #000 8px); }
+.cl-days { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; overscroll-behavior: none; scrollbar-width: thin; }
+.cl-day span:first-of-type { flex: 1; font-variant-numeric: tabular-nums; }
+.cl-content { padding: 24px 28px; overflow-y: auto; }
+.cl-content > * { max-width: 640px; }
+.cl-day-section h3 { margin: 0 0 14px; font-size: 1.15em; font-weight: 600; color: var(--canvas-text); }
+.cl-day-section time { color: inherit; font-weight: inherit; }
+.cl-note { margin: 0; color: var(--canvas-muted); }
+.cl-empty { display: grid; gap: 4px; padding: 48px 8px; text-align: center; justify-items: center; }
+.cl-empty p { margin: 0; max-width: 46ch; color: var(--canvas-muted); text-wrap: balance; }
+.cl-mark { border-radius: 3px; background: color-mix(in oklch, var(--canvas-accent) 25%, transparent); color: inherit; }
+.cl-mark[data-mark="current"] { background: var(--canvas-accent); color: var(--canvas-on-accent); box-shadow: 0 0 0 2px var(--canvas-accent); }
+
+/* The date field and its calendar (home/date-range.js) */
+.fm-sidebar > .cl-range { flex: none; }
+.cl-range-button { text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 34px; }
+.cl-range[data-set="false"] .cl-range-text { color: var(--canvas-muted); }
+.cl-range .ui-input-clear[hidden] { display: none; }
+.cl-calendar { width: 260px; box-sizing: border-box; padding: 10px; gap: 6px; }
+.cl-month { display: flex; align-items: center; justify-content: space-between; }
+.cl-month-title { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cl-grid { display: grid; gap: 4px 0; }
+.cl-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; }
+.cl-week-head span { display: grid; place-items: center; height: 24px; color: var(--canvas-muted); font-size: 11px; }
+.cl-blank { height: 32px; }
+.cl-cell { position: relative; isolation: isolate; display: grid; place-items: center; height: 32px; padding: 0; border: 0; border-radius: var(--canvas-radius); background: none; color: var(--canvas-muted); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.cl-cell[data-changes] { color: var(--canvas-text); }
+.cl-cell:hover:not(:disabled) { background: var(--canvas-button-hover); }
+.cl-cell:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: -2px; }
+.cl-cell:disabled { opacity: .35; cursor: not-allowed; }
+/* The days of a range are one band: no gap between them, and only the two ends of a row (or of the range) are rounded, like the first and last day. */
+.cl-cell[data-inside] { background: color-mix(in oklch, var(--canvas-accent) 16%, transparent); color: var(--canvas-text); border-radius: 0; }
+.cl-cell[data-inside]:not([data-join-left]) { border-top-left-radius: var(--canvas-radius); border-bottom-left-radius: var(--canvas-radius); }
+.cl-cell[data-inside]:not([data-join-right]) { border-top-right-radius: var(--canvas-radius); border-bottom-right-radius: var(--canvas-radius); }
+.cl-cell[data-edge] { background: none; color: var(--canvas-on-accent); }
+.cl-cell[data-edge]::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--canvas-radius); background: var(--canvas-accent); }
+/* Hover keeps to the magenta: the days between the ends deepen, and an end darkens a little. */
+.cl-cell[data-inside]:hover:not(:disabled) { background: color-mix(in oklch, var(--canvas-accent) 30%, transparent); }
+.cl-cell[data-edge]:hover:not(:disabled) { background: none; }
+.cl-cell[data-edge]:hover:not(:disabled)::after { background: color-mix(in oklch, var(--canvas-accent) 82%, black); }
+/* The band shows behind an end of the range, on the side the range goes. */
+.cl-cell[data-edge][data-join-right]::before, .cl-cell[data-edge][data-join-left]::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 50%; z-index: -2; background: color-mix(in oklch, var(--canvas-accent) 16%, transparent); }
+.cl-cell[data-edge][data-join-left]::before { left: 0; }
+.cl-dot { position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; translate: -50% 0; border-radius: 50%; background: var(--canvas-accent); opacity: 0; }
+.cl-cell[data-changes] .cl-dot { opacity: 1; }
+.cl-cell[data-edge] .cl-dot { background: var(--canvas-on-accent); }
+.cl-calendar-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.cl-legend { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--canvas-muted); font-size: 12px; }
+.cl-legend .cl-dot { position: static; translate: none; opacity: 1; }
+
+/* ---- The version row at the bottom of Settings' list, and the update page ---- */
+.fm-sidebar:has(> .settings-app-version) { padding-bottom: 0; }
+.settings-app-version { position: sticky; bottom: 0; margin: auto -8px 0; padding: 12px 8px 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: var(--canvas-hairline) solid var(--canvas-line); background: color-mix(in oklch, var(--canvas-surface) 55%, var(--canvas-panel)); }
+.settings-app-version-label { color: var(--canvas-muted); font-variant-numeric: tabular-nums; font-weight: 500; }
+.settings-app-update { height: 28px; box-sizing: border-box; border: var(--canvas-border) solid var(--canvas-line); box-shadow: none; }
+.settings-app-update[data-variant="accent"] { border-color: var(--canvas-accent); }
+.update-state { display: grid; justify-items: center; gap: var(--canvas-padding); padding: 24px 0; text-align: center; }
+.update-state p { margin: 0; }
+.update-state strong { color: var(--canvas-text); }
+/* A dot on a dock icon that has news. */
+.os-dock-badge { position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--canvas-accent); box-shadow: 0 0 0 2px var(--canvas-panel); opacity: 0; scale: .6; transition: opacity var(--tactile-in) var(--tactile-ease), scale var(--tactile-in) var(--tactile-ease); pointer-events: none; }
+.os-dock-app[data-update] .os-dock-badge { opacity: 1; scale: 1; }
+@media (prefers-reduced-motion: reduce) { .os-dock-badge { transition: none; } }

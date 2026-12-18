@@ -1,0 +1,735 @@
+{
+  "format": "desos-product-changelog",
+  "version": 1,
+  "reviewedThrough": "696974a42aec105e3531e34f1986ca9a1cc4696e",
+  "scopes": {
+    "global": {
+      "entries": {
+        "2026-11-08": [
+          {
+            "id": "a37608",
+            "type": "new",
+            "text": "The exploration canvas is now its own package, so any project can lay its pages out on an infinite board.",
+            "commit": "33c66a8"
+          },
+          {
+            "id": "db6906",
+            "type": "new",
+            "text": "A demo project ships with the canvas, so you can try it without setting anything up.",
+            "commit": "de2b531"
+          },
+          {
+            "id": "da4d0b",
+            "type": "new",
+            "text": "The More menu has a Change log that lists what changed in each release.",
+            "commit": "faa48e0"
+          },
+          {
+            "id": "9c37b8",
+            "type": "new",
+            "text": "Each screen has a theme button to preview it in dark or light mode.",
+            "commit": "4a3912c"
+          },
+          {
+            "id": "75d0a9",
+            "type": "improved",
+            "text": "Icons that do not fit a narrow screen fold behind a ... button and slide in when you hover it.",
+            "commit": "4a3012c"
+          }
+        ],
+        "2026-11-09": [
+          {
+            "id": "9a7330",
+            "type": "fixed",
+            "text": "A text box can no longer be dragged shorter than its lines, and its text is never clipped.",
+            "commit": "3914425"
+          },
+          {
+            "id": "ddfe1b",
+            "type": "new",
+            "text": "The More menu has an Install in a project guide with beginner-friendly steps and a prompt to copy for your agent.",
+            "commit": "ad5c705"
+          },
+          {
+            "id": "7fa22b",
+            "type": "new",
+            "text": "The More menu shows your version and a red dot when a new one is out, with steps and a prompt to update.",
+            "commit": "b92e941"
+          },
+          {
+            "id": "382689",
+            "type": "fixed",
+            "text": "Page pickers, the shortcuts list and code panes no longer scroll sideways on a trackpad.",
+            "commit": "02aea64"
+          },
+          {
+            "id": "ed8807",
+            "type": "fixed",
+            "text": "The canvas keeps your last chosen light or dark mode after a refresh, and no longer flashes light when it opens.",
+            "commit": "056ce82"
+          },
+          {
+            "id": "7a319f",
+            "type": "fixed",
+            "text": "The Check for update button is now always in the More menu.",
+            "commit": "da0ec4a"
+          },
+          {
+            "id": "97529a",
+            "type": "improved",
+            "text": "Change log dates follow your device's time zone, and dialogs always open scrolled to the top.",
+            "commit": "33345fa"
+          }
+        ],
+        "2026-11-10": [
+          {
+            "id": "ec42f4",
+            "type": "fixed",
+            "text": "In Add pages, once you have checked a page, clicking another page checks it instead of adding it right away.",
+            "commit": "7bf3f27"
+          },
+          {
+            "id": "a2e1b0",
+            "type": "new",
+            "text": "Add pages is now a Command+K search panel with automatic page thumbnails, instead of a dialog.",
+            "commit": "f2d751b"
+          },
+          {
+            "id": "090b77",
+            "type": "improved",
+            "text": "In Add pages, the selected pages unfold in the list with one highlight, and Command+A selects the search text.",
+            "commit": "2972660"
+          },
+          {
+            "id": "434263",
+            "type": "fixed",
+            "text": "The Add pages empty message no longer breaks on long searches.",
+            "commit": "f5f0c36"
+          }
+        ],
+        "2026-11-11": [
+          {
+            "id": "b296d3",
+            "type": "new",
+            "text": "Components of your project open in frames with a dial for each prop, variant and state, so you can try them live.",
+            "commit": "6099577"
+          },
+          {
+            "id": "786896",
+            "type": "improved",
+            "text": "Component dials sit inside the frame's top right corner, with select menus, and stretch to the frame's height.",
+            "commit": "7de0eb8"
+          },
+          {
+            "id": "c9bca6",
+            "type": "new",
+            "text": "The canvas finds your project's components by itself and lists what needs a fix.",
+            "commit": "1114e91"
+          },
+          {
+            "id": "be152d",
+            "type": "improved",
+            "text": "The empty Components tab explains how to add components in three short steps.",
+            "commit": "8e65f03"
+          }
+        ],
+        "2026-11-18": [
+          {
+            "id": "c082ec",
+            "type": "improved",
+            "text": "The Change log groups each release under Feature, Improved, Fixed and Faster headings.",
+            "commit": "58f3f53"
+          },
+          {
+            "id": "0d24aa",
+            "type": "fixed",
+            "text": "Select options stay readable in small or zoomed-out component frames.",
+            "commit": "36e3710"
+          }
+        ],
+        "2026-11-19": [
+          {
+            "id": "23aa0c",
+            "type": "fixed",
+            "text": "A component frame whose component was renamed or moved stays on the canvas, and comes back when the component is found.",
+            "commit": "bfc15af"
+          },
+          {
+            "id": "e3a5a4",
+            "type": "new",
+            "text": "A component that fails to draw is listed among the things to check, with its error and a prompt to fix it, and components can be wrapped in your app's providers.",
+            "commit": "90eb143"
+          },
+          {
+            "id": "ef39c2",
+            "type": "new",
+            "text": "The canvas notices components added or removed while it is open, shows a dot on Add, and marks new ones with a New pill.",
+            "commit": "e333802"
+          },
+          {
+            "id": "35aebe",
+            "type": "faster",
+            "text": "A published canvas loads shared component code once instead of once per component.",
+            "commit": "34492a2"
+          },
+          {
+            "id": "e17aa4",
+            "type": "new",
+            "text": "Reset to straight springs a curved arrow back like a plucked string.",
+            "commit": "fec5e47"
+          },
+          {
+            "id": "480fd8",
+            "type": "improved",
+            "text": "Dragging a resize handle snaps the edge to other objects' edges and centres.",
+            "commit": "fec5e47"
+          },
+          {
+            "id": "a3be03",
+            "type": "improved",
+            "text": "Component dials follow the frame's light or dark theme.",
+            "commit": "8f8df10"
+          }
+        ],
+        "2026-11-20": [
+          {
+            "id": "91c262",
+            "type": "new",
+            "text": "The Layers panel can be resized by dragging its right edge, with a rubber-band at its limits.",
+            "commit": "ba2b6a3"
+          }
+        ],
+        "2026-12-07": [
+          {
+            "id": "9a37ae",
+            "type": "fixed",
+            "text": "Screen icons stay in step with zoom, and a blank text can be resized wider.",
+            "commit": "e827bf5"
+          },
+          {
+            "id": "f259d0",
+            "type": "improved",
+            "text": "Zoom to 100%, Fit all and Fit to screen live in a three-dots menu at the end of the zoom toolbar.",
+            "commit": "161622b"
+          },
+          {
+            "id": "e3c058",
+            "type": "new",
+            "text": "Save a layout to your project or download it as a file, and load one back from a drawer with search, rename and delete.",
+            "commit": "0289d98"
+          },
+          {
+            "id": "c1399a",
+            "type": "new",
+            "text": "Pages the project no longer has stay as faded frames in a layout, and come back when the page returns.",
+            "commit": "cef2dae"
+          },
+          {
+            "id": "b82283",
+            "type": "new",
+            "text": "Save layout is in the menu with Command+S, and deleting a layout can be undone.",
+            "commit": "94489a3"
+          },
+          {
+            "id": "a02de0",
+            "type": "improved",
+            "text": "The message above the toolbar can be closed and fades after 5 seconds.",
+            "commit": "047115c"
+          },
+          {
+            "id": "e9a340",
+            "type": "improved",
+            "text": "A layout delete asks in a small box under its three-dots menu.",
+            "commit": "e726c33"
+          },
+          {
+            "id": "6671e7",
+            "type": "improved",
+            "text": "The canvas workspace is twice as big on each side, so you can zoom out much further.",
+            "commit": "f27a824"
+          },
+          {
+            "id": "0460b6",
+            "type": "new",
+            "text": "Elbow arrows run across and up with draggable bends, and arrows can carry text.",
+            "commit": "9821ec4"
+          },
+          {
+            "id": "8c3b1a",
+            "type": "new",
+            "text": "Double-click a free arrow end to add a decision diamond, and drag branches out of its corners.",
+            "commit": "67a78c9"
+          },
+          {
+            "id": "26b1d7",
+            "type": "improved",
+            "text": "Arrow ends, bends and decisions snap to lines and edges, with a guide line while a snap holds.",
+            "commit": "8062898"
+          },
+          {
+            "id": "8daf6e",
+            "type": "improved",
+            "text": "Decisions and elbow bends keep their place between screens when the screens move or resize.",
+            "commit": "fd8ce9e"
+          },
+          {
+            "id": "8edaf0",
+            "type": "improved",
+            "text": "A decision shows a point only on the sides an arrow leaves from, and arrow labels keep their distance from the nearer end.",
+            "commit": "8a1681f"
+          },
+          {
+            "id": "8bef35",
+            "type": "fixed",
+            "text": "The screen size bar no longer overlaps the arrow and text toolbars.",
+            "commit": "050343f"
+          },
+          {
+            "id": "46bd0e",
+            "type": "new",
+            "text": "Dragging near the edge of the window pans the canvas, faster the closer you get.",
+            "commit": "4a38aea"
+          },
+          {
+            "id": "c3958f",
+            "type": "improved",
+            "text": "Hold the edge of the Layers panel still for two seconds to see its width, and it opens at 240 px.",
+            "commit": "6b3d27f"
+          },
+          {
+            "id": "6ae2d3",
+            "type": "new",
+            "text": "Sections group screens, texts, arrows and other sections, drawn with the S tool and listed in Layers.",
+            "commit": "5691dd5"
+          },
+          {
+            "id": "ecae4c",
+            "type": "improved",
+            "text": "A section has a header with its title and description, a ... menu, and shows the same resize keys as screens.",
+            "commit": "928e658"
+          },
+          {
+            "id": "274cca",
+            "type": "new",
+            "text": "Option or Alt with double-click on a section's side or corner fits it to what it holds.",
+            "commit": "8ff1be1"
+          },
+          {
+            "id": "9d2386",
+            "type": "new",
+            "text": "Sections can be duplicated with Command+D or the right-click menu, and deleting one deletes what it holds.",
+            "commit": "fa115bc"
+          },
+          {
+            "id": "f289ad",
+            "type": "improved",
+            "text": "Sections can be folded in Layers, and layers can be dropped at any nesting level.",
+            "commit": "ed5d3e0"
+          },
+          {
+            "id": "5ce7eb",
+            "type": "improved",
+            "text": "A screen's header has its own shadow and one rounded selection outline.",
+            "commit": "012a40b"
+          },
+          {
+            "id": "147c38",
+            "type": "improved",
+            "text": "Add pages puts the pages where you click the canvas, or where you drop rows dragged out of the panel.",
+            "commit": "85aa103"
+          },
+          {
+            "id": "5c92b9",
+            "type": "fixed",
+            "text": "Arrows keep their shape when you zoom.",
+            "commit": "8b3f4e9"
+          },
+          {
+            "id": "57c999",
+            "type": "fixed",
+            "text": "Arrows and decisions are always drawn over every other layer.",
+            "commit": "2aad466"
+          },
+          {
+            "id": "ce0bfa",
+            "type": "improved",
+            "text": "Option or Alt measurements are drawn over the toolbars and panels.",
+            "commit": "42664d6"
+          }
+        ],
+        "2026-12-08": [
+          {
+            "id": "07c330",
+            "type": "improved",
+            "text": "The first-run tour is gone. Tips and Guide & hotkeys now teach the same things whenever you want.",
+            "commit": "bfa8ea7"
+          },
+          {
+            "id": "6ca495",
+            "type": "new",
+            "text": "The More menu has Tips and Settings, and sections now move, align and measure like screens.",
+            "commit": "0cb0029"
+          },
+          {
+            "id": "f9607a",
+            "type": "new",
+            "text": "Saved layouts are a file explorer with real folders, opened from a button in the top left panel.",
+            "commit": "eb3f309"
+          },
+          {
+            "id": "743d8d",
+            "type": "new",
+            "text": "The Layouts list keeps its own order, set by dragging, and can be sorted by its column titles.",
+            "commit": "6b2630a"
+          },
+          {
+            "id": "b2e58a",
+            "type": "new",
+            "text": "Save layout can replace an existing layout instead of making a new one.",
+            "commit": "f3c7307"
+          },
+          {
+            "id": "2ac143",
+            "type": "new",
+            "text": "An AI agent can read and change the whole canvas from the command line, and git shows every change.",
+            "commit": "7cd5b1e"
+          },
+          {
+            "id": "505f55",
+            "type": "improved",
+            "text": "Things an agent adds without a position land in a free spot beside the others, never on top.",
+            "commit": "30b5947"
+          },
+          {
+            "id": "c21962",
+            "type": "improved",
+            "text": "A section header grows upward when it gets taller, so it never covers what the section holds.",
+            "commit": "29d283e"
+          },
+          {
+            "id": "c2c8b1",
+            "type": "fixed",
+            "text": "A screen far off to the side no longer counts as a neighbour when you pin decisions and bends.",
+            "commit": "0437f08"
+          },
+          {
+            "id": "11cce9",
+            "type": "new",
+            "text": "A project holds several canvases, and each canvas holds pages that save themselves; two tabs on two pages of one canvas stay in step.",
+            "commit": "9a65b39"
+          },
+          {
+            "id": "ee7098",
+            "type": "new",
+            "text": "Arrows and decisions are listed in one fold at the top of Layers, and clicking a row selects it on the canvas.",
+            "commit": "9b23dca"
+          },
+          {
+            "id": "11ea2a",
+            "type": "improved",
+            "text": "The top left panel names the canvas and has Page, Arrows and Layers sections that fill the window and scroll on their own.",
+            "commit": "ef003db"
+          },
+          {
+            "id": "91fed3",
+            "type": "improved",
+            "text": "Zoom moves to the bottom right of the window.",
+            "commit": "d998cb4"
+          },
+          {
+            "id": "758a35",
+            "type": "new",
+            "text": "Pages and folders live in the Pages section of the panel and work like layers: click, reorder, drag into folders and rename.",
+            "commit": "b53e688"
+          },
+          {
+            "id": "bb4f6c",
+            "type": "new",
+            "text": "Undo and Redo cover new, renamed, moved and deleted pages and folders.",
+            "commit": "3e0de8f"
+          },
+          {
+            "id": "5c9b3b",
+            "type": "improved",
+            "text": "The Pages heading has buttons to fold all folders, add a folder and add a page.",
+            "commit": "af730bc"
+          }
+        ],
+        "2026-12-09": [
+          {
+            "id": "9644d4",
+            "type": "fixed",
+            "text": "Frame titles stay visible when you zoom far out.",
+            "commit": "071c018"
+          },
+          {
+            "id": "7b65d5",
+            "type": "new",
+            "text": "Double-click the edge of the Layers panel to bring it back to its default width.",
+            "commit": "4804efe"
+          },
+          {
+            "id": "cb82e3",
+            "type": "new",
+            "text": "The toolbar can be dragged to six places, along the bottom or the top, with dashed outlines showing where it snaps.",
+            "commit": "78d0b50"
+          },
+          {
+            "id": "350ea8",
+            "type": "improved",
+            "text": "The Arrow tool starts on elbow arrows, and the caret beside it gives a straight arrow.",
+            "commit": "a08e9dc"
+          },
+          {
+            "id": "5178bd",
+            "type": "new",
+            "text": "A frame glows while its page loads, then the page fades in.",
+            "commit": "ac8e61f"
+          },
+          {
+            "id": "a45f96",
+            "type": "new",
+            "text": "Search the Layers panel with Command+F to find a frame, text or section and bring it into view.",
+            "commit": "861e423"
+          }
+        ],
+        "2026-12-10": [
+          {
+            "id": "ea19ec",
+            "type": "improved",
+            "text": "Frame and section headers stay on the canvas, and anything dragged too high is moved back down.",
+            "commit": "dba25d1"
+          },
+          {
+            "id": "f5a12a",
+            "type": "improved",
+            "text": "Panel sections open and close on the same short curve as a folder fold, and a closed Pages section shows the name of the open page.",
+            "commit": "e4380b9"
+          },
+          {
+            "id": "89d55a",
+            "type": "improved",
+            "text": "In a full-screen preview, the component controls button is a white tab that slides along either edge.",
+            "commit": "37a2285"
+          },
+          {
+            "id": "f7405f",
+            "type": "new",
+            "text": "A page can be shown in each of its states (empty, filled, an error, signed in or out) as its own frame, driven by a recipe with realistic mock data.",
+            "commit": "7882254"
+          },
+          {
+            "id": "3643fe",
+            "type": "new",
+            "text": "With several frames selected, a Preset menu sets all their sizes at once, and says Mixed while they differ.",
+            "commit": "b2fc076"
+          },
+          {
+            "id": "943634",
+            "type": "fixed",
+            "text": "In Add pages, a search shows and counts only the states it finds under an unfolded frame.",
+            "commit": "d15fbe3"
+          },
+          {
+            "id": "9ef627",
+            "type": "fixed",
+            "text": "Password managers stay away from the sign-in steps of a state, and the canvas no longer scrolls while a state's steps run.",
+            "commit": "99871de"
+          },
+          {
+            "id": "d2c812",
+            "type": "fixed",
+            "text": "Moving a selection with sections no longer snaps to things that move along with it, so the selection does not jump.",
+            "commit": "6ac1978"
+          },
+          {
+            "id": "84ce98",
+            "type": "improved",
+            "text": "A selection box takes a section only by its header or an empty part of it.",
+            "commit": "477afb7"
+          },
+          {
+            "id": "68abef",
+            "type": "improved",
+            "text": "Things held over a section show in front of it after half a second.",
+            "commit": "19bb8b6"
+          },
+          {
+            "id": "fad1bb",
+            "type": "improved",
+            "text": "In Pages, a folder folds only by its arrow, and a page or folder is chosen only with Shift or Command.",
+            "commit": "17854c1"
+          },
+          {
+            "id": "ed4549",
+            "type": "improved",
+            "text": "Open in new tab has an external-link icon.",
+            "commit": "3133fa2"
+          },
+          {
+            "id": "c5a6cc",
+            "type": "improved",
+            "text": "Shift+S wraps the selection in a section also from the Gap fields.",
+            "commit": "f5e0e71"
+          },
+          {
+            "id": "fa05e0",
+            "type": "new",
+            "text": "Right-click a frame or section in Layers to rename it, and a space typed while renaming stays in the name.",
+            "commit": "ce5c9c4"
+          },
+          {
+            "id": "652e6d",
+            "type": "new",
+            "text": "A decision holds many lines: Enter starts a new one, and three show until it is selected.",
+            "commit": "e442753"
+          }
+        ],
+        "2026-12-11": [
+          {
+            "id": "de4597",
+            "type": "fixed",
+            "text": "Nothing off screen takes part in snapping, equal gaps or resizing any more.",
+            "commit": "706496d"
+          },
+          {
+            "id": "af55d3",
+            "type": "fixed",
+            "text": "Whatever you drag is drawn above its neighbours until you let go, and the canvas no longer flashes while dragging.",
+            "commit": "092b7ae"
+          },
+          {
+            "id": "7889ed",
+            "type": "faster",
+            "text": "Panning and dragging do less work per frame, so large canvases stay smooth.",
+            "commit": "d157af8"
+          },
+          {
+            "id": "4e630f",
+            "type": "new",
+            "text": "Sections and arrows can take a colour, picked from a row of discs in the menu.",
+            "commit": "411887e"
+          },
+          {
+            "id": "b08e9c",
+            "type": "fixed",
+            "text": "A page order kept with different letter case on disk no longer falls back to the default order, and a changed order loads after a merge.",
+            "commit": "3e5c8e1"
+          },
+          {
+            "id": "ee39af",
+            "type": "improved",
+            "text": "The minimised dial tab on a frame matches the white one in full screen.",
+            "commit": "7061692"
+          },
+          {
+            "id": "1bbdbd",
+            "type": "improved",
+            "text": "A canvas holds boards (they were called pages), and the project's own web pages are called pages (they were called frames).",
+            "commit": "f8e40ab"
+          },
+          {
+            "id": "b7bc6a",
+            "type": "new",
+            "text": "Pages, their states and canvases can be sorted into folders, as deep as you like.",
+            "commit": "f4d48d4"
+          },
+          {
+            "id": "3ef0ad",
+            "type": "new",
+            "text": "Add pages shows the same folders, unfolding in place, and a search for a folder name shows everything in it.",
+            "commit": "5e77aad"
+          },
+          {
+            "id": "081a56",
+            "type": "new",
+            "text": "The home screen is a desktop with a dock of apps, Canvas and Page Manager, in windows you can move, resize and snap.",
+            "commit": "6c084d4"
+          },
+          {
+            "id": "30b26b",
+            "type": "improved",
+            "text": "Home windows snap to the left or right half with a guide, fill the screen above the dock, and sit on a faded dithered wallpaper.",
+            "commit": "92e1c8c"
+          },
+          {
+            "id": "5e59b5",
+            "type": "fixed",
+            "text": "Home windows come back after a reload, where they were, and move from the whole title bar.",
+            "commit": "7e5f3a1"
+          },
+          {
+            "id": "c55985",
+            "type": "new",
+            "text": "Settings sits in the dock with the theme, the change log and the install guide, and Command+Z undoes changes to folders and canvases on the home screen.",
+            "commit": "c72cb52"
+          },
+          {
+            "id": "7949ae",
+            "type": "fixed",
+            "text": "A page added to the project no longer shows up on every board of every canvas until someone puts it there.",
+            "commit": "f6dae01"
+          },
+          {
+            "id": "e21b4d",
+            "type": "new",
+            "text": "In Canvas and Page Manager, drag a box over empty space to choose what it touches, and folders unfold in place in a list.",
+            "commit": "e7ce89d"
+          },
+          {
+            "id": "34fb1c",
+            "type": "improved",
+            "text": "The tool is now called desOS, in the tab title, canvas files and messages, and everything you saved keeps working.",
+            "commit": "d5de111"
+          },
+          {
+            "id": "5ac386",
+            "type": "improved",
+            "text": "desOS opens at /desos now. Old /canvas links and bookmarks go to the same place automatically.",
+            "commit": "23a99f5"
+          }
+        ],
+        "2026-12-14": [
+          {
+            "id": "a2a78e",
+            "type": "new",
+            "text": "In the Page Manager list, a page that has states has an arrow: unfold it to see its states below it, and double-click one to open it.",
+            "commit": "e585a47"
+          },
+          {
+            "id": "a7b027",
+            "type": "improved",
+            "text": "Folders in the Add pages panel look like the ones in the Page Manager: the same solid, tinted folder.",
+            "commit": "b870c37"
+          },
+          {
+            "id": "a1fae0",
+            "type": "improved",
+            "text": "In the Page Manager and Canvas lists, dragging shows a line wherever the item can land, and moving sideways picks the level.",
+            "commit": "c98460d"
+          }
+        ],
+        "2026-12-18": [
+          {
+            "id": "fb6463",
+            "type": "new",
+            "text": "The home screen has a new app, Product change log, with a change log for each page, state and the product as a whole, day by day.",
+            "commit": "e9b26ed"
+          },
+          {
+            "id": "e63ee9",
+            "type": "fixed",
+            "text": "A canvas opened in a new tab now has a working Back button that goes to the home screen.",
+            "commit": "e9b26ed"
+          },
+          {
+            "id": "8fe311",
+            "type": "new",
+            "text": "The Product change log can copy a prompt for your agent to write the commits that are not in it yet.",
+            "commit": "696974a"
+          }
+        ]
+      }
+    }
+  }
+}

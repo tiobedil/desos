@@ -123,7 +123,7 @@ and write the same files.
 ### The home screen: Canvas and Page Manager
 
 `/desos/` with no canvas named is the home screen: a desktop (a very faded, dithered photo in the canvas colours, drawn by
-`client/home/wallpaper.js`) with a dock of three apps (Canvas, Page Manager, and Settings with the theme, the change log and the install guide). Each opens in a 900 × 600 window that can be moved, resized, closed, snapped to
+`client/home/wallpaper.js`) with a dock of four apps (Canvas, Page Manager, Product change log, and Settings with the theme, the change log and the install guide). Each opens in a 900 × 600 window that can be moved, resized, closed, snapped to
 the left or right half (drag it until the pointer touches that edge) and made full screen, edge to edge above the dock (the green
 button, or a double click on the title bar; leaving it puts a snapped window back in its half). The whole title bar moves a window,
 its buttons and fields included. There is no minimize. Any of them can be open at once; the one in front has focus, and a click on the
@@ -131,7 +131,8 @@ other one only brings it to the front. Which windows are open, where each was, a
 
 - **Canvas** lists the canvases like a file manager, in folders. Folders of canvases are kept in `canvases/.folders.json`
   (`{ "format": "desos-folders", "version": 1, "trees": { "canvases": { "folders": [...], "place": { "<canvas id>": "<folder>" }, "order": {...} } } }`).
-  Opening a canvas (double click) leaves the home screen; the browser's Back button comes back.
+  Opening a canvas (double click) leaves the home screen; the browser's Back button comes back. A canvas opened in a new tab starts on the editor, so that tab has no Back (it has no
+  history to go back through).
 - **Page Manager** sorts the project's pages into folders, separately for Production and for Prototypes, as deep as you like, and
   the states of each page into folders of their own inside that page. It never deletes a page and never moves one between
   production and prototype. A new page starts at the top of its kind until it is put in a folder. The folders are kept in
@@ -139,6 +140,12 @@ other one only brings it to the front. Which windows are open, where each was, a
   elsewhere): `{ "format": "desos-page-folders", "version": 1, "trees": { "production": {...}, "prototype": {...},
   "states:<page id>": {...} } }`, each tree `{ "folders": [...], "place": { "<id>": "<folder>" }, "order": {...} }`. Page ids
   never change because of folders. Commit the file.
+- **Product change log** (the emerald clock) shows what changed in the *product the project builds*, for each page, each state of
+  a page, and globally. It follows the Page Manager exactly (its folders and order; Global first, then Production and
+  Prototypes, and a page that was removed from the project last, in Deleted pages) and is read only: nothing is made, renamed
+  or moved there. Double-click one to open its change log in a window of its own, days on the left (newest first, with a
+  search), the day's changes on the right, and a find bar that counts and steps through results. See
+  [Product change log](#product-change-log-desos).
 - The Add pages panel (Cmd+K on a board) shows the same folders: they unfold in place, a search that matches a folder's name shows
   everything in it, and every result says the folder it is in.
 
@@ -272,6 +279,37 @@ Copy this into the project's `AGENTS.md` (or `CLAUDE.md`) so every agent follows
   changing a page that has states, run `npx desos skill states` and follow it step by step. It is mandatory.
 - Never change app code to reach a state: recipes in `dev/canvas/states/` drive the real page with realistic mock data.
 - Every state passes `npx desos state check --base <dev server>` before you say it is done.
+```
+
+## Product change log (desos)
+
+The product change log is the project's own story of what changed for the people who use its product, kept **per page, per
+state of a page, and globally**, by day (no versions). It is not desOS's change log. It is one file you commit,
+`dev/canvas/product-changelog.json` (pass `productChangelog: 'some/file.json'` to `createCanvasHost` to put it elsewhere),
+and the home screen's Product change log app reads it.
+
+- **Only agents write it**, with `productChangelog.*` commands (`desos do`, or MCP `canvas_do`), following the skill
+  (`npx desos skill product-changelog`). The dev server refuses to write it from the browser.
+- **A new project, or one that just updated to the version that has this, starts empty and is filled from every commit of
+  its git history**: the skill walks the agent through it in batches (`productChangelog.commits`, `productChangelog.add`,
+  `productChangelog.review`). The app says how many commits are not in the log yet.
+- **Where a change shows.** A change that touched some pages is written into each of those pages, and not into Global. One that
+  touched every page is written into Global alone. A page that was removed keeps its history under *Deleted pages*.
+- **It stays current.** After every change to the product that a user would notice, the agent adds an entry for it.
+
+Copy this into the project's `AGENTS.md` (or `CLAUDE.md`) so every agent follows the skill:
+
+```md
+## Product change log (desos)
+
+- Before filling the product change log, and whenever you change the product in a way a user would notice (a feature, a
+  fix, a visible improvement, a speed-up), run `npx desos skill product-changelog` and follow it. It is mandatory.
+- Add the entry in the same piece of work, one short sentence from the user's side, in each page or state it touched
+  (global only when it touched every page). Never write build, CI, release, refactor, test or docs work.
+- Check on every turn, not once: before you report a piece of work as done, if the product changed in a way a user would notice,
+  write the entry now (do not wait to be asked, and do not leave it for a later commit). Then run `productChangelog.list`: when
+  `behind` is above 0, the commits since the last review are not in the log yet; write them in too before you finish.
+- Never edit `dev/canvas/product-changelog.json` by hand, and never claim it is complete unless `productChangelog.list` shows `behind: 0`.
 ```
 
 ## Components

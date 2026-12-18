@@ -1,5 +1,5 @@
-// The home screen (/desos/ without a canvas in the address): a desktop (a faded dithered photo, home/wallpaper.js) with a dock of three apps, Canvas (every canvas of
-// the project), Page Manager (the project's pages and their states, in folders) and Settings (theme, change log, install guide). No window is open when it loads; each
+// The home screen (/desos/ without a canvas in the address): a desktop (a faded dithered photo, home/wallpaper.js) with a dock of four apps, Canvas (every canvas of
+// the project), Page Manager (the project's pages and their states, in folders), Product change log (what changed in the product, per page) and Settings (theme, change log, install guide). No window is open when it loads; each
 // app opens in a window that moves, resizes and closes (home/windows.js). Desktop only: a phone gets the device notice.
 import './legacy-storage.js';
 import { h, Icon } from './ui/index.js';
@@ -9,6 +9,8 @@ import { createDesktop } from './home/windows.js';
 import { CanvasApp } from './home/canvas-app.js';
 import { PageManager } from './home/page-manager.js';
 import { SettingsApp } from './home/settings-app.js';
+import { ChangelogApp, ChangelogViewer } from './home/changelog-app.js';
+import { updateAvailable, onUpdateChange, watchForUpdates } from './home/update-state.js';
 import { mountWallpaper } from './home/wallpaper.js';
 
 document.title = 'desOS';
@@ -34,6 +36,7 @@ const browsers = new Map();
 const apps = [
   { id: 'canvas', title: 'Canvas', icon: 'canvas', make: () => CanvasApp({ say, storageKey, run }) },
   { id: 'pages', title: 'Page Manager', icon: 'folder', make: () => PageManager({ say, storageKey, run }) },
+  { id: 'changelog', title: 'Product change log', icon: 'changelog', make: () => ChangelogApp({ say, storageKey, run, openLog }) },
   { id: 'settings', title: 'Settings', icon: 'gear', make: () => SettingsApp({ storageKey }) },
 ].map(app => ({
   ...app,
@@ -49,7 +52,7 @@ const apps = [
 const dockButtons = new Map(apps.map(app => [app.id, h('button', { type: 'button', class: 'os-dock-app', id: `os-dock-${app.id}`, dataset: { app: app.id, tooltip: app.title, tooltipPlacement: 'top' }, 'aria-label': app.title, 'aria-pressed': 'false' },
   h('span', { class: 'os-dock-icon', dataset: { app: app.id } }, Icon(app.icon)), h('span', { class: 'os-dock-dot', 'aria-hidden': 'true' }))]));
 // A line sets Settings apart from the two apps that hold your work.
-const dock = h('nav', { class: 'os-dock', 'aria-label': 'Apps' }, dockButtons.get('canvas'), dockButtons.get('pages'), h('span', { class: 'os-dock-divider', role: 'separator', 'aria-orientation': 'vertical' }), dockButtons.get('settings'));
+const dock = h('nav', { class: 'os-dock', 'aria-label': 'Apps' }, dockButtons.get('canvas'), dockButtons.get('pages'), dockButtons.get('changelog'), h('span', { class: 'os-dock-divider', role: 'separator', 'aria-orientation': 'vertical' }), dockButtons.get('settings'));
 const desktop = h('main', { class: 'os-desktop', 'aria-label': 'Home screen' }, layer, toast, dock);
 mountWallpaper(desktop);
 document.body.append(desktop,
@@ -58,15 +61,38 @@ document.body.append(desktop,
     h('p', {}, 'The canvas works best on a desktop or tablet. Open it on a larger screen.')));
 await import('./device-gate.js');
 
+/** The window of one change log. */
+const logApp = ({ scope, title, kind }) => ({
+  id: `log:${scope}`, icon: 'changelog', tone: 'changelog', title: `${title} Change log`, meta: { scope, title, kind },
+  mount(win) {
+    const viewer = ChangelogViewer({ scope, title, kind });
+    // The title is what the log is of (a state: its page first), then "Change log" quieter; it follows a rename while the window is open.
+    const say = name => win.title.replaceChildren(h('span', {}, name), h('span', { class: 'os-title-kind' }, 'Change log'));
+    say(title); viewer.onTitle(say);
+    win.toolbar.append(viewer.toolbar);
+    win.body.append(viewer.el);
+    return { focus: () => viewer.focus(), close: () => viewer.close() };
+  },
+});
+/** A change log opens in a window of its own: the same one when it is open already. */
+const openLog = log => windows.openApp(logApp(log));
 const room = () => ({ width: innerWidth, height: innerHeight, margin: 24, bottom: dock.offsetHeight + 24 });
 const windows = createDesktop({
   layer, apps, storageKey, room,
+  // A change log that was open before a reload opens again, from what was kept of it.
+  revive: (id, meta) => typeof meta?.scope === 'string' && typeof meta.title === 'string' && id === `log:${meta.scope}` ? logApp({ scope: meta.scope, title: meta.title, kind: meta.kind }) : null,
   // The dock icon a window grows from and shrinks to.
-  originOf: id => { const box = dockButtons.get(id)?.getBoundingClientRect(); return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null; },
+  originOf: id => { const box = dockButtons.get(id.startsWith('log:') ? 'changelog' : id)?.getBoundingClientRect(); return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null; },
   onChange({ open, front }) {
-    for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id)); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
+    for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id) || (id === 'changelog' && open.some(name => name.startsWith('log:')))); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
   },
 });
+// A dot on the Settings icon while a newer version of the package is out.
+const settingsDock = dockButtons.get('settings');
+settingsDock.append(h('span', { class: 'os-dock-badge', 'aria-hidden': 'true' }));
+const showUpdateDot = () => { settingsDock.toggleAttribute('data-update', updateAvailable()); settingsDock.dataset.tooltip = updateAvailable() ? 'Settings · update available' : 'Settings'; };
+onUpdateChange(showUpdateDot);
+watchForUpdates();
 windows.reopen();
 // Command-Z and Command-Shift-Z (Ctrl-Y too) undo and redo in the window in front, wherever the keyboard focus is (after a
 // drag, a menu or a click on the wallpaper it is often on the page itself). A field keeps them for its own text.
