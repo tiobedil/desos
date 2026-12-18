@@ -20,6 +20,7 @@ const DRAG_START = 5;
  *   source.crumbs(place)           [{ label, place }] from the top to where you are
  *   source.scope(space)            { group, args } of the folder commands for that list
  *   source.open(entry, place, { newTab })   what opening an item does; returns a place to go into, or nothing
+ *   source.folderMeta(entry, space)  the line under a folder's name, in place of its item count (optional)
  *   source.children(item)          { space, tree, items } when the item unfolds in a list into rows of another list (a page's states), else null
  *   source.itemMenu(entries, place)  [{ id, label, icon, danger?, run() }] for chosen items (Open is added before them)
  *   source.emptyMenu(place)        [{ id, label, icon, run() }] for a right-click on the empty part of the list
@@ -118,7 +119,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     const picture = folder ? h('span', { class: 'fm-icon fm-folder-icon' }, Icon('folder-fill'))
       : item.thumbnail ? h('span', { class: 'fm-thumb' }, image(item)) : h('span', { class: 'fm-icon' }, Icon(item.icon ?? 'document'));
     const name = folder ? entry.name : item.title;
-    const meta = folder ? plural(entry.count, 'item') : item.meta ?? '';
+    const meta = folder ? (source.folderMeta ? source.folderMeta(entry, entry.space ?? place.space) : plural(entry.count, 'item')) : item.meta ?? '';
     const where = searching() && entry.in ? h('span', { class: 'fm-where' }, entry.in.split('/').join(' / ')) : null;
     // The badge has a place of its own on every row, empty or not, so the columns of a list line up.
     const badge = !folder && item.badge ? h('span', { class: 'fm-badge', dataset: { tooltip: item.badge.tooltip ?? '' } }, Icon(item.badge.icon), h('span', {}, item.badge.text)) : null;

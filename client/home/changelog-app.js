@@ -7,10 +7,10 @@
 import { call, ApiError, API } from '../canvas-api.js';
 import { h, Button, Input, CopyButton } from '../ui/index.js';
 import { DateRange } from './date-range.js';
-import { emptyTree, cleanTree } from '../folder-tree.js';
+import { emptyTree, cleanTree, folderOf } from '../folder-tree.js';
 import { NO_RESULTS } from '../ui/spotlight-model.js';
 import { groupByType, labels } from '../changelog.js';
-import { daysInRange, findMatches, highlight, stepMatch, longDay, shortDay, summaryLine } from '../product-changelog-model.js';
+import { daysInRange, findMatches, highlight, stepMatch, longDay, shortDay, summaryLine, folderLine } from '../product-changelog-model.js';
 import { FileBrowser } from './files.js';
 
 const SPACES = [
@@ -85,6 +85,15 @@ export function ChangelogApp({ say, storageKey, run, openLog }) {
         return withRow({ id: item.id, title: item.title, icon: 'document', thumbnail: item.thumbnail, page: item,
           ...(count ? { badge: { icon: 'state', text: String(count), tooltip: `${plural(count, 'state')}: right-click to see them` } } : {}) }, pageScope(item.id), map);
       });
+    },
+    /** A folder says how many changes all the pages and states inside it hold, folders within folders included. */
+    folderMeta(entry, space) {
+      const map = rows(), tree = treeNamed(space), count = scope => map.get(scope)?.changes ?? 0;
+      const inside = id => { const at = folderOf(tree, id); return at === entry.path || at.startsWith(`${entry.path}/`); };
+      const page = pageOf(space);
+      if (page) return folderLine(statesOf(page.id).filter(state => inside(state.id)).reduce((sum, state) => sum + count(state.id), 0));
+      return folderLine(data.pages.filter(item => item.kind === space && inside(item.id))
+        .reduce((sum, item) => sum + count(pageScope(item.id)) + statesOf(item.id).reduce((all, state) => all + count(state.id), 0), 0));
     },
     /** In a list a page with states unfolds: its states, with their own change logs, right below it. */
     children(item) {

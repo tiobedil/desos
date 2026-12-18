@@ -16,7 +16,8 @@ const shots = process.argv.includes("--shots") ? process.argv[process.argv.index
 const root = await mkdtemp(path.join(tmpdir(), "desos-changelog-"));
 await mkdir(path.join(root, "dev/canvas/states/login"), { recursive: true });
 const page = (id, kind, title) => `{ id: '${id}', kind: '${kind}', title: '${title}', src: '/${id}.html', x: 0, y: 0, width: 800, height: 600, preset: 'custom' }`;
-await writeFile(path.join(root, "dev/canvas/pages.js"), `export const pages = [${page("home", "production", "Home")}, ${page("login", "production", "Login")}, ${page("quiet", "production", "Quiet")}, ${page("lab", "prototype", "Lab")}];\n`);
+await writeFile(path.join(root, "dev/canvas/pages.js"), `export const pages = [${page("home", "production", "Home")}, ${page("login", "production", "Login")}, ${page("quiet", "production", "Quiet")}, ${page("extra", "production", "Extra")}, ${page("idle", "production", "Idle")}, ${page("lab", "prototype", "Lab")}];\n`);
+await writeFile(path.join(root, "dev/canvas/page-folders.json"), JSON.stringify({ format: "desos-page-folders", version: 1, trees: { production: { folders: ["Busy", "Hush", "Busy/Deep"], place: { extra: "Busy/Deep", idle: "Hush" }, order: {} } } }));
 await writeFile(path.join(root, "dev/canvas/states/login/empty.mjs"), "export default { title: 'Empty', steps: [] };\n");
 const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: root, stdio: "pipe" });
 git("init", "-q"); git("add", "-A"); git("commit", "-qm", "first");
@@ -29,6 +30,8 @@ await add(["home", "login"], "new", "Sign in now remembers you.", "2026-12-17");
 await add(["home"], "fixed", "The sign in button no longer jumps.", "2026-12-17");
 await add(["home"], "fixed", "Sign in errors read clearly.", "2026-12-10");
 await add(["home"], "improved", "The header is calmer.", "2026-11-03");
+await add(["extra"], "new", "Extra shows up.", "2026-12-14");
+await add(["extra"], "fixed", "Extra lines up.", "2026-12-14");
 await add(["login/empty"], "new", "The empty form shows a hint.", "2026-12-12");
 for (let n = 1; n <= 60; n++) await add(["lab"], "improved", `Filler change ${n} for scrolling${n === 60 ? " zzq" : ""}.`, "2026-12-15");
 await add(["page:gone"], "improved", "The old page looked better.", "2026-10-01", { title: "Old pricing" });
@@ -91,7 +94,7 @@ try {
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('${W} .fm-space')].map(b => b.querySelector('span').textContent)`), ["Global", "Production", "Prototypes", "Deleted pages"], "Global first, Deleted pages last");
   assert.equal(await evaluate(`Boolean(document.querySelector('${W} .fm-new-folder:not([hidden])'))`), false, "no folder can be made here");
   const rows = await names();
-  assert.deepEqual(rows, ["Home | 4 changes · latest 17 Dec 2026", "Login | 1 change · latest 17 Dec 2026", "Quiet | No changes yet"], "pages show how much they have, empty ones too");
+  assert.deepEqual(rows, ["Busy | 2 changes", "Hush | ", "Home | 4 changes · latest 17 Dec 2026", "Login | 1 change · latest 17 Dec 2026", "Quiet | "], "a folder adds up the changes inside it (folders within folders too), pages show their own, and empty ones stay blank");
   assert.match(await evaluate(`document.querySelector('${W} .fm-notice .fm-notice-text').textContent`), /1 commit is not in the change log yet/);
   assert.equal(await evaluate(`document.querySelector('${W} .fm-notice button').textContent`), "Copy prompt", "the notice has a Copy prompt button at its right");
   await evaluate(`window.__copied = null; navigator.clipboard.writeText = async text => { window.__copied = text; }; 1`);
@@ -107,7 +110,7 @@ try {
   await until("the deleted list", async () => (await names()).join().includes("Old pricing"));
   assert.deepEqual(await names(), ["Old pricing | 1 change · latest 1 Oct 2026"], "a removed page keeps its change log, with the title it had");
   await click(...await center(`${W} .fm-space[data-space="production"]`));
-  await until("production again", async () => (await names())[0]?.startsWith("Home"));
+  await until("production again", async () => (await names())[0]?.startsWith("Busy"));
 
   // ---- A change log opens in a window of its own ----
   const entry = text => `Array.from(document.querySelectorAll('${W} .fm-entry')).find(e => e.textContent.includes(${JSON.stringify(text)}))`;

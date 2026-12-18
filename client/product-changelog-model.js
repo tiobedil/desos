@@ -94,8 +94,11 @@ export function highlight(text, places) {
 /** The next index in a loop of `count` places (or the one before); -1 when there are none. */
 export const stepMatch = (index, count, direction) => count ? (index + (direction < 0 ? -1 : 1) + count) % count : -1;
 
-/** What a row of the file list says about a scope: "3 changes · latest 17 Dec 2026", or that it has none. */
+/** What a row of the file list says about a scope: "3 changes · latest 17 Dec 2026"; empty when it has none. */
 export function summaryLine(row) {
-  if (!row || !row.changes) return 'No changes yet';
+  if (!row || !row.changes) return '';
   return `${row.changes} ${row.changes === 1 ? 'change' : 'changes'} · latest ${shortDay(row.latest)}`;
 }
+
+/** What a folder row says: the changes of every page and state inside it, "5 changes"; empty when there are none. */
+export const folderLine = total => total ? `${total} ${total === 1 ? 'change' : 'changes'}` : '';

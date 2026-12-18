@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { shortDay, longDay, daysInRange, rangeLabel, pickDay, addDays, addMonths, monthGrid, monthLabel, rangeFull, clampDay, localToday, findMatches, highlight, stepMatch, summaryLine } from '../../client/product-changelog-model.js';
+import { shortDay, longDay, daysInRange, rangeLabel, pickDay, addDays, addMonths, monthGrid, monthLabel, rangeFull, clampDay, localToday, findMatches, highlight, stepMatch, summaryLine, folderLine } from '../../client/product-changelog-model.js';
 
 assert.equal(shortDay('2026-12-17'), '17 Dec 2026');
 assert.equal(longDay('2026-12-17'), 'Thursday, 17 December 2026');
@@ -35,6 +35,10 @@ assert.deepEqual(findMatches(days, '  '), []);
 assert.equal(stepMatch(0, 3, 1), 1); assert.equal(stepMatch(2, 3, 1), 0); assert.equal(stepMatch(0, 3, -1), 2); assert.equal(stepMatch(0, 0, 1), -1);
 
 assert.deepEqual(highlight('Sign in, sign in', [{ start: 0, end: 7, current: true }, { start: 9, end: 16 }]), [{ text: 'Sign in', mark: 'current' }, { text: ', ' }, { text: 'sign in', mark: 'match' }]);
-assert.equal(summaryLine({ changes: 0 }), 'No changes yet');
+assert.equal(summaryLine({ changes: 0 }), '');
+assert.equal(summaryLine(undefined), '');
+assert.equal(folderLine(0), '');
+assert.equal(folderLine(1), '1 change');
+assert.equal(folderLine(5), '5 changes');
 assert.equal(summaryLine({ changes: 1, latest: '2026-12-17' }), '1 change · latest 17 Dec 2026');
 console.log('PASS product change log model: days, find, highlight');
