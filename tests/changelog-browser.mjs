@@ -98,6 +98,12 @@ try {
   assert.equal(await evaluate(`Boolean(document.querySelector('${W} .fm-new-folder:not([hidden])'))`), false, "no folder can be made here");
   const rows = await names();
   assert.deepEqual(rows, ["Home | 4 changes · latest 17 Dec 2026", "Login | 1 change · latest 17 Dec 2026", "Quiet | No changes yet"], "pages show how much they have, empty ones too");
+  assert.match(await evaluate(`document.querySelector('${W} .fm-notice .fm-notice-text').textContent`), /1 commit is not in the change log yet/);
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-notice button').textContent`), "Copy prompt", "the notice has a Copy prompt button at its right");
+  await evaluate(`window.__copied = null; navigator.clipboard.writeText = async text => { window.__copied = text; }; 1`);
+  await evaluate(`document.querySelector('${W} .fm-notice button').click()`);
+  const prompt = await evaluate("window.__copied");
+  assert.match(prompt, /npx desos skill product-changelog/); assert.match(prompt, /behind: 0/);
   await shot("changelog-list");
   // Global and Deleted pages.
   await click(...await center(`${W} .fm-space[data-space="global"]`));

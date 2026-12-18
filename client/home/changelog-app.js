@@ -5,7 +5,7 @@
 // how much each has to tell. Opening one opens a window of its own, ChangelogViewer: the days on the left (newest first, with a
 // search of days) and the changes of the chosen day on the right, with a find bar that walks through the words it finds.
 import { call, ApiError, API } from '../canvas-api.js';
-import { h, Button, Input } from '../ui/index.js';
+import { h, Button, Input, CopyButton } from '../ui/index.js';
 import { emptyTree, cleanTree } from '../folder-tree.js';
 import { NO_RESULTS } from '../ui/spotlight-model.js';
 import { groupByType, labels } from '../changelog.js';
@@ -19,7 +19,14 @@ const SPACES = [
   { id: 'deleted', label: 'Deleted pages', icon: 'trash' },
 ];
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-const ASK_AN_AGENT = 'Ask your agent to fill it: it runs `desos skill product-changelog` and writes what changed from your commits.';
+/** What the person pastes into their agent to fill the log from the git history (the procedure itself is the skill's). */
+export const fillPrompt = behind => `Write the product change log of this project from its git history${behind ? ` (${behind} commits are not in it yet)` : ''}.
+
+1. Run npx desos skill product-changelog and follow it step by step. It is mandatory.
+2. Work in batches with productChangelog.commits, productChangelog.add and productChangelog.review until productChangelog.list shows behind: 0. Do not stop halfway.
+3. Write only what a user of the product would notice, as one short sentence from the user's side. Put each change in the pages and states it touched (global only when it touched every page), on the day of its commit.
+4. Do not edit dev/canvas/product-changelog.json by hand.
+5. When it is done, tell me how many entries you wrote, in how many pages, and anything you were unsure of.`;
 
 /** The scope of a page and of a state in the change log's file. */
 export const pageScope = id => `page:${id}`;
@@ -97,9 +104,8 @@ export function ChangelogApp({ say, storageKey, run, openLog }) {
     notice() {
       if (!connected) return 'The change log is read from your project through its dev server. Open this from localhost to see it.';
       const behind = data.log.behind;
-      const notes = [];
-      if (behind) notes.push(`${plural(behind, 'commit')} ${behind === 1 ? 'is' : 'are'} not in the change log yet. ${ASK_AN_AGENT}`);
-      return notes.join(' ') || null;
+      if (!behind) return null;
+      return { text: `${plural(behind, 'commit')} ${behind === 1 ? 'is' : 'are'} not in the change log yet. Ask your agent to write them in.`, action: CopyButton('Copy prompt', fillPrompt(behind)) };
     },
     empty(place, query) {
       if (!loaded) return h('p', {}, 'Loading…');

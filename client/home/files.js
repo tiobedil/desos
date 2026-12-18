@@ -26,6 +26,7 @@ const DRAG_START = 5;
  *   source.actionsFirst            toolbar buttons of its own that sit before New folder (Import)
  *   source.actions                 toolbar buttons of its own that sit after it (New canvas)
  *   source.editable()              false when there is no dev server: nothing can change
+ *   source.notice()                a line above the list: text, or { text, action } with a button at its right
  *   source.empty(place, query)     what an empty list says
  *   source.spaces                  the sidebar: [{ id, label, icon }], or none
  *   source.version()               a cheap fingerprint; when it changes, the list loads again
@@ -157,7 +158,8 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       button.querySelector('.fm-space-count').textContent = String(source.items(button.dataset.space).length);
     }
     const note = source.notice?.();
-    notice.hidden = !note; notice.textContent = note ?? '';
+    // A notice is text, or { text, action } with a node (a button) at its right.
+    notice.hidden = !note; notice.replaceChildren(...(note ? [typeof note === 'string' ? note : h('span', { class: 'fm-notice-text' }, note.text), ...(note.action ? [note.action] : [])] : []));
     drawing = true;
     list.replaceChildren(...entries.map(tile));
     drawing = false;

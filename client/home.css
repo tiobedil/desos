@@ -130,7 +130,8 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .fm-space:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: -2px; }
 .fm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .fm-content { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 16px; }
-.fm-notice { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--canvas-radius); background: var(--canvas-well); color: var(--canvas-muted); }
+.fm-notice-text { flex: 1; min-width: 0; text-wrap: pretty; }
+.fm-notice { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 8px 12px; border-radius: var(--canvas-radius); background: var(--canvas-well); color: var(--canvas-muted); }
 .fm-status { flex: none; height: 28px; display: flex; align-items: center; padding: 0 16px; border-top: var(--canvas-hairline) solid var(--canvas-line); color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
 .fm-list { outline: none; }
 /* The ring sits in front of the rows around it, hovered or not, so a neighbour's background never covers it. */
