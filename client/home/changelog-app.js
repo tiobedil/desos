@@ -28,6 +28,19 @@ export const fillPrompt = behind => `Write the product change log of this projec
 4. Do not edit dev/canvas/product-changelog.json by hand.
 5. When it is done, tell me how many entries you wrote, in how many pages, and anything you were unsure of.`;
 
+/**
+ * Scrolls `box` (and only `box`) so `node` shows: centred, or by the least that brings it in. Element.scrollIntoView also scrolls every
+ * ancestor, and a window's body (overflow hidden) would slide up under its title bar.
+ */
+function reveal(box, node, { center = false } = {}) {
+  if (!node) return;
+  const outer = box.getBoundingClientRect(), inner = node.getBoundingClientRect();
+  const above = inner.top - outer.top, below = inner.bottom - outer.bottom;
+  if (center) box.scrollTop += above - (outer.height - inner.height) / 2;
+  else if (above < 0) box.scrollTop += above;
+  else if (below > 0) box.scrollTop += below;
+}
+
 /** The scope of a page and of a state in the change log's file. */
 export const pageScope = id => `page:${id}`;
 
@@ -171,7 +184,11 @@ export function ChangelogViewer({ scope, title, kind }) {
       return;
     }
     const entry = days.find(item => item.day === day);
-    if (!entry) { content.replaceChildren(h('p', { class: 'cl-note' }, 'Pick a day on the left.')); return; }
+    if (!entry) {
+      content.replaceChildren(shownDays().length ? h('p', { class: 'cl-note' }, 'Pick a day on the left.')
+        : h('div', { class: 'cl-empty' }, h('strong', {}, NO_RESULTS.title), h('p', {}, 'No day matches what you typed in Search days.')));
+      return;
+    }
     const here = current >= 0 ? matches[current] : null;
     const places = id => matches.map((place, index) => ({ ...place, current: index === current })).filter(place => place.day === entry.day && place.id === id);
     content.replaceChildren(h('section', { class: 'changelog-entry cl-day-section' },
@@ -179,7 +196,7 @@ export function ChangelogViewer({ scope, title, kind }) {
       ...groupByType(entry.items).map(([type, items]) => h('div', { class: 'changelog-group' },
         h('h4', {}, labels[type] ?? type),
         h('ul', { class: 'changelog-items' }, ...items.map(item => itemNode(item, places(item.id))))))));
-    if (scroll && here) content.querySelector('mark[data-mark="current"]')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    if (scroll && here) reveal(content, content.querySelector('mark[data-mark="current"]'), { center: true });
     else if (scroll) content.scrollTop = 0;
   }
   function drawCount() {
@@ -191,9 +208,9 @@ export function ChangelogViewer({ scope, title, kind }) {
   }
   function draw() { drawDays(); drawContent(); drawCount(); }
 
-  function pickDay(value, { scroll = true } = {}) { day = value; drawDays(); drawContent({ scroll }); list.querySelector('[data-current]')?.scrollIntoView({ block: 'nearest' }); }
+  function pickDay(value, { scroll = true } = {}) { day = value; drawDays(); drawContent({ scroll }); reveal(list, list.querySelector('[data-current]')); }
   function search() {
-    matches = findMatches(days, findQuery);
+    matches = findMatches(shownDays(), findQuery);
     // The first place to show is the one at or after the day on screen, so typing does not throw the reader to another day.
     const first = matches.findIndex(place => place.day === day);
     current = matches.length ? Math.max(first, 0) : -1;
@@ -207,7 +224,7 @@ export function ChangelogViewer({ scope, title, kind }) {
     if (place.day !== day) { day = place.day; drawDays(); }
     drawContent();
     drawCount();
-    list.querySelector('[data-current]')?.scrollIntoView({ block: 'nearest' });
+    reveal(list, list.querySelector('[data-current]'));
   }
 
   async function refresh() {
@@ -216,8 +233,8 @@ export function ChangelogViewer({ scope, title, kind }) {
       days = found.days ?? []; failed = '';
     } catch (error) { failed = error instanceof ApiError && error.unavailable ? 'The change log is read from your project through its dev server. Open this from localhost to see it.' : error.message; days = []; }
     loaded = true;
-    if (!days.some(entry => entry.day === day)) day = days[0]?.day ?? null;
-    if (findQuery.trim()) { const here = mark(); matches = findMatches(days, findQuery); current = matches.length ? Math.max(0, here ? matches.findIndex(place => place.id === here.id && place.start === here.start) : 0) : -1; }
+    if (!shownDays().some(entry => entry.day === day)) day = shownDays()[0]?.day ?? null;
+    if (findQuery.trim()) { const here = mark(); matches = findMatches(shownDays(), findQuery); current = matches.length ? Math.max(0, here ? matches.findIndex(place => place.id === here.id && place.start === here.start) : 0) : -1; }
     draw();
   }
   // The window looks again every few seconds while it is open, so what an agent just wrote shows without closing it.
@@ -236,9 +253,16 @@ export function ChangelogViewer({ scope, title, kind }) {
     const target = shown[Math.max(0, Math.min(shown.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))];
     if (target) { event.preventDefault(); pickDay(target.day); list.querySelector('[data-current]')?.focus({ preventScroll: true }); }
   });
-  daySearch.addEventListener('input', () => { dayQuery = daySearch.value; drawDays(); });
+  // The days that fit narrow the list, the words found, and what is shown: the topmost day left opens (nothing when none is left).
+  function onDayQuery(value) {
+    dayQuery = value;
+    const shown = shownDays();
+    if (!shown.some(entry => entry.day === day) && (dayQuery.trim() || day === null)) day = shown[0]?.day ?? null;
+    search();
+  }
+  daySearch.addEventListener('input', () => onDayQuery(daySearch.value));
   daySearch.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && daySearch.value) { event.preventDefault(); event.stopPropagation(); daySearch.value = ''; dayQuery = ''; drawDays(); }
+    if (event.key === 'Escape' && daySearch.value) { event.preventDefault(); event.stopPropagation(); daySearch.value = ''; onDayQuery(''); }
     else if (event.key === 'Enter') { const [first] = shownDays(); if (first) { event.preventDefault(); pickDay(first.day); } }
   });
   find.addEventListener('input', () => { findQuery = find.value; search(); });

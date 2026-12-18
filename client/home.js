@@ -60,21 +60,23 @@ document.body.append(desktop,
     h('p', {}, 'The canvas works best on a desktop or tablet. Open it on a larger screen.')));
 await import('./device-gate.js');
 
+/** The window of one change log. */
+const logApp = ({ scope, title, kind }) => ({
+  id: `log:${scope}`, title: `${title} · Change log`, meta: { scope, title, kind },
+  mount(win) {
+    const viewer = ChangelogViewer({ scope, title, kind });
+    win.toolbar.append(viewer.toolbar);
+    win.body.append(viewer.el);
+    return { focus: () => viewer.focus(), close: () => viewer.close() };
+  },
+});
 /** A change log opens in a window of its own: the same one when it is open already. */
-function openLog({ scope, title, kind }) {
-  windows.openApp({
-    id: `log:${scope}`, title: `${title} · Change log`,
-    mount(win) {
-      const viewer = ChangelogViewer({ scope, title, kind });
-      win.toolbar.append(viewer.toolbar);
-      win.body.append(viewer.el);
-      return { focus: () => viewer.focus(), close: () => viewer.close() };
-    },
-  });
-}
+const openLog = log => windows.openApp(logApp(log));
 const room = () => ({ width: innerWidth, height: innerHeight, margin: 24, bottom: dock.offsetHeight + 24 });
 const windows = createDesktop({
   layer, apps, storageKey, room,
+  // A change log that was open before a reload opens again, from what was kept of it.
+  revive: (id, meta) => typeof meta?.scope === 'string' && typeof meta.title === 'string' && id === `log:${meta.scope}` ? logApp({ scope: meta.scope, title: meta.title, kind: meta.kind }) : null,
   // The dock icon a window grows from and shrinks to.
   originOf: id => { const box = dockButtons.get(id.startsWith('log:') ? 'changelog' : id)?.getBoundingClientRect(); return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null; },
   onChange({ open, front }) {

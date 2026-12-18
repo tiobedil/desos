@@ -16,8 +16,10 @@ const CONTROLS = 'button, input, a, [role="radio"], .os-crumbs [data-place], .ui
  * window.body (and may fill window.toolbar, the title bar's free space) and returns { focus?(), refresh?(), close?() }.
  *   const desktop = createDesktop({ layer, apps, storageKey, room: () => ({ width, height, margin, bottom }), onChange })
  *   desktop.open(id)   opens it, or brings it to the front when it is open already
+ *   desktop.openApp({ id, title, meta, mount })   opens a window for something made on the fly (a change log); `meta` (plain data) is kept so
+ *                      a reload can open it again through revive(id, meta), which returns the same kind of app or null
  */
-export function createDesktop({ layer, apps, storageKey, room, originOf = () => null, onChange = () => {} }) {
+export function createDesktop({ layer, apps, storageKey, room, originOf = () => null, onChange = () => {}, revive = () => null }) {
   const stack = createStack();
   const open = new Map();
   const saveKey = `${storageKey}:home-windows`;
@@ -27,6 +29,10 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
   // Which windows are open, back to front, so a reload opens them again as they were.
   const openKey = `${storageKey}:home-open`;
   const keepOpen = () => { try { localStorage.setItem(openKey, JSON.stringify(stack.order)); } catch { /* a courtesy only */ } };
+  // What the windows that are not in the dock were made from, so a reload can make them again.
+  const metaKey = `${storageKey}:home-open-meta`;
+  const readMeta = () => { try { const value = JSON.parse(localStorage.getItem(metaKey) ?? '{}'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
+  const keepMeta = (id, meta) => { try { const all = readMeta(); if (meta === null) delete all[id]; else all[id] = meta; localStorage.setItem(metaKey, JSON.stringify(all)); } catch { /* a courtesy only */ } };
 
   // Where a dragged window would snap: shown while the pointer touches the left or right edge.
   const guide = h('div', { class: 'os-snap-guide', hidden: true, 'aria-hidden': 'true' });
@@ -104,11 +110,13 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
     const titlebar = h('header', { class: 'os-titlebar' }, h('div', { class: 'os-lights' }, close, zoom), title, toolbar);
     const el = h('section', { class: 'os-window', id: `os-window-${app.id}`, dataset: { app: app.id }, tabIndex: -1, 'aria-labelledby': title.id },
       titlebar, body, shield, ...EDGES.map(edge => h('div', { class: 'os-resize', dataset: { edge }, 'aria-hidden': 'true' })));
-    const win = { id: app.id, el, body, toolbar, titlebar, close, zoom, shield, frame: null, mode: null, restore: null, app: {} };
+    const win = { id: app.id, dynamic: Boolean(app.dynamic), el, body, toolbar, titlebar, close, zoom, shield, frame: null, mode: null, restore: null, app: {} };
     open.set(app.id, win);
     layer.append(el);
     const kept = saved[app.id];
     place(win, clampFrame(kept ?? defaultFrame(room(), index), room()));
+    // A window made on the fly cascades by how many are open, which a reload cannot repeat: its place is kept from the start.
+    if (app.dynamic && !kept) remember(win);
     if (kept?.mode) { win.beforeFull = kept.beforeFull ?? null; setMode(win, kept.mode, kept.restore); }
     win.app = app.mount(win) ?? {};
     if (animated) animate(win, 'in');
@@ -200,6 +208,7 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
     const win = open.get(id);
     if (!win) return;
     win.app.close?.();
+    if (win.dynamic) { keepMeta(id, null); delete saved[id]; keep(); }
     open.delete(id); stack.remove(id);
     // It is gone for everything but the eye: out of the way of the next press, and its id free for a window opened again at once.
     win.el.inert = true; win.el.removeAttribute('id'); win.el.dataset.closing = '';
@@ -224,7 +233,12 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
   function reopen() {
     let ids = [];
     try { ids = JSON.parse(localStorage.getItem(openKey) ?? '[]'); } catch { ids = []; }
-    for (const id of Array.isArray(ids) ? ids : []) { const app = apps.find(item => item.id === id); if (app && !open.has(id)) { create(app); stack.raise(id); } }
+    const metas = readMeta();
+    for (const id of Array.isArray(ids) ? ids : []) {
+      let app = apps.find(item => item.id === id);
+      if (!app && metas[id] !== undefined) { const made = revive(id, metas[id]); if (made) app = { ...made, id, dynamic: true }; }
+      if (app && !open.has(id)) { create(app); stack.raise(id); }
+    }
     arrange();
   }
 
@@ -232,7 +246,7 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
     reopen,
     /** Opens a window for an app that is not in the dock (made when it is needed): { id, title, dynamic: true, mount(window) }. The same id brings the open one to the front. */
     openApp(app) {
-      if (!open.has(app.id)) create({ ...app, dynamic: true }, { animated: true });
+      if (!open.has(app.id)) { if (app.meta !== undefined) keepMeta(app.id, app.meta); create({ ...app, dynamic: true }, { animated: true }); }
       focusWindow(app.id);
     },
     open(id) {

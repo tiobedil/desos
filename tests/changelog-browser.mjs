@@ -30,6 +30,7 @@ await add(["home"], "fixed", "The sign in button no longer jumps.", "2026-12-17"
 await add(["home"], "fixed", "Sign in errors read clearly.", "2026-12-10");
 await add(["home"], "improved", "The header is calmer.", "2026-11-03");
 await add(["login/empty"], "new", "The empty form shows a hint.", "2026-12-12");
+for (let n = 1; n <= 60; n++) await add(["lab"], "improved", `Filler change ${n} for scrolling${n === 60 ? " zzq" : ""}.`, "2026-12-20");
 await add(["page:gone"], "improved", "The old page looked better.", "2026-10-01", { title: "Old pricing" });
 
 const server = await startStandalone(createCanvasHost({ root }));
@@ -56,7 +57,7 @@ try {
   const until = async (what, test, ms = 6000) => {
     const stop = Date.now() + ms;
     while (Date.now() < stop) { if (await test().catch(() => false)) return; await sleep(20); }
-    throw new Error(`Timed out: ${what}. Page errors: ${JSON.stringify(await evaluate("window.__errors").catch(() => null))}. Windows: ${JSON.stringify(await evaluate("[...document.querySelectorAll('.os-window')].map(w => w.id + ': ' + w.querySelector('.os-body').textContent.slice(0, 160))").catch(() => null))}`);
+    throw new Error(`Timed out: ${what}. Page errors: ${JSON.stringify(await evaluate("window.__errors").catch(() => null))}. Windows: ${JSON.stringify(await evaluate("[...document.querySelectorAll('.os-window:not([data-closing])')].map(w => w.id + ': ' + w.querySelector('.os-body').textContent.slice(0, 160))").catch(() => null))}`);
   };
   const key = async (name, code, keyCode, modifiers = 0) => { await send("Input.dispatchKeyEvent", { type: "keyDown", key: name, code, windowsVirtualKeyCode: keyCode, modifiers, ...(name === "Enter" ? { text: "\r" } : {}) }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: name, code, windowsVirtualKeyCode: keyCode, modifiers }); };
   const type = text => send("Input.insertText", { text });
@@ -133,7 +134,7 @@ try {
   assert.equal(await evaluate(`document.querySelector('${L} .cl-day-section h3').textContent`), "Tuesday, 3 November 2026");
   await click(...await center(`${L} .fm-sidebar input`));
   await type("dec");
-  assert.deepEqual(await days(), ["2026-12-17", "2026-12-10"].map(day => day), "the day search keeps matching days");
+  assert.deepEqual(await days(), ["2026-12-17*", "2026-12-10"], "the day search keeps matching days, and the open one (3 Nov) is gone, so the topmost opens");
   await key("Escape", "Escape", 27);
   assert.equal((await days()).length, 3, "Escape clears the day search");
 
@@ -156,6 +157,27 @@ try {
   assert.equal(await found(), "3/3", "Shift+Enter goes back");
   await click(...await center(`${L} .cl-step:last-child`));
   assert.equal(await found(), "1/3", "the buttons do the same");
+  // The day search narrows the find too: only the days left are searched, the topmost opens, and none left means an empty view.
+  await click(...await center(`${L} .fm-sidebar input`));
+  await type("10");
+  assert.deepEqual(await days(), ["2026-12-10*"], "only the matching day is listed, and it is open");
+  assert.equal(await found(), "1/1", "the find counts only inside the days left");
+  assert.equal(await evaluate(`document.querySelector('${L} .cl-day-section h3').textContent`), "Thursday, 10 December 2026".replace("Thursday", "Thursday"));
+  await key("Escape", "Escape", 27);
+  assert.equal(await found(), "3/3", "clearing the day search brings every day back into the find, staying on the open day");
+  await type("zzz");
+  assert.deepEqual(await days(), [], "no day fits");
+  assert.equal(await evaluate(`Boolean(document.querySelector('${L} .cl-day-section'))`), false, "so the view is empty");
+  assert.equal(await found(), "0/0");
+  await key("Escape", "Escape", 27);
+  assert.equal(await found(), "1/3");
+  await evaluate(`(() => { const input = document.querySelector('${L} .cl-toolbar input'); input.focus(); input.setSelectionRange(input.value.length, input.value.length); })()`);
+  // Stepping never slides the window's own content: the body keeps its place under the title bar.
+  assert.deepEqual(await evaluate(`(() => { const body = document.querySelector('${L} .os-body') ?? document.querySelector('${L}').querySelector('.os-body'); return [body.scrollTop, document.querySelector('${L}').scrollTop, document.scrollingElement.scrollTop]; })()`), [0, 0, 0], "no ancestor of the change log scrolled");
+  const look = await evaluate(`(() => { const mark = getComputedStyle(document.querySelector('${L} mark[data-mark=current]')), accent = getComputedStyle(document.documentElement).getPropertyValue('--canvas-accent').trim(), h3 = getComputedStyle(document.querySelector('${L} .cl-day-section time')); return { markBg: mark.backgroundColor, accent, weight: h3.fontWeight, color: h3.color }; })()`);
+  assert.equal(look.weight, "600", "the day heading has the weight of a version in the desOS change log");
+  assert.equal(look.color, await evaluate("getComputedStyle(document.querySelector('.cl-day-section h3')).color"), "and its text colour");
+  assert.notEqual(look.markBg, "rgba(0, 0, 0, 0)", "the current result is filled");
   await shot("changelog-find");
   await type("zzz");
   assert.equal(await found(), "0/0");
@@ -175,6 +197,31 @@ try {
   await add(["home"], "faster", "Pages open at once.", "2026-12-18");
   await until("the new day shows in the open window", async () => (await days())[0]?.startsWith("2026-12-18"), 9000);
   assert.deepEqual(await days(), ["2026-12-18", "2026-12-17*", "2026-12-10", "2026-11-03"], "the newest day is first, and the day being read stays open");
+  // A result far down a long day scrolls only the change log itself, never the window around it (it used to slide up under the title bar).
+  await click(...await center("#os-dock-changelog"));
+  await click(...await center(`${W} .fm-space[data-space="prototype"]`));
+  await until("the prototype list", async () => (await names()).some(name => name.startsWith("Lab")));
+  await click(...await evaluate(`(() => { const r = ${entry("Lab")}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`), { count: 2 });
+  const T = '[id="os-window-log:page:lab"]';
+  await until("the Lab change log opens", () => evaluate(`Boolean(document.querySelector('${T} .cl-day'))`));
+  await click(...await center(`${T} .cl-toolbar input`));
+  await type("zzq");
+  await until("the result is in view", () => evaluate(`(() => { const m = document.querySelector('${T} mark[data-mark=current]'), c = document.querySelector('${T} .cl-content'); if (!m) return false; const a = m.getBoundingClientRect(), b = c.getBoundingClientRect(); return c.scrollTop > 0 && a.top >= b.top && a.bottom <= b.bottom; })()`));
+  assert.deepEqual(await evaluate(`[document.querySelector('${T} .os-body').scrollTop, document.querySelector('${T}').scrollTop, document.scrollingElement.scrollTop]`), [0, 0, 0], "the window around the change log did not move");
+  assert.deepEqual(await box(`${T} .os-titlebar`).then(b => b.y >= 0), true);
+  await click(...await center(`${T} .os-close`)).catch(() => {});
+  await evaluate(`document.querySelector('${T} .os-close')?.click()`);
+  await until("it closes", () => evaluate(`!document.querySelector('${T}')`));
+  // A reload opens the change logs that were open again, in the same place; closing one forgets it.
+  const framesBefore = await evaluate(`[...document.querySelectorAll('.os-window:not([data-closing])')].map(w => w.id + '@' + w.style.transform)`);
+  await send("Page.reload");
+  await until("the windows come back", () => evaluate(`document.querySelectorAll('.os-window:not([data-closing])').length === 3 && Boolean(document.querySelector('[id="os-window-log:page:home"] .cl-day'))`));
+  assert.deepEqual((await evaluate(`[...document.querySelectorAll('.os-window:not([data-closing])')].map(w => w.id + '@' + w.style.transform)`)).sort(), framesBefore.sort(), "the same windows, in the same places");
+  await evaluate(`document.querySelector('[id="os-window-log:page:quiet"] .os-close').click()`);
+  await until("it closes", () => evaluate(`!document.querySelector('[id="os-window-log:page:quiet"]')`));
+  await send("Page.reload");
+  await until("two windows after a reload", () => evaluate("document.querySelectorAll('.os-window').length === 2"));
+  assert.equal(await evaluate(`Boolean(document.querySelector('[id="os-window-log:page:quiet"]'))`), false, "a closed change log stays closed");
   assert.deepEqual(await evaluate("window.__errors"), [], "no page threw");
   console.log("PASS the product change log in a browser");
 } finally {

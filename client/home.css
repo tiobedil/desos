@@ -254,9 +254,10 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 .cl-day span:first-of-type { flex: 1; font-variant-numeric: tabular-nums; }
 .cl-content { padding: 24px 28px; overflow-y: auto; }
 .cl-content > * { max-width: 640px; }
-.cl-day-section h3 { margin: 0 0 14px; font-size: 1.15em; }
+.cl-day-section h3 { margin: 0 0 14px; font-size: 1.15em; font-weight: 600; color: var(--canvas-text); }
+.cl-day-section time { color: inherit; font-weight: inherit; }
 .cl-note { margin: 0; color: var(--canvas-muted); }
 .cl-empty { display: grid; gap: 4px; padding: 48px 8px; text-align: center; justify-items: center; }
 .cl-empty p { margin: 0; max-width: 46ch; color: var(--canvas-muted); text-wrap: balance; }
-.cl-mark { border-radius: 3px; background: color-mix(in oklch, var(--os-emerald) 28%, transparent); color: inherit; }
-.cl-mark[data-mark="current"] { background: color-mix(in oklch, var(--os-emerald) 70%, transparent); box-shadow: 0 0 0 2px color-mix(in oklch, var(--os-emerald) 70%, transparent); }
+.cl-mark { border-radius: 3px; background: color-mix(in oklch, var(--canvas-accent) 25%, transparent); color: inherit; }
+.cl-mark[data-mark="current"] { background: var(--canvas-accent); color: var(--canvas-on-accent); box-shadow: 0 0 0 2px var(--canvas-accent); }
