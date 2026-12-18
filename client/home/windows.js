@@ -110,7 +110,7 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
     const titlebar = h('header', { class: 'os-titlebar' }, h('div', { class: 'os-lights' }, close, zoom), title, toolbar);
     const el = h('section', { class: 'os-window', id: `os-window-${app.id}`, dataset: { app: app.id }, tabIndex: -1, 'aria-labelledby': title.id },
       titlebar, body, shield, ...EDGES.map(edge => h('div', { class: 'os-resize', dataset: { edge }, 'aria-hidden': 'true' })));
-    const win = { id: app.id, dynamic: Boolean(app.dynamic), el, body, toolbar, titlebar, close, zoom, shield, frame: null, mode: null, restore: null, app: {} };
+    const win = { id: app.id, dynamic: Boolean(app.dynamic), el, title, body, toolbar, titlebar, close, zoom, shield, frame: null, mode: null, restore: null, app: {} };
     open.set(app.id, win);
     layer.append(el);
     const kept = saved[app.id];
@@ -148,7 +148,7 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
     let snapTo = null, before = null, movedJustNow = false;
     drag(titlebar, () => true, {
       threshold: 4,
-      begin() { snapTo = null; win.beforeFull = null; before = win.mode ? win.restore : { ...win.frame }; },
+      begin() { el.dispatchEvent(new Event('windowmove', { bubbles: true })); snapTo = null; win.beforeFull = null; before = win.mode ? win.restore : { ...win.frame }; },
       change(start, dx, dy, next) {
         if (win.mode && Math.hypot(dx, dy) > 3) {
           const back = unsnapFrame(win.restore, win.frame, next.clientX, room());
@@ -167,7 +167,7 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
     });
     for (const handle of el.querySelectorAll('.os-resize')) drag(handle, () => true, {
       // A resize makes a snapped window an ordinary one, at the size it is given.
-      begin() { if (win.mode) { win.mode = null; win.restore = null; el.dataset.mode = ''; } },
+      begin() { el.dispatchEvent(new Event('windowmove', { bubbles: true })); if (win.mode) { win.mode = null; win.restore = null; el.dataset.mode = ''; } },
       change: (start, dx, dy) => place(win, resizeFrame(start, handle.dataset.edge, dx, dy, room())),
       end: () => remember(win),
     });

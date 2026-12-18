@@ -39,6 +39,12 @@ try {
   await refuses([{ command: "productChangelog.add", scopes: ["home"], type: "great", text: "x" }], /one of new, improved, fixed, faster/);
   await refuses([{ command: "productChangelog.add", scopes: ["home"], type: "new", text: "x", day: "2026-13-40" }], /YYYY-MM-DD/);
   await refuses([{ command: "productChangelog.add", scopes: ["home"], type: "new", text: "   " }], /cannot be empty/);
+  // A change is dated the day it was made: never a day to come.
+  await refuses([{ command: "productChangelog.add", scopes: ["home"], type: "new", text: "x", day: "2099-01-01" }], /in the future/);
+  await refuses([{ command: "productChangelog.edit", id: every.id, day: "2099-01-01" }], /in the future/);
+  // Every page, with a removed page and a state beside them, is still one change for the whole product.
+  const [wide] = await run([{ command: "productChangelog.add", scopes: ["home", "login", "lab", "page:old", "login/empty"], type: "faster", text: "Pages open at once.", day: "2026-12-14" }]);
+  assert.deepEqual(wide.scopes, ["global"]); await run([{ command: "productChangelog.remove", id: wide.id }]);
   // A state, and a page that no longer exists (its history is kept, with the title it had).
   await run([{ command: "productChangelog.add", scopes: ["login/empty"], type: "fixed", text: "The empty form shows a hint.", day: "2026-12-12" }]);
   await run([{ command: "productChangelog.add", scopes: ["page:pricing"], type: "new", text: "A pricing page.", day: "2026-10-01", title: "Pricing" }]);
@@ -104,6 +110,15 @@ try {
   await refuses([{ command: "productChangelog.review", through: "0000000" }], /not a commit/);
   await run([{ command: "productChangelog.review", through: "HEAD" }]);
   assert.equal((await run([{ command: "productChangelog.commits" }]))[0].commits.length, 0);
+  // The release commit after every merge is not counted, so an up to date log stays at 0.
+  await writeFile(path.join(dir, "dev/site/home.html"), "abc"); git("commit", "-qam", "chore(release): 1.0.1 [skip ci]");
+  assert.equal((await run([{ command: "productChangelog.list" }]))[0].behind, 0, "a release commit is not behind");
+  assert.equal((await run([{ command: "productChangelog.commits" }]))[0].commits.length, 0, "and is not listed");
+  // A commit the log was reviewed through that left the history (a rebase) is said out loud, not silently started over.
+  const keep = await readFile(path.join(dir, "dev/canvas/product-changelog.json"), "utf8");
+  await writeFile(path.join(dir, "dev/canvas/product-changelog.json"), keep.replace(/"reviewedThrough": "[0-9a-f]+"/, '"reviewedThrough": "' + "1".repeat(40) + '"'));
+  const [lost] = await run([{ command: "productChangelog.commits" }]);
+  assert.match(lost.warning, /not in this history any more/); assert.equal(lost.commits.length, 2, "every commit is listed again");
   // The command line writes it too (an array comes as JSON), and the skill is printed and installed as a pointer.
   let out = "", err = "";
   const io = { out: text => { out += text; }, err: text => { err += text; } };

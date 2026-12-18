@@ -4,7 +4,7 @@
 import { DocumentError } from "../format.js";
 import { command } from "./define.js";
 import {
-  TYPES, GLOBAL, isDay, today, pageScope, stateScope, parseScope, daysOf, countOf, newId, commitsAfter, commitsBehind, fullSha,
+  TYPES, GLOBAL, isDay, today, hasCommit, pageScope, stateScope, parseScope, daysOf, countOf, newId, commitsAfter, commitsBehind, fullSha,
 } from "../../product-changelog.js";
 
 const store = ctx => { if (!ctx.productChangelog) throw new DocumentError("The product change log is not available here."); return ctx.productChangelog; };
@@ -131,19 +131,19 @@ export default [
     returns: "{ id, day, scopes }",
     async run(ctx, { scopes: names, type, text, day = today(), commit, title }) {
       if (!isDay(day)) throw new DocumentError('"day" is a calendar day written YYYY-MM-DD.');
+      if (day > today()) throw new DocumentError(`"${day}" is in the future: a change is dated the day it was made (today is ${today()}).`);
       if (!Array.isArray(names) || !names.length || names.some(item => typeof item !== "string")) throw new DocumentError('"scopes" is a list of at least one scope.');
       const clean = checkText(text);
       let scopes = [...new Set(names.map(name => resolveScope(ctx, name)))];
       if (scopes.includes(GLOBAL) && scopes.length > 1) throw new DocumentError('"global" is for a change that touched every page: do not list it with pages. A change that touched some pages goes into each of them.');
-      let collapsed = false;
+      let collapsed = false, made = null;
       const pages = pagesOf(ctx);
-      if (pages.length > 1 && pages.every(page => scopes.includes(pageScope(page.id)))) {
-        scopes = [...new Set([GLOBAL, ...scopes.filter(scope => parseScope(scope).kind !== "page" || !pages.some(page => pageScope(page.id) === scope))])];
-        collapsed = true;
-        if (scopes.length > 1) throw new DocumentError("This change touched every page and also some states; write it into \"global\" and the states in two steps.");
-      }
-      const id = newId();
+      // Every page of the project is global, whatever else was listed with them (a removed page, a state of a page): it touched all of it.
+      if (pages.length > 1 && pages.every(page => scopes.includes(pageScope(page.id)))) { scopes = [GLOBAL]; collapsed = true; }
       await store(ctx).edit(data => {
+        let id = newId();
+        while (Object.values(data.scopes).some(body => Object.values(body.entries).some(items => items.some(item => item.id === id)))) id = newId();
+        made = id;
         for (const scope of scopes) {
           const body = data.scopes[scope] ??= { entries: {} };
           const now = titleOf(ctx, scope);
@@ -151,7 +151,7 @@ export default [
           (body.entries[day] ??= []).push({ id, type, text: clean, ...(commit ? { commit } : {}) });
         }
       });
-      return { id, day, scopes, ...(collapsed ? { note: "It touched every page, so it is in global." } : {}) };
+      return { id: made, day, scopes, ...(collapsed ? { note: "It touched every page, so it is in global." } : {}) };
     },
   }),
   command({
@@ -167,6 +167,7 @@ export default [
     returns: "{ id, scopes }",
     async run(ctx, { id, text, type, day }) {
       if (day !== undefined && !isDay(day)) throw new DocumentError('"day" is a calendar day written YYYY-MM-DD.');
+      if (day !== undefined && day > today()) throw new DocumentError(`"${day}" is in the future: a change is dated the day it was made (today is ${today()}).`);
       if (text === undefined && type === undefined && day === undefined) throw new DocumentError("Say what changes: text, type or day.");
       const clean = text === undefined ? undefined : checkText(text);
       return store(ctx).edit(data => {
@@ -216,12 +217,16 @@ export default [
     summary: "Lists the git commits not yet reviewed into the product change log, oldest first (what changed and in which files, with the pages the files point at as a hint). This is how a project's whole history is turned into entries: read a batch, write what a user would notice with productChangelog.add, then mark the batch with productChangelog.review.",
     ui: "none: only an agent writes the product change log",
     args: { limit: { type: "integer", min: 1, max: 200, default: 40, description: "how many commits to return at most" } },
-    returns: "{ reviewedThrough, remaining, commits: [{ sha, day, subject, body, files, pages }] }",
+    returns: "{ reviewedThrough, remaining, commits: [{ sha, day, subject, body, files, pages }], warning? }",
     async run(ctx, { limit }) {
       const { data } = await store(ctx).read();
       const found = await commitsAfter(rootOf(ctx), { through: data.reviewedThrough, limit });
       if (!found) throw new DocumentError("This project is not a git repository (or has no commit yet), so there is no history to review.");
-      return { reviewedThrough: data.reviewedThrough, remaining: found.total, commits: found.commits.map(commit => ({ ...commit, pages: hintPages(ctx, commit.files) })) };
+      const lost = data.reviewedThrough && !await hasCommit(rootOf(ctx), data.reviewedThrough);
+      return {
+        reviewedThrough: data.reviewedThrough, remaining: found.total, commits: found.commits.map(commit => ({ ...commit, pages: hintPages(ctx, commit.files) })),
+        ...(lost ? { warning: `The commit ${data.reviewedThrough.slice(0, 7)} the log was reviewed through is not in this history any more (a rebase or a squash), so every commit is listed again. Before writing, run productChangelog.list and look at the days already written, and do not repeat changes that are there.` } : {}),
+      };
     },
   }),
   command({

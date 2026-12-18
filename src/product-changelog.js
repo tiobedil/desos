@@ -131,6 +131,10 @@ const git = (root, args) => new Promise((resolve, reject) => execFile("git", arg
 
 /** The full sha of a commit, or null when `sha` names none. */
 export const fullSha = (root, sha) => git(root, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]).then(out => out.trim() || null, () => null);
+// The release commit semantic-release makes after every merge changes no page and tells no user anything: it is never counted or listed,
+// so a log that is up to date stays at 0 instead of falling one commit behind at each release.
+const NOT_RELEASES = ["--invert-grep", "--grep=^chore(release):"];
+
 /** True when `sha` names a commit of the project's repository. */
 export const hasCommit = (root, sha) => git(root, ["cat-file", "-e", `${sha}^{commit}`]).then(() => true, () => false);
 
@@ -142,7 +146,7 @@ export const hasCommit = (root, sha) => git(root, ["cat-file", "-e", `${sha}^{co
 export async function commitsAfter(root, { through = null, limit = 40 } = {}) {
   const range = through && await hasCommit(root, through) ? `${through}..HEAD` : "HEAD";
   let shas;
-  try { shas = (await git(root, ["rev-list", "--reverse", "--no-merges", range])).split("\n").filter(Boolean); } catch { return null; }
+  try { shas = (await git(root, ["rev-list", "--reverse", "--no-merges", ...NOT_RELEASES, range])).split("\n").filter(Boolean); } catch { return null; }
   const take = shas.slice(0, Math.max(1, limit));
   if (!take.length) return { total: 0, commits: [] };
   const out = await git(root, ["log", "--no-walk=unsorted", "--name-only", "--date=format-local:%Y-%m-%d", "--format=%x1e%H%x1f%ad%x1f%s%x1f%b%x1f", ...take]);
@@ -157,6 +161,6 @@ export async function commitsAfter(root, { through = null, limit = 40 } = {}) {
 export async function commitsBehind(root, through) {
   try {
     const range = through && await hasCommit(root, through) ? `${through}..HEAD` : "HEAD";
-    return Number((await git(root, ["rev-list", "--count", "--no-merges", range])).trim());
+    return Number((await git(root, ["rev-list", "--count", "--no-merges", ...NOT_RELEASES, range])).trim());
   } catch { return null; }
 }

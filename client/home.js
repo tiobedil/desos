@@ -62,9 +62,12 @@ await import('./device-gate.js');
 
 /** The window of one change log. */
 const logApp = ({ scope, title, kind }) => ({
-  id: `log:${scope}`, title: `${title} · Change log`, meta: { scope, title, kind },
+  id: `log:${scope}`, title: `${title} Change log`, meta: { scope, title, kind },
   mount(win) {
     const viewer = ChangelogViewer({ scope, title, kind });
+    // The title is what the log is of (a state: its page first), then "Change log" quieter; it follows a rename while the window is open.
+    const say = name => win.title.replaceChildren(h('span', {}, name), h('span', { class: 'os-title-kind' }, 'Change log'));
+    say(title); viewer.onTitle(say);
     win.toolbar.append(viewer.toolbar);
     win.body.append(viewer.el);
     return { focus: () => viewer.focus(), close: () => viewer.close() };
@@ -80,7 +83,7 @@ const windows = createDesktop({
   // The dock icon a window grows from and shrinks to.
   originOf: id => { const box = dockButtons.get(id.startsWith('log:') ? 'changelog' : id)?.getBoundingClientRect(); return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null; },
   onChange({ open, front }) {
-    for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id)); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
+    for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id) || (id === 'changelog' && open.some(name => name.startsWith('log:')))); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
   },
 });
 windows.reopen();

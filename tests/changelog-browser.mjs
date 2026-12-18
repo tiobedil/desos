@@ -2,7 +2,7 @@
 // node tests/changelog-browser.mjs [--shots <folder>]
 // Needs Chrome, Chromium or the Playwright cache. Starts its own small server on a free port and stops it again.
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -30,7 +30,7 @@ await add(["home"], "fixed", "The sign in button no longer jumps.", "2026-12-17"
 await add(["home"], "fixed", "Sign in errors read clearly.", "2026-12-10");
 await add(["home"], "improved", "The header is calmer.", "2026-11-03");
 await add(["login/empty"], "new", "The empty form shows a hint.", "2026-12-12");
-for (let n = 1; n <= 60; n++) await add(["lab"], "improved", `Filler change ${n} for scrolling${n === 60 ? " zzq" : ""}.`, "2026-12-20");
+for (let n = 1; n <= 60; n++) await add(["lab"], "improved", `Filler change ${n} for scrolling${n === 60 ? " zzq" : ""}.`, "2026-12-15");
 await add(["page:gone"], "improved", "The old page looked better.", "2026-10-01", { title: "Old pricing" });
 
 const server = await startStandalone(createCanvasHost({ root }));
@@ -79,6 +79,12 @@ try {
   assert.ok(new URL(history.entries[1].url).search.startsWith(`?canvas=${canvas.id}`), "the second is the canvas");
   await send("Page.navigateToHistoryEntry", { entryId: history.entries[0].id });
   await until("Back lands on the home screen", () => evaluate("document.body.hasAttribute('data-ready') && !location.search"));
+  // An address that cannot be read, or that is not a canvas, leaves the home screen as it is (it used to throw and leave a blank page).
+  for (const then of ["http://[", "%", "javascript:alert(1)", "/desos/?canvas="]) {
+    await send("Page.navigate", { url: `${server.url}/desos/?then=${then}` });
+    await until(`the home screen opens for then=${then}`, () => evaluate("document.body.hasAttribute('data-ready')"));
+    assert.deepEqual(await evaluate("window.__errors"), [], `no error for then=${then}`);
+  }
   // An address that is not a canvas of this site is ignored.
   await send("Page.navigate", { url: `${server.url}/desos/?then=${encodeURIComponent("https://example.com/")}` });
   await until("a foreign address stays home", () => evaluate("document.body.hasAttribute('data-ready')"));
@@ -93,6 +99,7 @@ try {
   assert.match(tone, /^oklch\(0\.62 0\.15 160\)$|var\(--os-emerald\)/, `the icon is emerald: ${tone}`);
   await click(...await center("#os-dock-changelog"));
   const W = "#os-window-changelog";
+  assert.equal(await evaluate("document.querySelector('#os-dock-changelog').hasAttribute('data-running')"), true, "the dock icon shows the app is open");
   await until("the list loads", () => evaluate(`document.querySelectorAll('${W} .fm-entry').length > 0`));
   const names = () => evaluate(`[...document.querySelectorAll('${W} .fm-entry')].map(e => e.querySelector('.fm-name, .fm-title')?.textContent.trim() + ' | ' + (e.querySelector('.fm-meta')?.textContent.trim() ?? ''))`);
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('${W} .fm-space')].map(b => b.querySelector('span').textContent)`), ["Global", "Production", "Prototypes", "Deleted pages"], "Global first, Deleted pages last");
@@ -139,12 +146,43 @@ try {
   assert.equal(await range(), "All days");
   await calendar();
   assert.equal(await evaluate(`document.querySelector('${CAL} .cl-month-title').textContent`), "December 2026", "it opens on the latest month that has changes");
+  assert.equal(await evaluate(`[...document.querySelectorAll('${CAL} .cl-calendar-foot button')].find(b => b.textContent === 'All days').disabled`), true, "All days does nothing while every day is shown, so it is off");
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('${CAL} .cl-cell[data-changes]')].map(c => c.dataset.day)`), ["2026-12-10", "2026-12-17"], "a dot marks the days that have changes");
   await shot("changelog-calendar");
+  // A window low on the screen: the calendar opens above its field instead of running off the bottom.
+  // The calendar fades out when it goes (it used to vanish at once), and a press on its field while it is open closes it for good.
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+  const rect = await evaluate(`(() => { const r = document.querySelector('${CAL}').getBoundingClientRect(); return [r.left, r.right]; })()`);
+  await click(rect[1] + 40, 60);
+  await until("the calendar closes", () => evaluate(`!document.querySelector('${CAL}').matches(':popover-open')`));
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('${CAL}')).transitionProperty.includes('opacity')`), true, "the calendar has a fade");
+  await sleep(300);
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  // A window that starts to move takes the calendar with it: it closes at once.
+  await calendar();
+  const [bx, by] = await evaluate(`(() => { const r = document.querySelector('${L} .cl-toolbar').getBoundingClientRect(); const t = document.querySelector('[id="os-window-log:page:home"] .os-title').getBoundingClientRect(); return [t.right + 120, t.y + t.height / 2]; })()`);
+  await send("Input.dispatchMouseEvent", { type: "mousePressed", x: bx, y: by, button: "left", clickCount: 1 });
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: bx + 3, y: by + 20, button: "left" });
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: bx + 6, y: by + 40, button: "left" });
+  assert.equal(await evaluate(`document.querySelector('${CAL}').matches(':popover-open')`), false, "the calendar closes as the window moves");
+  await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: bx + 6, y: by + 40, button: "left", clickCount: 1 });
+  await calendar();
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 560, deviceScaleFactor: 1, mobile: false });
+  await sleep(200);
+  await evaluate(`(() => { const w = document.querySelector('${L}'); w.style.transform = 'translate(334px, 250px)'; })()`);
+  await evaluate(`document.querySelector('${CAL}').hidePopover()`);
+  await calendar();
+  const low = await evaluate(`(() => { const r = document.querySelector('${CAL}').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; })()`);
+  assert.ok(low[0] >= 0 && low[1] <= low[2], `the calendar stays inside the window: ${low}`);
+  await evaluate(`document.querySelector('${CAL}').hidePopover()`);
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await sleep(200);
+  await calendar();
   await click(...await cell("2026-12-10"));
   assert.equal(await range(), "10 Dec 2026", "one click: that day alone");
   await click(...await cell("2026-12-17"));
   assert.equal(await range(), "10 Dec – 17 Dec 2026", "a second click: the range");
+  assert.equal(await evaluate(`[...document.querySelectorAll('${CAL} .cl-calendar-foot button')].find(b => b.textContent === 'All days').disabled`), false, "and All days is on");
   assert.equal(await evaluate(`document.querySelector('${L} .cl-range-button').dataset.tooltip`), "10 Dec 2026 – 17 Dec 2026", "hovering the field says the whole range");
   assert.deepEqual(await days(), ["2026-12-17", "2026-12-10*"], "the range narrows the list; the first click already left 3 Nov out, so 10 Dec opened and stays open");
   assert.equal(await evaluate(`document.querySelectorAll('${CAL} .cl-cell[data-inside]').length`), 8, "the days between are tinted");
@@ -246,6 +284,20 @@ try {
   await click(...await evaluate(`(() => { const r = ${entry("Quiet")}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`), { count: 2 });
   await until("the Quiet change log opens", () => evaluate(`Boolean(document.querySelector('[id="os-window-log:page:quiet"] .cl-empty'))`));
   assert.match(await evaluate(`document.querySelector('[id="os-window-log:page:quiet"] .cl-empty').textContent`), /No changes yet/, "a page with nothing yet says so");
+  // A state's window names its page first.
+  await evaluate(`window.__open = (name) => document.querySelector('#os-window-changelog .fm-entry[data-id="item:states:login/empty"]')`);
+  await until("the Login page unfolds", () => evaluate(`(() => { const e = [...document.querySelectorAll('#os-window-changelog .fm-entry')].find(x => x.dataset.id === 'item:login'); e?.querySelector('.fm-twisty')?.click(); return Boolean(window.__open()); })()`));
+  await evaluate(`window.__open().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+  await until("the state window opens", () => evaluate(`Boolean(document.querySelector('[id="os-window-log:state:login/empty"]'))`));
+  assert.equal(await evaluate(`document.querySelector('[id="os-window-log:state:login/empty"] .os-title').textContent`), "Login / EmptyChange log", "a state's title has its page first");
+  await evaluate(`document.querySelector('[id="os-window-log:state:login/empty"] .os-close').click()`);
+  await until("the state window closes", () => evaluate(`!document.querySelector('[id="os-window-log:state:login/empty"]:not([data-closing])')`));
+  const Q = '[id="os-window-log:page:quiet"]';
+  assert.equal(await evaluate(`document.querySelector('${Q} .os-title').textContent`), "QuietChange log", "the title: what it is of, then Change log");
+  await writeFile(path.join(root, "dev/canvas/pages.js"), (await readFile(path.join(root, "dev/canvas/pages.js"), "utf8")).replace("title: 'Quiet'", "title: 'Hush'"));
+  await until("the window title follows the rename", () => evaluate(`document.querySelector('${Q} .os-title').textContent === 'HushChange log'`), 9000);
+  assert.deepEqual(await evaluate(`[document.querySelector('${Q} .cl-toolbar input').disabled, document.querySelector('${Q} .cl-range-button').disabled]`), [true, true], "with nothing written, the find and the days are off");
+  assert.deepEqual(await evaluate(`[document.querySelector('${L} .cl-toolbar input').disabled, document.querySelector('${L} .cl-range-button').disabled]`), [false, false], "and on where there is something");
   await click(...await center("#os-dock-changelog"));
   await click(...await evaluate(`(() => { const r = ${entry("Home")}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`), { count: 2 });
   await until("still one window for Home", () => evaluate("document.querySelectorAll('.os-window').length === 3"));

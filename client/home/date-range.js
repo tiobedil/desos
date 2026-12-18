@@ -1,7 +1,7 @@
 // The date field of a change log: a button that says which days are shown and opens a month calendar under it. A click on a day
 // chooses it alone, a click on a second day makes the range between them, and a day with a dot has something in the change log.
 // Days after today and days before the first one that has changes cannot be chosen, and neither can the months outside them.
-// DateRange({ onChange }) returns { el, set(range), setDays(days), close() }. The logic (ranges, months) is in product-changelog-model.js.
+// DateRange({ onChange }) returns { el, set(range), setDays(days), disable(off), close() }. The logic (ranges, months) is in product-changelog-model.js.
 import { h, Icon, Button, Menu } from '../ui/index.js';
 import { rangeLabel, rangeFull, pickDay, addDays, addMonths, monthStart, monthLabel, monthGrid, clampDay, localToday } from '../product-changelog-model.js';
 
@@ -73,10 +73,20 @@ export function DateRange({ id, onChange }) {
     const box = el.getBoundingClientRect();
     Object.assign(popover.style, { left: `${Math.max(8, Math.min(box.left, innerWidth - 8 - 260))}px`, top: `${box.bottom + 6}px` });
     popover.showPopover();
+    // Under the field, or above it when there is no room below (a window low on the screen).
+    const room = popover.getBoundingClientRect();
+    if (room.bottom > innerHeight - 8) popover.style.top = `${Math.max(8, Math.min(box.top - 6 - room.height, innerHeight - 8 - room.height))}px`;
     trigger.setAttribute('aria-expanded', 'true');
     (grid.querySelector('[tabindex="0"]') ?? previous).focus({ preventScroll: true });
   }
-  trigger.addEventListener('click', () => popover.matches(':popover-open') ? popover.hidePopover() : open());
+  // A press on the field while the calendar is open first light-dismisses it (so it fades out), and the click that follows must not open it again.
+  let wasOpen = false;
+  trigger.addEventListener('pointerdown', () => { wasOpen = popover.matches(':popover-open'); });
+  trigger.addEventListener('click', () => {
+    if (popover.matches(':popover-open')) popover.hidePopover();
+    else if (!wasOpen) open();
+    wasOpen = false;
+  });
   popover.addEventListener('toggle', event => { if (event.newState === 'closed') { trigger.setAttribute('aria-expanded', 'false'); } });
   clear.addEventListener('click', () => { choose(null); });
   all.addEventListener('click', () => choose(null));
@@ -94,10 +104,20 @@ export function DateRange({ id, onChange }) {
     const { min, max } = bounds();
     focusDay = clampDay(by, min, max); month = monthStart(focusDay); draw();
   });
+  sync();
   return {
     el,
     set(next) { range = next; sync(); },
     setDays(days) { withChanges = new Set(days.map(entry => entry.day)); if (popover.matches(':popover-open')) draw(); },
-    close() { if (popover.matches(':popover-open')) popover.hidePopover(); popover.remove(); },
+    // Nothing to choose from (no days written yet): the field is off.
+    disable(off) { trigger.disabled = off; if (off && popover.matches(':popover-open')) popover.hidePopover(); },
+    hide() { if (popover.matches(':popover-open')) popover.hidePopover(); },
+    // Closing the window lets the calendar fade out before it goes.
+    close() {
+      if (!popover.matches(':popover-open')) { popover.remove(); return; }
+      popover.addEventListener('transitionend', () => popover.remove(), { once: true });
+      popover.hidePopover();
+      setTimeout(() => popover.remove(), 400);
+    },
   };
 }

@@ -105,7 +105,7 @@ export function ChangelogApp({ say, storageKey, run, openLog }) {
     },
     scope: () => ({ group: 'pageFolder', args: {} }),
     refuseSpace: () => 'The change log lists only; folders are changed in the Page Manager.',
-    open(entry) { openLog({ scope: entry.item.scope, title: entry.item.title, kind: entry.item.scope === 'global' ? 'global' : entry.item.scope.startsWith('state:') ? 'state' : 'page' }); return null; },
+    open(entry) { const owner = entry.item.scope.startsWith('state:') ? data.pages.find(page => entry.item.scope.startsWith(`state:${page.id}/`)) : null; openLog({ scope: entry.item.scope, title: owner ? `${owner.title} / ${entry.item.title}` : entry.item.title, kind: entry.item.scope === 'global' ? 'global' : entry.item.scope.startsWith('state:') ? 'state' : 'page' }); return null; },
     itemMenu(entries) {
       if (entries.length !== 1) return [];
       const [entry] = entries, item = entry.item;
@@ -141,6 +141,7 @@ export function ChangelogApp({ say, storageKey, run, openLog }) {
  * its heading say. Returns { el, toolbar, focus(), refresh(), close() } like the other apps.
  */
 export function ChangelogViewer({ scope, title, kind }) {
+  let titleSaid = () => {};
   let days = [], day = null, range = null, findQuery = '', current = -1, matches = [], loaded = false, failed = '', version = null, timer = 0;
 
   // ---- The find bar (in the window's title bar): how many places, and Next and Previous, like Command-F in a browser ----
@@ -232,8 +233,11 @@ export function ChangelogViewer({ scope, title, kind }) {
     try {
       const found = await call('GET', `${API}/product-changelog/${encodeURIComponent(scope)}`);
       days = found.days ?? []; failed = ''; picker.setDays(days);
+      if (found.title && found.title !== title) { title = found.title; titleSaid(title); }
     } catch (error) { failed = error instanceof ApiError && error.unavailable ? 'The change log is read from your project through its dev server. Open this from localhost to see it.' : error.message; days = []; }
     loaded = true;
+    // With nothing written there is nothing to filter or find.
+    find.disabled = !days.length; picker.disable(!days.length);
     if (!shownDays().some(entry => entry.day === day)) day = shownDays()[0]?.day ?? null;
     if (findQuery.trim()) { const here = mark(); matches = findMatches(shownDays(), findQuery); current = matches.length ? Math.max(0, here ? matches.findIndex(place => place.id === here.id && place.start === here.start) : 0) : -1; }
     draw();
@@ -273,6 +277,9 @@ export function ChangelogViewer({ scope, title, kind }) {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') { event.preventDefault(); find.focus(); find.select(); }
     else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'g') { event.preventDefault(); step(event.shiftKey ? -1 : 1); }
   };
+  // A window that starts to move or resize takes the calendar with it: it closes at once.
+  const onMove = event => { if (event.target.contains(el)) picker.hide(); };
+  document.addEventListener('windowmove', onMove);
   el.addEventListener('keydown', onKey);
   toolbar.addEventListener('keydown', onKey);
 
@@ -283,7 +290,8 @@ export function ChangelogViewer({ scope, title, kind }) {
     el, toolbar,
     focus() { (list.querySelector('[data-current]') ?? picker.el.querySelector('button')).focus({ preventScroll: true }); },
     refresh,
-    close() { clearInterval(timer); picker.close(); },
+    onTitle(callback) { titleSaid = callback; },
+    close() { clearInterval(timer); document.removeEventListener('windowmove', onMove); picker.close(); },
     get day() { return day; },
   };
 }

@@ -32,7 +32,7 @@ One short sentence, written from the user's side, with a **type** and a **day**:
 - A change a user sees on **one or several pages** goes into **each of those pages** (`scopes: ["home", "login"]`).
   It is written once per page, never into global.
 - A change visible on **every page** of the project goes into **global** alone (`scopes: ["global"]`). If you list every
-  page, the command writes it into global for you. A change on all pages except one is **not** global: list the pages it touched.
+  page (with a removed page or a state beside them or not), the command writes it into global for you. A change on all pages except one is **not** global: list the pages it touched.
 - A change to one **state** only (the empty form shows a hint) goes into that state (`"login/empty"`).
 - A change you cannot tie to any page (the product as a whole, something behind the scenes a user still notices) is global.
 - A page that **no longer exists** keeps its history: use `page:<id>` (and `state:<page>/<name>`) with `title` so it is
@@ -53,11 +53,11 @@ Every command prints JSON; run them with `npx desos do ...` (MCP: `canvas_do`), 
 | `productChangelog.add --scopes '["home","login"]' --type new --text "Sign in remembers you." --day 2026-12-16 [--commit <sha>] [--title "Old pricing"]` | writes one change into each scope; `day` is today when left out |
 | `productChangelog.edit --id <id> [--text ...] [--type ...] [--day ...]` | changes a change (by the id `add` gave) in every scope it is in |
 | `productChangelog.remove --id <id>` | removes a change from every scope it is in |
-| `productChangelog.commits [--limit 40]` | the git commits not yet reviewed, oldest first: sha, day, subject, body, files and the pages the files point at |
+| `productChangelog.commits [--limit 40]` | the git commits not yet reviewed, oldest first: sha, day, subject, body, files and the pages the files point at (release commits, `chore(release): ...`, are never listed or counted). A `warning` says the commit the log was reviewed through is gone from the history (a rebase or squash): every commit is listed again, so look at what is already written first and do not repeat it |
 | `productChangelog.review --through <sha>` | marks the history reviewed up to that commit (the last of the batch you just wrote) |
 | `npx desos skill product-changelog` (MCP: `product_changelog_skill`) | prints this skill |
 
-A scope is `global`, a page id, `<page>/<state>`, or `page:<id>` / `state:<page>/<name>` for something that is gone.
+A change is dated the day it was made: a day in the future is refused. A scope is `global`, a page id, `<page>/<state>`, or `page:<id>` / `state:<page>/<name>` for something that is gone.
 
 ## Filling it from the history (a new project, or after an update)
 
@@ -82,6 +82,11 @@ After **every change you make to the product** that a user would notice (a featu
 speed-up), add its entry in the same piece of work, with `day` = today, in the scopes it touched, and run
 `productChangelog.review --through HEAD` once the change is committed. Do it before you say the work is done, the way you
 would update a test. If you changed several pages, list each; if it changed every page, global.
+
+Nothing runs this for you: no hook, no watcher. You are the trigger, on **every turn**, not once. Before you report work as
+done, ask "would a person using the product notice?" and write the entry without being asked. Then run `productChangelog.list`:
+if `behind` is above 0, other commits are missing, so read `productChangelog.commits` and write those in too. Tell the user
+which entries you added, or why none.
 
 ## Never
 

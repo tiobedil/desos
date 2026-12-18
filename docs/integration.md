@@ -306,6 +306,9 @@ Copy this into the project's `AGENTS.md` (or `CLAUDE.md`) so every agent follows
   fix, a visible improvement, a speed-up), run `npx desos skill product-changelog` and follow it. It is mandatory.
 - Add the entry in the same piece of work, one short sentence from the user's side, in each page or state it touched
   (global only when it touched every page). Never write build, CI, release, refactor, test or docs work.
+- Check on every turn, not once: before you report a piece of work as done, if the product changed in a way a user would notice,
+  write the entry now (do not wait to be asked, and do not leave it for a later commit). Then run `productChangelog.list`: when
+  `behind` is above 0, the commits since the last review are not in the log yet; write them in too before you finish.
 - Never edit `dev/canvas/product-changelog.json` by hand, and never claim it is complete unless `productChangelog.list` shows `behind: 0`.
 ```
 

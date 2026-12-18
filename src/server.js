@@ -145,8 +145,8 @@ export function createCanvasHost(options = {}) {
    * What the Page Manager shows: every page of the project (read afresh, an agent may have just added one), every state, and
    * the folder trees. The config is imported without scanning for components, so it stays quick.
    */
-  async function pagesListing() {
-    const loaded = await loadProject(project, { scan: false });
+  async function pagesListing(given = null) {
+    const loaded = given ?? await loadProject(project, { scan: false });
     const doc = createCanvasDocument(project, loaded);
     const { trees, hash } = await doc.pageFolders.read();
     const pages = loaded.screens.map(page => ({ id: page.id, title: page.title, kind: page.kind, src: page.src, preset: page.preset, width: page.width, height: page.height, thumbnail: `/desos/thumbnails/${encodeURIComponent(page.id)}.webp` }));
@@ -230,10 +230,10 @@ export function createCanvasHost(options = {}) {
     }
     if (first === "product-changelog" && method === "GET") {
       // What the Product change log app shows: the pages as the Page Manager lists them, with how much each has, and one scope's days.
-      const fresh = createCanvasDocument(project, await loadProject(project, { scan: false }));
       if (canvasId === "version") { reply(response, 200, { version: await changelogVersion() }); return; }
+      const loaded = await loadProject(project, { scan: false }), fresh = createCanvasDocument(project, loaded);
       if (canvasId === undefined) {
-        const [{ results: [log] }, listing] = await Promise.all([fresh.apply([{ command: "productChangelog.list" }]), pagesListing()]);
+        const [{ results: [log] }, listing] = await Promise.all([fresh.apply([{ command: "productChangelog.list" }]), pagesListing(loaded)]);
         reply(response, 200, { ...listing, log, file: path.relative(project.root, project.productChangelogFile), version: await changelogVersion() });
       } else {
         const { results: [found] } = await fresh.apply([{ command: "productChangelog.get", scope: canvasId }]);

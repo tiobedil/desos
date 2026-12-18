@@ -128,6 +128,9 @@ by day. It is not the desOS Change log above. Code: `src/product-changelog.js` (
 - **Use the skill.** `skills/desos-product-changelog/SKILL.md` (`desos skill product-changelog`) is the only copy and moves with the
   package; update it in the same change when a command, an argument or the file changes. `pnpm check:changelog` fails when
   `src/product-changelog.js` or the commands changed and the skill did not (`--no-skill "reason"` only when nothing an agent does changed).
+- **Write it yourself, every turn.** There is no hook: the rule is the hook. Before you report any piece of work as done, if a person
+  using the product would notice a change, add the entry in the same turn (do not wait to be asked). Then run `productChangelog.list`;
+  when `behind` is above 0, write the missing commits in too. Say in your final message which entries you added, or why none.
 - Check it end to end with `node tests/changelog-browser.mjs [--shots <folder>]` (its own server on a free port) and `tests/unit/product-changelog.mjs`.
 
 ## States of pages

@@ -4,8 +4,9 @@
 // editor the second, so the browser's Back button works in that tab. Only an editor address of this site is followed.
 const then = new URLSearchParams(location.search).get('then');
 if (then !== null) {
-  const target = new URL(then, location.origin);
-  if (target.origin === location.origin && target.pathname === '/desos/' && target.searchParams.has('canvas')) {
+  let target = null;
+  try { target = new URL(then, location.origin); } catch { /* not an address: the home screen opens as it is */ }
+  if (target && target.origin === location.origin && target.pathname === '/desos/' && target.searchParams.get('canvas')) {
     history.replaceState(null, '', '/desos/');
     location.assign(target.pathname + target.search);
     await new Promise(() => {});
