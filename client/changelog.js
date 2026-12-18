@@ -16,6 +16,7 @@ export const entries = [
     summary: 'In the Product change log, a folder now shows how many changes sit in all its pages and states, and rows with no changes yet stay quiet instead of saying so.',
     items: [
       { type: 'improved', text: 'In the Product change log, a folder shows the total changes of every page and state inside it, and a page, state or folder with no changes leaves its line empty.' },
+      { type: 'improved', text: 'In home windows, the line between the title and Back and Forward is now as tall as the line before the view buttons.' },
     ],
   },
   {

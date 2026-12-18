@@ -108,7 +108,7 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 /* A hairline between the window's title and Back / Forward. */
 .fm-history { position: relative; margin-inline-start: 6px; padding-inline-start: 6px; }
 .fm-history > .fm-nav:first-child { margin-inline-start: -2px; }
-.fm-history::before { content: ''; position: absolute; inset-inline-start: 0; top: 50%; translate: 0 -50%; width: var(--canvas-hairline); height: 20px; background: var(--canvas-line); }
+.fm-history::before { content: ''; position: absolute; inset-inline-start: 0; top: 50%; translate: 0 -50%; width: var(--canvas-hairline); height: 18px; background: var(--canvas-line); }
 .fm-nav:disabled { opacity: .35; }
 .os-crumbs { --os-crumb-faded: color-mix(in oklab, var(--canvas-muted) 70%, transparent); flex: 1; min-width: 0; display: flex; align-items: center; margin: 0; padding: 0; list-style: none; overflow: hidden; }
 .os-crumbs li { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
