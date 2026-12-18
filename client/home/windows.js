@@ -4,7 +4,7 @@
 // There is no minimise. The window in front is the one you work in; the others are dimmed,
 // and the first click on one only brings it to the front (a button under the pointer is not pressed). Where each window sits
 // is kept in this browser. The logic (sizes, keeping it on screen, which is in front) is in windows-model.js.
-import { h } from '../ui/index.js';
+import { h, Icon } from '../ui/index.js';
 import { defaultFrame, clampFrame, moveFrame, resizeFrame, createStack, readFrames, snapFrame, snapSide, unsnapFrame } from './windows-model.js';
 
 const EDGES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
@@ -107,7 +107,10 @@ export function createDesktop({ layer, apps, storageKey, room, originOf = () => 
     const body = h('div', { class: 'os-body' });
     // Over a window that is not in front: takes the first press, which only brings it forward.
     const shield = h('div', { class: 'os-shield', hidden: true, 'aria-hidden': 'true' });
-    const titlebar = h('header', { class: 'os-titlebar' }, h('div', { class: 'os-lights' }, close, zoom), title, toolbar);
+    const titlebar = h('header', { class: 'os-titlebar' }, h('div', { class: 'os-lights' }, close, zoom),
+      // The app's own icon, the one on the dock, before its title.
+      app.icon ? h('span', { class: 'os-title-icon', 'aria-hidden': 'true' }, h('span', { class: 'os-dock-icon', dataset: { app: app.tone ?? app.id } }, Icon(app.icon))) : null,
+      title, toolbar);
     const el = h('section', { class: 'os-window', id: `os-window-${app.id}`, dataset: { app: app.id }, tabIndex: -1, 'aria-labelledby': title.id },
       titlebar, body, shield, ...EDGES.map(edge => h('div', { class: 'os-resize', dataset: { edge }, 'aria-hidden': 'true' })));
     const win = { id: app.id, dynamic: Boolean(app.dynamic), el, title, body, toolbar, titlebar, close, zoom, shield, frame: null, mode: null, restore: null, app: {} };

@@ -27,7 +27,7 @@ export const boardUrl = (canvas, board) => `${canvasUrl(canvas)}/boards/${encode
 /** The address of the editor for a board. */
 export const editorUrl = (canvas, board) => `/desos/?canvas=${encodeURIComponent(canvas)}${board ? `&board=${encodeURIComponent(board)}` : ''}`;
 /**
- * Opens an editor address in a new tab that still has a Back button. A tab opened straight on the editor has no history, so Back
- * is dead; this one starts on the home screen, which `entry.js` replaces at once by the editor, leaving the home screen behind it.
+ * Opens an editor address in a new tab. That tab starts on the editor, so it has no history and the browser's Back button is off:
+ * a canvas in its own tab is a place of its own, not a step on from the home screen.
  */
-export const openEditorInNewTab = url => window.open(`/desos/?then=${encodeURIComponent(url)}`, '_blank', 'noopener');
+export const openEditorInNewTab = url => window.open(url, '_blank', 'noopener');

@@ -69,27 +69,13 @@ try {
     for (let i = 1; i <= count; i++) { await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: i }); await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: i }); }
   };
 
-  // ---- A canvas opened in a new tab keeps a Back button: the home screen is the entry before it ----
-  await send("Page.navigate", { url: `${server.url}/desos/?then=${encodeURIComponent(`/desos/?canvas=${canvas.id}`)}` });
+  // ---- A canvas opened in a new tab has no Back: the editor is the only entry of that tab ----
+  await send("Page.navigate", { url: `${server.url}/desos/?canvas=${canvas.id}` });
   await until("the editor is ready", () => evaluate("document.body.hasAttribute('data-ready') && location.search.includes('canvas=')"));
   const history = await send("Page.getNavigationHistory");
   history.entries = history.entries.filter(entry => entry.url !== "about:blank");
-  assert.equal(history.entries.length, 2, "the new tab has two history entries");
-  assert.equal(new URL(history.entries[0].url).pathname + new URL(history.entries[0].url).search, "/desos/", "the first is the home screen, with no leftover address");
-  assert.ok(new URL(history.entries[1].url).search.startsWith(`?canvas=${canvas.id}`), "the second is the canvas");
-  await send("Page.navigateToHistoryEntry", { entryId: history.entries[0].id });
-  await until("Back lands on the home screen", () => evaluate("document.body.hasAttribute('data-ready') && !location.search"));
-  // An address that cannot be read, or that is not a canvas, leaves the home screen as it is (it used to throw and leave a blank page).
-  for (const then of ["http://[", "%", "javascript:alert(1)", "/desos/?canvas="]) {
-    await send("Page.navigate", { url: `${server.url}/desos/?then=${then}` });
-    await until(`the home screen opens for then=${then}`, () => evaluate("document.body.hasAttribute('data-ready')"));
-    assert.deepEqual(await evaluate("window.__errors"), [], `no error for then=${then}`);
-  }
-  // An address that is not a canvas of this site is ignored.
-  await send("Page.navigate", { url: `${server.url}/desos/?then=${encodeURIComponent("https://example.com/")}` });
-  await until("a foreign address stays home", () => evaluate("document.body.hasAttribute('data-ready')"));
-  assert.ok(new URL(await evaluate("location.href")).hostname.endsWith("localhost"), "it never leaves the site");
-  console.log("a canvas in a new tab: home first, the canvas second, so Back works");
+  assert.equal(history.entries.length, 1, "the new tab has one history entry, so Back has nowhere to go");
+  console.log("a canvas in a new tab has no Back");
 
   // ---- The app: the dock, the list ----
   await send("Page.navigate", { url: `${server.url}/desos/` });

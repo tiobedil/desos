@@ -131,8 +131,8 @@ other one only brings it to the front. Which windows are open, where each was, a
 
 - **Canvas** lists the canvases like a file manager, in folders. Folders of canvases are kept in `canvases/.folders.json`
   (`{ "format": "desos-folders", "version": 1, "trees": { "canvases": { "folders": [...], "place": { "<canvas id>": "<folder>" }, "order": {...} } } }`).
-  Opening a canvas (double click) leaves the home screen; the browser's Back button comes back, also for a canvas opened in a
-  new tab (the new tab starts on the home screen and moves on to the canvas, so it has a history to go back through).
+  Opening a canvas (double click) leaves the home screen; the browser's Back button comes back. A canvas opened in a new tab starts on the editor, so that tab has no Back (it has no
+  history to go back through).
 - **Page Manager** sorts the project's pages into folders, separately for Production and for Prototypes, as deep as you like, and
   the states of each page into folders of their own inside that page. It never deletes a page and never moves one between
   production and prototype. A new page starts at the top of its kind until it is put in a folder. The folders are kept in

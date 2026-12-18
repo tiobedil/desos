@@ -10,6 +10,7 @@ import { CanvasApp } from './home/canvas-app.js';
 import { PageManager } from './home/page-manager.js';
 import { SettingsApp } from './home/settings-app.js';
 import { ChangelogApp, ChangelogViewer } from './home/changelog-app.js';
+import { updateAvailable, onUpdateChange, watchForUpdates } from './home/update-state.js';
 import { mountWallpaper } from './home/wallpaper.js';
 
 document.title = 'desOS';
@@ -62,7 +63,7 @@ await import('./device-gate.js');
 
 /** The window of one change log. */
 const logApp = ({ scope, title, kind }) => ({
-  id: `log:${scope}`, title: `${title} Change log`, meta: { scope, title, kind },
+  id: `log:${scope}`, icon: 'changelog', tone: 'changelog', title: `${title} Change log`, meta: { scope, title, kind },
   mount(win) {
     const viewer = ChangelogViewer({ scope, title, kind });
     // The title is what the log is of (a state: its page first), then "Change log" quieter; it follows a rename while the window is open.
@@ -86,6 +87,12 @@ const windows = createDesktop({
     for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id) || (id === 'changelog' && open.some(name => name.startsWith('log:')))); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
   },
 });
+// A dot on the Settings icon while a newer version of the package is out.
+const settingsDock = dockButtons.get('settings');
+settingsDock.append(h('span', { class: 'os-dock-badge', 'aria-hidden': 'true' }));
+const showUpdateDot = () => { settingsDock.toggleAttribute('data-update', updateAvailable()); settingsDock.dataset.tooltip = updateAvailable() ? 'Settings · update available' : 'Settings'; };
+onUpdateChange(showUpdateDot);
+watchForUpdates();
 windows.reopen();
 // Command-Z and Command-Shift-Z (Ctrl-Y too) undo and redo in the window in front, wherever the keyboard focus is (after a
 // drag, a menu or a click on the wallpaper it is often on the page itself). A field keeps them for its own text.
