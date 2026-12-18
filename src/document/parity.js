@@ -170,6 +170,7 @@ export const parity = {
   "Product change log": by("productChangelog.list", "productChangelog.get", "productChangelog.add", "productChangelog.edit", "productChangelog.remove", "productChangelog.commits", "productChangelog.review"),
   "Find in a change log": by("productChangelog.search"),
   "Next or previous result in a change log": view("walking through search results is one person's view; productChangelog.search returns every match"),
+  "Choose a range of days in the calendar": view("which days are shown is one person's view; productChangelog.get returns every day or the one asked for"),
   "Choose a day of a change log": view("which day is open is one person's view; productChangelog.get returns every day or the one asked for"),
   "Choose and arrange": by("pageFolder.order", "canvasFolder.order", "pageFolder.put", "canvasFolder.put"),
   "Let an AI agent edit the canvas": view("it is about how an agent reaches the commands"),

@@ -261,3 +261,36 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 .cl-empty p { margin: 0; max-width: 46ch; color: var(--canvas-muted); text-wrap: balance; }
 .cl-mark { border-radius: 3px; background: color-mix(in oklch, var(--canvas-accent) 25%, transparent); color: inherit; }
 .cl-mark[data-mark="current"] { background: var(--canvas-accent); color: var(--canvas-on-accent); box-shadow: 0 0 0 2px var(--canvas-accent); }
+
+/* The date field and its calendar (home/date-range.js) */
+.fm-sidebar > .cl-range { flex: none; margin-bottom: 8px; }
+.cl-range-button { text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 34px; }
+.cl-range[data-set="false"] .cl-range-text { color: var(--canvas-muted); }
+.cl-range .ui-input-clear[hidden] { display: none; }
+.cl-calendar { width: 260px; box-sizing: border-box; padding: 10px; gap: 6px; }
+.cl-month { display: flex; align-items: center; justify-content: space-between; }
+.cl-month-title { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cl-grid { display: grid; gap: 4px 0; }
+.cl-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; }
+.cl-week-head span { display: grid; place-items: center; height: 24px; color: var(--canvas-muted); font-size: 11px; }
+.cl-blank { height: 32px; }
+.cl-cell { position: relative; isolation: isolate; display: grid; place-items: center; height: 32px; padding: 0; border: 0; border-radius: var(--canvas-radius); background: none; color: var(--canvas-muted); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.cl-cell[data-changes] { color: var(--canvas-text); }
+.cl-cell:hover:not(:disabled) { background: var(--canvas-button-hover); }
+.cl-cell:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: -2px; }
+.cl-cell:disabled { opacity: .35; cursor: not-allowed; }
+/* The days of a range are one band: no gap between them, and only the two ends of a row (or of the range) are rounded, like the first and last day. */
+.cl-cell[data-inside] { background: color-mix(in oklch, var(--canvas-accent) 16%, transparent); color: var(--canvas-text); border-radius: 0; }
+.cl-cell[data-inside]:not([data-join-left]) { border-top-left-radius: var(--canvas-radius); border-bottom-left-radius: var(--canvas-radius); }
+.cl-cell[data-inside]:not([data-join-right]) { border-top-right-radius: var(--canvas-radius); border-bottom-right-radius: var(--canvas-radius); }
+.cl-cell[data-edge] { background: none; color: var(--canvas-on-accent); }
+.cl-cell[data-edge]::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--canvas-radius); background: var(--canvas-accent); }
+/* The band shows behind an end of the range, on the side the range goes. */
+.cl-cell[data-edge][data-join-right]::before, .cl-cell[data-edge][data-join-left]::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 50%; z-index: -2; background: color-mix(in oklch, var(--canvas-accent) 16%, transparent); }
+.cl-cell[data-edge][data-join-left]::before { left: 0; }
+.cl-dot { position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; translate: -50% 0; border-radius: 50%; background: var(--canvas-accent); opacity: 0; }
+.cl-cell[data-changes] .cl-dot { opacity: 1; }
+.cl-cell[data-edge] .cl-dot { background: var(--canvas-on-accent); }
+.cl-calendar-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.cl-legend { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--canvas-muted); font-size: 12px; }
+.cl-legend .cl-dot { position: static; translate: none; opacity: 1; }

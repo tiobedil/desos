@@ -6,10 +6,11 @@
 // search of days) and the changes of the chosen day on the right, with a find bar that walks through the words it finds.
 import { call, ApiError, API } from '../canvas-api.js';
 import { h, Button, Input, CopyButton } from '../ui/index.js';
+import { DateRange } from './date-range.js';
 import { emptyTree, cleanTree } from '../folder-tree.js';
 import { NO_RESULTS } from '../ui/spotlight-model.js';
 import { groupByType, labels } from '../changelog.js';
-import { filterDays, findMatches, highlight, stepMatch, longDay, shortDay, summaryLine } from '../product-changelog-model.js';
+import { daysInRange, findMatches, highlight, stepMatch, longDay, shortDay, summaryLine } from '../product-changelog-model.js';
 import { FileBrowser } from './files.js';
 
 const SPACES = [
@@ -140,7 +141,7 @@ export function ChangelogApp({ say, storageKey, run, openLog }) {
  * its heading say. Returns { el, toolbar, focus(), refresh(), close() } like the other apps.
  */
 export function ChangelogViewer({ scope, title, kind }) {
-  let days = [], day = null, dayQuery = '', findQuery = '', current = -1, matches = [], loaded = false, failed = '', version = null, timer = 0;
+  let days = [], day = null, range = null, findQuery = '', current = -1, matches = [], loaded = false, failed = '', version = null, timer = 0;
 
   // ---- The find bar (in the window's title bar): how many places, and Next and Previous, like Command-F in a browser ----
   const findWrap = Input({ icon: 'search', type: 'search', placeholder: 'Find in this change log', 'aria-label': `Find in the change log of ${title}`, autocomplete: 'off', spellcheck: false });
@@ -153,14 +154,14 @@ export function ChangelogViewer({ scope, title, kind }) {
   const toolbar = h('div', { class: 'fm-toolbar cl-toolbar' }, steps, findWrap);
 
   // ---- The days on the left, the changes of one day on the right ----
-  const daySearchWrap = Input({ id: `cl-days-${scope}`, icon: 'search', type: 'search', placeholder: 'Search days', 'aria-label': 'Search days', autocomplete: 'off', spellcheck: false });
-  const daySearch = daySearchWrap.querySelector('input');
+  // The days shown: all of them, or the ones in the range picked on the calendar (the days that have changes carry a dot there).
+  const picker = DateRange({ id: `cl-${scope.replace(/[^a-z0-9]+/gi, '-')}`, onChange: value => onRange(value) });
   const list = h('div', { class: 'cl-days', role: 'listbox', 'aria-label': 'Days' });
-  const sidebar = h('nav', { class: 'fm-sidebar', 'aria-label': 'Days' }, daySearchWrap, list);
+  const sidebar = h('nav', { class: 'fm-sidebar', 'aria-label': 'Days' }, picker.el, list);
   const content = h('div', { class: 'fm-content cl-content', tabIndex: -1 });
   const el = h('div', { class: 'fm cl', dataset: { sidebar: 'true', kind } }, sidebar, h('div', { class: 'fm-main' }, content));
 
-  const shownDays = () => filterDays(days, dayQuery);
+  const shownDays = () => daysInRange(days, range);
   const mark = () => matches[current] ?? null;
 
   function drawDays() {
@@ -168,7 +169,7 @@ export function ChangelogViewer({ scope, title, kind }) {
     list.replaceChildren(...(shown.length
       ? shown.map(entry => h('button', { type: 'button', role: 'option', class: 'fm-space cl-day', dataset: { day: entry.day, ...(entry.day === day ? { current: '' } : {}) }, 'aria-selected': String(entry.day === day) },
         h('span', {}, shortDay(entry.day)), h('span', { class: 'fm-space-count' }, String(entry.items.length))))
-      : [h('div', { class: 'settings-app-none', role: 'status' }, days.length ? [h('strong', {}, NO_RESULTS.title), h('p', {}, NO_RESULTS.text)] : [h('p', {}, 'No days yet.')])]));
+      : [h('div', { class: 'settings-app-none', role: 'status' }, days.length ? [h('strong', {}, NO_RESULTS.title), h('p', {}, 'No change log in these days.')] : [h('p', {}, 'No days yet.')])]));
   }
 
   const itemNode = (item, places) => {
@@ -186,7 +187,7 @@ export function ChangelogViewer({ scope, title, kind }) {
     const entry = days.find(item => item.day === day);
     if (!entry) {
       content.replaceChildren(shownDays().length ? h('p', { class: 'cl-note' }, 'Pick a day on the left.')
-        : h('div', { class: 'cl-empty' }, h('strong', {}, NO_RESULTS.title), h('p', {}, 'No day matches what you typed in Search days.')));
+        : h('div', { class: 'cl-empty' }, h('strong', {}, NO_RESULTS.title), h('p', {}, 'Nothing was written in the days you picked.')));
       return;
     }
     const here = current >= 0 ? matches[current] : null;
@@ -230,7 +231,7 @@ export function ChangelogViewer({ scope, title, kind }) {
   async function refresh() {
     try {
       const found = await call('GET', `${API}/product-changelog/${encodeURIComponent(scope)}`);
-      days = found.days ?? []; failed = '';
+      days = found.days ?? []; failed = ''; picker.setDays(days);
     } catch (error) { failed = error instanceof ApiError && error.unavailable ? 'The change log is read from your project through its dev server. Open this from localhost to see it.' : error.message; days = []; }
     loaded = true;
     if (!shownDays().some(entry => entry.day === day)) day = shownDays()[0]?.day ?? null;
@@ -253,18 +254,13 @@ export function ChangelogViewer({ scope, title, kind }) {
     const target = shown[Math.max(0, Math.min(shown.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)))];
     if (target) { event.preventDefault(); pickDay(target.day); list.querySelector('[data-current]')?.focus({ preventScroll: true }); }
   });
-  // The days that fit narrow the list, the words found, and what is shown: the topmost day left opens (nothing when none is left).
-  function onDayQuery(value) {
-    dayQuery = value;
+  // The days picked narrow the list, the words found, and what is shown: the topmost day left opens (nothing when none is left).
+  function onRange(value) {
+    range = value;
     const shown = shownDays();
-    if (!shown.some(entry => entry.day === day) && (dayQuery.trim() || day === null)) day = shown[0]?.day ?? null;
+    if (!shown.some(entry => entry.day === day) && (range || day === null)) day = shown[0]?.day ?? null;
     search();
   }
-  daySearch.addEventListener('input', () => onDayQuery(daySearch.value));
-  daySearch.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && daySearch.value) { event.preventDefault(); event.stopPropagation(); daySearch.value = ''; onDayQuery(''); }
-    else if (event.key === 'Enter') { const [first] = shownDays(); if (first) { event.preventDefault(); pickDay(first.day); } }
-  });
   find.addEventListener('input', () => { findQuery = find.value; search(); });
   find.addEventListener('keydown', event => {
     if (event.key === 'Enter') { event.preventDefault(); step(event.shiftKey ? -1 : 1); }
@@ -285,9 +281,9 @@ export function ChangelogViewer({ scope, title, kind }) {
   timer = setInterval(() => { if (!document.hidden) look(); }, 4000);
   return {
     el, toolbar,
-    focus() { (list.querySelector('[data-current]') ?? daySearch).focus({ preventScroll: true }); },
+    focus() { (list.querySelector('[data-current]') ?? picker.el.querySelector('button')).focus({ preventScroll: true }); },
     refresh,
-    close() { clearInterval(timer); },
+    close() { clearInterval(timer); picker.close(); },
     get day() { return day; },
   };
 }

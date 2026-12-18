@@ -16,7 +16,7 @@ export const entries = [
     summary: 'The home screen has a new app, Product change log, which shows what changed in the product you are building, page by page and state by state, by day, with a find bar that steps through results. A canvas opened in a new tab now has a working Back button. In the Page Manager list, a page with states unfolds to show them right below it, and dragging in the lists shows a line with levels.',
     items: [
       { type: 'new', text: 'The home screen has a new app, Product change log: it lists your pages and their states like the Page Manager, and each one opens its own change log, with the days on the left and what changed on the right.' },
-      { type: 'new', text: 'In a change log you can search the days, find words across all days (it counts the results and steps through them, even to another day), and a change that touched several pages shows in each of them.' },
+      { type: 'new', text: 'In a change log you can pick a day or a range of days on a calendar that marks the days with changes, find words across the days you picked (it counts the results and steps through them, even to another day), and a change that touched several pages shows in each of them.' },
       { type: 'fixed', text: 'A canvas opened in a new tab now has a working Back button: it goes back to the home screen.' },
       { type: 'new', text: 'In the Page Manager list, a page that has states has an arrow: unfold it to see its states below it, in their own folders, and double-click one to open it.' },
       { type: 'fixed', text: 'In the list, you can now drag a page or canvas out of an unfolded folder: drop it between two rows, or on the empty space, and it leaves the folder.' },

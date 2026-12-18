@@ -100,6 +100,7 @@ const sections = [
     ['Find in a change log', [['mod', 'F']]],
     ['Next or previous result in a change log', [['Enter'], ['shift', 'Enter'], ['mod', 'G']]],
     ['Choose a day of a change log', [[{ g: 'Click it' }], [arrows]]],
+    ['Choose a range of days in the calendar', [[{ g: 'Click a day, then another' }], [arrows]]],
   ]],
   ['Layers', [
     ['Bring forward', [['mod', ']']]],

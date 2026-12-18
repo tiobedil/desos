@@ -129,16 +129,71 @@ try {
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('${L} .cl-day')].map(b => b.querySelector('.fm-space-count').textContent)`), ["2", "1", "1"]);
   assert.equal(await evaluate(`Boolean(document.querySelector('${L} .cl-day .ui-icon'))`), false, "a day has no icon");
   await shot("changelog-viewer");
-  // A day is picked by a click; the day search narrows the list.
+  // A day is picked by a click; the date field narrows the list to a day or a range.
   await click(...await center(`${L} .cl-day[data-day="2026-11-03"]`));
   assert.equal(await evaluate(`document.querySelector('${L} .cl-day-section h3').textContent`), "Tuesday, 3 November 2026");
-  await click(...await center(`${L} .fm-sidebar input`));
-  await type("dec");
-  assert.deepEqual(await days(), ["2026-12-17*", "2026-12-10"], "the day search keeps matching days, and the open one (3 Nov) is gone, so the topmost opens");
+  const CAL = "#cl-page-home-calendar";
+  const calendar = async () => { if (!await evaluate(`document.querySelector('${CAL}').matches(':popover-open')`)) await click(...await center(`${L} .cl-range-button`)); await until("the calendar opens", () => evaluate(`document.querySelector('${CAL}').matches(':popover-open')`)); };
+  const cell = day => center(`${CAL} .cl-cell[data-day="${day}"]`);
+  const range = () => evaluate(`document.querySelector('${L} .cl-range-text').textContent`);
+  assert.equal(await range(), "All days");
+  await calendar();
+  assert.equal(await evaluate(`document.querySelector('${CAL} .cl-month-title').textContent`), "December 2026", "it opens on the latest month that has changes");
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${CAL} .cl-cell[data-changes]')].map(c => c.dataset.day)`), ["2026-12-10", "2026-12-17"], "a dot marks the days that have changes");
+  await shot("changelog-calendar");
+  await click(...await cell("2026-12-10"));
+  assert.equal(await range(), "10 Dec 2026", "one click: that day alone");
+  await click(...await cell("2026-12-17"));
+  assert.equal(await range(), "10 Dec – 17 Dec 2026", "a second click: the range");
+  assert.equal(await evaluate(`document.querySelector('${L} .cl-range-button').dataset.tooltip`), "10 Dec 2026 – 17 Dec 2026", "hovering the field says the whole range");
+  assert.deepEqual(await days(), ["2026-12-17", "2026-12-10*"], "the range narrows the list; the first click already left 3 Nov out, so 10 Dec opened and stays open");
+  assert.equal(await evaluate(`document.querySelectorAll('${CAL} .cl-cell[data-inside]').length`), 8, "the days between are tinted");
+  // One band along a row: no gap between neighbours, 4 px between rows, and only the ends of a row are rounded.
+  const cellLook = day => evaluate(`(() => { const c = document.querySelector('${CAL} [data-day="${day}"]'), r = c.getBoundingClientRect(), s = getComputedStyle(c); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, radii: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map(Number.parseFloat) }; })()`);
+  const [d11, d12, d13, d14] = await Promise.all(["2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14"].map(cellLook));
+  assert.equal(d11.right, d12.left, "neighbours touch"); assert.equal(d12.right, d13.left);
+  assert.equal(d14.top - d13.bottom, 4, "rows are 4 px apart");
+  assert.deepEqual([d11.radii, d12.radii], [[0, 0, 0, 0], [0, 0, 0, 0]], "a day in the middle of a row is square");
+  assert.ok(d13.radii[0] === 0 && d13.radii[3] === 0 && d13.radii[1] > 0 && d13.radii[2] > 0, `the last day of a row is rounded on its right only: ${d13.radii}`);
+  assert.ok(d14.radii[1] === 0 && d14.radii[2] === 0 && d14.radii[0] > 0 && d14.radii[3] > 0, `the first day of the next row is rounded on its left only: ${d14.radii}`);
+  const endRadii = await evaluate(`["2026-12-10", "2026-12-17"].map(day => { const s = getComputedStyle(document.querySelector('${CAL} [data-day="' + day + '"]'), '::after'); return [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map(Number.parseFloat); })`);
+  assert.ok(endRadii.flat().every(radius => radius === d13.radii[1] && radius > 0), `the first and last day are rounded all round by the same radius: ${JSON.stringify(endRadii)}`);
+  await shot("changelog-range");
+  await click(...await evaluate(`(() => { const r = document.querySelector('${L} .cl-range .ui-input-clear').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
+  assert.equal(await range(), "All days", "the clear button shows every day");
+  assert.equal((await days()).length, 3);
+  // Nothing before the first day that has changes, nothing after today, and no month outside them.
+  await calendar();
+  assert.equal(await evaluate(`document.querySelector('${CAL} .cl-cell[data-day="2026-12-01"]').disabled`), false, "a day in the month of the first change can be chosen");
+  await evaluate(`document.querySelector('${CAL} .cl-month-step[aria-label="Previous month"]').click()`);
+  assert.equal(await evaluate(`document.querySelector('${CAL} .cl-month-title').textContent`), "November 2026");
+  assert.equal(await evaluate(`document.querySelector('${CAL} .cl-month-step[aria-label="Previous month"]').disabled`), true, "no month before the first change (3 Nov)");
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${CAL} .cl-cell')].filter(c => !c.disabled).map(c => c.dataset.day).slice(0, 2)`), ["2026-11-03", "2026-11-04"], "days before the first change are off");
+  assert.equal(await evaluate(`document.querySelector('${CAL} .cl-cell[data-day="2026-11-02"]').disabled`), true);
+  await evaluate(`for (let n = 0; n < 40; n++) document.querySelector('${CAL} .cl-month-step[aria-label="Next month"]').click()`);
+  const todayMonth = await evaluate(`document.querySelector('${CAL} .cl-month-title').textContent`);
+  assert.equal(todayMonth, await evaluate(`new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })`), "the last month is today's");
+  assert.equal(await evaluate(`document.querySelector('${CAL} .cl-month-step[aria-label="Next month"]').disabled`), true, "no month after today's");
+  assert.equal(await evaluate(`(() => { const now = new Date(), p = n => String(n).padStart(2, '0'), today = now.getFullYear() + '-' + p(now.getMonth() + 1) + '-' + p(now.getDate()); const cells = [...document.querySelectorAll('${CAL} .cl-cell')]; return cells.filter(c => c.dataset.day > today).every(c => c.disabled) && cells.filter(c => c.dataset.day <= today).every(c => !c.disabled); })()`), true, "days after today are off");
   await key("Escape", "Escape", 27);
-  assert.equal((await days()).length, 3, "Escape clears the day search");
+  // The arrow keys move through the calendar.
+  await calendar();
+  await evaluate(`document.querySelector('${CAL} [data-day="2026-12-10"]').focus()`);
+  await key("ArrowDown", "ArrowDown", 40);
+  assert.equal(await evaluate(`document.activeElement.dataset.day`), "2026-12-17", "Down is a week later");
+  await key("ArrowRight", "ArrowRight", 39); await key("ArrowUp", "ArrowUp", 38);
+  assert.equal(await evaluate(`document.activeElement.dataset.day`), "2026-12-11", "Right is a day later, Up a week earlier");
+  await key("PageUp", "PageUp", 33);
+  assert.equal(await evaluate(`document.querySelector('${CAL} .cl-month-title').textContent`), "November 2026", "Page Up goes back a month");
+  await key("PageUp", "PageUp", 33);
+  assert.equal(await evaluate(`document.activeElement.dataset.day`), "2026-11-03", "and never before the first change");
+  await key("Escape", "Escape", 27);
+  assert.equal(await evaluate(`document.querySelector('${CAL}').matches(':popover-open')`), false, "Escape closes the calendar");
+  await click(...await evaluate(`(() => { const r = document.querySelector('${L} .cl-range .ui-input-clear').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
+  assert.equal(await range(), "All days");
 
   // ---- Find: a count, and Next and Previous across days ----
+  await click(...await center(`${L} .cl-day[data-day="2026-12-17"]`));
   assert.equal(await evaluate(`document.querySelector('${L} .cl-steps').hidden`), true, "no count or arrows before something is typed");
   await click(...await center(`${L} .cl-toolbar input`));
   await type("sign in");
@@ -157,19 +212,20 @@ try {
   assert.equal(await found(), "3/3", "Shift+Enter goes back");
   await click(...await center(`${L} .cl-step:last-child`));
   assert.equal(await found(), "1/3", "the buttons do the same");
-  // The day search narrows the find too: only the days left are searched, the topmost opens, and none left means an empty view.
-  await click(...await center(`${L} .fm-sidebar input`));
-  await type("10");
-  assert.deepEqual(await days(), ["2026-12-10*"], "only the matching day is listed, and it is open");
+  // The date field narrows the find too: only the days left are searched, the topmost opens, and none left means an empty view.
+  const clearRange = async () => click(...await evaluate(`(() => { const r = document.querySelector('${L} .cl-range .ui-input-clear').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
+  await calendar();
+  await click(...await cell("2026-12-10"));
+  assert.deepEqual(await days(), ["2026-12-10*"], "only the chosen day is listed, and it is open");
   assert.equal(await found(), "1/1", "the find counts only inside the days left");
-  assert.equal(await evaluate(`document.querySelector('${L} .cl-day-section h3').textContent`), "Thursday, 10 December 2026".replace("Thursday", "Thursday"));
-  await key("Escape", "Escape", 27);
-  assert.equal(await found(), "3/3", "clearing the day search brings every day back into the find, staying on the open day");
-  await type("zzz");
+  await clearRange();
+  assert.equal(await found(), "3/3", "clearing the range brings every day back into the find, staying on the open day");
+  await calendar();
+  await click(...await cell("2026-12-11"));
   assert.deepEqual(await days(), [], "no day fits");
   assert.equal(await evaluate(`Boolean(document.querySelector('${L} .cl-day-section'))`), false, "so the view is empty");
   assert.equal(await found(), "0/0");
-  await key("Escape", "Escape", 27);
+  await clearRange();
   assert.equal(await found(), "1/3");
   await evaluate(`(() => { const input = document.querySelector('${L} .cl-toolbar input'); input.focus(); input.setSelectionRange(input.value.length, input.value.length); })()`);
   // Stepping never slides the window's own content: the body keeps its place under the title bar.
