@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '3.0.1',
+    date: '2026-12-18T06:56:27.625Z',
     summary: 'The home screen has a new app, Product change log, which shows what changed in the product you are building, page by page and state by state, by day, with a find bar that steps through results. In the Page Manager list, a page with states unfolds to show them right below it, and dragging in the lists shows a line with levels.',
     items: [
       { type: 'new', text: 'The home screen has a new app, Product change log: it lists your pages and their states like the Page Manager, and each one opens its own change log, with the days on the left and what changed on the right.' },
