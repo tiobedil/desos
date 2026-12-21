@@ -22,6 +22,8 @@ export const pages = [
     src: '/loading-frames.html', x: 8440, y: 1160, width: 1440, height: 900, preset: 'laptop' },
   { id: 'wallpaper-dither', kind: 'prototype', title: 'Wallpaper dither',
     src: '/wallpaper-dither.html', x: 9980, y: 1160, width: 1440, height: 900, preset: 'laptop' },
+  { id: 'all-changes', kind: 'prototype', title: 'All changes',
+    src: '/all-changes.html', x: 11520, y: 1160, width: 1440, height: 900, preset: 'laptop' },
 ];
 
 // The canvas's own components, listed here so this repository can try the

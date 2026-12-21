@@ -90,12 +90,12 @@ export function ChangelogApp({ say, storageKey, run, openLog }) {
       const map = rows();
       if (space === 'all') return [];
       if (space === 'global') return [withRow({ id: 'global', title: 'Global', icon: 'package' }, 'global', map)];
-      if (space === 'deleted') return data.log.scopes.filter(row => row.kind === 'deleted').map(row => withRow({ id: row.scope, title: row.title, icon: 'document' }, row.scope, map));
+      if (space === 'deleted') return data.log.scopes.filter(row => row.kind === 'deleted').map(row => withRow({ id: row.scope, title: row.title, icon: 'window' }, row.scope, map));
       const page = pageOf(space);
       if (page) return statesOf(page.id).map(state => withRow({ id: state.id, key: state.name, title: state.title, icon: 'state', thumbnail: state.thumbnail }, state.id, map));
       return data.pages.filter(item => item.kind === space).map(item => {
         const count = statesOf(item.id).length;
-        return withRow({ id: item.id, title: item.title, icon: 'document', thumbnail: item.thumbnail, page: item,
+        return withRow({ id: item.id, title: item.title, icon: 'window', thumbnail: item.thumbnail, page: item,
           ...(count ? { badge: { icon: 'state', text: String(count), tooltip: `${plural(count, 'state')}: right-click to see them` } } : {}) }, pageScope(item.id), map);
       });
     },

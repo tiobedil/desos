@@ -56,7 +56,7 @@ export function AllChanges({ host }) {
   const dayNode = entry => accordion({
     key: entry.day, level: 1, day: entry.day, title: longDay(entry.day), count: entry.count,
     build: () => entry.groups.map(group => accordion({
-      key: `${entry.day}|${group.scope}`, level: 2, icon: group.kind === 'global' ? 'package' : 'document', title: group.title, tag: group.gone ? 'Deleted' : '', count: total(group),
+      key: `${entry.day}|${group.scope}`, level: 2, icon: group.kind === 'global' ? 'package' : 'window', title: group.title, tag: group.gone ? 'Deleted' : '', count: total(group),
       build: () => [...changeList(group.items), ...group.states.map(state => accordion({
         key: `${entry.day}|${state.scope}`, level: 3, icon: 'state', title: state.title, tag: state.gone ? 'Deleted' : '', count: state.items.length,
         build: () => changeList(state.items),

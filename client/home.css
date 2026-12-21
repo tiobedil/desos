@@ -249,8 +249,11 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 /* ---- All changes (home/changelog-all.js): days, then pages, then states, each an accordion ---- */
 .ca[hidden] { display: none; }
 .fm-toolbar > .cl-range { flex: 0 1 220px; min-width: 140px; }
-.ca-list { display: flex; flex-direction: column; gap: 10px; }
-.ca-node { display: flex; flex-direction: column; gap: 2px; }
+.ca-list { display: flex; flex-direction: column; }
+/* A line sets one day apart from the next. */
+.ca-list > .ca-node { padding-block: 6px; }
+.ca-list > .ca-node + .ca-node { border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.ca-node { display: flex; flex-direction: column; }
 .ca-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 12px; border: 0; border-radius: var(--canvas-radius); background: none; color: var(--canvas-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .ca-head:hover { background: var(--canvas-button-hover); }
 .ca-head:active { background: var(--canvas-button-pressed); }
@@ -263,11 +266,17 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 .ca-title mark { padding: 0; background: none; color: var(--canvas-accent); }
 .ca-tag { flex: none; color: var(--canvas-muted); font-size: 12px; }
 .ca-count { flex: none; min-width: 3ch; text-align: right; color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
+/* What a row holds sits close to the row's own title and further from the next title below it. A line sets each page (and each state)
+   apart from the one before, and from the changes of the row above; rows that are closed stay close together. */
 .ca-body { display: flex; flex-direction: column; gap: 2px; padding-left: 20px; }
 .ca-body[hidden] { display: none; }
-.ca-body > .changelog-group { padding: 8px 12px 4px 18px; }
-.ca-body > .changelog-group + .changelog-group { margin-top: 0; }
+.ca-body > .changelog-group { padding: 0 12px 0 18px; }
+.ca-body > .changelog-group:first-child { padding-top: 6px; }
+.ca-body > .changelog-group + .changelog-group { margin-top: 10px; }
 .ca-body .changelog-items { row-gap: 8px; }
+.ca-body > .ca-node { padding-block: 2px; }
+.ca-body > .ca-node + .ca-node, .ca-body > .changelog-group + .ca-node { border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.ca-body > .changelog-group + .ca-node, .ca-body > .ca-node:has(> .ca-head[aria-expanded="true"]) + .ca-node { margin-top: 10px; }
 .ca-note { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; text-align: center; color: var(--canvas-muted); }
 .ca-note[data-shown="false"] { display: none; }
 .ca-note strong { color: var(--canvas-text); font-size: 14px; font-weight: 600; }

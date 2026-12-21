@@ -15,9 +15,12 @@ export const entries = [
     unreleased: true,
     summary: 'The Product change log now opens on All changes: every change of the product on one list, by day, then page, then state, loaded ten days at a time as you scroll. Its search also finds states.',
     items: [
+      { type: 'fixed', text: 'Going to another board keeps the folders in the Boards list as you left them: a folder that was open stays open instead of closing.' },
       { type: 'new', text: 'The Product change log has All changes at the top of its list: every change of the product by day, then page, then state, in folded rows you open one by one.' },
       { type: 'new', text: 'All changes loads ten days first and ten more each time you scroll to the end, and its date field and search look through every day, not only the ones loaded.' },
       { type: 'improved', text: 'Searching the Product change log now finds states too: a matching state shows under its page, and the page\'s other states stay out of the way. In All changes, the days and pages that hold a match open on their own.' },
+      { type: 'improved', text: 'A page has a small window icon in the Page Manager, the Product change log and All changes, in place of the sheet of paper.' },
+      { type: 'improved', text: 'A board has an artboard icon in the Boards list, in place of the sheet of paper.' },
     ],
   },
   {

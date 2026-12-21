@@ -25,7 +25,8 @@
       "edge-glow",
       "toolbar-motion",
       "loading-frames",
-      "wallpaper-dither"
+      "wallpaper-dither",
+      "all-changes"
     ],
     "instances": [],
     "screens": {}
