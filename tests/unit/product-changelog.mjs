@@ -66,6 +66,28 @@ try {
   assert.deepEqual(search.matches.map(item => [item.scope, item.day]), [["page:home", "2026-12-18"], ["page:home", "2026-12-16"], ["page:login", "2026-12-16"]], "every scope, newest day first, not case sensitive");
   assert.equal((await run([{ command: "productChangelog.search", query: "sign in", scope: "login" }]))[0].count, 1);
 
+  // All changes: every day, newest first; Global, then the pages in the Page Manager's order, then a page's states; a removed page last.
+  const [all] = await run([{ command: "productChangelog.all" }]);
+  assert.deepEqual(all.days.map(item => [item.day, item.count]), [["2026-12-18", 1], ["2026-12-17", 1], ["2026-12-16", 2], ["2026-12-12", 1], ["2026-10-01", 1]]);
+  assert.deepEqual(all.days[2].groups.map(item => [item.scope, item.items.length]), [["page:home", 1], ["page:login", 1]], "a change written into two pages is in both");
+  assert.deepEqual(all.days[3].groups.map(item => [item.scope, item.items.length, item.states.map(state => state.title)]), [["page:login", 0, ["Empty"]]], "a state with no change of its page still shows under it");
+  assert.deepEqual(all.days[4].groups.map(item => [item.title, item.gone]), [["Pricing", true]]);
+  assert.deepEqual([all.more, all.changes, all.dates.length], [false, 6, 5]);
+  const [paged] = await run([{ command: "productChangelog.all", limit: 2 }]);
+  assert.deepEqual([paged.days.map(item => item.day), paged.more], [["2026-12-18", "2026-12-17"], true], "a few days at a time");
+  const [rest] = await run([{ command: "productChangelog.all", limit: 2, before: "2026-12-17" }]);
+  assert.deepEqual([rest.days.map(item => item.day), rest.more], [["2026-12-16", "2026-12-12"], true], "before: the next batch");
+  const [ranged] = await run([{ command: "productChangelog.all", from: "2026-12-12", to: "2026-12-16", limit: 1 }]);
+  assert.deepEqual([ranged.days.map(item => item.day), ranged.more, ranged.changes, ranged.dates.length], [["2026-12-16"], true, 3, 5], "a range holds the days, and every day with changes is still listed for a calendar");
+  // A name keeps the pages and states that match: a state keeps its page around it, and no other state of that page.
+  const [named] = await run([{ command: "productChangelog.all", query: "empty" }]);
+  assert.deepEqual(named.days.map(item => [item.day, item.groups.map(group => [group.title, group.items.length, group.states.map(state => state.title)])]), [["2026-12-12", [["Login", 0, ["Empty"]]]]]);
+  const [byPage] = await run([{ command: "productChangelog.all", query: "login" }]);
+  assert.deepEqual(byPage.days.map(item => [item.day, item.groups.map(group => [group.title, group.items.length, group.states.length])]), [["2026-12-16", [["Login", 1, 0]]]], "a page that matches keeps its own changes, and no state that does not match");
+  assert.equal((await run([{ command: "productChangelog.all", query: "zzz" }]))[0].days.length, 0);
+  await refuses([{ command: "productChangelog.all", from: "2026-12-20", to: "2026-12-01" }], /after/);
+  await refuses([{ command: "productChangelog.all", before: "soon" }], /YYYY-MM-DD/);
+
   // Edit and remove work by id, in every scope the change is in.
   const [edited] = await run([{ command: "productChangelog.edit", id: some.id, text: "Sign in remembers you for a month.", day: "2026-12-15" }]);
   assert.deepEqual(edited.scopes, ["page:home", "page:login"]);

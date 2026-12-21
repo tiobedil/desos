@@ -4,7 +4,7 @@
 import { DocumentError } from "../format.js";
 import { command } from "./define.js";
 import {
-  TYPES, GLOBAL, isDay, today, hasCommit, pageScope, stateScope, parseScope, daysOf, countOf, newId, commitsAfter, commitsBehind, fullSha,
+  TYPES, GLOBAL, isDay, today, hasCommit, pageScope, stateScope, parseScope, daysOf, countOf, newId, commitsAfter, commitsBehind, fullSha, allChanges,
 } from "../../product-changelog.js";
 
 const store = ctx => { if (!ctx.productChangelog) throw new DocumentError("The product change log is not available here."); return ctx.productChangelog; };
@@ -93,6 +93,28 @@ export default [
       const body = data.scopes[scope];
       const days = daysOf(body).filter(entry => day === undefined || entry.day === day).map(entry => ({ day: entry.day, items: entry.items.map(itemOut) }));
       return { scope, title: titleOf(ctx, scope) ?? body?.title ?? scope, kind: kindOf(ctx, scope), days };
+    },
+  }),
+  command({
+    name: "productChangelog.all",
+    summary: "Reads every change of the product, day by day, newest first: each day holds Global, then the pages in the order of the Page Manager (a removed page last), and inside a page its own changes and then its states. A change written into several pages is in each of them. Days come a few at a time (`limit`, then `before` the last day received); `from`/`to` keep a range of days and `query` keeps the pages and states whose name matches (a page whose state matches stays, with that state alone).",
+    ui: "Product change log: All changes",
+    args: {
+      from: { type: "string", description: "first day, YYYY-MM-DD" },
+      to: { type: "string", description: "last day, YYYY-MM-DD" },
+      before: { type: "string", description: "only days earlier than this one, YYYY-MM-DD: the last day of the batch before, to read the next batch" },
+      query: { type: "string", description: "keep the pages and states whose name matches (letters in order, not case sensitive)" },
+      limit: { type: "integer", min: 1, max: 200, default: 10, description: "how many days to return at most" },
+    },
+    returns: "{ days: [{ day, count, groups: [{ scope, kind, page, title, gone, items, states: [{ scope, name, title, gone, items }] }] }], dates, more, changes }",
+    async run(ctx, { from, to, before, query, limit }) {
+      for (const [name, value] of [["from", from], ["to", to], ["before", before]]) if (value !== undefined && !isDay(value)) throw new DocumentError(`"${name}" is a calendar day written YYYY-MM-DD.`);
+      if (from && to && from > to) throw new DocumentError('"from" is after "to".');
+      const { data } = await store(ctx).read();
+      const trees = ctx.pageFolders ? (await ctx.pageFolders.read()).trees : {};
+      const pages = pagesOf(ctx).map(page => ({ id: page.id, title: page.title, kind: page.kind }));
+      const states = statesOf(ctx).map(state => ({ page: state.page, name: state.name, title: state.title }));
+      return allChanges(data, { pages, states, trees, query, from, to, before, limit });
     },
   }),
   command({

@@ -12,7 +12,8 @@ desOS's change log (that one is in the app's Settings and is about the canvas to
 
 It lives in `dev/canvas/product-changelog.json` and is read in the **Product change log** app of the home screen
 (`/desos/`), which shows it like the Page Manager: the same folders and order, one change log per page and per state,
-a Global one, and the pages that were removed from the project under *Deleted pages*. A person can only look and search.
+a Global one, and the pages that were removed from the project under *Deleted pages*. Above them sits **All changes**: every change of the
+product by day, then page, then state, loaded ten days at a time. A person can only look and search.
 **Only you, an agent, write it**, with the commands below (the dev server refuses writes from the browser).
 
 ## What an entry is
@@ -50,6 +51,7 @@ Every command prints JSON; run them with `npx desos do ...` (MCP: `canvas_do`), 
 | `productChangelog.list` | every scope (global, each page, each state, each deleted page) with how many changes and the latest day, `reviewedThrough` and `behind` (commits not yet reviewed into it) |
 | `productChangelog.get --scope <s> [--day YYYY-MM-DD]` | the changes of one scope, day by day, newest first |
 | `productChangelog.search --query <words> [--scope <s>]` | every change whose text holds the words |
+| `productChangelog.all [--limit 10] [--before YYYY-MM-DD] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--query <name>]` | every change of the product by day (newest first): Global, then the pages in the Page Manager's order, each with its own changes and then its states; a change written into several pages shows in each. `limit` days come back; pass `before` = the last day received for the next batch (`more` says whether there is one). `from`/`to` keep a range, `query` keeps the pages and states whose *name* matches (a matching state keeps its page, with that state alone). `dates` lists every day with changes |
 | `productChangelog.add --scopes '["home","login"]' --type new --text "Sign in remembers you." --day 2026-12-16 [--commit <sha>] [--title "Old pricing"]` | writes one change into each scope; `day` is today when left out |
 | `productChangelog.edit --id <id> [--text ...] [--type ...] [--day ...]` | changes a change (by the id `add` gave) in every scope it is in |
 | `productChangelog.remove --id <id>` | removes a change from every scope it is in |

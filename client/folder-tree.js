@@ -251,10 +251,11 @@ export const countIn = (tree, items, path) => tree.folders.filter(other => paren
 /**
  * What a search finds, as one flat list with the path of each hit. Letters in order, skipped letters allowed (matchRange).
  * A folder whose name matches brings everything in it, at any depth, whether or not that matches; an item matches by `title`.
+ * `also(item)` keeps an item that does not match by itself (the page of a state that matches); its range is then null.
  * Returns [{ kind: 'folder', path, range } | { kind: 'item', item, folder, range, via? }] in tree order; `via` is the matching
  * folder an item came with.
  */
-export function searchTree(tree, items, query) {
+export function searchTree(tree, items, query, also = null) {
   if (!String(query ?? '').trim()) return [];
   const out = [];
   function walk(parent, via) {
@@ -265,7 +266,7 @@ export function searchTree(tree, items, query) {
         walk(kid.path, via ?? (range ? kid.path : null));
       } else {
         const range = matchRange(kid.item.title ?? kid.item.id, query);
-        if (via || range) out.push({ kind: 'item', item: kid.item, folder: parent, range, ...(via ? { via } : {}) });
+        if (via || range || also?.(kid.item)) out.push({ kind: 'item', item: kid.item, folder: parent, range, ...(via ? { via } : {}) });
       }
     }
   }

@@ -172,7 +172,7 @@ export const parity = {
   "Folders for pages": by("pageFolder.list", "pageFolder.create", "pageFolder.rename", "pageFolder.move", "pageFolder.delete", "pageFolder.put"),
   "States in folders": by("pageFolder.create", "pageFolder.put"),
   "Search the files": view("finding a file is a way of looking; pageFolder.list and canvasFolder.list give every item with its folder"),
-  "Product change log": by("productChangelog.list", "productChangelog.get", "productChangelog.add", "productChangelog.edit", "productChangelog.remove", "productChangelog.commits", "productChangelog.review"),
+  "Product change log": by("productChangelog.list", "productChangelog.get", "productChangelog.all", "productChangelog.add", "productChangelog.edit", "productChangelog.remove", "productChangelog.commits", "productChangelog.review"),
   "Find in a change log": by("productChangelog.search"),
   "Next or previous result in a change log": view("walking through search results is one person's view; productChangelog.search returns every match"),
   "Choose a range of days in the calendar": view("which days are shown is one person's view; productChangelog.get returns every day or the one asked for"),

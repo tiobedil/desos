@@ -4,6 +4,7 @@
 // ChangelogApp is a file window that lists the pages the way the Page Manager does (same folders, same order, same states) with
 // how much each has to tell. Opening one opens a window of its own, ChangelogViewer: the days on the left (newest first, with a
 // search of days) and the changes of the chosen day on the right, with a find bar that walks through the words it finds.
+// Above the pages, "All changes" (changelog-all.js) lists every change of the product by day, page and state.
 import { call, ApiError, API } from '../canvas-api.js';
 import { h, Button, Input, CopyButton } from '../ui/index.js';
 import { DateRange } from './date-range.js';
@@ -12,8 +13,10 @@ import { NO_RESULTS } from '../ui/spotlight-model.js';
 import { groupByType, labels } from '../changelog.js';
 import { daysInRange, findMatches, highlight, stepMatch, longDay, shortDay, summaryLine, folderLine } from '../product-changelog-model.js';
 import { FileBrowser } from './files.js';
+import { AllChanges } from './changelog-all.js';
 
 const SPACES = [
+  { id: 'all', label: 'All changes', icon: 'changelog', divider: true },
   { id: 'global', label: 'Global', icon: 'package' },
   { id: 'production', label: 'Production', icon: 'global' },
   { id: 'prototype', label: 'Prototypes', icon: 'flask' },
@@ -52,7 +55,9 @@ export function ChangelogApp({ say, storageKey, run, openLog }) {
   const statesOf = id => data.states.filter(state => state.page === id);
   const treeNamed = name => data.trees[name] ? cleanTree(data.trees[name]) : emptyTree();
 
+  let all = null;
   async function load() {
+    all?.invalidate();
     try { data = await call('GET', `${API}/product-changelog`); connected = true; }
     catch (error) {
       if (!(error instanceof ApiError) || !error.unavailable) throw error;
@@ -65,9 +70,16 @@ export function ChangelogApp({ say, storageKey, run, openLog }) {
 
   const withRow = (item, scope, map = rows()) => ({ ...item, scope, meta: summaryLine(map.get(scope)) });
   const source = {
-    start: { space: 'production', folder: '' },
+    start: { space: 'all', folder: '' },
     spaces: SPACES,
     load,
+    // "All changes" draws its own list (accordions of days, pages and states) in place of the file list.
+    panel: (space, host) => space === 'all' ? (all ??= AllChanges({ host })) : null,
+    // The sidebar shows no numbers: how much there is to read is on the rows of each list.
+    count: () => '',
+    // A search through pages also finds their states, under the page that holds them.
+    searchStates: true,
+    close() { all?.close(); all = null; },
     // Nothing can be changed here: no folder is made, renamed, moved or deleted. It follows the Page Manager.
     editable: () => false,
     has: space => SPACES.some(item => item.id === space) || Boolean(pageOf(space)),
@@ -76,6 +88,7 @@ export function ChangelogApp({ say, storageKey, run, openLog }) {
     topName: space => pageOf(space)?.title ?? SPACES.find(item => item.id === space)?.label ?? 'Top level',
     items(space) {
       const map = rows();
+      if (space === 'all') return [];
       if (space === 'global') return [withRow({ id: 'global', title: 'Global', icon: 'package' }, 'global', map)];
       if (space === 'deleted') return data.log.scopes.filter(row => row.kind === 'deleted').map(row => withRow({ id: row.scope, title: row.title, icon: 'document' }, row.scope, map));
       const page = pageOf(space);

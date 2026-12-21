@@ -1,7 +1,7 @@
 {
   "format": "desos-product-changelog",
   "version": 1,
-  "reviewedThrough": "696974a42aec105e3531e34f1986ca9a1cc4696e",
+  "reviewedThrough": "1cce54ee120a4fced660453130f65ba025a0cf93",
   "scopes": {
     "global": {
       "entries": {
@@ -727,6 +727,107 @@
             "type": "new",
             "text": "The Product change log can copy a prompt for your agent to write the commits that are not in it yet.",
             "commit": "696974a"
+          },
+          {
+            "id": "a31bb1",
+            "type": "new",
+            "text": "A dock icon with several windows open shows how many, and pointing at it lists them so you can bring one to the front or close it from its row.",
+            "commit": "96139d3c"
+          },
+          {
+            "id": "0232f0",
+            "type": "new",
+            "text": "Right-click a dock icon to close its window, or all of its windows when it has several, and Ctrl+W closes the window in front.",
+            "commit": "96139d3c"
+          },
+          {
+            "id": "ee0bf2",
+            "type": "improved",
+            "text": "In home windows, the line before the view buttons is as tall as the one beside Back and Forward.",
+            "commit": "b5a7e3df"
+          },
+          {
+            "id": "32e736",
+            "type": "improved",
+            "text": "In the Product change log, a folder shows the total changes of every page and state inside it, and rows with no changes stay blank.",
+            "commit": "7a9d9ab4"
+          },
+          {
+            "id": "49bc42",
+            "type": "new",
+            "text": "Settings shows the version with a Check for update button, and the Settings icon in the dock gets a dot when a newer version is out.",
+            "commit": "f82716d9"
+          },
+          {
+            "id": "445e59",
+            "type": "improved",
+            "text": "Each home window shows its app icon before its title, and side panels scroll instead of shrinking.",
+            "commit": "f82716d9"
+          },
+          {
+            "id": "da2174",
+            "type": "improved",
+            "text": "A canvas opened in a new tab starts straight on the editor and has no Back button, as there is nothing behind it.",
+            "commit": "f82716d9"
+          },
+          {
+            "id": "c64c31",
+            "type": "new",
+            "text": "A change log has a date field with a calendar in place of the day search: pick one day or a range, and a dot marks the days that have changes.",
+            "commit": "383ef1dd"
+          },
+          {
+            "id": "183eda",
+            "type": "improved",
+            "text": "Finding words in a change log keeps only the days that contain them, and the date field narrows what is found.",
+            "commit": "aaf1e5b2"
+          },
+          {
+            "id": "f672c0",
+            "type": "new",
+            "text": "Change log windows that were open come back after a reload, where you left them.",
+            "commit": "3ff2fac1"
+          },
+          {
+            "id": "5ccb33",
+            "type": "fixed",
+            "text": "Stepping through find results no longer slides the window up under its title bar.",
+            "commit": "3ff2fac1"
+          },
+          {
+            "id": "c5d284",
+            "type": "improved",
+            "text": "A change log window is named after its page (a state's window names its page first), follows a page rename, and its dock icon shows when the app is open.",
+            "commit": "1ef5a740"
+          },
+          {
+            "id": "c61792",
+            "type": "improved",
+            "text": "The calendar fades out when it closes, closes when its window moves, and opens above its field when there is no room below.",
+            "commit": "1ef5a740"
+          },
+          {
+            "id": "c76a4f",
+            "type": "improved",
+            "text": "The notice about commits not yet in a change log no longer counts release commits.",
+            "commit": "1ef5a740"
+          }
+        ],
+        "2026-12-21": [
+          {
+            "id": "39bdad",
+            "type": "new",
+            "text": "The Product change log opens on All changes: every change of the product on one list, by day, then page, then state, in folded rows you open one by one."
+          },
+          {
+            "id": "f829e7",
+            "type": "new",
+            "text": "All changes loads ten days first and ten more each time you scroll to the end, and its date field and search look through every day, not only the ones loaded."
+          },
+          {
+            "id": "ccb15a",
+            "type": "improved",
+            "text": "Searching the Product change log finds states too: a matching state shows under its page, and the page's other states stay out of the way."
           }
         ]
       }
