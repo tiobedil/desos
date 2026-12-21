@@ -8,7 +8,7 @@
   "state": {
     "version": 1,
     "objectOrder": [
-      "screen:wallpaper-dither"
+      "screen:2655942c-e4e4-4989-ac57-a32afb9a141d"
     ],
     "arrows": [],
     "decisions": [],
@@ -16,7 +16,7 @@
     "sections": [],
     "sectionParents": {},
     "order": [
-      "wallpaper-dither"
+      "2655942c-e4e4-4989-ac57-a32afb9a141d"
     ],
     "removedSources": [
       "home",
@@ -28,17 +28,26 @@
       "layers-resize",
       "edge-glow",
       "toolbar-motion",
-      "loading-frames"
+      "loading-frames",
+      "wallpaper-dither",
+      "all-changes"
     ],
-    "instances": [],
+    "instances": [
+      {
+        "id": "2655942c-e4e4-4989-ac57-a32afb9a141d",
+        "sourceId": "all-changes",
+        "number": 0,
+        "title": "All changes"
+      }
+    ],
     "screens": {
-      "wallpaper-dither": {
-        "x": 44374,
-        "y": 15417,
+      "2655942c-e4e4-4989-ac57-a32afb9a141d": {
+        "x": 43730,
+        "y": 15500,
         "width": 1440,
         "height": 900,
         "preset": "laptop",
-        "title": "Wallpaper dither"
+        "title": "All changes"
       }
     }
   }

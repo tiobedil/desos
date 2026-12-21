@@ -19,6 +19,7 @@ const page = (id, kind, title) => `{ id: '${id}', kind: '${kind}', title: '${tit
 await writeFile(path.join(root, "dev/canvas/pages.js"), `export const pages = [${page("home", "production", "Home")}, ${page("login", "production", "Login")}, ${page("quiet", "production", "Quiet")}, ${page("extra", "production", "Extra")}, ${page("idle", "production", "Idle")}, ${page("lab", "prototype", "Lab")}];\n`);
 await writeFile(path.join(root, "dev/canvas/page-folders.json"), JSON.stringify({ format: "desos-page-folders", version: 1, trees: { production: { folders: ["Busy", "Hush", "Busy/Deep"], place: { extra: "Busy/Deep", idle: "Hush" }, order: {} } } }));
 await writeFile(path.join(root, "dev/canvas/states/login/empty.mjs"), "export default { title: 'Empty', steps: [] };\n");
+await writeFile(path.join(root, "dev/canvas/states/login/filled.mjs"), "export default { title: 'Filled', steps: [] };\n");
 const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: root, stdio: "pipe" });
 git("init", "-q"); git("add", "-A"); git("commit", "-qm", "first");
 
@@ -35,6 +36,8 @@ await add(["extra"], "fixed", "Extra lines up.", "2026-12-14");
 await add(["login/empty"], "new", "The empty form shows a hint.", "2026-12-12");
 for (let n = 1; n <= 60; n++) await add(["lab"], "improved", `Filler change ${n} for scrolling${n === 60 ? " zzq" : ""}.`, "2026-12-15");
 await add(["page:gone"], "improved", "The old page looked better.", "2026-10-01", { title: "Old pricing" });
+// Fourteen older days, so that All changes (ten days at a time) has more than one batch: 21 days in all.
+for (let n = 1; n <= 14; n++) await add(["lab"], "improved", `Older lab change ${n}.`, `2026-09-${String(n).padStart(2, "0")}`);
 
 const server = await startStandalone(createCanvasHost({ root }));
 let chrome;
@@ -89,9 +92,102 @@ try {
   await click(...await center("#os-dock-changelog"));
   const W = "#os-window-changelog";
   assert.equal(await evaluate("document.querySelector('#os-dock-changelog').hasAttribute('data-running')"), true, "the dock icon shows the app is open");
-  await until("the list loads", () => evaluate(`document.querySelectorAll('${W} .fm-entry').length > 0`));
+  await until("All changes loads", () => evaluate(`document.querySelectorAll('${W} .ca-node[data-level="1"]').length > 0`));
   const names = () => evaluate(`[...document.querySelectorAll('${W} .fm-entry')].map(e => e.querySelector('.fm-name, .fm-title')?.textContent.trim() + ' | ' + (e.querySelector('.fm-meta')?.textContent.trim() ?? ''))`);
-  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${W} .fm-space')].map(b => b.querySelector('span').textContent)`), ["Global", "Production", "Prototypes", "Deleted pages"], "Global first, Deleted pages last");
+  // ---- All changes: days, then pages, then states; ten days at a time; the date field and the search look through every day ----
+  async function allChanges() {
+    const A = `${W} .ca`, CALA = "#cl-all-calendar";
+    const dayCount = () => evaluate(`document.querySelectorAll('${A} .ca-list > .ca-node').length`);
+    const status = () => evaluate(`document.querySelector('${W} .fm-status').textContent`);
+    const heads = selector => evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].map(b => b.querySelector('.ca-title').textContent + '|' + b.querySelector('.ca-count').textContent + '|' + b.getAttribute('aria-expanded'))`);
+    const dayHeads = () => heads(`${A} .ca-list > .ca-node > .ca-head`);
+    const fetches = () => evaluate(`performance.getEntriesByType('resource').map(entry => entry.name).filter(name => name.includes('/product-changelog/all'))`);
+    const scroller = `${W} .fm-content`;
+    const press = async selector => { await evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`); await sleep(40); await click(...await center(selector)); };
+    const toEnd = () => evaluate(`(() => { const box = document.querySelector('${scroller}'); box.scrollTop = box.scrollHeight; return box.scrollHeight > box.clientHeight; })()`);
+    await until("the first days load", async () => (await dayCount()) >= 10);
+    await sleep(300);
+    // Every row starts folded, and what a row holds is not made until it is opened.
+    assert.deepEqual((await dayHeads()).filter(row => !row.endsWith("|false")), [], "no day is open");
+    assert.equal(await evaluate(`document.querySelectorAll('${A} .ca-body > *').length`), 0, "nothing inside a closed day is drawn");
+    assert.match((await fetches())[0], /limit=10/, "the first load asks for ten days");
+    const first = await dayHeads();
+    assert.deepEqual(first.slice(0, 3), ["Thursday, 17 December 2026|4|false", "Tuesday, 15 December 2026|60|false", "Monday, 14 December 2026|2|false"], "newest day first, with how many changes it holds (a change in two pages counts twice)");
+    assert.equal(first.length % 10, 0, `days come ten at a time: ${first.length}`);
+    await shot("all-changes");
+    // The days load as the end of the list is reached, ten at a time, until there are no more.
+    let guard = 0;
+    while ((await dayCount()) < 21 && guard++ < 6) { const before = await dayCount(); await toEnd(); await until("ten more days load", async () => (await dayCount()) > before, 4000); }
+    assert.equal(await dayCount(), 21, "all 21 days load, no more");
+    const asks = (await fetches()).map(url => new URL(url).searchParams.get("before"));
+    assert.equal(asks[0], null, "the first load has no day to start after");
+    assert.ok(asks.length >= 3 && asks.slice(1).every(day => /^\d{4}-\d{2}-\d{2}$/.test(day)), `every later batch asks for the days before the last one it has: ${asks}`);
+    assert.equal(await status(), "21 days · 84 changes", "the status bar counts all days, loaded or not");
+    // The date field is in the title bar, left of the search field, and as wide as it.
+    assert.deepEqual(await evaluate(`(() => { const field = document.querySelector('${W} .cl-range'), range = field.getBoundingClientRect(), find = document.querySelector('#product-changelog-search').closest('.ui-input-wrap').getBoundingClientRect(); return [field.closest('.fm-toolbar') !== null, range.right <= find.left, Math.round(range.width) === Math.round(find.width), Math.round(range.top) === Math.round(find.top)]; })()`), [true, true, true, true], "the date field sits left of the search field with the same width");
+    // Open a day, then a page, then a state.
+    await evaluate(`document.querySelector('${A} .ca-list').parentElement.closest('.fm-content').scrollTop = 0`);
+    await press(`${A} .ca-list > .ca-node:nth-child(1) > .ca-head`);
+    assert.deepEqual(await heads(`${A} .ca-list > .ca-node:nth-child(1) > .ca-body > .ca-node > .ca-head`), ["Global|1|false", "Home|2|false", "Login|1|false"], "Global first, then the pages in the Page Manager's order");
+    await press(`${A} .ca-list > .ca-node:nth-child(1) > .ca-body > .ca-node:nth-child(2) > .ca-head`);
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('${A} .ca-list > .ca-node:nth-child(1) > .ca-body > .ca-node:nth-child(2) li')].map(li => li.textContent)`), ["Sign in now remembers you.", "The sign in button no longer jumps."]);
+    // A state under its page, after the page's own changes; a page with only a state shows too.
+    const twelfth = `${A} .ca-list > .ca-node[data-day="2026-12-12"]`;
+    await press(`${twelfth} > .ca-head`);
+    assert.deepEqual(await heads(`${twelfth} > .ca-body > .ca-node > .ca-head`), ["Login|1|false"], "a page that has only a state change shows, with that change counted");
+    await press(`${twelfth} > .ca-body > .ca-node > .ca-head`);
+    assert.deepEqual(await heads(`${twelfth} .ca-node[data-level="3"] > .ca-head`), ["Empty|1|false"], "the state is the third level");
+    await press(`${twelfth} .ca-node[data-level="3"] > .ca-head`);
+    assert.equal(await evaluate(`document.querySelector('${twelfth} .ca-node[data-level="3"] li').textContent`), "The empty form shows a hint.");
+    const deletedDay = `${A} .ca-list > .ca-node[data-day="2026-10-01"]`;
+    await press(`${deletedDay} > .ca-head`);
+    assert.equal(await evaluate(`document.querySelector('${deletedDay} .ca-node[data-level="2"] > .ca-head').textContent`).then(text => text.trim()), "Old pricingDeleted1", "a removed page is marked");
+    await shot("all-changes-open");
+    // The date field narrows every day, also those not loaded yet.
+    await click(...await center(`${W} .cl-range-button`));
+    await until("the calendar opens", () => evaluate(`document.querySelector('${CALA}').matches(':popover-open')`));
+    for (let n = 0; n < 3; n++) await evaluate(`document.querySelector('${CALA} .cl-month-step[aria-label="Previous month"]').click()`);
+    assert.equal(await evaluate(`document.querySelector('${CALA} .cl-month-title').textContent`), "September 2026");
+    await click(...await center(`${CALA} .cl-cell[data-day="2026-09-02"]`));
+    await click(...await center(`${CALA} .cl-cell[data-day="2026-09-04"]`));
+    await until("the range is looked up", async () => (await dayCount()) === 3);
+    assert.deepEqual((await dayHeads()).map(row => row.split("|").slice(0, 2).join("|")), ["Friday, 4 September 2026|1", "Thursday, 3 September 2026|1", "Wednesday, 2 September 2026|1"], "days far down the list (not loaded before) are found");
+    assert.equal(await status(), "3 days · 3 changes");
+    await key("Escape", "Escape", 27);
+    await click(...await evaluate(`(() => { const r = document.querySelector('${W} .cl-range .ui-input-clear').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`));
+    await until("all days are back", async () => (await status()) === "21 days · 84 changes");
+    // The search of the window looks through every day for pages and states by name: a matching state keeps its page, and no other state shows.
+    const search = `#product-changelog-search`;
+    await click(...await center(search));
+    await type("empty");
+    await until("the search narrows the days", async () => (await dayCount()) === 1);
+    assert.deepEqual(await dayHeads(), ["Saturday, 12 December 2026|1|true"], "the one day with a change in a state named so, found among days not loaded yet, and open because a match is inside");
+    assert.deepEqual(await heads(`${A} .ca-list > .ca-node > .ca-body > .ca-node > .ca-head`), ["Login|1|true"], "the page of the state stays, open because the state is inside");
+    assert.deepEqual(await heads(`${A} .ca-node[data-level="3"] > .ca-head`), ["Empty|1|false"], "and only the state that was searched for; it holds no other match, so it stays folded");
+    assert.equal(await evaluate(`document.querySelectorAll('${A} .ca-title mark').length`), 1, "the name is marked");
+    assert.equal(await evaluate(`Boolean(document.querySelector('${A} .ca-note:not([data-shown="false"])'))`), false);
+    await evaluate(`(() => { const input = document.querySelector('${search}'); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await type("lab");
+    await until("a page found by name keeps its own days", async () => (await status()) === "15 days · 74 changes");
+    assert.ok((await dayHeads()).every(row => row.endsWith("|true")), "every day with a match is open");
+    assert.deepEqual((await heads(`${A} .ca-list > .ca-node > .ca-body > .ca-node > .ca-head`)).filter(row => !row.endsWith("|false")), [], "a page that matches by its own name holds no other match, so it stays folded");
+    assert.ok([10, 15].includes(await dayCount()), "ten days come first; the rest follow at once only when ten do not fill the window");
+    await evaluate(`(() => { const input = document.querySelector('${search}'); input.value = 'zzz'; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await until("nothing matches", () => evaluate(`document.querySelectorAll('${A} .ca-list > .ca-node').length === 0 && document.querySelector('${A} .ca-note').textContent.includes('No results')`));
+    assert.equal(await evaluate(`document.querySelector('${A} .ca-note').textContent.includes('zzz')`), false, "an empty result never repeats the words");
+    await evaluate(`(() => { const input = document.querySelector('${search}'); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await until("the search is cleared", async () => (await status()) === "21 days · 84 changes");
+    console.log("all changes: days, pages and states, ten days at a time, the date field and the search");
+  }
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${W} .fm-space')].map(b => b.querySelector('span').textContent)`), ["All changes", "Global", "Production", "Prototypes", "Deleted pages"], "All changes on top, then Global, with Deleted pages last");
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-sidebar .fm-space').nextElementSibling.matches('hr.fm-space-divider')`), true, "a divider sits under All changes");
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-space[data-space="all"]').hasAttribute('data-current')`), true, "the app opens on All changes");
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${W} .fm-space-count')].map(n => n.textContent)`), ["", "", "", "", ""], "the sidebar shows no numbers");
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-view').hasAttribute('data-off')`), true, "no view buttons for a list of accordions");
+  await allChanges();
+  await click(...await center(`${W} .fm-space[data-space="production"]`));
+  await until("the Production list", async () => (await names())[0]?.startsWith("Busy"));
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-view').hasAttribute('data-off')`), false, "the view buttons are back");
   assert.equal(await evaluate(`Boolean(document.querySelector('${W} .fm-new-folder:not([hidden])'))`), false, "no folder can be made here");
   const rows = await names();
   assert.deepEqual(rows, ["Busy | 2 changes", "Hush | ", "Home | 4 changes · latest 17 Dec 2026", "Login | 1 change · latest 17 Dec 2026", "Quiet | "], "a folder adds up the changes inside it (folders within folders too), pages show their own, and empty ones stay blank");
@@ -102,6 +198,24 @@ try {
   const prompt = await evaluate("window.__copied");
   assert.match(prompt, /npx desos skill product-changelog/); assert.match(prompt, /behind: 0/);
   await shot("changelog-list");
+  // A search in Production also finds states: the state sits under its page, the page stays whatever its own name, and the other states of it do not show.
+  const setSearch = text => evaluate(`(() => { const input = document.querySelector('#product-changelog-search'); input.value = ${JSON.stringify(text)}; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const shown = () => evaluate(`[...document.querySelectorAll('${W} .fm-entry')].map(e => e.dataset.id + (e.hasAttribute('data-nested') ? ' (nested)' : ''))`);
+  await setSearch("empty");
+  assert.deepEqual(await shown(), ["item:login", "item:states:login/empty (nested)"], "a state that matches shows under its page, and no other state of it");
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-entry[data-id="item:states:login/empty"] mark').textContent`), "Empty", "its name is marked");
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-entry[data-id="item:states:login/empty"] .fm-where').textContent`), "Login", "and it says whose it is");
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-entry[data-id="item:states:login/empty"]').hasAttribute('data-readonly')`), true, "a state is looked at, never dragged");
+  assert.equal(await evaluate(`document.querySelector('${W} .fm-status').textContent`), "2 results");
+  await shot("changelog-search-state");
+  await setSearch("fill");
+  assert.deepEqual(await shown(), ["item:login", "item:states:login/filled (nested)"], "another word, the other state");
+  await setSearch("login");
+  assert.deepEqual(await shown(), ["item:login"], "a page found by its own name does not bring its states");
+  await setSearch("zzz");
+  assert.deepEqual(await shown(), []);
+  await setSearch("");
+  assert.equal((await shown()).length, 5, "an empty search shows the list again");
   // Global and Deleted pages.
   await click(...await center(`${W} .fm-space[data-space="global"]`));
   await until("the global list", async () => (await names()).length === 1);
@@ -405,7 +519,9 @@ try {
   await click(...await center("#os-dock-menu [data-action=close]"));
   await until("Close closes it", async () => !(await open()).includes("log:page:home"));
   await click(...await center("#os-dock-changelog"));
-  await until("the app opens again", () => evaluate(`Boolean(${entry("Home")})`));
+  await until("the app opens again, on All changes", () => evaluate(`Boolean(document.querySelector('${W} .ca'))`));
+  await click(...await center(`${W} .fm-space[data-space="production"]`));
+  await until("the Production list", () => evaluate(`Boolean(${entry("Home")})`));
   await click(...await evaluate(`(() => { const r = ${entry("Home")}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`), { count: 2 });
   await until("two windows again", async () => (await dockBadge("changelog")) === "2");
   // A row of the list has its own close button.

@@ -44,7 +44,7 @@ export function PageManager({ say, storageKey, run }) {
       if (page) return statesOf(page.id).map(state => ({ id: state.id, key: state.name, title: state.title, meta: state.error ? 'Its recipe has a problem' : state.description ?? 'State', icon: 'state', thumbnail: state.thumbnail ?? `/desos/thumbnails/${encodeURIComponent(`state-${state.page}--${state.name}`)}.webp`, state }));
       return data.pages.filter(item => item.kind === space).map(item => {
         const count = statesOf(item.id).length;
-        return { id: item.id, title: item.title, meta: item.src, icon: 'document', thumbnail: item.thumbnail, page: item,
+        return { id: item.id, title: item.title, meta: item.src, icon: 'window', thumbnail: item.thumbnail, page: item,
           ...(count ? { badge: { icon: 'state', text: String(count), tooltip: `${plural(count, 'state')}: double-click to see them` } } : {}) };
       });
     },

@@ -13,10 +13,13 @@ import { randomBytes, createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { lock } from "./folder-file.js";
+import { GLOBAL, pageScope, stateScope, parseScope } from "./product-changelog-scope.js";
+import { allChanges } from "./product-changelog-all.js";
+
+export { GLOBAL, pageScope, stateScope, parseScope, allChanges };
 
 export const PRODUCT_CHANGELOG_FORMAT = "desos-product-changelog";
 export const TYPES = ["new", "improved", "fixed", "faster"];
-export const GLOBAL = "global";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const hashOf = text => createHash("sha256").update(text).digest("hex").slice(0, 16);
 
@@ -28,20 +31,6 @@ export function isDay(value) {
 }
 /** Today in this computer's time zone, as YYYY-MM-DD. */
 export const today = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-export const pageScope = id => `page:${id}`;
-export const stateScope = (page, name) => `state:${page}/${name}`;
-/** What a scope is: { kind: "global" } | { kind: "page", page } | { kind: "state", page, name } | null when it is none of them. */
-export function parseScope(scope) {
-  if (scope === GLOBAL) return { kind: "global" };
-  if (typeof scope !== "string") return null;
-  if (scope.startsWith("page:") && scope.length > 5) return { kind: "page", page: scope.slice(5) };
-  if (scope.startsWith("state:")) {
-    const rest = scope.slice(6), cut = rest.lastIndexOf("/");
-    if (cut > 0 && cut < rest.length - 1) return { kind: "state", page: rest.slice(0, cut), name: rest.slice(cut + 1) };
-  }
-  return null;
-}
 
 const cleanItem = item => {
   if (!item || typeof item !== "object" || typeof item.id !== "string" || !TYPES.includes(item.type) || typeof item.text !== "string" || !item.text.trim()) return null;

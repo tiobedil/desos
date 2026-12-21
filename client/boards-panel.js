@@ -38,7 +38,11 @@ export function createBoardsPanel({ canvasId, currentId, listing, refresh, openB
   let model = snapshot();
   const open = new Set(readOpen());
   const here = model.items.find(board => board.id === currentId);
+  // The folders around the open board are unfolded so it is seen, and that is kept: going to another board reloads the page,
+  // and a folder that was only unfolded for this board would otherwise come back folded.
+  const revealed = open.size;
   for (let at = here?.folder ?? ''; at; at = parentOf(at)) open.add(at);
+  if (open.size !== revealed) saveOpen(open);
   /** What was chosen with Shift or Command (Ctrl), as row ids. The open board is in it only when it was chosen too. */
   let chosen = new Set();
 
