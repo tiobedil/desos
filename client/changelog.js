@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '3.0.4',
+    date: '2026-12-21T07:08:35.679Z',
     summary: 'The Product change log now opens on All changes: every change of the product on one list, by day, then page, then state, loaded ten days at a time as you scroll. Its search also finds states.',
     items: [
       { type: 'fixed', text: 'Going to another board keeps the folders in the Boards list as you left them: a folder that was open stays open instead of closing.' },
