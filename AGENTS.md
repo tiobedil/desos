@@ -118,13 +118,15 @@ states and of canvases are names only (`src/folder-file.js`, `client/folder-tree
 
 ## Product change log
 
-The Product change log (home screen, emerald clock) shows what changed in the product a project builds, per page, per state and globally,
-by day. It is not the desOS Change log above. Code: `src/product-changelog.js` (the file `dev/canvas/product-changelog.json`, git history),
-`src/document/commands/productChangelog.js` (the commands), `client/home/changelog-app.js` and `client/product-changelog-model.js` (the app).
+The Product change log (home screen, emerald clock) shows what changed in the product a project builds, by day, each change
+once with the pages and states it touched. It is not the desOS Change log above. Code: `src/product-changelog.js` (the file
+`dev/canvas/product-changelog.json`, git history), `src/document/commands/productChangelog.js` (the commands),
+`client/home/changelog-app.js` and `client/product-changelog-model.js` (the app; the model is shared with the commands).
 
 - **Only agents write it** (`productChangelog.*`; the dev server refuses writes from the browser). The app only looks and searches.
-- **It follows the Page Manager**: same folders and order (from `page-folders.json`), Global first, a removed page last in Deleted pages.
-- **A change that touched some pages shows in each of them, not in global; one that touched every page is global alone.**
+- **One list, newest first**: no folders or accordions, one window. The date field, the search and the page field are in its
+  title bar; there is no filter by type.
+- **A change is written once** (title, detail, type, day, `pages`); no pages means the whole product. Never a copy per page.
 - **Use the skill.** `skills/desos-product-changelog/SKILL.md` (`desos skill product-changelog`) is the only copy and moves with the
   package; update it in the same change when a command, an argument or the file changes. `pnpm check:changelog` fails when
   `src/product-changelog.js` or the commands changed and the skill did not (`--no-skill "reason"` only when nothing an agent does changed).

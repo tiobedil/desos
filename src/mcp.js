@@ -83,7 +83,7 @@ export function createTools(options) {
     },
     {
       name: "product_changelog_skill",
-      description: "Prints the skill for the product change log (what changed in the product the project builds, per page, per state and globally, by day). Mandatory: read it and follow it before filling the log from git history, and after any change to the product that a user would notice. The commands are productChangelog.* run with canvas_do.",
+      description: "Prints the skill for the product change log (what changed in the product the project builds, by day, with the pages and states each change touched). Mandatory: read it and follow it before filling the log from git history, and after any change to the product that a user would notice. The commands are productChangelog.* run with canvas_do.",
       inputSchema: { type: "object", properties: {} },
       run: async () => readFile(SKILLS["product-changelog"], "utf8"),
     },

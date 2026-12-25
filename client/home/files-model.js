@@ -2,7 +2,6 @@
 // what a search finds, where Back and Forward go, what is chosen, and which commands a drag or a Move to sends.
 // home/files.js draws it. The folders themselves are client/folder-tree.js; the commands are src/document/commands/folders.js.
 import { kidsOf, keyOfKid, countIn, searchTree, nameOf, parentOf } from '../folder-tree.js';
-import { matchRange } from '../ui/spotlight-model.js';
 
 /**
  * What sits directly in `folder`, in its order. Entries: { kind: 'folder', key: 'Name/', path, name, count } or
@@ -50,26 +49,12 @@ export function reopenAs(open, from, to) {
 /**
  * What a search finds in every folder: the same rules as the Add pages panel (letters in order; a folder whose name matches
  * brings everything in it). Entries as entriesAt, plus `in` (the folder it sits in, "" at the top) and `range` to mark.
- *
- * `inside(item)` (optional) gives the list an item holds, as { space, items } (the states of a page), or null. Then the items of it
- * whose own name matches are found too, each right after the item that holds it (`of`: that item's title, `depth` 1, read only),
- * and an item that holds one is in the results even when its own name does not match. The others it holds stay out.
  */
-export function searchEntries(tree, items, query, inside = null) {
+export function searchEntries(tree, items, query) {
   const keyed = items.map(item => ({ ...item, id: item.key ?? item.id, original: item }));
-  const held = new Map();
-  const heldBy = original => {
-    const id = original.key ?? original.id;
-    if (!held.has(id)) {
-      const list = inside?.(original);
-      held.set(id, !list ? [] : list.items.map(item => ({ item, range: matchRange(item.title ?? item.id, query) })).filter(hit => hit.range)
-        .map(({ item, range }) => ({ kind: 'item', key: item.key ?? item.id, item, space: list.space, readonly: true, in: '', of: original.title ?? original.id, depth: 1, range })));
-    }
-    return held.get(id);
-  };
-  return searchTree(tree, keyed, query, inside ? item => heldBy(item.original).length > 0 : null).flatMap(hit => hit.kind === 'folder'
-    ? [{ kind: 'folder', key: `${nameOf(hit.path)}/`, path: hit.path, name: nameOf(hit.path), count: countIn(tree, keyed, hit.path), in: parentOf(hit.path), range: hit.range }]
-    : [{ kind: 'item', key: hit.item.id, item: hit.item.original, in: hit.folder, range: hit.range }, ...(inside ? heldBy(hit.item.original) : [])]);
+  return searchTree(tree, keyed, query).map(hit => hit.kind === 'folder'
+    ? { kind: 'folder', key: `${nameOf(hit.path)}/`, path: hit.path, name: nameOf(hit.path), count: countIn(tree, keyed, hit.path), in: parentOf(hit.path), range: hit.range }
+    : { kind: 'item', key: hit.item.id, item: hit.item.original, in: hit.folder, range: hit.range });
 }
 
 /**

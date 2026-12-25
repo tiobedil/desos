@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { shortDay, longDay, daysInRange, rangeLabel, pickDay, addDays, addMonths, monthGrid, monthLabel, rangeFull, clampDay, localToday, findMatches, highlight, stepMatch, summaryLine, folderLine } from '../../client/product-changelog-model.js';
+import { shortDay, longDay, daysInRange, rangeLabel, pickDay, addDays, addMonths, monthGrid, monthLabel, rangeFull, clampDay, localToday, textPlaces, highlight, filterChanges, byDay, newestFirst, pageOrder, inOrder, chipPlan, unseenIds, badgeText } from '../../client/product-changelog-model.js';
 
 assert.equal(shortDay('2026-12-17'), '17 Dec 2026');
 assert.equal(longDay('2026-12-17'), 'Thursday, 17 December 2026');
@@ -29,16 +29,36 @@ assert.equal(grid.length, 5); assert.ok(grid.every(week => week.length === 7), '
 assert.deepEqual(grid[0], [null, '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'], 'December 2026 starts on a Tuesday; the week starts on Monday');
 assert.equal(grid.flat().filter(Boolean).length, 31); assert.equal(monthGrid('2026-02-10').flat().filter(Boolean).length, 28);
 
-const found = findMatches(days, 'sign in');
-assert.deepEqual(found.map(m => [m.day, m.id, m.start]), [['2026-12-17', 'a', 0], ['2026-12-17', 'a', 26], ['2026-11-03', 'c', 0]], 'every place, newest day first, not case sensitive');
-assert.deepEqual(findMatches(days, '  '), []);
-assert.equal(stepMatch(0, 3, 1), 1); assert.equal(stepMatch(2, 3, 1), 0); assert.equal(stepMatch(0, 3, -1), 2); assert.equal(stepMatch(0, 0, 1), -1);
-
-assert.deepEqual(highlight('Sign in, sign in', [{ start: 0, end: 7, current: true }, { start: 9, end: 16 }]), [{ text: 'Sign in', mark: 'current' }, { text: ', ' }, { text: 'sign in', mark: 'match' }]);
-assert.equal(summaryLine({ changes: 0 }), '');
-assert.equal(summaryLine(undefined), '');
-assert.equal(folderLine(0), '');
-assert.equal(folderLine(1), '1 change');
-assert.equal(folderLine(5), '5 changes');
-assert.equal(summaryLine({ changes: 1, latest: '2026-12-17' }), '1 change · latest 17 Dec 2026');
-console.log('PASS product change log model: days, find, highlight');
+// Words, pages and what is new.
+assert.deepEqual(textPlaces('Sign in, SIGN IN', ' sign in '), [{ start: 0, end: 7 }, { start: 9, end: 16 }]);
+assert.deepEqual(textPlaces('anything', '  '), []);
+assert.deepEqual(highlight('Sign in, sign in', textPlaces('Sign in, sign in', 'sign in')), [{ text: 'Sign in', mark: true }, { text: ', ' }, { text: 'sign in', mark: true }]);
+const changes = [
+  { id: 'a', day: '2026-12-17', title: 'Calmer notices', detail: 'One quiet style.' },
+  { id: 'b', day: '2026-12-16', title: 'Stay signed in', pages: ['login', 'login/empty'] },
+  { id: 'c', day: '2026-11-03', title: 'Faster list', pages: ['home'] },
+];
+const names = { login: 'Sign in', 'login/empty': 'Sign in / Empty', home: 'Home' };
+const ids = options => filterChanges(changes, { names, ...options }).map(change => change.id);
+assert.deepEqual(ids({}), ['a', 'b', 'c']);
+assert.deepEqual(ids({ query: 'QUIET' }), ['a'], 'the detail');
+assert.deepEqual(ids({ query: 'empty' }), ['b'], 'a page name');
+assert.deepEqual(ids({ page: 'login' }), ['b']); assert.deepEqual(ids({ page: 'login/empty' }), ['b']);
+assert.deepEqual(ids({ page: 'home', query: 'calm' }), []);
+assert.deepEqual(ids({ range: { from: '2026-11-01', to: '2026-12-16' } }), ['b', 'c']);
+assert.deepEqual(byDay(changes).map(([day, items]) => [day, items.length]), [['2026-12-17', 1], ['2026-12-16', 1], ['2026-11-03', 1]]);
+assert.deepEqual(newestFirst([{ day: '2026-12-01', id: 1 }, { day: '2026-12-02', id: 2 }, { day: '2026-12-02', id: 3 }]).map(change => change.id), [3, 2, 1]);
+// Pages in the Page Manager's order, each followed by its states; a removed one last.
+const order = pageOrder(
+  [{ id: 'lab', kind: 'prototype' }, { id: 'home', kind: 'production' }, { id: 'login', kind: 'production' }],
+  [{ page: 'login', name: 'empty' }, { page: 'login', name: 'filled' }],
+  { production: { folders: ['Auth'], place: { login: 'Auth' }, order: {} } });
+assert.deepEqual(order, ['login', 'login/empty', 'login/filled', 'home', 'lab']);
+assert.deepEqual(inOrder(['gone', 'lab', 'login/filled', 'login'], order), ['login', 'login/filled', 'lab', 'gone']);
+assert.deepEqual(chipPlan(['a', 'b', 'c', 'd'], ''), { ids: ['a', 'b', 'c', 'd'], shown: 4 }, 'one left over is shown, not "+1"');
+assert.deepEqual(chipPlan(['a', 'b', 'c', 'd', 'e'], ''), { ids: ['a', 'b', 'c', 'd', 'e'], shown: 3 });
+assert.deepEqual(chipPlan(['home', 'login', 'lab', 'x', 'y'], 'y', {}).ids[0], 'y', 'what was searched for comes first');
+assert.deepEqual([...unseenIds(changes, { day: '2026-12-01', ids: ['c'] })], ['a', 'b']);
+assert.equal(unseenIds(changes, null).size, 0, 'no record marks nothing');
+assert.deepEqual([badgeText(1), badgeText(99), badgeText(100)], ['1', '99', '99+']);
+console.log('PASS product change log model: days, calendar, words, pages, order, what is new');

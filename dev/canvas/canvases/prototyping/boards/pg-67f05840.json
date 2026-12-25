@@ -1,0 +1,71 @@
+{
+  "format": "desos-board",
+  "version": 1,
+  "id": "pg-67f05840",
+  "name": "Canvas UI",
+  "createdAt": "2026-12-09T08:43:43.158Z",
+  "createdBy": "tiobedil",
+  "state": {
+    "version": 1,
+    "objectOrder": [
+      "screen:36835532-e8e6-46db-a786-4a76b7c92379",
+      "screen:1628ac1a-8f2a-4335-a8f0-fd4714165db1"
+    ],
+    "arrows": [],
+    "decisions": [],
+    "texts": [],
+    "sections": [],
+    "sectionParents": {},
+    "order": [
+      "36835532-e8e6-46db-a786-4a76b7c92379",
+      "1628ac1a-8f2a-4335-a8f0-fd4714165db1"
+    ],
+    "removedSources": [
+      "home",
+      "login",
+      "sample",
+      "update-states",
+      "empty-components",
+      "arrow-straighten",
+      "layers-resize",
+      "edge-glow",
+      "toolbar-motion",
+      "loading-frames",
+      "wallpaper-dither",
+      "missing-frame-note",
+      "changelog-views"
+    ],
+    "instances": [
+      {
+        "id": "36835532-e8e6-46db-a786-4a76b7c92379",
+        "sourceId": "missing-frame-note",
+        "number": 0,
+        "title": "Removed frame note"
+      },
+      {
+        "id": "1628ac1a-8f2a-4335-a8f0-fd4714165db1",
+        "sourceId": "changelog-views",
+        "number": 0,
+        "title": "Change log views"
+      }
+    ],
+    "screens": {
+      "36835532-e8e6-46db-a786-4a76b7c92379": {
+        "x": 45300,
+        "y": 15500,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Removed frame note"
+      },
+      "1628ac1a-8f2a-4335-a8f0-fd4714165db1": {
+        "x": 46900,
+        "y": 15500,
+        "width": 1440,
+        "height": 900,
+        "preset": "laptop",
+        "title": "Change log views"
+      }
+    }
+  }
+}

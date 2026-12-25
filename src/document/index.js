@@ -18,7 +18,7 @@ import { createProductChangelog } from "../product-changelog.js";
 import path from "node:path";
 
 /** Project commands that only read. */
-const READ_ONLY = new Set(["canvas.list", "canvas.export", "canvasFolder.list", "pageFolder.list", "productChangelog.list", "productChangelog.get", "productChangelog.search", "productChangelog.all", "productChangelog.commits"]);
+const READ_ONLY = new Set(["canvas.list", "canvas.export", "canvasFolder.list", "pageFolder.list", "productChangelog.list", "productChangelog.get", "productChangelog.search", "productChangelog.commits"]);
 import { createModel, toState } from "./model.js";
 import { createHistory } from "./history.js";
 import { runCommands } from "./run.js";

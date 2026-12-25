@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Removed frame note</title>
+  <link rel="stylesheet" href="/desos/ui/tokens.css">
+  <link rel="stylesheet" href="/desos/ui/ui.css">
+  <link rel="stylesheet" href="/desos/canvas.css">
+  <link rel="stylesheet" href="/prototypes/missing-frame-note.css">
+  <style>
+    body { margin: 0; overflow: hidden; background: var(--canvas-surface); color: var(--canvas-text); font: 13px/1.45 system-ui, sans-serif; }
+    .stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px); }
+    .stage:active { cursor: grabbing; }
+    .stage-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+    .stage .screen-title { font: 13px/32px system-ui, sans-serif; padding: 0; }
+    /* The note as it was: one size on screen at any zoom. */
+    .stage[data-look="old"] .screen-missing { container-type: normal; gap: calc(var(--screen-outline) * 4); padding: calc(var(--screen-outline) * 16); }
+    .stage[data-look="old"] .screen-missing-title { font-size: calc(var(--screen-outline) * 14); }
+    .stage[data-look="old"] .screen-missing .screen-missing-hint { margin-top: 0; font-size: calc(var(--screen-outline) * 12); }
+    .bar { position: fixed; left: 50%; bottom: 16px; translate: -50% 0; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 12px; background: var(--canvas-panel); box-shadow: var(--canvas-shadow); white-space: nowrap; }
+    .bar button { height: 28px; min-width: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--canvas-muted); font: inherit; font-weight: 500; cursor: pointer; }
+    .bar button:hover { background: var(--canvas-well); }
+    .bar button[aria-pressed="true"] { background: var(--canvas-well); color: var(--canvas-text); }
+    .bar input { width: 140px; accent-color: var(--canvas-accent); }
+    .bar output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+    .bar hr { width: 1px; height: 20px; margin: 0; border: 0; background: var(--canvas-line); }
+  </style>
+</head>
+<body data-ready>
+  <!-- Pinch or Command/Ctrl+scroll zooms, scroll or drag pans. "Old (bug)" shows the note as it was. -->
+  <script type="module" src="/prototypes/missing-frame-note.js"></script>
+</body>
+</html>

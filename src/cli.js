@@ -36,7 +36,7 @@ Words (they changed in 2.0, so read them before trusting an older note):
 Every command that changes what is on a board works on one board: --canvas and --board name it (by id or by name). Left out,
 the only canvas is used, and its first board. canvas.* and board.* commands make, rename, move and delete canvases and boards;
 canvasFolder.* sorts canvases into folders and pageFolder.* sorts pages and states into folders (the home screen's Canvas and
-Page Manager). productChangelog.* writes and reads what changed in the product, per page, state and globally (the home screen's
+Page Manager). productChangelog.* writes and reads what changed in the product, by day, with the pages and states each change touched (the home screen's
 Product change log; read \`desos skill product-changelog\` first). No command deletes a page or moves it between production and prototype: that is an edit of pages.js.
 
 Options: --canvas <id|name>  --board <id|name>  --root <dir>  --config <file>  --canvases <dir>  --dry-run  --zoom <n>  --no-scan
