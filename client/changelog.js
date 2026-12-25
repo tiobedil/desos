@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '3.0.5',
+    date: '2026-12-25T09:36:12.933Z',
     summary: 'The Product change log is now one list you read without opening anything: each change once, with the pages it touched, and what you have not seen is coloured. Panning and zooming also stutter less while a board with many frames is loading.',
     items: [
       { type: 'improved', text: 'The Product change log is one list, newest first, with no folders or rows to open: each change shows once, with a short title, its detail and the pages and states it touched. A log you already have is carried over, and repeated copies become one.' },
