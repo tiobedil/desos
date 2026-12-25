@@ -13,6 +13,7 @@ import { ChangelogApp } from './home/changelog-app.js';
 import { updateAvailable, onUpdateChange, watchForUpdates } from './home/update-state.js';
 import { mountWallpaper } from './home/wallpaper.js';
 import { mountDockMenu } from './home/dock-menu.js';
+import { watchNewChanges } from './home/changelog-badge.js';
 
 document.title = 'desOS';
 let storageKey = 'desos';
@@ -70,10 +71,13 @@ const windows = createDesktop({
   onChange({ open, front }) {
     for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id)); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
     dockMenu.update();
+    newChanges.update();
   },
 });
 // Right-click on a dock icon whose window is open: Close (home/dock-menu.js).
 const dockMenu = mountDockMenu({ buttons: dockButtons, isOpen: windows.isOpen, close: windows.close });
+// The count of product changes not seen yet, on that app's icon while its window is closed (home/changelog-badge.js).
+const newChanges = watchNewChanges({ storageKey, button: dockButtons.get('changelog'), isOpen: () => windows.isOpen('changelog') });
 // A dot on the Settings icon while a newer version of the package is out.
 const settingsDock = dockButtons.get('settings');
 settingsDock.append(h('span', { class: 'os-dock-badge', 'aria-hidden': 'true' }));

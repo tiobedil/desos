@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { shortDay, longDay, daysInRange, rangeLabel, pickDay, addDays, addMonths, monthGrid, monthLabel, rangeFull, clampDay, localToday, textPlaces, highlight, filterChanges, byDay, newestFirst, pageOrder, inOrder, chipPlan, unseenIds } from '../../client/product-changelog-model.js';
+import { shortDay, longDay, daysInRange, rangeLabel, pickDay, addDays, addMonths, monthGrid, monthLabel, rangeFull, clampDay, localToday, textPlaces, highlight, filterChanges, byDay, newestFirst, pageOrder, inOrder, chipPlan, unseenIds, badgeText } from '../../client/product-changelog-model.js';
 
 assert.equal(shortDay('2026-12-17'), '17 Dec 2026');
 assert.equal(longDay('2026-12-17'), 'Thursday, 17 December 2026');
@@ -60,4 +60,5 @@ assert.deepEqual(chipPlan(['a', 'b', 'c', 'd', 'e'], ''), { ids: ['a', 'b', 'c',
 assert.deepEqual(chipPlan(['home', 'login', 'lab', 'x', 'y'], 'y', {}).ids[0], 'y', 'what was searched for comes first');
 assert.deepEqual([...unseenIds(changes, { day: '2026-12-01', ids: ['c'] })], ['a', 'b']);
 assert.equal(unseenIds(changes, null).size, 0, 'no record marks nothing');
+assert.deepEqual([badgeText(1), badgeText(99), badgeText(100)], ['1', '99', '99+']);
 console.log('PASS product change log model: days, calendar, words, pages, order, what is new');

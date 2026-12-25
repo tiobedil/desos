@@ -143,7 +143,7 @@ other one only brings it to the front. Which windows are open, where each was, a
 - **Product change log** (the emerald clock) shows what changed in the *product the project builds*, as one list, newest day
   first: each change once, with its title, its detail and the pages and states it touched. The title bar narrows it to some
   days, some words or one page; a page chip does the same, and "+N" opens everything a change touched. What you have not seen
-  since you last closed the window is coloured. It is read only. See [Product change log](#product-change-log-desos).
+  since you last closed the window is coloured, and counted on the dock icon while it is closed. It is read only. See [Product change log](#product-change-log-desos).
 - The Add pages panel (Cmd+K on a board) shows the same folders: they unfold in place, a search that matches a folder's name shows
   everything in it, and every result says the folder it is in.
 

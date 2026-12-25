@@ -2,11 +2,12 @@
 // each change written once with the pages and states it touched. It is read only: only an agent writes it (desos skill
 // product-changelog). The window's title bar narrows the list to some days, some words or one page; a page or state chip does the
 // same, and "+N" opens everything a change touched. What this person has not seen since the window was last closed has its title
-// in the accent colour. Which changes show, and in what order, is product-changelog-model.js.
+// in the accent colour (and is counted on the dock icon while the window is closed: changelog-badge.js). Which changes show, and in what order, is product-changelog-model.js.
 import { call, ApiError, API } from '../canvas-api.js';
 import { h, Icon, Button, Input, SelectField, Menu, menuKeys, CopyButton } from '../ui/index.js';
 import { NO_RESULTS } from '../ui/spotlight-model.js';
 import { DateRange } from './date-range.js';
+import { seenRecord } from './changelog-badge.js';
 import { byDay, chipPlan, filterChanges, highlight, holds, inOrder, isState, localToday, longDay, pageOf, pageOrder, shortDay, textPlaces, unseenIds } from '../product-changelog-model.js';
 
 const TYPES = { new: 'New', improved: 'Improved', fixed: 'Fixed', faster: 'Faster' };
@@ -30,16 +31,12 @@ export function ChangelogApp({ storageKey }) {
   let shown = [], fresh = new Set(), drawn = 0;   // what the list is made of, and how many of it are on it
   let loaded = false, connected = true, failed = '', version = null, timer = 0;
 
-  // ---- What this person has seen: { day, ids }, kept in this browser when the window closes ----
+  // ---- What this person has seen (changelog-badge.js) ----
   // Read when the window opens and kept while it is open, so the marks do not vanish under the reader. A first visit marks
   // nothing; what an agent writes while that first window is open is new.
-  const seenKey = `${storageKey}:product-changelog-seen`;
-  let seen = null, firstVisit = false;
-  try { const value = JSON.parse(localStorage.getItem(seenKey)); if (Array.isArray(value?.ids)) seen = value; } catch { /* a courtesy only */ }
-  const keepSeen = () => {
-    if (!loaded || failed || !connected) return;
-    try { localStorage.setItem(seenKey, JSON.stringify({ day: localToday(), ids: changes.map(change => change.id) })); } catch { /* private mode: nothing is kept */ }
-  };
+  const record = seenRecord(storageKey);
+  let seen = record.read(), firstVisit = false;
+  const keepSeen = () => { if (loaded && !failed && connected) record.write(changes.map(change => change.id), true); };
 
   // ---- The window's title bar: days, words, page ----
   const picker = DateRange({ id: 'cl-log', onChange: value => { range = value; narrow(); } });
@@ -161,7 +158,7 @@ export function ChangelogApp({ storageKey }) {
     shown = filterChanges(changes, { query, page, range, names }); fresh = unseenIds(changes, seen);
     notice.hidden = !behind;
     if (behind) notice.replaceChildren(h('span', { class: 'fm-notice-text' }, `${plural(behind, 'commit')} ${behind === 1 ? 'is' : 'are'} not in the change log yet. Ask your agent to write them in.`), CopyButton('Copy prompt', fillPrompt(behind)));
-    lede.hidden = !loaded || firstVisit || !seen || !changes.length;
+    lede.hidden = !loaded || firstVisit || !seen || !changes.length || (!seen.opened && !fresh.size);
     if (!lede.hidden) {
       lede.dataset.variant = fresh.size ? 'accent' : 'neutral';
       lede.replaceChildren(...(fresh.size ? [h('strong', {}, plural(fresh.size, 'new change')), ` since your last visit on ${shortDay(seen.day)}.`] : [`Nothing new since your last visit on ${shortDay(seen.day)}.`]));

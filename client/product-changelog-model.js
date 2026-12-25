@@ -149,3 +149,5 @@ export function unseenIds(changes, seen) {
   const known = new Set(seen.ids);
   return new Set(changes.filter(change => !known.has(change.id)).map(change => change.id));
 }
+/** The number on the dock icon: past 99 it only says there are more. */
+export const badgeText = count => count > 99 ? '99+' : String(count);

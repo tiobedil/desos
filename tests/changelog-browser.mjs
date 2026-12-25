@@ -93,6 +93,9 @@ try {
   const days = () => evaluate(`[...document.querySelectorAll('${W} .cl-day')].map(d => d.dataset.day)`);
   const setSearch = text => evaluate(`(() => { const input = document.querySelector('${W} input[type=search]'); input.value = ${JSON.stringify(text)}; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
 
+  const count_ = () => evaluate("(() => { const b = document.querySelector('#os-dock-changelog .os-dock-new'); return b.hidden ? null : b.textContent; })()");
+  await sleep(500);
+  assert.equal(await count_(), null, "no count the first time");
   await openApp();
   assert.equal(await evaluate("document.querySelector('#os-dock-changelog').hasAttribute('data-running')"), true, "the dock icon shows the app is open");
   assert.deepEqual((await days()).slice(0, 4), ["2026-12-17", "2026-12-12", "2026-12-10", "2026-10-01"], "newest day first");
@@ -194,7 +197,13 @@ try {
   // ---- What is new since the window was last closed ----
   await closeApp();
   await add(["home"], "faster", "Pages open at once", "2026-12-18");
+  // Closed, the dock icon counts it; opening the window clears the count.
+  await until("the dock icon counts it", async () => (await count_()) === "1", 9000);
+  assert.equal(await evaluate("document.querySelector('#os-dock-changelog').getAttribute('aria-label')"), "Product change log, 1 new change");
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('#os-dock-changelog .os-dock-new')).backgroundColor"), await evaluate("(() => { const i = document.createElement('i'); i.style.color = 'var(--canvas-accent)'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; })()"), "in the accent colour");
+  await shot("dock-count");
   await openApp();
+  assert.equal(await count_(), null, "no count while the list is in view");
   assert.equal(await lede(), `1 new change since your last visit on ${await evaluate("(() => { const d = new Date(); return d.getDate() + ' ' + d.toLocaleDateString('en-GB', { month: 'long' }).slice(0, 3) + ' ' + d.getFullYear(); })()")}.`);
   assert.deepEqual((await rows()).slice(0, 2), ["Pages open at once *", "Stay signed in"], "only the unseen one is marked");
   assert.notEqual(await evaluate(`getComputedStyle(document.querySelector('${W} .cl-row[data-fresh] h4')).color`), await evaluate(`getComputedStyle(document.querySelector('${W} .cl-row:not([data-fresh]) h4')).color`), "in another colour");
@@ -203,6 +212,12 @@ try {
   await add(["all"], "fixed", "Dates show the right day", "2026-12-19");
   await until("the new change shows", async () => (await rows())[0] === "Dates show the right day *", 9000);
   await closeApp();
+  await sleep(4500);
+  assert.equal(await count_(), null, "what was in view when the window closed is seen");
+  // The count is asked for cheaply: an unchanged log sends no ids.
+  const asked = await (await api("GET", "/product-changelog/ids")).json();
+  assert.equal(asked.ids.length > 100, true);
+  assert.deepEqual(await (await api("GET", `/product-changelog/ids?stamp=${encodeURIComponent(asked.stamp)}`)).json(), { stamp: asked.stamp });
   await openApp();
   assert.match(await lede(), /^Nothing new since your last visit/);
   assert.equal((await rows()).filter(row => row.endsWith("*")).length, 0);

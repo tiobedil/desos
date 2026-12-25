@@ -3,6 +3,7 @@ import { access, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promi
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolveProject, loadProject, DEFAULT_STORAGE_KEY } from "./project.js";
+import { parseChangelog } from "./product-changelog.js";
 import { createCapturer } from "./capture.js";
 import { componentThumbnailId } from "../client/registry.js";
 import { componentWatchDirs, resolveModule } from "./component-scan.js";
@@ -201,6 +202,7 @@ export function createCanvasHost(options = {}) {
    *   POST   /desos/api/commands                       { commands } runs canvas.*, canvasFolder.* and pageFolder.* commands (the home screen)
    *   GET    /desos/api/pages                          { pages, states, trees, hash, warnings, version }: what the Page Manager shows
    *   GET    /desos/api/product-changelog              the Product change log app: { pages, states, trees, log: { days, names, behind }, version }
+   *   GET    /desos/api/product-changelog/ids          { stamp, ids }: the id of every change, for the count on the dock icon; only { stamp } when ?stamp= is current
    *   GET    /desos/api/product-changelog/version      { version }: changes when a page, a state, the page folders or the change log change
    *   GET    /desos/api/pages/version                  { version }: changes when pages.js, a state or the page folders change
    *   GET    /desos/api/schema
@@ -230,6 +232,13 @@ export function createCanvasHost(options = {}) {
     if (first === "product-changelog" && method === "GET") {
       // What the Product change log app shows: the pages as the Page Manager lists them, and every change (it narrows them itself).
       if (canvasId === "version") { reply(response, 200, { version: await changelogVersion() }); return; }
+      if (canvasId === "ids") {
+        // Asked every few seconds by every open home screen: the change log's file alone, read only when it changed.
+        const info = await stat(project.productChangelogFile).catch(() => null), stamp = info ? `${info.size}:${info.mtimeMs}` : "-";
+        if (new URL(request.url, "http://x").searchParams.get("stamp") === stamp) reply(response, 200, { stamp });
+        else reply(response, 200, { stamp, ids: parseChangelog(await readFile(project.productChangelogFile, "utf8").catch(() => "")).changes.map(change => change.id) });
+        return;
+      }
       if (canvasId !== undefined) throw new BoardError(404, "That is not something the product change log can do.");
       const loaded = await loadProject(project, { scan: false }), fresh = createCanvasDocument(project, loaded);
       const [{ results: [{ days, names }, { behind }] }, listing] = await Promise.all([

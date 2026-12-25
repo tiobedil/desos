@@ -1009,6 +1009,12 @@
         "type": "fixed",
         "title": "Dock menu stays open",
         "detail": "Right-click the dock icon of an open window and Close stays there until you choose it. An app with no window open shows no menu."
+      },
+      {
+        "id": "608906",
+        "type": "new",
+        "title": "New changes counted on the dock",
+        "detail": "The Product change log icon shows how many changes you have not seen yet."
       }
     ]
   }

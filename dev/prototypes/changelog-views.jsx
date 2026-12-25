@@ -262,6 +262,9 @@ function openDesktop({ onOpen, onClose }) {
   const layer = h('div', { class: 'os-windows' });
   const icon = h('button', { type: 'button', class: 'os-dock-app', 'aria-label': 'Product change log', 'data-tooltip': 'Product change log' },
     h('span', { class: 'os-dock-icon', dataset: { app: 'changelog' } }, Icon('changelog')), h('span', { class: 'os-dock-dot', 'aria-hidden': 'true' }));
+  // The count on the icon: how many changes this person has not seen.
+  const badge = h('span', { class: 'cv-badge', hidden: true, 'aria-hidden': 'true' });
+  icon.append(badge);
   const dock = h('nav', { class: 'os-dock', 'aria-label': 'Apps' }, icon);
   document.body.append(h('main', { class: 'os-desktop' }, layer, dock));
   const desktop = createDesktop({
@@ -271,7 +274,14 @@ function openDesktop({ onOpen, onClose }) {
     onChange: ({ open }) => icon.toggleAttribute('data-running', open.includes('changelog')),
   });
   icon.addEventListener('click', () => desktop.open('changelog'));
-  desktop.open('changelog');
+  // The window starts closed, as on the home screen: the count is what says there is something to open it for.
+  return count => {
+    badge.hidden = !count;
+    badge.textContent = count > 99 ? '99+' : String(count || '');
+    const label = count ? `Product change log, ${plural(count, 'new change')}` : 'Product change log';
+    icon.setAttribute('aria-label', label);
+    icon.dataset.tooltip = label;
+  };
 }
 
 function App() {
@@ -287,6 +297,7 @@ function App() {
     forgetMyVisits: { type: 'action', label: 'Forget my visits' },
     commitsNotLogged: { type: 'select', options: ['3', '1', '0'], default: asked.get('behind') ?? '3' },
     manyPagesExample: asked.get('example') !== 'off',
+    badgeNumber: { type: 'select', options: ['real', '1', '12', '128'], default: asked.get('badge') ?? 'real' },
     details: true,
     theme: { type: 'select', options: ['light', 'dark'], default: asked.get('theme') ?? 'light' },
   }, { id: 'change-log-views', onAction: path => actions.current?.(path) });
@@ -298,13 +309,15 @@ function App() {
   const data = useMemo(() => ({ pages: base.pages, states: base.states, changes: [...added, ...(example ? [example] : []), ...base.changes] }), [base, added, example]);
 
   // The window, a new one (`opened`) each time it is opened.
-  const [slots, setSlots] = useState(null), [opened, setOpened] = useState(0), isOpen = useRef(false);
+  const [slots, setSlots] = useState(null), [opened, setOpened] = useState(0), [shown, setShown] = useState(false), isOpen = useRef(false);
+  const setBadge = useRef(null);
   const closing = useRef(null), closedSeen = useRef(undefined);
   useEffect(() => { closedSeen.current = undefined; setAdded([]); }, [values.visit, base]);
   // Read when the window opens, and kept while it is open: the marks do not vanish under the reader.
   const seen = useMemo(() => closedSeen.current ?? startSeen(values.visit, base.changes), [values.visit, base, opened]);
   closing.current = () => {
     isOpen.current = false;
+    setShown(false);
     closedSeen.current = markSeen(data.changes);
     if (values.visit === 'this browser') writeSeen(closedSeen.current);
   };
@@ -315,10 +328,16 @@ function App() {
     if (path === 'forgetMyVisits') { setAdded([]); try { localStorage.removeItem(SEEN); } catch { /* nothing to forget */ } closedSeen.current = undefined; setOpened(count => count + 1); }
   };
   useEffect(() => {
-    openDesktop({ onOpen: next => { isOpen.current = true; setSlots(next); setOpened(count => count + 1); }, onClose: () => closing.current() });
+    setBadge.current = openDesktop({ onOpen: next => { isOpen.current = true; setShown(true); setSlots(next); setOpened(count => count + 1); }, onClose: () => closing.current() });
     // Leaving the page closes the window too.
     addEventListener('pagehide', () => { if (isOpen.current) closing.current(); });
   }, []);
+
+  // Looking at the list clears the count; the titles stay coloured until the window closes.
+  const last = closedSeen.current ?? seen;
+  const unseen = shown || real === undefined || !last ? 0
+    : values.badgeNumber === 'real' ? data.changes.filter(change => !last.ids.includes(change.id)).length : Number(values.badgeNumber);
+  useEffect(() => { setBadge.current?.(unseen); });
 
   return <>
     {/* A new window or other data starts over: no filter is carried across. */}
