@@ -1,0 +1,69 @@
+/* The desktop, its dock and the window are the home screen's (home.css); this is only what the window holds. */
+.os-window h3, .os-window h4, .os-window p { margin: 0; }
+.os-window ul { margin: 0; padding: 0; list-style: none; }
+.os-window .cv-chip:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 1px; }
+
+/* In the title bar, after the title. */
+.cv-toolbar { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.cv-slot { display: contents; }
+.cv-toolbar .ui-input-wrap { flex: 0 1 200px; min-width: 100px; }
+.cv-toolbar .ui-input-wrap.cl-range { flex: 0 1 220px; min-width: 116px; }
+.cv-toolbar .ui-select { justify-content: space-between; min-width: 120px; max-width: 220px; }
+.cv-toolbar .ui-select [data-field-label] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The one thing that scrolls, edge to edge, so its scroll bar sits on the window's edge. The sides are padded inside it. */
+.cv-scroll { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 20px 24px; container-type: inline-size; }
+.os-window .cv-notice { margin: 14px 0 0; }
+.os-window .cv-lede { margin: 14px 0 0; padding: 8px 12px; }
+.os-window .cv-notice + .cv-lede { margin-top: 8px; }
+
+/* The kind of a change: a word first, its colour second. */
+.cv-type { --hue: 250; justify-self: start; box-sizing: border-box; min-width: 68px; padding: 0 8px; border-radius: 999px; background: oklch(0.7 0.13 var(--hue) / .16); color: color-mix(in oklch, oklch(0.48 0.15 var(--hue)) 75%, var(--canvas-text)); font-size: 11px; font-weight: 600; line-height: 20px; text-align: center; }
+[data-dark] .cv-type { color: color-mix(in oklch, oklch(0.85 0.1 var(--hue)) 80%, var(--canvas-text)); }
+[data-type="new"] { --hue: 150; }
+[data-type="improved"] { --hue: 250; }
+[data-type="fixed"] { --hue: 65; }
+[data-type="faster"] { --hue: 310; }
+
+.cv-day h3 { position: sticky; top: 0; z-index: 1; padding: 18px 0 8px; border-bottom: 1px solid var(--canvas-line); background: var(--canvas-panel); font-size: 12px; font-weight: 600; color: var(--canvas-muted); }
+.cv-row { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 10px 0; }
+.cv-row + .cv-row { border-top: 1px solid color-mix(in oklch, var(--canvas-line) 55%, transparent); }
+/* New for you: the title in the brand colour. */
+.cv-row[data-fresh] h4 { color: var(--canvas-accent); }
+/* A lighter shade of it in the dark, where the plain one is too faint to read. */
+[data-dark] .cv-row[data-fresh] h4 { color: color-mix(in oklch, var(--canvas-accent) 70%, white); }
+.cv-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cv-text { min-width: 0; overflow-wrap: anywhere; }
+.cv-text h4 { font-size: 14px; font-weight: 600; line-height: 20px; text-wrap: balance; }
+.cv-text p { max-width: 75ch; color: var(--canvas-muted); text-wrap: pretty; }
+.cv-pages { display: flex; flex-wrap: wrap; align-content: flex-start; align-self: start; justify-content: flex-end; gap: 4px; max-width: 250px; }
+.os-window .cv-chip { display: inline-block; padding: 0 8px; border: 0; border-radius: 999px; background: var(--canvas-well); color: var(--canvas-muted); font: inherit; font-size: 11px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+.os-window button.cv-chip:hover { background: var(--canvas-button-pressed); color: var(--canvas-text); }
+.os-window .cv-chip[data-all] { cursor: default; }
+.os-window .cv-chip .ui-icon { width: 11px; height: 11px; margin-inline-end: 4px; vertical-align: -1px; }
+/* The card behind "+7": a menu (ui.css) of pages, then states. */
+.cv-more { position: fixed; inset: auto; width: 280px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.cv-more > * { flex: none; }
+.cv-more section { display: flex; flex-direction: column; }
+.cv-more section + section { margin-top: 4px; padding-top: 4px; border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.cv-more h5 { display: flex; justify-content: space-between; margin: 0; padding: 6px 8px 2px; font-size: 11px; font-weight: 600; color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
+.cv-more-item { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 8px; border: 0; border-radius: var(--canvas-radius); background: none; color: var(--canvas-text); font: inherit; font-weight: 400; font-size: 12px; line-height: 1.4; text-align: left; cursor: pointer; }
+.cv-more-item:hover { background: var(--canvas-button-hover); }
+.cv-more-item:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: -2px; }
+.cv-more-item .ui-icon { flex: none; width: 13px; height: 13px; color: var(--canvas-muted); }
+.os-window .cv-chip[data-all] { background: none; box-shadow: inset 0 0 0 1px var(--canvas-line); }
+
+.cv-empty { display: grid; justify-items: center; gap: 4px; padding: 64px 16px; text-align: center; }
+.cv-empty p { color: var(--canvas-muted); margin-bottom: 8px; }
+
+/* A narrow window: the title bar keeps the icon and drops the title's words, to make room for the three fields. */
+.os-window > .os-titlebar { container-type: inline-size; }
+@container (max-width: 700px) {
+  .os-window .os-title { display: none; }
+}
+
+/* A narrow window: the pages of a change move under its text. */
+@container (max-width: 660px) {
+  .cv-row { grid-template-columns: 68px minmax(0, 1fr); }
+  .cv-row > .cv-pages { grid-column: 2; justify-content: flex-start; max-width: none; }
+}

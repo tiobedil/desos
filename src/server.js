@@ -12,7 +12,7 @@ import { defaultBoardName } from "../client/board-file.js";
 import { createCanvasDocument } from "./document/index.js";
 import { PROJECT_GROUPS } from "./document/commands/index.js";
 
-const PRODUCT_CHANGELOG_READS = new Set(["productChangelog.list", "productChangelog.get", "productChangelog.search", "productChangelog.all"]);
+const PRODUCT_CHANGELOG_READS = new Set(["productChangelog.list", "productChangelog.get", "productChangelog.search"]);
 import { cleanTree } from "../client/folder-tree.js";
 import { createFolderFile, PAGE_FOLDERS_FORMAT } from "./folder-file.js";
 import { DocumentError } from "./document/format.js";
@@ -200,9 +200,7 @@ export function createCanvasHost(options = {}) {
    *   PUT    /desos/api/canvases/<c>/order             { folder, keys }
    *   POST   /desos/api/commands                       { commands } runs canvas.*, canvasFolder.* and pageFolder.* commands (the home screen)
    *   GET    /desos/api/pages                          { pages, states, trees, hash, warnings, version }: what the Page Manager shows
-   *   GET    /desos/api/product-changelog              the Product change log app: { pages, states, trees, log: { scopes, behind, reviewedThrough }, version }
-   *   GET    /desos/api/product-changelog/all          every change of the product, a few days at a time: { days, dates, more, changes }  (?limit, ?before, ?from, ?to, ?query)
-   *   GET    /desos/api/product-changelog/<scope>      one scope's days: { scope, title, kind, days }  (scope: global, page:<id>, state:<page>/<name>, percent-encoded)
+   *   GET    /desos/api/product-changelog              the Product change log app: { pages, states, trees, log: { days, names, behind }, version }
    *   GET    /desos/api/product-changelog/version      { version }: changes when a page, a state, the page folders or the change log change
    *   GET    /desos/api/pages/version                  { version }: changes when pages.js, a state or the page folders change
    *   GET    /desos/api/schema
@@ -230,22 +228,13 @@ export function createCanvasHost(options = {}) {
       return;
     }
     if (first === "product-changelog" && method === "GET") {
-      // What the Product change log app shows: the pages as the Page Manager lists them, with how much each has, and one scope's days.
+      // What the Product change log app shows: the pages as the Page Manager lists them, and every change (it narrows them itself).
       if (canvasId === "version") { reply(response, 200, { version: await changelogVersion() }); return; }
+      if (canvasId !== undefined) throw new BoardError(404, "That is not something the product change log can do.");
       const loaded = await loadProject(project, { scan: false }), fresh = createCanvasDocument(project, loaded);
-      if (canvasId === "all") {
-        // Every change of the product, a few days at a time: ?limit, ?before (the last day received), ?from and ?to (a range), ?query (names).
-        const asked = new URL(request.url, "http://x").searchParams, args = { command: "productChangelog.all" };
-        for (const name of ["from", "to", "before", "query"]) if (asked.get(name)) args[name] = asked.get(name);
-        if (asked.get("limit")) args.limit = Number(asked.get("limit"));
-        reply(response, 200, (await fresh.apply([args])).results[0]);
-      } else if (canvasId === undefined) {
-        const [{ results: [log] }, listing] = await Promise.all([fresh.apply([{ command: "productChangelog.list" }]), pagesListing(loaded)]);
-        reply(response, 200, { ...listing, log, file: path.relative(project.root, project.productChangelogFile), version: await changelogVersion() });
-      } else {
-        const { results: [found] } = await fresh.apply([{ command: "productChangelog.get", scope: canvasId }]);
-        reply(response, 200, found);
-      }
+      const [{ results: [{ days, names }, { behind }] }, listing] = await Promise.all([
+        fresh.apply([{ command: "productChangelog.get", limit: Number.MAX_SAFE_INTEGER }, { command: "productChangelog.list" }]), pagesListing(loaded)]);
+      reply(response, 200, { ...listing, log: { days, names, behind }, version: await changelogVersion() });
       return;
     }
     if (first !== "canvases") throw new BoardError(404, "That is not something the canvases can do.");

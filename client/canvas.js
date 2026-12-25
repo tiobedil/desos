@@ -1,5 +1,5 @@
 import './boot.js';
-import { push as pushDocument, flush as flushDocument, holdWhile, updatedFromFile, boardKey, canvasId, boardId, boards as boardsListing, canvas as canvasInfo, onBoards, openBoard, goHome, refreshBoards, connected as serverConnected } from './document-sync.js';
+import { push as pushDocument, flush as flushDocument, holdWhile, updatedFromFile, boardKey, canvasId, boardId, boards as boardsListing, canvas as canvasInfo, onBoards, openBoard, goHome, refreshBoards, connected as serverConnected, lookOnly } from './document-sync.js';
 import { call as callServer, canvasUrl } from './canvas-api.js';
 import { canvasFileName } from './board-file.js';
 import { middleParts, measurer } from './middle-ellipsis.js';
@@ -32,6 +32,7 @@ import { createLayerDrawer, deviceKind } from './layers.js';
 import { createLayerSearch } from './layers-search.js';
 import { layerShortcut, reorderLevels, dropLayers } from './layer-order.js';
 import { createScreenLoader } from './screen-loader.js';
+import { createLoadQueue } from './load-queue.js';
 import { showFrameGlow } from './frame-glow.js';
 import { screens, components, componentIssues as scanIssues, componentScan, states, presets, screenKinds, storageKey, pageFolders } from './screens.js';
 import { componentSourceId, componentThumbnailId, normalizeControls, componentProps, stateSource, stateThumbnailId } from './registry.js';
@@ -692,6 +693,7 @@ function render(now) {
   viewport.style.backgroundPosition=`${camera.x}px ${camera.y}px`;
   syncObjectOrder();
   syncLayers();
+  loads.look(`${camera.x},${camera.y},${camera.scale}`,gesture!==null);
   // Compared with what was last written, not with style.transform: the browser reads it back rounded and spaced, so it
   // would never match, and every frame (even a drag with a still camera) would re-rasterize the whole canvas a moment
   // later, a flash of everything on it.
@@ -743,7 +745,11 @@ function render(now) {
     }
     const x = camera.x+m.x*camera.scale, y = camera.y+m.y*camera.scale;
     const visible = preview.entry ? preview.entry===entry : x+m.width*camera.scale > 0 && y+m.height*camera.scale > 0 && x < innerWidth && y < innerHeight;
-    if (visible && !entry.iframe && (!isState(m) || preview.entry===entry || (m.width*camera.scale>=STATE_MIN_PIXELS && stillForStates()))) mount(entry);
+    if (visible && !entry.iframe) {
+      if (mayLoad(entry)) mount(entry);
+      // A page waiting for its turn shows the loading glow already. A state frame shows its picture instead.
+      else if (!isState(m) && !m.missing) entry.glow??=glowFor(entry);
+    }
     notifyInput(entry);
     if (entry.visible !== visible) { entry.visible = visible; notify(entry); if(visible && entry.iframe)mountedStates.touch(entry); }
 
@@ -854,27 +860,26 @@ function notify(entry) {
   entry.iframe?.contentWindow.postMessage({type:'desos:visibility', visible:entry.visible && !document.hidden}, frameOrigin(entry));
 }
 // While a frame's page loads, a glow covers it; when the page is ready it fades away and the page fades in (frame-glow.js).
+const loads=createLoadQueue({redraw:schedule});
+const glowFor=entry=>showFrameGlow(entry.element,{id:entry.model.id,width:entry.model.width,height:entry.model.height,dark:entry.dark??document.documentElement.hasAttribute('data-dark')});
 const loader=createScreenLoader({
-  onLoading(entry){entry.glow?.remove();entry.glow=showFrameGlow(entry.element,{id:entry.model.id,width:entry.model.width,height:entry.model.height,dark:entry.dark??document.documentElement.hasAttribute('data-dark')});},
-  onDispose(entry){entry.glow?.remove();entry.glow=null;},
-  onReady(entry){entry.glow?.reveal(entry.iframe);entry.glow=null;if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);
+  onLoading(entry){entry.glow??=glowFor(entry);},
+  onDispose(entry){entry.glow?.remove();entry.glow=null;loads.done(entry);},
+  onReady(entry){loads.done(entry);entry.glow?.reveal(entry.iframe);entry.glow=null;if(entry.dark!==undefined)applyScreenTheme(entry);else if(entry.dials)postComponent(entry);notify(entry);notifyInput(entry,true);
     entry.refresh.title=entry.stateError?'Refresh to try the state again':'Refresh';$('#canvas-status').textContent=entry.stateError?`${entry.model.title}: ${entry.stateError}`:'';},
   onError(entry,message){entry.refresh.title=message;$('#canvas-status').textContent=message;}
 });
-function mount(entry,replacing=false){if(entry.model.missing)return;if(isState(entry.model)){entry.stateError=null;entry.element.removeAttribute('data-state-error');}loader.mount(entry,replacing);mountedStates.touch(entry);}
+function mount(entry,replacing=false){if(entry.model.missing)return;if(isState(entry.model)){entry.stateError=null;entry.element.removeAttribute('data-state-error');}loader.mount(entry,replacing);if(!replacing&&!isState(entry.model))loads.take(entry);mountedStates.touch(entry);}
+function mayLoad(entry){
+  if(preview.entry===entry)return true;
+  // A state frame takes no turn: it starts once it is big enough to see and the view holds still.
+  if(isState(entry.model))return entry.model.width*camera.scale>=STATE_MIN_PIXELS && loads.still();
+  // `desos screenshot` takes its picture when the frames it finds have loaded, so there they all start at once.
+  return lookOnly || (loads.still() && loads.free());
+}
 // Light with many states: a state frame runs its page only while it is big enough on screen to see (smaller, it shows
 // its picture), and at most MAX_LIVE_STATES keep a live page; past that, the one out of view longest goes back to its picture.
-const MAX_LIVE_STATES=12,STATE_MIN_PIXELS=180,STATE_SETTLE=250;
-// A state frame starts its page only once the view has held still for STATE_SETTLE ms, so a pan or a zoom never
-// stutters while one loads and runs its steps; its picture stands in until then.
-let stateCamera='',stateCameraAt=0,stateWake=0;
-function stillForStates(){
-  const key=`${camera.x},${camera.y},${camera.scale}`,now=performance.now();
-  if(key!==stateCamera){stateCamera=key;stateCameraAt=now;}
-  if(now-stateCameraAt>=STATE_SETTLE)return true;
-  clearTimeout(stateWake);stateWake=setTimeout(schedule,STATE_SETTLE-(now-stateCameraAt)+20);
-  return false;
-}
+const MAX_LIVE_STATES=12,STATE_MIN_PIXELS=180;
 const mountedStates=(()=>{
   const live=[];
   const unmount=entry=>{loader.dispose(entry);entry.iframe?.remove();entry.iframe=null;entry.inputState=null;};

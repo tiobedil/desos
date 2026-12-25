@@ -140,12 +140,10 @@ other one only brings it to the front. Which windows are open, where each was, a
   elsewhere): `{ "format": "desos-page-folders", "version": 1, "trees": { "production": {...}, "prototype": {...},
   "states:<page id>": {...} } }`, each tree `{ "folders": [...], "place": { "<id>": "<folder>" }, "order": {...} }`. Page ids
   never change because of folders. Commit the file.
-- **Product change log** (the emerald clock) shows what changed in the *product the project builds*, for each page, each state of
-  a page, and globally. It follows the Page Manager exactly (its folders and order; Global first, then Production and
-  Prototypes, and a page that was removed from the project last, in Deleted pages) and is read only: nothing is made, renamed
-  or moved there. Double-click one to open its change log in a window of its own, days on the left (newest first, with a
-  search), the day's changes on the right, and a find bar that counts and steps through results. See
-  [Product change log](#product-change-log-desos).
+- **Product change log** (the emerald clock) shows what changed in the *product the project builds*, as one list, newest day
+  first: each change once, with its title, its detail and the pages and states it touched. The title bar narrows it to some
+  days, some words or one page; a page chip does the same, and "+N" opens everything a change touched. What you have not seen
+  since you last closed the window is coloured. It is read only. See [Product change log](#product-change-log-desos).
 - The Add pages panel (Cmd+K on a board) shows the same folders: they unfold in place, a search that matches a folder's name shows
   everything in it, and every result says the folder it is in.
 
@@ -283,8 +281,8 @@ Copy this into the project's `AGENTS.md` (or `CLAUDE.md`) so every agent follows
 
 ## Product change log (desos)
 
-The product change log is the project's own story of what changed for the people who use its product, kept **per page, per
-state of a page, and globally**, by day (no versions). It is not desOS's change log. It is one file you commit,
+The product change log is the project's own story of what changed for the people who use its product, by day (no
+versions), **each change written once with the pages and states it touched**. It is not desOS's change log. It is one file you commit,
 `dev/canvas/product-changelog.json` (pass `productChangelog: 'some/file.json'` to `createCanvasHost` to put it elsewhere),
 and the home screen's Product change log app reads it.
 
@@ -293,8 +291,11 @@ and the home screen's Product change log app reads it.
 - **A new project, or one that just updated to the version that has this, starts empty and is filled from every commit of
   its git history**: the skill walks the agent through it in batches (`productChangelog.commits`, `productChangelog.add`,
   `productChangelog.review`). The app says how many commits are not in the log yet.
-- **Where a change shows.** A change that touched some pages is written into each of those pages, and not into Global. One that
-  touched every page is written into Global alone. A page that was removed keeps its history under *Deleted pages*.
+- **Where a change shows.** A change lists the pages and states it touched; one that touched every page lists none and says
+  "All pages". A page that was removed keeps its changes and its name (marked *deleted* in the page field).
+- **A log from an older version** (version 1, a copy per page) is read on its own and written in the new shape at the next
+  change: copies are merged into one change and its sentence becomes the title. Update the package on every computer that
+  writes the log: an older one does not understand the new file and would write over it.
 - **It stays current.** After every change to the product that a user would notice, the agent adds an entry for it.
 
 Copy this into the project's `AGENTS.md` (or `CLAUDE.md`) so every agent follows the skill:
@@ -304,10 +305,10 @@ Copy this into the project's `AGENTS.md` (or `CLAUDE.md`) so every agent follows
 
 - Before filling the product change log, and whenever you change the product in a way a user would notice (a feature, a
   fix, a visible improvement, a speed-up), run `npx desos skill product-changelog` and follow it. It is mandatory.
-- Add the entry in the same piece of work, one short sentence from the user's side, in each page or state it touched
-  (global only when it touched every page). Never write build, CI, release, refactor, test or docs work.
+- Add it in the same piece of work: a short title and a sentence of detail from the user's side, once, with all the pages
+  and states it touched ("all" only when it touched every page). Never write build, CI, release, refactor, test or docs work.
 - Check on every turn, not once: before you report a piece of work as done, if the product changed in a way a user would notice,
-  write the entry now (do not wait to be asked, and do not leave it for a later commit). Then run `productChangelog.list`: when
+  write it now (do not wait to be asked, and do not leave it for a later commit). Then run `productChangelog.list`: when
   `behind` is above 0, the commits since the last review are not in the log yet; write them in too before you finish.
 - Never edit `dev/canvas/product-changelog.json` by hand, and never claim it is complete unless `productChangelog.list` shows `behind: 0`.
 ```

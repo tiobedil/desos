@@ -20,7 +20,6 @@ const DRAG_START = 5;
  *   source.crumbs(place)           [{ label, place }] from the top to where you are
  *   source.scope(space)            { group, args } of the folder commands for that list
  *   source.open(entry, place, { newTab })   what opening an item does; returns a place to go into, or nothing
- *   source.folderMeta(entry, space)  the line under a folder's name, in place of its item count (optional)
  *   source.children(item)          { space, tree, items } when the item unfolds in a list into rows of another list (a page's states), else null
  *   source.itemMenu(entries, place)  [{ id, label, icon, danger?, run() }] for chosen items (Open is added before them)
  *   source.emptyMenu(place)        [{ id, label, icon, run() }] for a right-click on the empty part of the list
@@ -29,12 +28,8 @@ const DRAG_START = 5;
  *   source.editable()              false when there is no dev server: nothing can change
  *   source.notice()                a line above the list: text, or { text, action } with a button at its right
  *   source.empty(place, query)     what an empty list says
- *   source.spaces                  the sidebar: [{ id, label, icon, divider? }], or none; `divider` draws a line under that entry
+ *   source.spaces                  the sidebar: [{ id, label, icon }], or none
  *   source.count(space)            the number at the right of a sidebar entry, when it is not the number of items (optional)
- *   source.panel(space, host)      a panel of its own that fills the window in place of the list for that space, or null
- *                                  ({ el, toolbar?, show(), hide(), search(query), invalidate(), focus(), close() }; `host.status(text)` sets the status bar;
- *                                  `toolbar` is a node the window puts left of its search field while the panel shows)
- *   source.searchStates            true: a search also finds the rows an item holds (a page's states), under the item that holds them
  *   source.close()                 called when the window closes (optional)
  *   source.version()               a cheap fingerprint; when it changes, the list loads again
  * Every change made here can be undone (Command-Z) and redone (Command-Shift-Z): a change of folders is set back as a whole
@@ -67,12 +62,8 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   const status = h('div', { class: 'fm-status', 'aria-live': 'polite' });
   const content = h('div', { class: 'fm-content' }, notice, list, empty, line);
   const sidebar = source.spaces ? h('nav', { class: 'fm-sidebar', 'aria-label': `${label} lists` },
-    ...source.spaces.flatMap(space => [h('button', { type: 'button', class: 'fm-space', dataset: { space: space.id } }, Icon(space.icon), h('span', {}, space.label), h('span', { class: 'fm-space-count' })),
-      ...(space.divider ? [h('hr', { class: 'fm-space-divider' })] : [])])) : null;
-  const el = h('div', { class: 'fm', id, dataset: { view, sidebar: sidebar ? 'true' : 'false', panel: 'false' } }, ...(sidebar ? [sidebar] : []), h('div', { class: 'fm-main' }, content, status));
-  // A space can draw a panel of its own in place of the list (the Product change log's All changes); it says its own status line.
-  let shownPanel = null, panelStatus = '';
-  const panelHost = { status(text) { panelStatus = text; if (shownPanel) status.textContent = text; } };
+    ...source.spaces.map(space => h('button', { type: 'button', class: 'fm-space', dataset: { space: space.id } }, Icon(space.icon), h('span', {}, space.label), h('span', { class: 'fm-space-count' })))) : null;
+  const el = h('div', { class: 'fm', id, dataset: { view, sidebar: sidebar ? 'true' : 'false' } }, ...(sidebar ? [sidebar] : []), h('div', { class: 'fm-main' }, content, status));
 
   // ---- Dialogs: Move to (a name is typed in place, see "Names") ----
   const moveList = h('div', { class: 'fm-move-list', role: 'listbox', 'aria-label': 'Folders', tabIndex: 0 });
@@ -95,9 +86,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       const inner = source.children?.(item);
       return inner && { ...inner, open: opened(inner.space), unfolded: opened(itemFolds(place.space)).has(item.key ?? item.id) };
     };
-    // A search through pages can also find their states (a source that says so): the state, under the page that holds it.
-    const inside = source.searchStates ? item => { const inner = source.children?.(item); return inner && { space: inner.space, items: inner.items }; } : null;
-    entries = searching() ? searchEntries(tree(), items, query, inside) : view === 'list' ? rowsAt(tree(), items, place.folder, opened(), expand) : entriesAt(tree(), items, place.folder).map(entry => ({ ...entry, depth: 0, in: place.folder, under: [] }));
+    entries = searching() ? searchEntries(tree(), items, query) : view === 'list' ? rowsAt(tree(), items, place.folder, opened(), expand) : entriesAt(tree(), items, place.folder).map(entry => ({ ...entry, depth: 0, in: place.folder, under: [] }));
   }
   // Which folders are unfolded in the list, and which items (a page showing its states): kept in this browser, by list.
   const openKey = `${viewKey}:open`;
@@ -131,8 +120,8 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     const picture = folder ? h('span', { class: 'fm-icon fm-folder-icon' }, Icon('folder-fill'))
       : item.thumbnail ? h('span', { class: 'fm-thumb' }, image(item)) : h('span', { class: 'fm-icon' }, Icon(item.icon ?? 'document'));
     const name = folder ? entry.name : item.title;
-    const meta = folder ? (source.folderMeta ? source.folderMeta(entry, entry.space ?? place.space) : plural(entry.count, 'item')) : item.meta ?? '';
-    const where = searching() && (entry.in || entry.of) ? h('span', { class: 'fm-where' }, entry.in ? entry.in.split('/').join(' / ') : entry.of) : null;
+    const meta = folder ? (plural(entry.count, 'item')) : item.meta ?? '';
+    const where = searching() && entry.in ? h('span', { class: 'fm-where' }, entry.in.split('/').join(' / ')) : null;
     // The badge has a place of its own on every row, empty or not, so the columns of a list line up.
     const badge = !folder && item.badge ? h('span', { class: 'fm-badge', dataset: { tooltip: item.badge.tooltip ?? '' } }, Icon(item.badge.icon), h('span', {}, item.badge.text)) : null;
     // In a list every row has a place at its left for the fold arrow, a folder's own or an empty one, and a row inside a folder sits further in.
@@ -141,7 +130,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       ...(folds ? [Icon(open ? 'chevron-up' : 'chevron-down')] : [])) : null;
     twisty?.style.setProperty('--depth', String(entry.depth ?? 0));
     if (twisty && folds) twisty.dataset.fold = open ? 'open' : 'closed';
-    return h('div', { class: 'fm-entry', role: 'option', id: `${id}-entry-${entries.indexOf(entry)}`, dataset: { id: key, kind: entry.kind, ...(entry.readonly ? { readonly: '' } : {}), ...(searching() && entry.depth ? { nested: '' } : {}) }, 'aria-selected': String(choice.has(key)), 'aria-label': `${folder ? 'Folder ' : ''}${name}`, ...(folds ? { 'aria-expanded': String(open) } : {}) },
+    return h('div', { class: 'fm-entry', role: 'option', id: `${id}-entry-${entries.indexOf(entry)}`, dataset: { id: key, kind: entry.kind, ...(entry.readonly ? { readonly: '' } : {}) }, 'aria-selected': String(choice.has(key)), 'aria-label': `${folder ? 'Folder ' : ''}${name}`, ...(folds ? { 'aria-expanded': String(open) } : {}) },
       ...(twisty ? [twisty] : []),
       picture,
       h('span', { class: 'fm-text' }, h('span', { class: 'fm-name' }, ...(editing?.key === key ? [editing.input] : marked(name, entry.range))), where, h('span', { class: 'fm-meta' }, meta)),
@@ -170,29 +159,15 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       button.toggleAttribute('data-current', mine); button.setAttribute('aria-current', mine ? 'page' : 'false');
       button.querySelector('.fm-space-count').textContent = String(source.count?.(button.dataset.space) ?? source.items(button.dataset.space).length);
     }
-    const panel = source.panel?.(place.space, panelHost) ?? null;
-    if (panel !== shownPanel) {
-      shownPanel?.hide(); shownPanel?.toolbar?.remove();
-      shownPanel = panel;
-      if (panel) {
-        if (panel.el.parentElement !== content) content.insertBefore(panel.el, list);
-        if (panel.toolbar) toolbar.insertBefore(panel.toolbar, searchWrap);
-        panel.show();
-      }
-    }
-    el.dataset.panel = String(Boolean(panel));
-    // A panel has no big pictures or list to switch between.
-    viewToggle.toggleAttribute('data-off', Boolean(panel));
-    panel?.search(query);
     const note = source.notice?.();
     // A notice is text, or { text, action } with a node (a button) at its right.
     notice.hidden = !note; notice.replaceChildren(...(note ? [typeof note === 'string' ? note : h('span', { class: 'fm-notice-text' }, note.text), ...(note.action ? [note.action] : [])] : []));
     drawing = true;
     list.replaceChildren(...entries.map(tile));
     drawing = false;
-    list.hidden = Boolean(shownPanel) || !entries.length;
-    empty.hidden = Boolean(shownPanel) || Boolean(entries.length);
-    if (!entries.length && !shownPanel) empty.replaceChildren(...[].concat(source.empty(place, query)));
+    list.hidden = !entries.length;
+    empty.hidden = Boolean(entries.length);
+    if (!entries.length) empty.replaceChildren(...[].concat(source.empty(place, query)));
     list.setAttribute('aria-label', `${label}: ${path.map(crumb => crumb.label).join(' / ')}`);
     showChoice();
     if (editing) { if (entries.some(entry => entryId(entry) === editing.key)) { if (document.activeElement !== editing.input && !editing.busy) editing.input.focus({ preventScroll: true }); } else editing = null; }
@@ -206,7 +181,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     const node = active && list.querySelector(`[data-id="${CSS.escape(active)}"]`);
     if (node) { list.setAttribute('aria-activedescendant', node.id); node.scrollIntoView({ block: 'nearest' }); } else list.removeAttribute('aria-activedescendant');
     const count = entries.length, picked = choice.ids.size;
-    status.textContent = shownPanel ? panelStatus : searching() ? `${plural(count, 'result')}${picked ? `, ${picked} chosen` : ''}` : `${plural(count, 'item')}${picked ? `, ${picked} chosen` : ''}`;
+    status.textContent = searching() ? `${plural(count, 'result')}${picked ? `, ${picked} chosen` : ''}` : `${plural(count, 'item')}${picked ? `, ${picked} chosen` : ''}`;
   }
 
   // ---- Going places ----
@@ -769,14 +744,14 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
 
   return {
     el, toolbar,
-    focus() { if (shownPanel) shownPanel.focus(); else (list.hidden ? search : list).focus({ preventScroll: true }); },
+    focus() { (list.hidden ? search : list).focus({ preventScroll: true }); },
     refresh,
     render,
     rename,
     remember,
     /** Undo ('undo') or Redo ('redo') the last change made in this window. The home screen sends Command-Z here. */
     step,
-    close() { clearInterval(timer); moveDialog.remove(); menu.remove(); ghost?.remove(); shownPanel?.hide(); source.close?.(); },
+    close() { clearInterval(timer); moveDialog.remove(); menu.remove(); ghost?.remove(); source.close?.(); },
     get place() { return place; },
     go,
   };

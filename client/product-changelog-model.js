@@ -1,5 +1,7 @@
-// The logic of the Product change log app, with no DOM: how a day is written, which days a search of the day list keeps, and
-// where the words typed in the find bar occur in a change log (so Next and Previous can walk through them, like Command-F).
+// The logic of the Product change log, with no DOM and no Node: how a day is written, the calendar, which changes a search, a
+// page and a range of days keep, where the searched words are, the order of pages and states, and what is new for a person.
+// The app (home/changelog-app.js) and the productChangelog.* commands share it.
+import { cleanTree, kidsOf } from './folder-tree.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -59,46 +61,91 @@ export function monthGrid(day) {
   return Array.from({ length: cells.length / 7 }, (_, row) => cells.slice(row * 7, row * 7 + 7));
 }
 
-/**
- * Every place the words occur in the change log of a scope, in reading order: newest day first, items in their order, then left to
- * right: [{ day, id, start, end }] (`id` the change, `start`/`end` the characters of its text). Not case sensitive; the same
- * words twice in one text are two places. An empty search has none.
- */
-export function findMatches(days, query) {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return [];
-  const found = [];
-  for (const { day, items } of days) {
-    for (const item of items) {
-      const text = item.text.toLowerCase();
-      for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) found.push({ day, id: item.id, start: at, end: at + needle.length });
-    }
-  }
-  return found;
+// ---- Words ----
+/** Every place the words occur in a text, left to right: [{ start, end }]. Not case sensitive; an empty search has none. */
+export function textPlaces(text, query) {
+  const needle = String(query ?? '').trim().toLowerCase(), out = [];
+  if (!needle) return out;
+  const hay = String(text).toLowerCase();
+  for (let at = hay.indexOf(needle); at !== -1; at = hay.indexOf(needle, at + needle.length)) out.push({ start: at, end: at + needle.length });
+  return out;
 }
+export const holds = (text, query) => textPlaces(text, query).length > 0;
 
-/** A text cut into [{ text, mark? }] around the given places, each place { start, end, current? }; `mark` is 'current' or 'match'. */
+/** A text cut into [{ text, mark? }] around the given places, each place { start, end }. */
 export function highlight(text, places) {
   const out = [];
   let at = 0;
   for (const place of [...places].sort((a, b) => a.start - b.start)) {
     if (place.start < at) continue;
     if (place.start > at) out.push({ text: text.slice(at, place.start) });
-    out.push({ text: text.slice(place.start, place.end), mark: place.current ? 'current' : 'match' });
+    out.push({ text: text.slice(place.start, place.end), mark: true });
     at = place.end;
   }
   if (at < text.length) out.push({ text: text.slice(at) });
   return out;
 }
 
-/** The next index in a loop of `count` places (or the one before); -1 when there are none. */
-export const stepMatch = (index, count, direction) => count ? (index + (direction < 0 ? -1 : 1) + count) % count : -1;
+// ---- Which changes show ----
+// A change is { id, day, type, title, detail?, pages? }: `pages` holds page ids and "<page>/<state>"; none is the whole product.
+export const isState = id => id.includes('/');
+export const pageOf = id => id.split('/')[0];
 
-/** What a row of the file list says about a scope: "3 changes · latest 17 Dec 2026"; empty when it has none. */
-export function summaryLine(row) {
-  if (!row || !row.changes) return '';
-  return `${row.changes} ${row.changes === 1 ? 'change' : 'changes'} · latest ${shortDay(row.latest)}`;
+/** True when the title, the detail or the name of one of its pages holds the words (all changes when there are none). */
+export const changeMatches = (change, query, names = {}) => !String(query ?? '').trim()
+  || [change.title, change.detail ?? '', ...(change.pages ?? []).map(id => names[id] ?? id)].some(text => holds(text, query));
+
+/** True when the change touched `page`: its own and its states' for a page, the state alone for "<page>/<state>". No page: all. */
+export const changeTouches = (change, page) => !page || (change.pages ?? []).some(id => isState(page) ? id === page : pageOf(id) === page);
+
+/** The changes a search, a page and a range of days { from, to } keep, in the order given. */
+export const filterChanges = (changes, { query, page, range, names } = {}) =>
+  daysInRange(changes, range).filter(change => changeTouches(change, page) && changeMatches(change, query, names));
+
+/** Changes (newest day first) cut into days: [[day, changes]]. */
+export const byDay = changes => [...changes.reduce((days, change) => days.set(change.day, [...(days.get(change.day) ?? []), change]), new Map())];
+
+/** Newest day first and, inside a day, the last written first. `changes` come oldest first, as the file holds them. */
+export const newestFirst = changes => [...changes].reverse().sort((a, b) => b.day.localeCompare(a.day));
+
+// ---- The order of pages ----
+/**
+ * The pages and states in the order of the Page Manager: Production, then Prototypes, folders unfolded, each page followed by
+ * its states. pages: [{ id, kind }], states: [{ page, name }], trees: the page folders by name. Returns ids ("<page>/<state>"
+ * for a state).
+ */
+export function pageOrder(pages = [], states = [], trees = {}) {
+  const flat = (tree, items) => {
+    const out = [], walk = at => { for (const kid of kidsOf(tree, items, at)) { if (kid.kind === 'folder') walk(kid.path); else out.push(kid.item.id); } };
+    walk('');
+    return out;
+  };
+  const listed = [...new Set([...['production', 'prototype'].flatMap(kind => flat(cleanTree(trees[kind]), pages.filter(page => page.kind === kind).map(page => ({ id: page.id })))), ...pages.map(page => page.id)])];
+  return listed.flatMap(page => [page, ...flat(cleanTree(trees[`states:${page}`]), states.filter(state => state.page === page).map(state => ({ id: state.name }))).map(name => `${page}/${name}`)]);
+}
+/** Ids in that order; one that is not there (a removed page) comes last. */
+export const inOrder = (ids, order) => {
+  const rank = new Map(order.map((id, index) => [id, index])), of = id => rank.get(id) ?? order.length;
+  return [...ids].sort((a, b) => of(a) - of(b));
+};
+
+/**
+ * The chips of one change: the ids in the order shown (those the search found first, so they are seen) and how many are shown
+ * by name; the rest are behind "+N". One left over is shown as itself: "+1" would take the same room and say less.
+ */
+export function chipPlan(ids, query, names = {}, max = 3) {
+  const found = id => holds(names[id] ?? id, query);
+  const ordered = [...ids].sort((a, b) => found(b) - found(a));
+  return { ids: ordered, shown: ordered.length > max + 1 ? max : ordered.length };
 }
 
-/** What a folder row says: the changes of every page and state inside it, "5 changes"; empty when there are none. */
-export const folderLine = total => total ? `${total} ${total === 1 ? 'change' : 'changes'}` : '';
+// ---- What is new for a person ----
+/**
+ * The changes this person has not seen: those whose id is not in the record { day, ids } kept when the log was last closed.
+ * Ids, not days: the log only has days, so a change written later the same day would be missed. No record marks nothing.
+ */
+export function unseenIds(changes, seen) {
+  if (!seen) return new Set();
+  const known = new Set(seen.ids);
+  return new Set(changes.filter(change => !known.has(change.id)).map(change => change.id));
+}

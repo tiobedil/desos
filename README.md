@@ -57,8 +57,8 @@ you. These are the problems this tool exists to solve:
   canvas in two tabs, one on each board, and both stay in step. Export a whole canvas as one file.
 - **A home screen like a desktop.** The home screen has a dock with four apps, Canvas, Page Manager, Product change log and Settings, each in a window
   you can move, resize, snap to half the screen or make full screen. Canvas lists your canvases like files, in folders. Page Manager sorts your production and
-  prototype pages, and the states of each page, into folders, so a project with hundreds of pages stays easy to search. Product change log tells, page by page and state by state, what changed in the product you are building and when,
-  written by an agent from your git history.
+  prototype pages, and the states of each page, into folders, so a project with hundreds of pages stays easy to search. Product change log is one list of what changed in the product you are building and when, with the pages each change
+  touched, written by an agent from your git history.
 - **Agents can use it too.** The canvas lives in files in your project, and an AI agent can read and change all of it from the
   command line or over MCP, with nothing running. See [Letting an AI agent work on the canvas](docs/agents.md).
 - **Prototypes on the same board.** Try an idea as a frame next to the real

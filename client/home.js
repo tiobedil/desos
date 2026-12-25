@@ -9,10 +9,10 @@ import { createDesktop } from './home/windows.js';
 import { CanvasApp } from './home/canvas-app.js';
 import { PageManager } from './home/page-manager.js';
 import { SettingsApp } from './home/settings-app.js';
-import { ChangelogApp, ChangelogViewer } from './home/changelog-app.js';
+import { ChangelogApp } from './home/changelog-app.js';
 import { updateAvailable, onUpdateChange, watchForUpdates } from './home/update-state.js';
 import { mountWallpaper } from './home/wallpaper.js';
-import { mountDockWindows } from './home/dock-windows.js';
+import { mountDockMenu } from './home/dock-menu.js';
 
 document.title = 'desOS';
 let storageKey = 'desos';
@@ -37,7 +37,7 @@ const browsers = new Map();
 const apps = [
   { id: 'canvas', title: 'Canvas', icon: 'canvas', make: () => CanvasApp({ say, storageKey, run }) },
   { id: 'pages', title: 'Page Manager', icon: 'folder', make: () => PageManager({ say, storageKey, run }) },
-  { id: 'changelog', title: 'Product change log', icon: 'changelog', make: () => ChangelogApp({ say, storageKey, run, openLog }) },
+  { id: 'changelog', title: 'Product change log', icon: 'changelog', make: () => ChangelogApp({ storageKey }) },
   { id: 'settings', title: 'Settings', icon: 'gear', make: () => SettingsApp({ storageKey }) },
 ].map(app => ({
   ...app,
@@ -62,36 +62,18 @@ document.body.append(desktop,
     h('p', {}, 'The canvas works best on a desktop or tablet. Open it on a larger screen.')));
 await import('./device-gate.js');
 
-/** The window of one change log. */
-const logApp = ({ scope, title, kind }) => ({
-  id: `log:${scope}`, icon: 'changelog', tone: 'changelog', title: `${title} Change log`, meta: { scope, title, kind },
-  mount(win) {
-    const viewer = ChangelogViewer({ scope, title, kind });
-    // The title is what the log is of (a state: its page first), then "Change log" quieter; it follows a rename while the window is open.
-    const say = name => win.title.replaceChildren(h('span', {}, name), h('span', { class: 'os-title-kind' }, 'Change log'));
-    say(title); viewer.onTitle(say);
-    win.toolbar.append(viewer.toolbar);
-    win.body.append(viewer.el);
-    return { focus: () => viewer.focus(), close: () => viewer.close() };
-  },
-});
-/** A change log opens in a window of its own: the same one when it is open already. */
-const openLog = log => windows.openApp(logApp(log));
 const room = () => ({ width: innerWidth, height: innerHeight, margin: 24, bottom: dock.offsetHeight + 24 });
 const windows = createDesktop({
   layer, apps, storageKey, room,
-  // A change log that was open before a reload opens again, from what was kept of it.
-  revive: (id, meta) => typeof meta?.scope === 'string' && typeof meta.title === 'string' && id === `log:${meta.scope}` ? logApp({ scope: meta.scope, title: meta.title, kind: meta.kind }) : null,
   // The dock icon a window grows from and shrinks to.
-  originOf: id => { const box = dockButtons.get(id.startsWith('log:') ? 'changelog' : id)?.getBoundingClientRect(); return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null; },
+  originOf: id => { const box = dockButtons.get(id)?.getBoundingClientRect(); return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null; },
   onChange({ open, front }) {
-    for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id) || (id === 'changelog' && open.some(name => name.startsWith('log:')))); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
-    dockWindows.update(open, front);
+    for (const [id, button] of dockButtons) { button.toggleAttribute('data-running', open.includes(id)); button.setAttribute('aria-pressed', String(open.includes(id) && front === id)); }
+    dockMenu.update();
   },
 });
-// The count on a dock icon with several windows, the list of them on hover, and the right-click menu (home/dock-windows.js).
-const dockWindows = mountDockWindows({ buttons: dockButtons, appOf: id => id.startsWith('log:') ? 'changelog' : id, titleOf: windows.titleOf, front: () => windows.front, focus: windows.focus, close: windows.close });
-dockWindows.update(windows.openIds, windows.front);
+// Right-click on a dock icon whose window is open: Close (home/dock-menu.js).
+const dockMenu = mountDockMenu({ buttons: dockButtons, isOpen: windows.isOpen, close: windows.close });
 // A dot on the Settings icon while a newer version of the package is out.
 const settingsDock = dockButtons.get('settings');
 settingsDock.append(h('span', { class: 'os-dock-badge', 'aria-hidden': 'true' }));

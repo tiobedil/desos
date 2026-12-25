@@ -1,24 +1,22 @@
-// The product change log: what changed in the product being built, for the people who use it, kept per page, per state of a
-// page, and globally. It is one JSON file of the project (dev/canvas/product-changelog.json), so it is one change in git.
+// The product change log: what changed in the product being built, for the people who use it. It is one JSON file of the
+// project (dev/canvas/product-changelog.json), so it is one change in git.
 //
-//   { "format": "desos-product-changelog", "version": 1, "reviewedThrough": "<commit>" | null,
-//     "scopes": { "global" | "page:<id>" | "state:<page>/<name>": { "title"?: "...", "entries": { "YYYY-MM-DD": [ { id, type, text, commit? } ] } } } }
+//   { "format": "desos-product-changelog", "version": 2, "reviewedThrough": "<commit>" | null,
+//     "names": { "<page>" | "<page>/<state>": "Title" },
+//     "changes": { "YYYY-MM-DD": [ { id, type, title, detail?, pages?: ["<page>" | "<page>/<state>"], commit? } ] } }
 //
-// Only an agent writes it (the `productChangelog.*` commands). There are no versions: a day is the only heading. A change that
-// touched several pages is written once into each page (never into the global scope), and a change that touched every page of
-// the project is written into the global scope alone. The page of a scope that is no longer in pages.js keeps its history, with
-// the title it had, and the home screen lists it under "Deleted pages".
+// Only an agent writes it (the `productChangelog.*` commands). There are no versions: a day is the only heading. A change is
+// written once, with the pages and states it touched; with no `pages` it touched the whole product. `names` keeps the title each
+// page and state had, so a removed one is still named. A version 1 file (a copy of each change per page, state or "global") is
+// read as this shape, its copies merged, and written this way at the next change (see `fromScopes`).
 import path from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { lock } from "./folder-file.js";
-import { GLOBAL, pageScope, stateScope, parseScope } from "./product-changelog-scope.js";
-import { allChanges } from "./product-changelog-all.js";
-
-export { GLOBAL, pageScope, stateScope, parseScope, allChanges };
 
 export const PRODUCT_CHANGELOG_FORMAT = "desos-product-changelog";
+export const VERSION = 2;
 export const TYPES = ["new", "improved", "fixed", "faster"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const hashOf = text => createHash("sha256").update(text).digest("hex").slice(0, 16);
@@ -32,44 +30,80 @@ export function isDay(value) {
 /** Today in this computer's time zone, as YYYY-MM-DD. */
 export const today = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
-const cleanItem = item => {
-  if (!item || typeof item !== "object" || typeof item.id !== "string" || !TYPES.includes(item.type) || typeof item.text !== "string" || !item.text.trim()) return null;
-  return { id: item.id, type: item.type, text: item.text.trim(), ...(typeof item.commit === "string" && item.commit ? { commit: item.commit } : {}) };
-};
-const emptyData = () => ({ reviewedThrough: null, scopes: {} });
+const emptyData = () => ({ reviewedThrough: null, names: {}, changes: [] });
+const word = value => typeof value === "string" ? value.trim() : "";
+const isObject = value => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-/** The data a file's text holds, cleaned. A missing, damaged or foreign file holds none (and is not overwritten until a change). */
+function cleanChange(day, item) {
+  if (!isObject(item) || !word(item.id) || !TYPES.includes(item.type) || !word(item.title)) return null;
+  const pages = Array.isArray(item.pages) ? [...new Set(item.pages.map(word).filter(Boolean))] : [];
+  return { id: item.id, day, type: item.type, title: word(item.title), detail: word(item.detail), pages, commit: word(item.commit) };
+}
+
+/**
+ * The changes of a version 1 file, which held a copy of a change in every page, state or "global" it showed in: copies become
+ * one change with all those pages (global: no pages, the whole product). Copies are told by their id, and, for a sentence an
+ * agent wrote page by page, by being the same words of the same type on the same day. The sentence becomes the title.
+ */
+function fromScopes(scopes) {
+  const data = emptyData(), byId = new Map(), byWords = new Map(), whole = new Set();
+  for (const scope of Object.keys(scopes).sort()) {
+    const body = scopes[scope];
+    const page = scope.startsWith("page:") ? scope.slice(5) : scope.startsWith("state:") ? scope.slice(6) : null;
+    if (!isObject(body) || (scope !== "global" && !page)) continue;
+    if (page && word(body.title)) data.names[page] = word(body.title);
+    for (const [day, list] of Object.entries(isObject(body.entries) ? body.entries : {})) {
+      if (!isDay(day) || !Array.isArray(list)) continue;
+      for (const item of list) {
+        const change = cleanChange(day, { id: item?.id, type: item?.type, title: item?.text, commit: item?.commit });
+        if (!change) continue;
+        const words = `${day}\0${change.type}\0${change.title}`;
+        let kept = byId.get(change.id) ?? byWords.get(words);
+        if (!kept) { kept = change; data.changes.push(kept); byWords.set(words, kept); }
+        byId.set(change.id, kept);
+        if (!page) { whole.add(kept); kept.pages = []; }
+        else if (!whole.has(kept) && !kept.pages.includes(page)) kept.pages.push(page);
+        kept.commit ||= change.commit;
+      }
+    }
+  }
+  data.changes.sort((a, b) => a.day.localeCompare(b.day));
+  return data;
+}
+
+/**
+ * The data a file's text holds, cleaned: { reviewedThrough, names, changes } with the changes oldest day first, in the order
+ * written. A missing, damaged or foreign file holds none (and is not overwritten until a change). `newer` marks a file of a
+ * later version of desOS, which is never written over.
+ */
 export function parseChangelog(text) {
   let value;
   try { value = JSON.parse(text); } catch { return emptyData(); }
-  if (!value || typeof value !== "object" || value.format !== PRODUCT_CHANGELOG_FORMAT || !value.scopes || typeof value.scopes !== "object") return emptyData();
-  const scopes = {};
-  for (const [scope, body] of Object.entries(value.scopes)) {
-    if (!parseScope(scope) || !body || typeof body !== "object") continue;
-    const entries = {};
-    for (const [day, list] of Object.entries(body.entries ?? {})) {
-      const items = Array.isArray(list) ? list.map(cleanItem).filter(Boolean) : [];
-      if (isDay(day) && items.length) entries[day] = items;
+  if (!isObject(value) || value.format !== PRODUCT_CHANGELOG_FORMAT) return emptyData();
+  let data = emptyData();
+  if (Number(value.version) > VERSION) data.newer = true;
+  else if (isObject(value.scopes)) data = fromScopes(value.scopes);
+  else if (isObject(value.changes)) {
+    for (const day of Object.keys(value.changes).filter(isDay).sort()) {
+      if (Array.isArray(value.changes[day])) data.changes.push(...value.changes[day].map(item => cleanChange(day, item)).filter(Boolean));
     }
-    if (Object.keys(entries).length) scopes[scope] = { ...(typeof body.title === "string" && body.title ? { title: body.title } : {}), entries };
+    for (const [id, name] of Object.entries(isObject(value.names) ? value.names : {})) if (word(name)) data.names[id] = word(name);
   }
-  return { reviewedThrough: typeof value.reviewedThrough === "string" && value.reviewedThrough ? value.reviewedThrough : null, scopes };
+  data.reviewedThrough = word(value.reviewedThrough) || null;
+  return data;
 }
 
-/** The text of the file: keys in a fixed order, so a change is a small diff. */
+/** A change as it is written and answered: without what it does not have. */
+export const changeOut = ({ id, type, title, detail, pages, commit }) => ({ id, type, title, ...(detail ? { detail } : {}), ...(pages.length ? { pages } : {}), ...(commit ? { commit } : {}) });
+
+/** The text of the file: days and names in a fixed order, so a change is a small diff. */
 export function changelogText(data) {
-  const scopes = {};
-  for (const scope of Object.keys(data.scopes).sort()) {
-    const body = data.scopes[scope];
-    const entries = Object.fromEntries(Object.keys(body.entries).sort().filter(day => body.entries[day].length).map(day => [day, body.entries[day].map(item => ({ id: item.id, type: item.type, text: item.text, ...(item.commit ? { commit: item.commit } : {}) }))]));
-    if (Object.keys(entries).length) scopes[scope] = { ...(body.title ? { title: body.title } : {}), entries };
-  }
-  return `${JSON.stringify({ format: PRODUCT_CHANGELOG_FORMAT, version: 1, reviewedThrough: data.reviewedThrough ?? null, scopes }, null, 2)}\n`;
+  const changes = {};
+  for (const change of [...data.changes].sort((a, b) => a.day.localeCompare(b.day))) (changes[change.day] ??= []).push(changeOut(change));
+  const used = [...new Set(data.changes.flatMap(change => change.pages))].sort();
+  const names = Object.fromEntries(used.filter(id => data.names[id]).map(id => [id, data.names[id]]));
+  return `${JSON.stringify({ format: PRODUCT_CHANGELOG_FORMAT, version: VERSION, reviewedThrough: data.reviewedThrough ?? null, names, changes }, null, 2)}\n`;
 }
-
-/** Every day of a scope, newest first: [{ day, items }]. */
-export const daysOf = body => Object.keys(body?.entries ?? {}).sort().reverse().map(day => ({ day, items: body.entries[day] }));
-export const countOf = body => Object.values(body?.entries ?? {}).reduce((sum, items) => sum + items.length, 0);
 
 export function createProductChangelog({ file }) {
   let queue = Promise.resolve();
@@ -95,6 +129,7 @@ export function createProductChangelog({ file }) {
         const release = await lock(`${file}.lock`);
         try {
           const text = await readText(), data = parseChangelog(text);
+          if (data.newer) throw new Error("The product change log was written by a newer version of desOS. Update @tiodihan/desos before writing it.");
           const result = await change(data);
           const next = changelogText(data);
           if (next !== (text || changelogText(emptyData()))) {

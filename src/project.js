@@ -34,7 +34,7 @@ export function resolveProject({ root = process.cwd(), config: given, thumbnails
     canvasesDir: path.resolve(root, canvases ?? path.join(path.dirname(config), "canvases")),
     // How the pages are sorted into folders, for the Page Manager on the home screen (see page-folders.js). Beside the config.
     pageFoldersFile: path.resolve(root, pageFolders ?? path.join(path.dirname(config), "page-folders.json")),
-    // What changed in the product, per page, state and globally (see product-changelog.js). Beside the config; only agents write it.
+    // What changed in the product, by day, with the pages each change touched (see product-changelog.js). Beside the config; only agents write it.
     productChangelogFile: path.resolve(root, productChangelog ?? path.join(path.dirname(config), "product-changelog.json")),
     // The states of its pages: one recipe file each, in a folder per page (see states/store.js). Only agents write them.
     statesDir: path.resolve(root, states ?? path.join(path.dirname(config), "states")),

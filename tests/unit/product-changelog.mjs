@@ -1,5 +1,6 @@
 // The product change log as commands: what an agent writes with `desos do` and the Product change log app reads. One file of the
-// project, per page, per state and global; a change that touched some pages is written into each, one that touched all into global.
+// project; a change is written once with the pages and states it touched, none when it touched every page. A version 1 file (a
+// copy of a change per page) is read and written again as this shape.
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -7,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { openCanvas, documentCommands } from "../../src/document/index.js";
 import { main } from "../../src/cli.js";
-import { parseChangelog, changelogText, isDay, parseScope } from "../../src/product-changelog.js";
+import { parseChangelog, changelogText, isDay } from "../../src/product-changelog.js";
 
 const dir = await mkdtemp(path.join(tmpdir(), "desos-product-changelog-"));
 const page = (id, kind) => `{ id: "${id}", kind: "${kind}", title: "${id[0].toUpperCase()}${id.slice(1)}", src: "/${id}.html", x: 0, y: 0, width: 800, height: 600, preset: "custom" }`;
@@ -24,93 +25,119 @@ try {
 
   // Nothing is written until something is: every page and state is listed, empty.
   const [first] = await run([{ command: "productChangelog.list" }]);
-  assert.deepEqual(first.scopes.map(item => [item.scope, item.kind, item.changes]), [["global", "global", 0], ["page:home", "page", 0], ["page:login", "page", 0], ["state:login/empty", "state", 0], ["page:lab", "page", 0]]);
-  assert.equal(first.reviewedThrough, null);
+  assert.deepEqual(first.pages.map(item => [item.page, item.kind, item.changes]), [["home", "page", 0], ["login", "page", 0], ["login/empty", "state", 0], ["lab", "page", 0]]);
+  assert.deepEqual([first.changes, first.whole, first.reviewedThrough], [0, 0, null]);
   await assert.rejects(file(), "no file yet");
 
-  // A change goes into each page it touched; one that touched every page goes into global alone.
-  const [some] = await run([{ command: "productChangelog.add", scopes: ["home", "login"], type: "new", text: "Sign in remembers you.", day: "2026-12-16" }]);
-  assert.deepEqual(some.scopes, ["page:home", "page:login"], "two pages of three: shown in each, never in global");
-  const [every] = await run([{ command: "productChangelog.add", scopes: ["home", "login", "lab"], type: "improved", text: "Everything loads faster.", day: "2026-12-17" }]);
-  assert.deepEqual(every.scopes, ["global"], "every page: global alone");
-  assert.match(every.note, /every page/);
-  await refuses([{ command: "productChangelog.add", scopes: ["global", "home"], type: "new", text: "x" }], /do not list it with pages/);
-  await refuses([{ command: "productChangelog.add", scopes: ["nope"], type: "new", text: "x" }], /not a page in pages\.js/);
-  await refuses([{ command: "productChangelog.add", scopes: ["home"], type: "great", text: "x" }], /one of new, improved, fixed, faster/);
-  await refuses([{ command: "productChangelog.add", scopes: ["home"], type: "new", text: "x", day: "2026-13-40" }], /YYYY-MM-DD/);
-  await refuses([{ command: "productChangelog.add", scopes: ["home"], type: "new", text: "   " }], /cannot be empty/);
-  // A change is dated the day it was made: never a day to come.
-  await refuses([{ command: "productChangelog.add", scopes: ["home"], type: "new", text: "x", day: "2099-01-01" }], /in the future/);
+  // A change is written once, with its pages; one that touched every page is kept with none.
+  const add = (pages, type, title, day, extra = {}) => run([{ command: "productChangelog.add", pages, type, title, day, ...extra }]).then(([made]) => made);
+  const some = await add(["home", "login"], "new", "Sign in remembers you", "2026-12-16", { detail: "For a month on the same device." });
+  assert.deepEqual(some.pages, ["home", "login"]);
+  const every = await add(["home", "login", "lab"], "improved", "Everything loads faster", "2026-12-17");
+  assert.deepEqual(every.pages, []); assert.match(every.note, /every page/);
+  const whole = await add(["all"], "fixed", "Dates show the right day", "2026-12-17");
+  assert.deepEqual(whole.pages, []);
+  await refuses([{ command: "productChangelog.add", pages: ["all", "home"], type: "new", title: "x" }], /do not list it with pages/);
+  await refuses([{ command: "productChangelog.add", pages: ["nope"], type: "new", title: "x" }], /not a page in pages\.js/);
+  await refuses([{ command: "productChangelog.add", pages: [], type: "new", title: "x" }], /"pages" is a list/);
+  await refuses([{ command: "productChangelog.add", pages: ["home"], type: "great", title: "x" }], /one of new, improved, fixed, faster/);
+  await refuses([{ command: "productChangelog.add", pages: ["home"], type: "new", title: "x", day: "2026-13-40" }], /YYYY-MM-DD/);
+  await refuses([{ command: "productChangelog.add", pages: ["home"], type: "new", title: "   " }], /cannot be empty/);
+  await refuses([{ command: "productChangelog.add", pages: ["home"], type: "new", title: "x".repeat(91) }], /at most 90/);
+  await refuses([{ command: "productChangelog.add", pages: ["home"], type: "new", title: "x", detail: "y".repeat(401) }], /at most 400/);
+  await refuses([{ command: "productChangelog.add", pages: ["home"], type: "new", title: "x", day: "2099-01-01" }], /in the future/);
   await refuses([{ command: "productChangelog.edit", id: every.id, day: "2099-01-01" }], /in the future/);
   // Every page, with a removed page and a state beside them, is still one change for the whole product.
-  const [wide] = await run([{ command: "productChangelog.add", scopes: ["home", "login", "lab", "page:old", "login/empty"], type: "faster", text: "Pages open at once.", day: "2026-12-14" }]);
-  assert.deepEqual(wide.scopes, ["global"]); await run([{ command: "productChangelog.remove", id: wide.id }]);
+  const wide = await add(["home", "login", "lab", "page:old", "login/empty"], "faster", "Pages open at once", "2026-12-14");
+  assert.deepEqual(wide.pages, []); await run([{ command: "productChangelog.remove", id: wide.id }]);
   // A state, and a page that no longer exists (its history is kept, with the title it had).
-  await run([{ command: "productChangelog.add", scopes: ["login/empty"], type: "fixed", text: "The empty form shows a hint.", day: "2026-12-12" }]);
-  await run([{ command: "productChangelog.add", scopes: ["page:pricing"], type: "new", text: "A pricing page.", day: "2026-10-01", title: "Pricing" }]);
+  await add(["login/empty"], "fixed", "The empty form shows a hint", "2026-12-12");
+  await add(["page:pricing"], "new", "A pricing page", "2026-10-01", { pageName: "Pricing" });
   const [after] = await run([{ command: "productChangelog.list" }]);
-  assert.deepEqual(after.scopes.map(item => [item.scope, item.kind, item.changes, item.latest]), [
-    ["global", "global", 1, "2026-12-17"], ["page:home", "page", 1, "2026-12-16"], ["page:login", "page", 1, "2026-12-16"], ["state:login/empty", "state", 1, "2026-12-12"], ["page:lab", "page", 0, null], ["page:pricing", "deleted", 1, "2026-10-01"],
-  ], "counts and the latest day; a removed page is 'deleted' and keeps its title");
-  assert.equal(after.scopes.at(-1).title, "Pricing");
+  assert.deepEqual(after.pages.map(item => [item.page, item.kind, item.changes, item.latest]), [
+    ["home", "page", 1, "2026-12-16"], ["login", "page", 1, "2026-12-16"], ["login/empty", "state", 1, "2026-12-12"], ["lab", "page", 0, null], ["pricing", "deleted", 1, "2026-10-01"],
+  ], "counts and the latest day; a removed page is 'deleted'");
+  assert.deepEqual([after.pages.at(-1).title, after.changes, after.whole, after.latest], ["Pricing", 5, 2, "2026-12-17"]);
 
-  // Reading: by scope, by day, and a search across scopes.
-  const [home] = await run([{ command: "productChangelog.get", scope: "home" }]);
-  assert.deepEqual(home.days.map(item => item.day), ["2026-12-16"]);
-  await run([{ command: "productChangelog.add", scopes: ["home"], type: "fixed", text: "The Sign in button no longer jumps.", day: "2026-12-18" }]);
-  const [both] = await run([{ command: "productChangelog.get", scope: "page:home" }]);
-  assert.deepEqual(both.days.map(item => item.day), ["2026-12-18", "2026-12-16"], "newest day first");
-  const [one] = await run([{ command: "productChangelog.get", scope: "home", day: "2026-12-16" }]);
-  assert.equal(one.days.length, 1);
-  const [search] = await run([{ command: "productChangelog.search", query: "sign in" }]);
-  assert.deepEqual(search.matches.map(item => [item.scope, item.day]), [["page:home", "2026-12-18"], ["page:home", "2026-12-16"], ["page:login", "2026-12-16"]], "every scope, newest day first, not case sensitive");
-  assert.equal((await run([{ command: "productChangelog.search", query: "sign in", scope: "login" }]))[0].count, 1);
+  // Reading: day by day, newest first; by page (its states too), by day, by range, a few days at a time.
+  const get = args => run([{ command: "productChangelog.get", ...args }]).then(([found]) => found);
+  const titles = found => found.days.map(entry => [entry.day, entry.changes.map(change => change.title)]);
+  const all = await get({});
+  assert.deepEqual(titles(all), [["2026-12-17", ["Dates show the right day", "Everything loads faster"]], ["2026-12-16", ["Sign in remembers you"]], ["2026-12-12", ["The empty form shows a hint"]], ["2026-10-01", ["A pricing page"]]], "newest day first, the last written first inside a day");
+  assert.deepEqual(all.days[1].changes[0], { id: some.id, type: "new", title: "Sign in remembers you", detail: "For a month on the same device.", pages: ["home", "login"] });
+  assert.deepEqual(all.names, { home: "Home", login: "Login", "login/empty": "Login / Empty", pricing: "Pricing" });
+  assert.equal(all.more, false);
+  assert.deepEqual((await get({ page: "login" })).days.map(entry => entry.day), ["2026-12-16", "2026-12-12"], "a page holds its states' changes");
+  assert.deepEqual((await get({ page: "login/empty" })).days.map(entry => entry.day), ["2026-12-12"]);
+  assert.deepEqual((await get({ page: "page:pricing" })).days.map(entry => entry.day), ["2026-10-01"]);
+  assert.deepEqual((await get({ page: "all" })).days.map(entry => entry.day), ["2026-12-17"], "only the changes of the whole product");
+  assert.equal((await get({ day: "2026-12-16" })).days.length, 1);
+  assert.deepEqual((await get({ from: "2026-12-12", to: "2026-12-16" })).days.map(entry => entry.day), ["2026-12-16", "2026-12-12"]);
+  const paged = await get({ limit: 2 });
+  assert.deepEqual([paged.days.map(entry => entry.day), paged.more], [["2026-12-17", "2026-12-16"], true]);
+  assert.deepEqual((await get({ limit: 2, before: "2026-12-16" })).days.map(entry => entry.day), ["2026-12-12", "2026-10-01"]);
+  await refuses([{ command: "productChangelog.get", from: "2026-12-20", to: "2026-12-01" }], /after/);
+  await refuses([{ command: "productChangelog.get", before: "soon" }], /YYYY-MM-DD/);
+  // Search: title, detail and page names.
+  const search = (query, extra = {}) => run([{ command: "productChangelog.search", query, ...extra }]).then(([found]) => found.matches.map(item => item.title));
+  assert.deepEqual(await search("SIGN IN"), ["Sign in remembers you"]);
+  assert.deepEqual(await search("same device"), ["Sign in remembers you"], "the detail");
+  assert.deepEqual(await search("empty"), ["The empty form shows a hint"], "a state's name");
+  assert.deepEqual(await search("login"), ["Sign in remembers you", "The empty form shows a hint"], "a page's name");
+  assert.deepEqual(await search("login", { page: "home" }), ["Sign in remembers you"]);
 
-  // All changes: every day, newest first; Global, then the pages in the Page Manager's order, then a page's states; a removed page last.
-  const [all] = await run([{ command: "productChangelog.all" }]);
-  assert.deepEqual(all.days.map(item => [item.day, item.count]), [["2026-12-18", 1], ["2026-12-17", 1], ["2026-12-16", 2], ["2026-12-12", 1], ["2026-10-01", 1]]);
-  assert.deepEqual(all.days[2].groups.map(item => [item.scope, item.items.length]), [["page:home", 1], ["page:login", 1]], "a change written into two pages is in both");
-  assert.deepEqual(all.days[3].groups.map(item => [item.scope, item.items.length, item.states.map(state => state.title)]), [["page:login", 0, ["Empty"]]], "a state with no change of its page still shows under it");
-  assert.deepEqual(all.days[4].groups.map(item => [item.title, item.gone]), [["Pricing", true]]);
-  assert.deepEqual([all.more, all.changes, all.dates.length], [false, 6, 5]);
-  const [paged] = await run([{ command: "productChangelog.all", limit: 2 }]);
-  assert.deepEqual([paged.days.map(item => item.day), paged.more], [["2026-12-18", "2026-12-17"], true], "a few days at a time");
-  const [rest] = await run([{ command: "productChangelog.all", limit: 2, before: "2026-12-17" }]);
-  assert.deepEqual([rest.days.map(item => item.day), rest.more], [["2026-12-16", "2026-12-12"], true], "before: the next batch");
-  const [ranged] = await run([{ command: "productChangelog.all", from: "2026-12-12", to: "2026-12-16", limit: 1 }]);
-  assert.deepEqual([ranged.days.map(item => item.day), ranged.more, ranged.changes, ranged.dates.length], [["2026-12-16"], true, 3, 5], "a range holds the days, and every day with changes is still listed for a calendar");
-  // A name keeps the pages and states that match: a state keeps its page around it, and no other state of that page.
-  const [named] = await run([{ command: "productChangelog.all", query: "empty" }]);
-  assert.deepEqual(named.days.map(item => [item.day, item.groups.map(group => [group.title, group.items.length, group.states.map(state => state.title)])]), [["2026-12-12", [["Login", 0, ["Empty"]]]]]);
-  const [byPage] = await run([{ command: "productChangelog.all", query: "login" }]);
-  assert.deepEqual(byPage.days.map(item => [item.day, item.groups.map(group => [group.title, group.items.length, group.states.length])]), [["2026-12-16", [["Login", 1, 0]]]], "a page that matches keeps its own changes, and no state that does not match");
-  assert.equal((await run([{ command: "productChangelog.all", query: "zzz" }]))[0].days.length, 0);
-  await refuses([{ command: "productChangelog.all", from: "2026-12-20", to: "2026-12-01" }], /after/);
-  await refuses([{ command: "productChangelog.all", before: "soon" }], /YYYY-MM-DD/);
-
-  // Edit and remove work by id, in every scope the change is in.
-  const [edited] = await run([{ command: "productChangelog.edit", id: some.id, text: "Sign in remembers you for a month.", day: "2026-12-15" }]);
-  assert.deepEqual(edited.scopes, ["page:home", "page:login"]);
-  assert.deepEqual((await run([{ command: "productChangelog.get", scope: "login" }]))[0].days.map(item => [item.day, item.items[0].text]), [["2026-12-15", "Sign in remembers you for a month."]]);
+  // Edit and remove work by id.
+  const [edited] = await run([{ command: "productChangelog.edit", id: some.id, title: "Sign in remembers you for a month", detail: "", day: "2026-12-15", pages: ["home"] }]);
+  assert.deepEqual([edited.day, edited.pages], ["2026-12-15", ["home"]]);
+  assert.deepEqual((await get({ page: "home" })).days, [{ day: "2026-12-15", changes: [{ id: some.id, type: "new", title: "Sign in remembers you for a month", pages: ["home"] }] }]);
   await refuses([{ command: "productChangelog.edit", id: some.id }], /Say what changes/);
   await run([{ command: "productChangelog.remove", id: some.id }]);
-  assert.deepEqual((await run([{ command: "productChangelog.get", scope: "login" }]))[0].days, [], "a scope left with nothing has no days");
+  assert.deepEqual((await get({ page: "home" })).days, []);
   await refuses([{ command: "productChangelog.remove", id: "nope" }], /no change with the id/);
 
   // A batch is all or nothing: a later mistake puts the file back.
   const before = await file();
-  await refuses([{ command: "productChangelog.add", scopes: ["lab"], type: "new", text: "Lab begins." }, { command: "productChangelog.add", scopes: ["nope"], type: "new", text: "x" }], /not a page/);
+  await refuses([{ command: "productChangelog.add", pages: ["lab"], type: "new", title: "Lab begins" }, { command: "productChangelog.add", pages: ["nope"], type: "new", title: "x" }], /not a page/);
   assert.equal(await file(), before, "the first command of a failed batch is undone");
 
   // The file is plain, versioned and stable; a damaged or foreign file reads as empty.
   const saved = JSON.parse(before);
-  assert.equal(saved.format, "desos-product-changelog"); assert.equal(saved.version, 1);
+  assert.equal(saved.format, "desos-product-changelog"); assert.equal(saved.version, 2);
+  assert.deepEqual(Object.keys(saved.changes), ["2026-10-01", "2026-12-12", "2026-12-17"], "days oldest first");
+  assert.deepEqual(saved.names, { "login/empty": "Login / Empty", pricing: "Pricing" }, "only the names still used");
   assert.equal(changelogText(parseChangelog(before)), before, "reading and writing gives the same text");
-  assert.deepEqual(parseChangelog("not json"), { reviewedThrough: null, scopes: {} });
-  assert.deepEqual(parseChangelog('{"format":"other","scopes":{}}'), { reviewedThrough: null, scopes: {} });
+  const nothing = { reviewedThrough: null, names: {}, changes: [] };
+  assert.deepEqual(parseChangelog("not json"), nothing);
+  assert.deepEqual(parseChangelog('{"format":"other","changes":{}}'), nothing);
   assert.ok(isDay("2026-02-28") && !isDay("2026-02-30") && !isDay("26-1-1"));
-  assert.deepEqual(parseScope("state:login/empty"), { kind: "state", page: "login", name: "empty" });
-  assert.equal(parseScope("page:"), null);
+
+  // A version 1 file: copies of a change (one id, or the same words on one day) become one change; global has no pages.
+  const item = (id, text, extra = {}) => ({ id, type: "new", text, ...extra });
+  const old = JSON.stringify({ format: "desos-product-changelog", version: 1, reviewedThrough: "abc", scopes: {
+    global: { entries: { "2026-12-10": [item("g", "Everywhere")] } },
+    "page:home": { title: "Home", entries: { "2026-12-11": [item("a", "Both", { commit: "c1" }), item("b", "Said twice")] } },
+    "page:login": { title: "Login", entries: { "2026-12-11": [item("a", "Both"), item("c", "Said twice")] } },
+    "state:login/empty": { title: "Login / Empty", entries: { "2026-12-11": [item("a", "Both")] } },
+  } });
+  const moved = parseChangelog(old);
+  assert.equal(moved.reviewedThrough, "abc");
+  assert.deepEqual(moved.changes.map(change => [change.id, change.day, change.title, change.pages, change.commit]), [
+    ["g", "2026-12-10", "Everywhere", [], ""], ["a", "2026-12-11", "Both", ["home", "login", "login/empty"], "c1"], ["b", "2026-12-11", "Said twice", ["home", "login"], ""],
+  ]);
+  assert.deepEqual(moved.names, { home: "Home", login: "Login", "login/empty": "Login / Empty" });
+  const path1 = path.join(dir, "dev/canvas/product-changelog.json");
+  await writeFile(path1, old);
+  assert.equal((await run([{ command: "productChangelog.list" }]))[0].changes, 3, "read as it is");
+  assert.equal(await file(), old, "reading writes nothing");
+  await run([{ command: "productChangelog.edit", id: "b", detail: "Once is enough." }]);
+  assert.equal(JSON.parse(await file()).version, 2, "the next change writes the new shape");
+  assert.equal((await run([{ command: "productChangelog.list" }]))[0].changes, 3, "with nothing lost");
+  // A file of a later version is never written over.
+  const later = JSON.stringify({ format: "desos-product-changelog", version: 3, something: [] });
+  await writeFile(path1, later);
+  await refuses([{ command: "productChangelog.add", pages: ["lab"], type: "new", title: "x" }], /newer version/);
+  assert.equal(await file(), later);
+  await writeFile(path1, before);
 
   // History: the commits not yet reviewed, oldest first, with the pages their files point at, then marked reviewed.
   await run([{ command: "productChangelog.list" }]);
@@ -144,8 +171,8 @@ try {
   // The command line writes it too (an array comes as JSON), and the skill is printed and installed as a pointer.
   let out = "", err = "";
   const io = { out: text => { out += text; }, err: text => { err += text; } };
-  assert.equal(await main(["do", "productChangelog.add", "--scopes", '["lab"]', "--type", "faster", "--text", "Lab opens at once.", "--day", "2026-12-18", "--root", dir], io), 0, err);
-  assert.deepEqual(JSON.parse(out).results[0].scopes, ["page:lab"]);
+  assert.equal(await main(["do", "productChangelog.add", "--pages", '["lab"]', "--type", "faster", "--title", "Lab opens at once", "--day", "2026-12-18", "--root", dir], io), 0, err);
+  assert.deepEqual(JSON.parse(out).results[0].pages, ["lab"]);
   out = "";
   assert.equal(await main(["skill", "product-changelog"], io), 0);
   assert.match(out, /^---\nname: desos-product-changelog/);
@@ -154,8 +181,8 @@ try {
   assert.match(await readFile(path.join(dir, ".claude/skills/desos-product-changelog/SKILL.md"), "utf8"), /npx desos skill product-changelog/);
   const skill = await readFile(new URL("../../skills/desos-product-changelog/SKILL.md", import.meta.url), "utf8");
   for (const spec of documentCommands.filter(item => item.group === "productChangelog")) assert.ok(skill.includes(`\`${spec.name}`), `the skill explains ${spec.name}`);
-  for (const word of ["global", "Deleted pages", "behind", "reviewedThrough", "page:<id>"]) assert.ok(skill.includes(word), `the skill says "${word}"`);
-  console.log("PASS product change log: scopes, collapse to global, deleted pages, find, edit, remove, all or nothing, commits and review");
+  for (const word of ['["all"]', "pageName", "detail", "behind", "reviewedThrough", "page:<id>"]) assert.ok(skill.includes(word), `the skill says "${word}"`);
+  console.log("PASS product change log: written once with its pages, deleted pages, get and search, edit, remove, all or nothing, version 1 files, commits and review");
 } finally {
   await rm(dir, { recursive: true, force: true });
 }

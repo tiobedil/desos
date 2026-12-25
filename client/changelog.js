@@ -13,8 +13,17 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'The Product change log is now one list you read without opening anything: each change once, with the pages it touched, and what you have not seen is coloured. Panning and zooming also stutter less while a board with many frames is loading.',
+    items: [
+      { type: 'improved', text: 'The Product change log is one list, newest first, with no folders or rows to open: each change shows once, with a short title, its detail and the pages and states it touched. A log you already have is carried over, and repeated copies become one.' },
+      { type: 'improved', text: 'In the Product change log, the date field, search and a new page field sit in the title bar. Search marks what it finds, and a click on a page shows only that page.' },
+      { type: 'new', text: 'In the Product change log, changes you have not seen since your last visit have a coloured title, with a count at the top.' },
+      { type: 'new', text: 'Point at "+3" on a change in the Product change log to see every page and state it touched.' },
+      { type: 'fixed', text: 'Right-click a dock icon on the home screen and its menu stays open, instead of closing as you let go of the button.' },
+      { type: 'improved', text: 'A dock icon shows a right-click menu only while its window is open.' },
+      { type: 'faster', text: 'Panning and zooming stutter less while a board with many frames is loading: frames now load one at a time, and wait while you move.' },
+      { type: 'fixed', text: 'The note on a frame whose page was removed now zooms with the frame, so its text no longer spills outside when you zoom out.' },
+    ],
   },
   {
     version: '3.0.4',

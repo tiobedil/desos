@@ -9,7 +9,7 @@ export const SKILLS = {
   states: fileURLToPath(new URL("../../skills/desos-states/SKILL.md", import.meta.url)),
   "product-changelog": fileURLToPath(new URL("../../skills/desos-product-changelog/SKILL.md", import.meta.url)),
 };
-const PRODUCT_CHANGELOG_WORK = "Mandatory for the product change log of a desos project (what changed in the product the project builds, per page, per state and globally, by day): for filling it from the project's git history when it is new or the package was just updated, and for adding an entry after every change a user would notice.";
+const PRODUCT_CHANGELOG_WORK = "Mandatory for the product change log of a desos project (what changed in the product the project builds, by day, with the pages and states each change touched): for filling it from the project's git history when it is new or the package was just updated, and for adding an entry after every change a user would notice.";
 
 const OWN = new Set(["title", "start", "from", "replace", "base"]);
 

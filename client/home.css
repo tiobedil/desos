@@ -62,7 +62,6 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .os-title-icon .os-dock-icon .ui-icon { width: 14px; height: 14px; filter: none; }
 .os-window:not([data-focused]) .os-title-icon { opacity: .55; }
 .os-title { flex: none; font-weight: 600; font-size: 13px; }
-.os-title-kind { margin-inline-start: 10px; font-weight: 400; color: var(--canvas-muted); }
 .os-toolbar { flex: 1; min-width: 0; display: flex; align-items: center; }
 .os-lights { flex: none; display: flex; align-items: center; gap: 6px; }
 .os-zoom { flex: none; position: relative; width: var(--os-close); height: var(--os-close); padding: 0; border: 0; border-radius: 50%; background: oklch(0.74 0.17 145); box-shadow: inset 0 0 0 .5px oklch(0 0 0 / .18); cursor: pointer; }
@@ -241,50 +240,6 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
   .os-dock-app:active { transform: none; }
 }
 
-/* ---- The sidebar's divider, and the rows a search finds inside a page (its states) ---- */
-.fm-space-divider { flex: none; align-self: stretch; height: var(--canvas-hairline); margin: 6px 4px; border: 0; background: var(--canvas-line); }
-.fm-view[data-off] { display: none; }
-.fm[data-view="list"] .fm-entry[data-nested] { margin-left: 28px; }
-
-/* ---- All changes (home/changelog-all.js): days, then pages, then states, each an accordion ---- */
-.ca[hidden] { display: none; }
-.fm-toolbar > .cl-range { flex: 0 1 220px; min-width: 140px; }
-.ca-list { display: flex; flex-direction: column; }
-/* A line sets one day apart from the next. */
-.ca-list > .ca-node { padding-block: 6px; }
-.ca-list > .ca-node + .ca-node { border-top: var(--canvas-hairline) solid var(--canvas-line); }
-.ca-node { display: flex; flex-direction: column; }
-.ca-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 12px; border: 0; border-radius: var(--canvas-radius); background: none; color: var(--canvas-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.ca-head:hover { background: var(--canvas-button-hover); }
-.ca-head:active { background: var(--canvas-button-pressed); }
-.ca-head:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: -2px; }
-.ca-head .ui-chevron { color: var(--canvas-muted); transition: rotate var(--tactile-in) var(--tactile-ease); }
-.ca-head[aria-expanded="true"] .ui-chevron { rotate: 180deg; }
-.ca-head > .ui-icon { width: 16px; height: 16px; flex: none; color: var(--canvas-muted); }
-.ca-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ca-head[data-level="1"] .ca-title { font-weight: 600; }
-.ca-title mark { padding: 0; background: none; color: var(--canvas-accent); }
-.ca-tag { flex: none; color: var(--canvas-muted); font-size: 12px; }
-.ca-count { flex: none; min-width: 3ch; text-align: right; color: var(--canvas-muted); font-variant-numeric: tabular-nums; }
-/* What a row holds sits close to the row's own title and further from the next title below it. A line sets each page (and each state)
-   apart from the one before, and from the changes of the row above; rows that are closed stay close together. */
-.ca-body { display: flex; flex-direction: column; gap: 2px; padding-left: 20px; }
-.ca-body[hidden] { display: none; }
-.ca-body > .changelog-group { padding: 0 12px 0 18px; }
-.ca-body > .changelog-group:first-child { padding-top: 6px; }
-.ca-body > .changelog-group + .changelog-group { margin-top: 10px; }
-.ca-body .changelog-items { row-gap: 8px; }
-.ca-body > .ca-node { padding-block: 2px; }
-.ca-body > .ca-node + .ca-node, .ca-body > .changelog-group + .ca-node { border-top: var(--canvas-hairline) solid var(--canvas-line); }
-.ca-body > .changelog-group + .ca-node, .ca-body > .ca-node:has(> .ca-head[aria-expanded="true"]) + .ca-node { margin-top: 10px; }
-.ca-note { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; text-align: center; color: var(--canvas-muted); }
-.ca-note[data-shown="false"] { display: none; }
-.ca-note strong { color: var(--canvas-text); font-size: 14px; font-weight: 600; }
-.ca-note p { margin: 0; max-width: 46ch; text-wrap: balance; }
-.ca-list:empty + .ca-note { padding-block: 64px; }
-.ca-sentinel { height: 1px; }
-@media (prefers-reduced-motion: reduce) { .ca-head .ui-chevron { transition: none; } }
-
 /* ---- The Settings app (home/settings-app.js): the same window as a file window, with a page where the files are ---- */
 .settings-app-content { padding: 24px 28px; }
 .settings-app-content > * { max-width: 640px; }
@@ -295,34 +250,70 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 .settings-app-none { display: grid; gap: 2px; padding: 16px 8px; text-align: center; }
 .settings-app-none p { margin: 0; color: var(--canvas-muted); }
 
-/* ---- The Product change log (home/changelog-app.js): a window per change log, the days on the left and the changes on the right ---- */
-.cl-toolbar { gap: 6px; justify-content: flex-end; }
-.cl-toolbar > .ui-input-wrap { flex: 0 1 260px; min-width: 160px; }
-.cl-count { flex: none; min-width: 5ch; margin-right: 4px; text-align: right; color: var(--canvas-muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cl-count[data-empty="true"] { color: var(--canvas-danger); }
-.cl-steps { flex: none; display: flex; align-items: center; gap: 2px; }
-.cl-steps[hidden] { display: none; }
-.cl-step:disabled { opacity: .35; }
-/* The days list scrolls right down to the window's edge: no gap under it where an item would be cut off. */
-.fm-sidebar:has(> .cl-days) { padding-bottom: 0; }
-/* Nothing in a side panel shrinks to fit: when there is no room, the panel scrolls. */
-.fm-sidebar > *, .cl-days > * { flex-shrink: 0; }
-/* No gap under the day field: the list starts 8px down (it scrolls away) and fades in under the field as it scrolls. */
-.cl-days { padding-top: 8px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px); mask-image: linear-gradient(to bottom, transparent 0, #000 8px); }
-.cl-days { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; overscroll-behavior: none; scrollbar-width: thin; }
-.cl-day span:first-of-type { flex: 1; font-variant-numeric: tabular-nums; }
-.cl-content { padding: 24px 28px; overflow-y: auto; }
-.cl-content > * { max-width: 640px; }
-.cl-day-section h3 { margin: 0 0 14px; font-size: 1.15em; font-weight: 600; color: var(--canvas-text); }
-.cl-day-section time { color: inherit; font-weight: inherit; }
-.cl-note { margin: 0; color: var(--canvas-muted); }
-.cl-empty { display: grid; gap: 4px; padding: 48px 8px; text-align: center; justify-items: center; }
-.cl-empty p { margin: 0; max-width: 46ch; color: var(--canvas-muted); text-wrap: balance; }
+/* ---- The Product change log (home/changelog-app.js): days, words and page in the title bar, one list under it ---- */
+.cl-toolbar { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.cl-toolbar > .ui-input-wrap { flex: 0 1 200px; min-width: 100px; }
+.cl-toolbar > .cl-range { flex: 0 1 220px; min-width: 116px; }
+.cl-toolbar .ui-select { justify-content: space-between; min-width: 120px; max-width: 220px; }
+.cl-toolbar .ui-select [data-field-label] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A narrow window keeps the icon and drops the title's words, to make room for the three fields. */
+.os-window[data-app="changelog"] > .os-titlebar { container-type: inline-size; }
+@container (max-width: 700px) { .os-window[data-app="changelog"] .os-title { display: none; } }
+
+/* The one thing that scrolls, edge to edge, so its scroll bar sits on the window's edge. The sides are padded inside it. */
+.cl { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 20px 24px; outline: none; container-type: inline-size; }
+.cl h3, .cl h4, .cl p { margin: 0; }
+.cl ul { margin: 0; padding: 0; list-style: none; }
+.cl > [hidden] { display: none; }
+.cl > .cl-notice { margin: 14px 0 0; }
+.cl > .cl-lede { margin: 14px 0 0; padding: 8px 12px; }
+.cl > .cl-notice:not([hidden]) + .cl-lede { margin-top: 8px; }
+/* A day that is out of view is not laid out or painted, so a list scrolled thousands of changes deep still moves smoothly. Such a
+   day clips what reaches past it, so it is a little wider than its text: room for the focus ring of a chip at its edge. */
+.cl-day { content-visibility: auto; contain-intrinsic-height: auto 700px; margin-inline: -4px; padding-inline: 4px; }
+.cl-day h3 { position: sticky; top: 0; z-index: 1; padding: 18px 0 8px; border-bottom: var(--canvas-hairline) solid var(--canvas-line); background: var(--canvas-panel); color: var(--canvas-muted); font-size: 12px; font-weight: 600; }
+.cl-row { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 10px 0; }
+.cl-row + .cl-row { border-top: var(--canvas-hairline) solid color-mix(in oklch, var(--canvas-line) 55%, transparent); }
+/* The kind of a change: a word first, its colour second. */
+.cl-type { --hue: 250; justify-self: start; box-sizing: border-box; min-width: 68px; padding: 0 8px; border-radius: 999px; background: oklch(0.7 0.13 var(--hue) / .16); color: color-mix(in oklch, oklch(0.48 0.15 var(--hue)) 75%, var(--canvas-text)); font-size: 11px; font-weight: 600; line-height: 20px; text-align: center; }
+[data-dark] .cl-type { color: color-mix(in oklch, oklch(0.85 0.1 var(--hue)) 80%, var(--canvas-text)); }
+.cl-type[data-type="new"] { --hue: 150; }
+.cl-type[data-type="fixed"] { --hue: 65; }
+.cl-type[data-type="faster"] { --hue: 310; }
+.cl-text { min-width: 0; overflow-wrap: anywhere; }
+.cl-text h4 { font-size: 14px; font-weight: 600; line-height: 20px; text-wrap: balance; }
+.cl-text p { max-width: 75ch; color: var(--canvas-muted); text-wrap: pretty; }
+/* New for you: the title in the accent colour, a lighter shade of it in the dark, where the plain one is too faint to read. */
+.cl-row[data-fresh] h4 { color: var(--canvas-accent); }
+[data-dark] .cl-row[data-fresh] h4 { color: color-mix(in oklch, var(--canvas-accent) 70%, white); }
+.cl-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cl-pages { display: flex; flex-wrap: wrap; align-content: flex-start; align-self: start; justify-content: flex-end; gap: 4px; max-width: 250px; }
+.cl-chip { display: inline-block; padding: 0 8px; border: 0; border-radius: 999px; background: var(--canvas-well); color: var(--canvas-muted); font: inherit; font-size: 11px; line-height: 20px; white-space: nowrap; cursor: pointer; }
+button.cl-chip:hover { background: var(--canvas-button-pressed); color: var(--canvas-text); }
+.cl-chip:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 1px; }
+.cl-chip[data-all] { background: none; box-shadow: inset 0 0 0 1px var(--canvas-line); cursor: default; }
+.cl-chip .ui-icon { width: 11px; height: 11px; margin-inline-end: 4px; vertical-align: -1px; }
+/* The card behind "+N": a menu (ui.css) of pages, then states. */
+.cl-more { position: fixed; inset: auto; width: 280px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.cl-more > * { flex: none; }
+.cl-more-group { display: flex; flex-direction: column; }
+.cl-more-group + .cl-more-group { margin-top: 4px; padding-top: 4px; border-top: var(--canvas-hairline) solid var(--canvas-line); }
+.cl-more-head { display: flex; justify-content: space-between; padding: 6px 8px 2px; color: var(--canvas-muted); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cl-more-item { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 8px; border: 0; border-radius: var(--canvas-radius); background: none; color: var(--canvas-text); font: inherit; font-weight: 400; font-size: 12px; line-height: 1.4; text-align: left; cursor: pointer; }
+.cl-more-item:hover { background: var(--canvas-button-hover); }
+.cl-more-item:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: -2px; }
+.cl-more-item .ui-icon { flex: none; width: 13px; height: 13px; color: var(--canvas-muted); }
+.cl-empty { display: grid; gap: 4px; justify-items: center; padding: 64px 16px; text-align: center; }
+.cl-empty p { max-width: 46ch; margin-bottom: 8px; color: var(--canvas-muted); text-wrap: balance; }
+.cl-sentinel { height: 1px; }
 .cl-mark { border-radius: 3px; background: color-mix(in oklch, var(--canvas-accent) 25%, transparent); color: inherit; }
-.cl-mark[data-mark="current"] { background: var(--canvas-accent); color: var(--canvas-on-accent); box-shadow: 0 0 0 2px var(--canvas-accent); }
+/* A narrow window: the pages of a change move under its text. */
+@container (max-width: 660px) {
+  .cl-row { grid-template-columns: 68px minmax(0, 1fr); }
+  .cl-row > .cl-pages { grid-column: 2; justify-content: flex-start; max-width: none; }
+}
 
 /* The date field and its calendar (home/date-range.js) */
-.fm-sidebar > .cl-range { flex: none; }
 .cl-range-button { text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 34px; }
 .cl-range[data-set="false"] .cl-range-text { color: var(--canvas-muted); }
 .cl-range .ui-input-clear[hidden] { display: none; }
@@ -371,22 +362,3 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 .os-dock-badge { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--canvas-accent); opacity: 0; scale: .6; transition: opacity var(--tactile-in) var(--tactile-ease), scale var(--tactile-in) var(--tactile-ease); pointer-events: none; }
 .os-dock-app[data-update] .os-dock-badge { opacity: 1; scale: 1; }
 @media (prefers-reduced-motion: reduce) { .os-dock-badge { transition: none; } }
-
-/* ---- Several windows of one app: a count on its dock icon, and the list that opens above it on hover ---- */
-.os-dock-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--canvas-primary); color: var(--canvas-on-primary); font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
-.os-dock-count[hidden] { display: none; }
-.os-dock-list { max-width: min(320px, calc(100vw - 16px)); max-height: min(232px, calc(100vh - 120px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.os-dock-row { flex: none; display: flex; align-items: center; gap: 4px; padding-inline-end: 4px; border-radius: var(--canvas-radius); }
-.os-dock-row:hover { background: var(--canvas-button-hover); }
-/* The window in front: an accent tint behind the row; its text stays plain. */
-.os-dock-row[data-front] { background: color-mix(in oklch, var(--canvas-accent) 14%, transparent); }
-.os-dock-row[data-front]:hover { background: color-mix(in oklch, var(--canvas-accent) 20%, transparent); }
-/* The row draws the background; the name inside it is plain. */
-.os-dock-row .ui-menu-item { flex: 1 1 auto; width: auto; min-width: 0; background: transparent; color: inherit; }
-.os-dock-row .ui-menu-item:hover:not(:disabled), .os-dock-row .ui-menu-item:active:not(:disabled) { background: transparent; transform: none; }
-/* The close button sits inside the row: a square, shown while the pointer is on the row. */
-.os-dock-row-close { flex: none; box-sizing: border-box; width: 28px; height: 28px; aspect-ratio: 1; padding: 0; opacity: 0; transition: opacity var(--tactile-in) var(--tactile-ease); }
-.os-dock-row:hover .os-dock-row-close, .os-dock-row:focus-within .os-dock-row-close { opacity: 1; }
-/* Pointing at the close button darkens it a step, neutral; in the window in front (the accent row) the step is a lighter accent. The cross stays plain. */
-.os-dock-row-close:hover:not(:disabled) { background: var(--canvas-button-pressed); }
-.os-dock-row[data-front] .os-dock-row-close:hover:not(:disabled), .os-dock-row[data-front] .os-dock-row-close:focus-visible { background: color-mix(in oklch, var(--canvas-accent) 19%, transparent); }
