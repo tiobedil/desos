@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { normalizeControls, componentProps, validateComponents, componentSourceId, componentThumbnailId } from '../../client/registry.js';
+import { normalizeControls, componentProps, validateComponents, componentSourceId } from '../../client/registry.js';
 
 const controls = normalizeControls({
   variant: ['primary', 'ghost'],
@@ -37,5 +37,4 @@ assert.throws(() => validateComponents([{ ...component, module: undefined }]), /
 assert.throws(() => validateComponents([{ ...component, framework: 'vue' }]), /Use "react" or "dom"/);
 assert.throws(() => validateComponents([{ ...component, controls: { x: null } }]), /Canvas component "button": Control "x"/);
 assert.equal(componentSourceId('button'), 'component:button');
-assert.equal(componentThumbnailId('button'), 'component-button');
 console.log('PASS components: controls, saved props, validation');

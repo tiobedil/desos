@@ -2,7 +2,8 @@
 // browser against a throwaway project: node tests/home-browser.mjs [--shots <folder>]
 // Needs Chrome, Chromium or the Playwright cache. Starts its own small server on a free port and stops it again.
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, rm, symlink } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createCanvasHost } from "../src/index.js";
@@ -13,11 +14,24 @@ if (!(await findChrome())) { console.log("SKIP the home screen in a browser: no 
 const shots = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
 const root = await mkdtemp(path.join(tmpdir(), "desos-home-"));
 await mkdir(path.join(root, "dev/canvas/states/login"), { recursive: true });
-const page = (id, kind, title) => `{ id: '${id}', kind: '${kind}', title: '${title}', src: '/${id}.html', x: 0, y: 0, width: 800, height: 600, preset: 'custom' }`;
+const page = (id, kind, title) => `{ id: '${id}', kind: '${kind}', title: '${title}', src: '/${id}.html', ${id === "home" ? "source: '../../src/home.js', " : ""}x: 0, y: 0, width: 800, height: 600, preset: 'custom' }`;
+const part = (id, name, group) => `{ id: '${id}', title: '${name}', group: '${group}', module: '../../src/ui.js', export: '${name}', framework: 'dom', width: 640, height: 480 }`;
 await writeFile(path.join(root, "dev/canvas/pages.js"), `export const pages = [
   ${page("home", "production", "Home")}, ${page("login", "production", "Login")}, ${page("signup", "production", "Sign up")}, ${page("reset", "production", "Reset password")},
   ${page("lab", "prototype", "Lab")}, ${page("onboarding-a", "prototype", "Onboarding A")}, ${page("onboarding-b", "prototype", "Onboarding B")},
+];
+export const componentDirs = ['nothing'];
+export const components = [
+  ${part("button", "Button", "Actions")}, ${part("icon", "Icon", "Actions")}, ${part("field", "Field", "Forms")},
 ];\n`);
+// The project's own TypeScript reads its source; this repository's stands in.
+await mkdir(path.join(root, "node_modules"));
+await symlink(path.dirname(fileURLToPath(import.meta.resolve("typescript/package.json"))), path.join(root, "node_modules/typescript"), "dir");
+await mkdir(path.join(root, "src"));
+await writeFile(path.join(root, "src/ui.js"), `export function Icon() { const n = document.createElement("i"); n.textContent = "*"; return n; }
+export function Button() { const n = document.createElement("button"); n.append(Icon(), "Save"); return n; }
+export function Field() { const n = document.createElement("label"); n.textContent = "Name"; n.append(Button()); return n; }\n`);
+await writeFile(path.join(root, "src/home.js"), `import { Field } from "./ui.js";\ndocument.body.append(Field());\n`);
 for (const name of ["empty", "wrong-password", "locked"]) await writeFile(path.join(root, `dev/canvas/states/login/${name}.mjs`), `export default { title: ${JSON.stringify(name.replace("-", " ").replace(/^./, letter => letter.toUpperCase()))}, start: "/login.html" };\n`);
 await writeFile(path.join(root, "dev/canvas/states/login/../../../../login.html"), "<!doctype html><title>Login</title><h1>Login</h1>");
 const host = createCanvasHost({ root });
@@ -72,8 +86,8 @@ try {
   assert.deepEqual(await rows(), ["Auth/+", "Home", "Lab", "Onboarding A", "Onboarding B"], "folders start folded, before the pages");
   await evaluate("document.querySelector('#add-pages-list .ui-spotlight-folder').click()");
   assert.deepEqual(await rows(), ["Auth/-", "  Recovery/+", "  Login", "  Sign up", "Home", "Lab", "Onboarding A", "Onboarding B"], "a click unfolds a folder in place");
-  const folderLook = await evaluate(`(() => { const box = document.querySelector('#add-pages-list .ui-spotlight-folder-icon'), icon = box.querySelector('.ui-icon'), page = getComputedStyle(document.querySelector('#add-pages-list .ui-spotlight-thumb:not(.ui-spotlight-folder-icon)') ?? box); const c = getComputedStyle(box); return { fill: icon.dataset.icon, box: c.boxShadow, background: c.backgroundColor, border: c.borderTopColor, color: c.color }; })()`);
-  assert.deepEqual([folderLook.fill, folderLook.box, folderLook.background, folderLook.border], ["folder-fill", "none", "rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"], `a folder in the panel is the file manager's solid folder with no box: ${JSON.stringify(folderLook)}`);
+  const folderLook = await evaluate(`(() => { const box = document.querySelector('#add-pages-list .ui-spotlight-folder-icon'), icon = box.querySelector('.ui-icon'), page = getComputedStyle(document.querySelector('#add-pages-list .ui-spotlight-icon:not(.ui-spotlight-folder-icon)') ?? box); const c = getComputedStyle(box); return { fill: icon.dataset.icon, box: c.boxShadow, background: c.backgroundColor, border: c.borderTopWidth, color: c.color }; })()`);
+  assert.deepEqual([folderLook.fill, folderLook.box, folderLook.background, folderLook.border], ["folder-fill", "none", "rgba(0, 0, 0, 0)", "0px"], `a folder in the panel is the file manager's solid folder with no box: ${JSON.stringify(folderLook)}`);
   await shot("spotlight-folders");
   await type("reset");
   await until("the search runs", async () => (await rows()).length === 3);
@@ -114,7 +128,7 @@ try {
     await until(`the wallpaper covers ${width}x${height} at once`, async () => (await wallpaper()).covers);
     await until(`the wallpaper is drawn again at ${width}x${height}`, async () => { const now = await wallpaper(); return now.covers && now.scale === 1 && now.drawn; });
   }
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager", "Product change log", "Settings"], "the dock has the four apps");
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager", "Component Manager", "Product change log", "Settings"], "the dock has the five apps");
   await shot("home-empty");
   const dockLook = await evaluate(`(() => { const dock = getComputedStyle(document.querySelector('.os-dock')), app = document.querySelector('.os-dock-app'), icon = getComputedStyle(app); const bar = document.querySelector('.os-dock-dot').getBoundingClientRect();
     return { size: app.getBoundingClientRect().width, padding: dock.paddingTop, gap: dock.columnGap, dockRadius: dock.borderTopLeftRadius, iconRadius: icon.borderTopLeftRadius, bar: [bar.width, bar.height], wallpaper: Boolean(document.querySelector('.os-wallpaper')) }; })()`);
@@ -400,13 +414,13 @@ try {
   await click(...await entry("Home"), { count: 2 });
   await until("the page opens in a new tab", async () => (await evaluate("window.__opened")).length === 1);
   assert.equal(await evaluate("window.__opened[0]"), await evaluate("location.origin + '/home.html'"), "the page's own address, on the host the canvas runs on");
-  // Big pictures keep their size when the window narrows: the grid wraps and the list scrolls.
+  // Icons keep their size when the window narrows: the grid wraps and the list scrolls.
   const tile = (await box(`${W} .fm-entry`)).width;
   const winBox = await box(W);
   await drag([winBox.x + winBox.width - 2, winBox.y + winBox.height - 2], [winBox.x + 600, winBox.y + 400]);
   assert.equal((await box(`${W} .fm-entry`)).width, tile, "a tile is the same size in a smaller window");
   // The picture sits the same distance from the tile's top, left and right, and the two corners curve together.
-  const gaps = await evaluate(`(() => { const e = document.querySelector('${W} .fm-entry[data-kind="item"], ${W} .fm-entry'); const p = e.querySelector('.fm-thumb, .fm-icon'); const a = e.getBoundingClientRect(), b = p.getBoundingClientRect(); return { top: b.top - a.top, left: b.left - a.left, right: a.right - b.right, outer: parseFloat(getComputedStyle(e).borderTopLeftRadius), inner: parseFloat(getComputedStyle(p).borderTopLeftRadius) }; })()`);
+  const gaps = await evaluate(`(() => { const e = document.querySelector('${W} .fm-entry[data-kind="item"], ${W} .fm-entry'); const p = e.querySelector('.fm-icon'); const a = e.getBoundingClientRect(), b = p.getBoundingClientRect(); return { top: b.top - a.top, left: b.left - a.left, right: a.right - b.right, outer: parseFloat(getComputedStyle(e).borderTopLeftRadius), inner: parseFloat(getComputedStyle(p).borderTopLeftRadius) }; })()`);
   assert.ok(gaps.top === gaps.left && gaps.left === gaps.right, `equal space on top, left and right: ${JSON.stringify(gaps)}`);
   assert.equal(gaps.outer, gaps.inner + gaps.left, `the tile's corner is the picture's corner plus the space: ${JSON.stringify(gaps)}`);
   await drag([winBox.x + 598, winBox.y + 398], [winBox.x + winBox.width - 2, winBox.y + winBox.height - 2]);
@@ -538,6 +552,36 @@ try {
   await run([{ command: "pageFolder.delete", in: "production", path: "New folder" }]);
   await until("the new folder is gone again", async () => !(await names()).includes("New folder/"), 5000);
   console.log("Page Manager: folders, states, Back and Forward, search with paths, new folder, drag in, refused kind change, Move to, order, delete folder, list, live changes, undo and redo");
+
+  // ---- The Component Manager: the Page Manager, for components ----
+  const M = "#os-window-components";
+  const partNames = () => evaluate(`[...document.querySelectorAll('${M} .fm-entry')].map(e => e.querySelector('.fm-name').textContent + (e.dataset.kind === 'folder' ? '/' : ''))`);
+  await click(...await center("#os-dock-components"));
+  await until("the Component Manager opens", async () => (await partNames()).join() === "Button,Icon");
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${M} .fm-space')].map(b => b.textContent)`), ["Actions2", "Forms1"], "the groups are the lists of the sidebar");
+  const partLook = await evaluate(`(() => { const e = document.querySelector('${M} .fm-entry .fm-icon'), c = getComputedStyle(e); return [e.querySelector('.ui-icon').dataset.icon, c.boxShadow, c.backgroundColor, document.querySelectorAll('.fm-thumb, .fm-entry img').length]; })()`);
+  assert.deepEqual(partLook, ["component", "none", "rgba(0, 0, 0, 0)", 0], "a component is just its icon: no box and no picture");
+  await shot("component-manager");
+  await click(...await center(`${M} .fm-new-folder`));
+  await until("a folder is being named", () => evaluate(`Boolean(document.querySelector('${M} .fm-rename'))`));
+  await type("Basics"); await key("Enter", "Enter", 13);
+  await until("the folder is there", async () => (await partNames()).includes("Basics/"));
+  await drag(await center(`${M} .fm-entry[aria-label="Button"]`), await center(`${M} .fm-entry[aria-label="Folder Basics"]`));
+  await until("the component went into the folder", async () => (await partNames()).join() === "Basics/,Icon");
+  assert.deepEqual(JSON.parse(await readFile(path.join(root, "dev/canvas/component-folders.json"), "utf8")).trees.Actions.place, { button: "Basics" });
+  await key("z", "KeyZ", 90, 4);
+  await until("undo brings it out", async () => (await partNames()).includes("Button"));
+  await key("z", "KeyZ", 90, 12);
+  await until("redo puts it back", async () => !(await partNames()).includes("Button"));
+  await click(...await center(`${M} .fm-space[data-space="Forms"]`));
+  await until("the other group", async () => (await partNames()).join() === "Field");
+  await click(...await center(`${M} .fm-space[data-space="Actions"]`));
+  await click(...await center(`${M} input[type=search]`));
+  await type("basics");
+  await until("a folder name brings what it holds", async () => (await partNames()).join() === "Basics/,Button");
+  await key("Escape", "Escape", 27);
+  await click(...await center(`${M} .os-close`));
+  console.log("Component Manager: groups, icons only, new folder, drag in, undo and redo, search");
 
   // ---- The Canvas app ----
   const C = "#os-window-canvas";

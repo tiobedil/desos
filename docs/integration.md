@@ -50,8 +50,6 @@ export const pages = [
 - `storageKey` is optional. Two projects served from one origin (for example
   `localhost:4321`) must not share a key, or they overwrite what each other's browser remembers.
 
-Page thumbnails live in `dev/canvas/thumbnails/<id>.webp` and are made for you (see Thumbnails below).
-
 ### 2. Serve it from your dev server
 
 The package does not own a server. Your dev server asks it where things are:
@@ -118,12 +116,12 @@ and write the same files.
   environment variables `TIO_CANVAS_ROOT`, `TIO_CANVAS_CONFIG`, `TIO_CANVAS_STATES` and `TIO_CANVAS_STATE_DEBUG` still work
   next to the `DESOS_` ones. The state cookie is now `desos-state` (an adapter in your project that reads it must use the new name).
 - **Reloading.** The folder is inside your watched directory, so a board being saved looks like a change to `watchTargets()`;
-  skip paths under `canvas.project.canvasesDir` (and the thumbnails folder and `page-folders.json`) in your watcher.
+  skip paths under `canvas.project.canvasesDir` (and `page-folders.json` and `component-folders.json`) in your watcher.
 
-### The home screen: Canvas and Page Manager
+### The home screen: Canvas, Page Manager and Component Manager
 
 `/desos/` with no canvas named is the home screen: a desktop (a very faded, dithered photo in the canvas colours, drawn by
-`client/home/wallpaper.js`) with a dock of four apps (Canvas, Page Manager, Product change log, and Settings with the theme, the change log and the install guide). Each opens in a 900 × 600 window that can be moved, resized, closed, snapped to
+`client/home/wallpaper.js`) with a dock of five apps (Canvas, Page Manager, Component Manager, Product change log, and Settings with the theme, the change log and the install guide). Each opens in a 900 × 600 window that can be moved, resized, closed, snapped to
 the left or right half (drag it until the pointer touches that edge) and made full screen, edge to edge above the dock (the green
 button, or a double click on the title bar; leaving it puts a snapped window back in its half). The whole title bar moves a window,
 its buttons and fields included. There is no minimize. Any of them can be open at once; the one in front has focus, and a click on the
@@ -140,6 +138,12 @@ other one only brings it to the front. Which windows are open, where each was, a
   elsewhere): `{ "format": "desos-page-folders", "version": 1, "trees": { "production": {...}, "prototype": {...},
   "states:<page id>": {...} } }`, each tree `{ "folders": [...], "place": { "<id>": "<folder>" }, "order": {...} }`. Page ids
   never change because of folders. Commit the file.
+- **Component Manager** (the rose shapes) is the Page Manager for components. The sidebar lists their groups; inside a group you
+  make folders, drag components in, rename, reorder and delete folders, search, and open one alone in a new tab. A component
+  never moves to another group (its group comes from the source folder or its entry) and is never deleted. The folders are kept
+  in `dev/canvas/component-folders.json` beside the pages file (`componentFolders: 'some/file.json'` on `createCanvasHost` puts
+  it elsewhere): `{ "format": "desos-component-folders", "version": 1, "trees": { "<group>": {...} } }`. Commit it. The
+  Components tab of Add pages shows the same folders.
 - **Product change log** (the emerald clock) shows what changed in the *product the project builds*, as one list, newest day
   first: each change once, with its title, its detail and the pages and states it touched. The title bar narrows it to some
   days, some words or one page; a page chip does the same, and "+N" opens everything a change touched. What you have not seen
@@ -158,36 +162,10 @@ const pages = await copyCanvas({ root, config: 'dev/canvas/pages.js', target: 'd
 
 This writes the canvas, your pages and components as `project.js`, your canvases and their boards (read only), one script
 per component (what they share, React above all, sits once in
-`components/chunks/`), only the thumbnails of pages and components that exist, and a
-`noindex` tag. Do not link to it from a public page.
+`components/chunks/`) and a `noindex` tag. Do not link to it from a public page. The Uses and Used in lists of a component
+frame need the dev server, so a published copy does not show them.
 
-### 4. Thumbnails
-
-The Add pages panel and the Page Manager show a small picture of each page and each component (about
-1 KB, 96px on the short side; a component's file is `component-<id>.webp`). The dev server makes a missing one by itself the first time the
-canvas asks for it, so a page you add to `pages.js` gets its thumbnail on the
-next load. A component's picture is also made again once its source file is newer
-than the picture; a page's stays until you refresh it with `desos thumbnails`. Pass the request to the host before you serve a file under `/desos`:
-
-```js
-await canvas.ensureThumbnail(pathname, `http://${request.headers.host}`);
-```
-
-It starts one headless Chromium on demand, takes the pictures one at a time, and
-stops it a few seconds later. It uses `$CHROME_BIN`, a Chromium from the
-Playwright cache (`~/Library/Caches/ms-playwright`), or an installed Chrome. With
-none of them the panel just shows no picture. A thumbnail is made once and kept;
-to refresh them after a page changes, with the dev server running:
-
-```bash
-npx desos thumbnails http://localhost:4321            # all of them
-npx desos thumbnails http://localhost:4321 --missing
-npx desos thumbnails --check          # fails when a page has no thumbnail
-```
-
-Options: `--config <file>`, `--out <dir>`.
-
-### 5. Prototypes
+### 4. Prototypes
 
 A prototype is a throwaway page for trying an idea: a layout, an interaction, a
 motion. It lives on the canvas, next to the pages it changes, so it is compared
@@ -228,9 +206,10 @@ When an agent should also arrange the canvas (sections, arrows, positions), add 
 - Check the result before saying it is done: open `/desos/` on the running dev server with your browser tool (Playwright or similar) and take a screenshot, or run `npx desos screenshot --out canvas.png` (add `--base <dev server address>` to draw the real pages) and look at it.
 - Commit the changed board files (and `page-folders.json`) with the change that made them.
 - To put pages in folders (the home screen's Page Manager), use the `pageFolder.*` commands. Never delete a page or move it between production and prototype to tidy up: only an explicit request does that, by editing `dev/canvas/pages.js`.
+- To sort components (Component Manager), use `component.list` and the `componentFolder.*` commands. `component.usage` says what a component uses and which pages use it.
 ```
 
-### 6. States of pages
+### 5. States of pages
 
 A page has states that never show at the same time: a sign-in page is empty, filled, shows an error, or signs you in.
 A **state** is the page in one of them. Put on a board it is a **state frame**, next to the page's own frame, so all of them are on the canvas at once.
@@ -253,7 +232,7 @@ A **state** is the page in one of them. Put on a board it is a **state frame**, 
 - **Refresh starts it again.** The refresh button on a state frame clears its cookies (HttpOnly ones too) and storage and runs
   the recipe again. In between, the page is yours to use.
 - **Light with many.** A state frame starts its page only once the view holds still and the frame is big enough to see, and
-  only a dozen keep a live page at a time; the rest show a picture of their state (made like the other thumbnails).
+  only a dozen keep a live page at a time; the rest show an icon.
 
 `canvas.layoutsApi` answers `/desos/api/state/...` (the boot page and the service worker), so a host needs no change for
 the browser side. Mocks reach the page's own requests in the browser always. For the dev server's own requests (Next.js
@@ -470,6 +449,22 @@ into `<target>/components/`.
 Limits: the frame is not your app. A component that needs your framework's
 runtime (a router, a server component, `next/image`) or a context provider needs
 a `render` function that supplies it, or will not draw.
+
+### 5. What a component uses, and where it is used
+
+In the panel of a component frame, beside the **Properties** tab, **Uses** lists the components it is built from and
+**Used in** the pages it is on (directly or through another component); a row goes to that frame on the board, or adds it,
+and stays in fullscreen when you are there. `desos do component.usage --id <id>`
+answers the same. Both are read from your source with your project's TypeScript, so nothing runs.
+
+A page's source file is found through the Next.js or Astro file routes, a route table (`{ path, element }`) or the module
+script of an `.html` page. When none of those fits, say which file it is, relative to the config file:
+
+```js
+{ id: 'settings', kind: 'production', title: 'Settings', src: '/settings', source: '../../src/pages/settings.tsx', /* ... */ }
+```
+
+A page with no known source is listed as unknown, never as "does not use it".
 
 ## Updating
 

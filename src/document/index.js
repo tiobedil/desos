@@ -13,12 +13,13 @@ import { listRows } from "../../client/boards-tree.js";
 import { DocumentError } from "./format.js";
 import { refuseOldBoardOption, unknownCommand } from "./words.js";
 import { commandByName, PROJECT_GROUPS } from "./commands/index.js";
-import { createFolderFile, PAGE_FOLDERS_FORMAT, CANVAS_FOLDERS_FORMAT } from "../folder-file.js";
+import { createFolderFile, PAGE_FOLDERS_FORMAT, CANVAS_FOLDERS_FORMAT, COMPONENT_FOLDERS_FORMAT } from "../folder-file.js";
 import { createProductChangelog } from "../product-changelog.js";
+import { analyzeUsage } from "../component-usage.js";
 import path from "node:path";
 
 /** Project commands that only read. */
-const READ_ONLY = new Set(["canvas.list", "canvas.export", "canvasFolder.list", "pageFolder.list", "productChangelog.list", "productChangelog.get", "productChangelog.search", "productChangelog.commits"]);
+const READ_ONLY = new Set(["canvas.list", "canvas.export", "canvasFolder.list", "pageFolder.list", "component.list", "component.usage", "productChangelog.list", "productChangelog.get", "productChangelog.search", "productChangelog.commits"]);
 import { createModel, toState } from "./model.js";
 import { createHistory } from "./history.js";
 import { runCommands } from "./run.js";
@@ -41,6 +42,8 @@ export function createCanvasDocument(project, loaded) {
   // How pages (and the states of each page) are sorted into folders, and canvases too: names only, see folder-file.js.
   const pageFolders = createFolderFile({ file: project.pageFoldersFile, format: PAGE_FOLDERS_FORMAT });
   const canvasFolders = createFolderFile({ file: path.join(project.canvasesDir, ".folders.json"), format: CANVAS_FOLDERS_FORMAT });
+  const componentFolders = createFolderFile({ file: project.componentFoldersFile, format: COMPONENT_FOLDERS_FORMAT });
+  const usage = () => analyzeUsage(project, loaded);
   const productChangelog = createProductChangelog({ file: project.productChangelogFile });
   const histories = new Map();
   const historyOf = (canvasId, boardId) => { const key = `${canvasId}/${boardId}`; if (!histories.has(key)) histories.set(key, createHistory(project, key)); return histories.get(key); };
@@ -79,7 +82,7 @@ export function createCanvasDocument(project, loaded) {
   const where = ({ canvas, board }) => ({ canvas: { id: canvas.id, name: canvas.name }, board: { id: board.id, name: board.name, folder: board.folder } });
 
   return {
-    project, canvases, emptyState, pageFolders, canvasFolders, productChangelog,
+    project, canvases, emptyState, pageFolders, canvasFolders, componentFolders, productChangelog,
     /** Which canvas and board a call with these options works on (ids and names). */
     async locate(options) { const { canvas, board } = await target(options); return where({ canvas, board }); },
     /** What is on the board, as plain data (see describe.js), with the canvas and board it is. */
@@ -104,12 +107,12 @@ export function createCanvasDocument(project, loaded) {
       if (Array.isArray(commands) && commands.length && commands.every(entry => typeof entry?.command === "string" && PROJECT_GROUPS.has(entry.command.split(".")[0]))) {
         // They write files as they run, so a dry run cannot preview them, and a batch that fails puts the folder files back.
         const writes = commands.filter(entry => !READ_ONLY.has(entry.command));
-        if (dryRun && writes.length) throw new DocumentError(`A dry run cannot preview ${writes[0].command}: canvas.*, canvasFolder.* and pageFolder.* commands write files as they run. Run it without --dry-run, or read the result first with canvas.list, canvasFolder.list or pageFolder.list.`);
-        const before = await Promise.all([pageFolders.snapshot(), canvasFolders.snapshot(), productChangelog.snapshot()]);
+        if (dryRun && writes.length) throw new DocumentError(`A dry run cannot preview ${writes[0].command}: canvas.* and folder commands write files as they run. Run it without --dry-run, or read the result first with canvas.list, canvasFolder.list, pageFolder.list or component.list.`);
+        const before = await Promise.all([pageFolders.snapshot(), canvasFolders.snapshot(), productChangelog.snapshot(), componentFolders.snapshot()]);
         let outcome;
-        try { outcome = await runCommands(null, modelProject, commands, { zoom, scope: { canvases, emptyState, pageFolders, canvasFolders, productChangelog } }); }
+        try { outcome = await runCommands(null, modelProject, commands, { zoom, scope: { canvases, emptyState, pageFolders, canvasFolders, componentFolders, productChangelog, usage } }); }
         catch (error) {
-          if (writes.some(entry => !entry.command.startsWith("canvas."))) await Promise.all([pageFolders.restore(before[0]), canvasFolders.restore(before[1]), productChangelog.restore(before[2])]);
+          if (writes.some(entry => !entry.command.startsWith("canvas."))) await Promise.all([pageFolders.restore(before[0]), canvasFolders.restore(before[1]), productChangelog.restore(before[2]), componentFolders.restore(before[3])]);
           throw error;
         }
         return { results: outcome.results, changed: writes.length > 0, written: writes.length > 0 };
@@ -117,7 +120,7 @@ export function createCanvasDocument(project, loaded) {
       const found = await target(options), { canvas, board, history } = found;
       const outcome = await runCommands(board.state, modelProject, commands, {
         zoom, history: dryRun ? undefined : history,
-        scope: { canvases, boards: canvas.boards, canvasId: canvas.id, boardId: board.id, emptyState, pageFolders, canvasFolders, productChangelog },
+        scope: { canvases, boards: canvas.boards, canvasId: canvas.id, boardId: board.id, emptyState, pageFolders, canvasFolders, componentFolders, productChangelog, usage },
       });
       const base = { ...where(found), results: outcome.results, changed: outcome.changed };
       if (!outcome.changed || dryRun) return { ...base, written: false, hash: board.hash };
@@ -132,7 +135,7 @@ export function createCanvasDocument(project, loaded) {
 
 /**
  * Opens the canvases of the project at `root` (its config, by default dev/canvas/pages.js).
- * Options: root, config, canvases (the folder of canvases), thumbnails, scan (look for components; default true).
+ * Options: root, config, canvases (the folder of canvases), scan (look for components; default true).
  */
 export async function openCanvas(options = {}) {
   const project = resolveProject(options);

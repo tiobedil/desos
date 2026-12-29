@@ -66,7 +66,7 @@ function itemsTree(ctx, items, wanted) {
 }
 
 /** One tree as plain data: its folders and order, and its items with the folder each is in, in the order the tree shows. */
-function describeTree(tree, items) {
+export function describeTree(tree, items) {
   const listed = [];
   const walk = parent => { for (const kid of kidsOf(tree, items, parent)) { if (kid.kind === "folder") walk(kid.path); else listed.push({ ...kid.item, folder: parent }); } };
   walk("");
@@ -74,31 +74,31 @@ function describeTree(tree, items) {
 }
 
 /** Edits one tree, after forgetting items the project no longer has. */
-const editTree = (ctx, store, name, items, change) => guard(() => store.edit(trees => {
+export const editTree = (ctx, store, name, items, change) => guard(() => store.edit(trees => {
   const before = cleanTree(trees[name]);
   const result = change(Object.keys(before.place).length ? forgetItems(before, items.map(item => item.id)) : before);
   return { ...result, trees: { ...trees, [name]: result.tree } };
 }));
-const answer = ({ tree, trees, hash, ...rest }, extra = {}) => ({ ...rest, ...extra });
+export const answer = ({ tree, trees, hash, ...rest }, extra = {}) => ({ ...rest, ...extra });
 
 /**
  * Sets a whole tree at once, as it was before (what Undo and Redo on the home screen do). With `expect`, refuses unless the
  * tree is exactly that now, so a change someone made since is never written over. Items the list no longer has are left out.
  */
-const setTree = (ctx, store, name, items, args) => guard(() => store.edit(trees => {
+export const setTree = (ctx, store, name, items, args) => guard(() => store.edit(trees => {
   const ids = items.map(item => item.id);
   const now = forgetItems(trees[name], ids);
   if (args.expect !== undefined && treeKey(now) !== treeKey(forgetItems(args.expect, ids))) throw new FolderError("These folders changed since then (someone or an agent changed them), so this step cannot be undone or redone. Nothing was changed.");
   const tree = forgetItems(args.tree, ids);
   return { tree, trees: { ...trees, [name]: tree } };
 })).then(({ tree }) => ({ folders: tree.folders.length, items: Object.keys(tree.place).length }));
-const treeArgs = {
+export const treeArgs = {
   tree: { type: "object", required: true, description: "the whole tree: { folders: [paths], place: { itemId: folder }, order: { folder: [keys] } }, as pageFolder.list / canvasFolder.list give folders and order" },
   expect: { type: "object", description: "the tree as it must be now; refused when it is not" },
 };
 
 const inArg = { type: "string", required: true, description: "which list: \"production\", \"prototype\", or \"states:<page id>\" for the states of one page" };
-const pathArg = description => ({ type: "string", required: true, description });
+export const pathArg = description => ({ type: "string", required: true, description });
 
 const pageCommands = [
   command({

@@ -79,15 +79,10 @@ export function startComponent({ id, config, definition: found, exports, react, 
   window.addEventListener("error", event => { if (!drawn || !root.childNodes.length) fail(event.error ?? event.message); });
 
   // Inside the canvas the first drawing waits for the saved props, so a frame
-  // never flashes its defaults. Opened on its own (a thumbnail, a new tab), or
+  // never flashes its defaults. Opened on its own (a new tab), or
   // when the canvas stays silent, it draws the defaults.
   if (parent === window) {
     setTheme(matchMedia("(prefers-color-scheme: dark)").matches); draw();
-    // For its thumbnail a component is scaled to fill the picture: at its real size a button would be a dot.
-    if (new URLSearchParams(location.search).has("thumbnail")) requestAnimationFrame(() => {
-      const box = root.getBoundingClientRect(), side = Math.max(box.width, box.height);
-      if (side > 0) root.style.zoom = String(Math.min(4, (Math.min(innerWidth, innerHeight) - 48) / side));
-    });
     return;
   }
   parent.postMessage({ type: "desos:component-ready" }, location.origin);

@@ -6,21 +6,16 @@ import { createCanvasHost, copyCanvas, loadProject } from "../src/index.js";
 
 const root = await mkdtemp(path.join(tmpdir(), "desos-"));
 try {
-  await mkdir(path.join(root, "dev/canvas/thumbnails"), { recursive: true });
+  await mkdir(path.join(root, "dev/canvas"), { recursive: true });
   const screen = (id, extra = "") => `{ id: '${id}', kind: 'production', title: 'T', src: '/', x: 0, y: 0, width: 800, height: 600, preset: 'custom'${extra} }`;
   await writeFile(path.join(root, "dev/canvas/screens.js"), `export const screens = [${screen("home")}];\n`);
-  await writeFile(path.join(root, "dev/canvas/thumbnails/home.webp"), "a");
-  await writeFile(path.join(root, "dev/canvas/thumbnails/gone.webp"), "b");
 
   const host = createCanvasHost({ root });
   assert.equal(host.locate("/desos/canvas.js").directory, host.clientDir);
   assert.equal(host.locate("/desos/project.js").directory, host.project.projectDir);
-  assert.equal(host.locate("/desos/thumbnails/home.webp").directory, host.project.thumbnailsDir);
   assert.match(await host.projectModule(), /export const storageKey = "desos:v1"/);
 
-  assert.equal(await host.ensureThumbnail("/desos/thumbnails/home.webp", "http://x"), true, "an existing thumbnail is left alone");
-  assert.equal(await host.ensureThumbnail("/desos/thumbnails/nobody.webp", "http://x"), false, "no thumbnail is made for a screen that does not exist");
-  assert.equal(await host.ensureThumbnail("/desos/canvas.js", "http://x"), false, "only thumbnails are made");
+  assert.equal(await host.ensureThumbnail("/desos/thumbnails/home.webp", "http://x"), false, "a host that still asks for a thumbnail is told there is none");
 
   await writeFile(path.join(root, "dev/canvas/screens.js"), `export const screens = [${screen("home")}];\nexport const storageKey = 'mine:v1';\n`);
   assert.doesNotMatch(await host.projectModule(), /desos:v1/);
@@ -34,7 +29,7 @@ try {
   const target = path.join(root, "out");
   const screens = await copyCanvas({ root, target });
   assert.equal(screens.length, 1);
-  assert.deepEqual((await readdir(path.join(target, "thumbnails"))).sort(), ["home.webp"], "a thumbnail without a screen is not shipped");
+  assert.ok(!(await readdir(target)).includes("thumbnails"), "no thumbnails are shipped");
   assert.match(await readFile(path.join(target, "project.js"), "utf8"), /storageKey = "mine:v1"/);
   assert.match(await readFile(path.join(target, "index.html"), "utf8"), /noindex, nofollow/);
 
@@ -78,13 +73,10 @@ try {
   }
   await writeFile(path.join(root, "dev/canvas/screens.js"), `export const screens = [${screen("home")}];\nexport const components = [${component}];\n`);
   await host.projectModule();
-  await writeFile(path.join(root, "dev/canvas/thumbnails/component-widget.webp"), "c");
-  assert.equal(await host.ensureThumbnail("/desos/thumbnails/component-widget.webp", "http://x"), true, "a component picture newer than its source is kept");
   const shipped = path.join(root, "out-components");
   await copyCanvas({ root, target: shipped });
   assert.match(await readFile(path.join(shipped, "project.js"), "utf8"), /export const components = \[\{"id":"widget"/);
   assert.match(await readFile(path.join(shipped, "components/widget.js"), "utf8"), /component-root/);
-  assert.deepEqual((await readdir(path.join(shipped, "thumbnails"))).sort(), ["component-widget.webp", "home.webp"], "a component's thumbnail is shipped with it");
   await writeFile(path.join(root, "dev/canvas/screens.js"), `export const screens = [];\nexport const components = [{ id: 'Bad Id', title: 'T', module: './x.js' }];\n`);
   await assert.rejects(loadProject(host.project), /lowercase letters/);
 

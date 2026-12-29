@@ -1,4 +1,4 @@
-// A small JSON file that holds folder trees (client/folder-tree.js): the page folders of a project (dev/canvas/page-folders.json)
+// A small JSON file that holds folder trees (client/folder-tree.js): the page and component folders of a project (dev/canvas/page-folders.json, component-folders.json)
 // and the canvas folders (<canvases>/.folders.json). One file, so it is one change in git, written whole and renamed into place.
 //
 //   { "format": "<format>", "version": 1, "trees": { "<name>": { "folders": [...], "place": {...}, "order": {...} } } }
@@ -13,6 +13,7 @@ import { cleanTree } from "../client/folder-tree.js";
 
 export const PAGE_FOLDERS_FORMAT = "desos-page-folders";
 export const CANVAS_FOLDERS_FORMAT = "desos-folders";
+export const COMPONENT_FOLDERS_FORMAT = "desos-component-folders";
 // Files written before the package was renamed to desos carry the old names; they are still read, and the next change writes the new one.
 const BEFORE_RENAME = { [PAGE_FOLDERS_FORMAT]: "tio-canvas-page-folders", [CANVAS_FOLDERS_FORMAT]: "tio-canvas-folders" };
 const hashOf = text => createHash("sha256").update(text).digest("hex").slice(0, 16);

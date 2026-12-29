@@ -20,7 +20,7 @@
   <div id="component-root"></div>
   <script type="module" src="/desos/bridge.js"></script>
   <script>
-    // A plain script, so the promise exists before the page counts as loaded: the thumbnail maker waits for it.
+    // A plain script, so the promise exists before the page counts as loaded: a screenshot waits for it.
     window.__canvasComponentReady = import(`/desos/components/${encodeURIComponent(new URLSearchParams(location.search).get('component') ?? '')}.js`).catch(error => {
       const box = document.createElement('pre');
       box.setAttribute('role', 'alert');

@@ -17,6 +17,8 @@ const componentScan = project.componentScan ?? null;
 const states = (project.states ?? []).filter(state => !state.error);
 // How the Page Manager sorts the pages into folders (and each page's states): { production, prototype, 'states:<id>' }.
 const pageFolders = project.pageFolders ?? {};
+// How the Component Manager sorts the components into folders, one tree per group.
+const componentFolders = project.componentFolders ?? {};
 validateScreens(screens);
 validateComponents(components);
-export { screens, components, componentIssues, componentScan, states, screenKinds, presets, storageKey, pageFolders };
+export { screens, components, componentIssues, componentScan, states, screenKinds, presets, storageKey, pageFolders, componentFolders };

@@ -87,7 +87,7 @@ desOS is an npm package installed in many projects. Nothing may depend on this r
 
 - New logic lives in `src/` or `bin/` (and `client/`), and is reachable from `package.json` (`exports`, `files`). No import
   from `dev/`, `tests/` or `scripts/` in shipped code.
-- The location of the canvases folder (each canvas is a folder of board files) and the thumbnails is configurable per project, with a default.
+- The location of the canvases folder (each canvas is a folder of board files) is configurable per project, with a default.
 - Stored formats carry a version and migrate on their own (`src/document/format.js`).
 - A headless browser is never a hard dependency: use one if present, and say clearly what to install when it is not.
 - New API routes go through `layoutsApi`, so a host needs no change. Update `README.md`, `docs/integration.md`, `docs/agents.md`
@@ -106,9 +106,10 @@ A person can do nothing on the canvas that an agent cannot do from `desos do` / 
 
 ## Pages and folders
 
-The home screen (`client/home.js`, `client/home/`) has the Canvas app and the Page Manager. Folders of pages, of each page's
-states and of canvases are names only (`src/folder-file.js`, `client/folder-tree.js`), changed by `pageFolder.*` and
-`canvasFolder.*` commands; a page id, a recipe file or a canvas never moves.
+The home screen (`client/home.js`, `client/home/`) has the Canvas app, the Page Manager and the Component Manager (the Page
+Manager for components: keep the two the same). Folders of pages, of each page's
+states, of components and of canvases are names only (`src/folder-file.js`, `client/folder-tree.js`), changed by `pageFolder.*`,
+`componentFolder.*` and `canvasFolder.*` commands; a page id, a recipe file or a canvas never moves.
 
 - Nothing in the interface or the folder commands deletes a page or moves it between production and prototype. Only an
   agent's edit of `dev/canvas/pages.js`, when the user asks, does that.
