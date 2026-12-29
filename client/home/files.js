@@ -1,5 +1,5 @@
 // One file window of the home screen, shared by the Canvas app and the Page Manager: Back and Forward, the path to where
-// you are, a search through every folder, big pictures or a list, folders made, renamed, moved and deleted, and things
+// you are, a search through every folder, icons or a list, folders made, renamed, moved and deleted, and things
 // dragged into folders or into a new order. What it lists and what opening one does come from its `source` (canvas-app.js,
 // page-manager.js). Every change is a command (src/document/commands/folders.js), the same an agent runs.
 // The logic without the DOM is in files-model.js.
@@ -16,7 +16,7 @@ const DRAG_START = 5;
  * FileBrowser({ id, label, source, run, viewKey, sidebar? }) returns { el, toolbar, focus(), refresh(), close() }.
  *   source.load()                  fetches what it lists (again); throws an ApiError when it cannot
  *   source.start                   the first place: { space, folder }
- *   source.tree(space), source.items(space)    the folder tree and the items ({ id, key?, title, meta?, thumbnail?, icon, badge? })
+ *   source.tree(space), source.items(space)    the folder tree and the items ({ id, key?, title, meta?, icon, badge? })
  *   source.crumbs(place)           [{ label, place }] from the top to where you are
  *   source.scope(space)            { group, args } of the folder commands for that list
  *   source.open(entry, place, { newTab })   what opening an item does; returns a place to go into, or nothing
@@ -28,7 +28,7 @@ const DRAG_START = 5;
  *   source.editable()              false when there is no dev server: nothing can change
  *   source.notice()                a line above the list: text, or { text, action } with a button at its right
  *   source.empty(place, query)     what an empty list says
- *   source.spaces                  the sidebar: [{ id, label, icon }], or none
+ *   source.spaces                  the sidebar: [{ id, label, icon }], or none (read again on every draw, so it may arrive with load())
  *   source.count(space)            the number at the right of a sidebar entry, when it is not the number of items (optional)
  *   source.close()                 called when the window closes (optional)
  *   source.version()               a cheap fingerprint; when it changes, the list loads again
@@ -51,7 +51,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   const searchWrap = Input({ id: `${id}-search`, icon: 'search', type: 'search', placeholder: 'Search', 'aria-label': `Search ${label}`, autocomplete: 'off', spellcheck: false });
   const search = searchWrap.querySelector('input');
   const viewToggle = h('div', { class: 'fm-view', role: 'radiogroup', 'aria-label': 'Show as' },
-    ...[['grid', 'grid', 'Big pictures'], ['list', 'list', 'List']].map(([value, icon, name]) => Button({ variant: 'ghost', icon, label: name, tooltip: true, role: 'radio', dataset: { value }, className: 'fm-view-option' })));
+    ...[['grid', 'grid', 'Icons'], ['list', 'list', 'List']].map(([value, icon, name]) => Button({ variant: 'ghost', icon, label: name, tooltip: true, role: 'radio', dataset: { value }, className: 'fm-view-option' })));
   const toolbar = h('div', { class: 'fm-toolbar' }, h('div', { class: 'fm-history' }, back, forward), crumbs, h('div', { class: 'fm-actions' }, ...(source.actionsFirst ?? []), newFolder, ...(source.actions ?? []), viewToggle), searchWrap);
 
   // ---- The list ----
@@ -61,8 +61,14 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   const line = h('div', { class: 'fm-drop-line', hidden: true, 'aria-hidden': 'true' });
   const status = h('div', { class: 'fm-status', 'aria-live': 'polite' });
   const content = h('div', { class: 'fm-content' }, notice, list, empty, line);
-  const sidebar = source.spaces ? h('nav', { class: 'fm-sidebar', 'aria-label': `${label} lists` },
-    ...source.spaces.map(space => h('button', { type: 'button', class: 'fm-space', dataset: { space: space.id } }, Icon(space.icon), h('span', {}, space.label), h('span', { class: 'fm-space-count' })))) : null;
+  const sidebar = source.spaces ? h('nav', { class: 'fm-sidebar', 'aria-label': `${label} lists` }) : null;
+  let spacesDrawn = '';
+  function drawSpaces() {
+    const key = JSON.stringify(source.spaces);
+    if (key === spacesDrawn) return;
+    spacesDrawn = key;
+    sidebar.replaceChildren(...source.spaces.map(space => h('button', { type: 'button', class: 'fm-space', dataset: { space: space.id }, title: space.label }, Icon(space.icon), h('span', {}, space.label), h('span', { class: 'fm-space-count' }))));
+  }
   const el = h('div', { class: 'fm', id, dataset: { view, sidebar: sidebar ? 'true' : 'false' } }, ...(sidebar ? [sidebar] : []), h('div', { class: 'fm-main' }, content, status));
 
   // ---- Dialogs: Move to (a name is typed in place, see "Names") ----
@@ -80,7 +86,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   const tree = () => source.tree(place.space);
   function compute() {
     const items = source.items(place.space);
-    // In a list, folders unfold in place; big pictures and a search show one level (a search shows where each result is).
+    // In a list, folders unfold in place; icons and a search show one level (a search shows where each result is).
     // An item that has a list of its own (a page with states) unfolds in place too: its rows follow it, read only.
     const expand = item => {
       const inner = source.children?.(item);
@@ -118,7 +124,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   function tile(entry) {
     const key = entryId(entry), folder = entry.kind === 'folder', item = entry.item;
     const picture = folder ? h('span', { class: 'fm-icon fm-folder-icon' }, Icon('folder-fill'))
-      : item.thumbnail ? h('span', { class: 'fm-thumb' }, image(item)) : h('span', { class: 'fm-icon' }, Icon(item.icon ?? 'document'));
+      : h('span', { class: 'fm-icon' }, Icon(item.icon ?? 'document'));
     const name = folder ? entry.name : item.title;
     const meta = folder ? (plural(entry.count, 'item')) : item.meta ?? '';
     const where = searching() && entry.in ? h('span', { class: 'fm-where' }, entry.in.split('/').join(' / ')) : null;
@@ -136,11 +142,6 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
       h('span', { class: 'fm-text' }, h('span', { class: 'fm-name' }, ...(editing?.key === key ? [editing.input] : marked(name, entry.range))), where, h('span', { class: 'fm-meta' }, meta)),
       h('span', { class: 'fm-badge-slot' }, badge));
   }
-  function image(item) {
-    const img = h('img', { src: item.thumbnail, alt: '', loading: 'lazy', decoding: 'async', draggable: false });
-    img.addEventListener('error', () => img.replaceWith(Icon(item.icon ?? 'document')), { once: true });
-    return img;
-  }
   let active = null, editing = null, drawing = false;
   function render() {
     compute();
@@ -154,6 +155,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
     // The path: each folder on it opens it, and takes a drop.
     const path = source.crumbs(place);
     crumbs.replaceChildren(...path.map((crumb, index) => h('li', {}, ...(index ? [Icon('chevron-right', { className: 'os-crumb-sep' })] : []), h('button', { type: 'button', class: 'os-crumb', dataset: { place: JSON.stringify(crumb.place) }, 'aria-current': index === path.length - 1 ? 'location' : undefined }, crumb.label))));
+    if (sidebar) drawSpaces();
     if (sidebar) for (const button of sidebar.querySelectorAll('.fm-space')) {
       const mine = button.dataset.space === place.space || place.space.startsWith('states:') && source.spaceOf?.(place.space) === button.dataset.space;
       button.toggleAttribute('data-current', mine); button.setAttribute('aria-current', mine ? 'page' : 'false');
@@ -220,7 +222,7 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   }
 
   // ---- Choosing ----
-  // A picture is never dragged by the browser itself: the drag below carries a small label, the same for every file.
+  // An icon is never dragged by the browser itself: the drag below carries a small label, the same for every file.
   el.addEventListener('dragstart', event => event.preventDefault());
   list.addEventListener('pointerdown', event => {
     if (event.button !== 0 || event.target.closest('.fm-rename') || event.target.closest('.fm-twisty[data-fold]')) return;

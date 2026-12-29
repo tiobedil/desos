@@ -38,7 +38,7 @@ holds its name, and `boards/` holds one file per board, in folders that are real
 - A canvas from before 2.0 (a `pages/` folder of `tio-canvas-page` files) is moved to `boards/` the first time it is opened; nothing
   is overwritten. A project from before canvases (one `canvas.json`, a `layouts/` folder) becomes a canvas called Main.
 
-## Folders of pages and canvases
+## Folders of pages, components and canvases
 
 The home screen's **Page Manager** sorts the project's pages into folders, and the **Canvas** app sorts canvases. An agent does
 the same with commands; nothing has to be running:
@@ -49,23 +49,28 @@ npx desos do pageFolder.create --in prototype --path "Onboarding/Variant A"   # 
 npx desos do pageFolder.put --in prototype --items '["onboarding-a1","onboarding-a2"]' --folder "Onboarding/Variant A"
 npx desos do pageFolder.create --in states:login --path Error          # folders for the states of one page
 npx desos do pageFolder.put --in states:login --items '["wrong-password","locked"]' --folder Error
+npx desos do component.list                                           # every component by group, with its folder
+npx desos do component.usage --id button                              # what it uses, and which pages use it
+npx desos do componentFolder.create --in Forms --path Inputs          # --in is the component group
+npx desos do componentFolder.put --items '["text-field","select"]' --folder Inputs
 npx desos do canvasFolder.create --path Clients
 npx desos do canvas.create --name "Checkout flow" --folder Clients
 npx desos do canvas.delete --id checkout-flow                           # answers { restore, folder }
 npx desos do canvas.restore --restore checkout-flow~1a2b3c4d --folder Clients   # brings it back (kept a week)
 ```
 
-- Undo and Redo on the home screen are commands too: `pageFolder.set` and `canvasFolder.set` write a whole folder tree back
+- Undo and Redo on the home screen are commands too: `pageFolder.set`, `componentFolder.set` and `canvasFolder.set` write a whole folder tree back
   (with `expect`, refused when it changed since), and a deleted canvas waits in `<canvases>/.trash/` (ignored by git) for a week
   for `canvas.restore`.
 
 - `in` names the list: `production`, `prototype`, or `states:<page id>` for the states of one page. In a page's states list a state
   is named by its name alone (`wrong-password`); elsewhere as `<page>/<name>`.
-- Folders are names only, kept in `dev/canvas/page-folders.json` (format `desos-page-folders`) and
-  `dev/canvas/canvases/.folders.json` (`desos-folders`). A page id, a state's recipe file and a canvas never change when they
+- Folders are names only, kept in `dev/canvas/page-folders.json` (format `desos-page-folders`),
+  `dev/canvas/component-folders.json` (`desos-component-folders`) and
+  `dev/canvas/canvases/.folders.json` (`desos-folders`). A page or component id, a state's recipe file and a canvas never change when they
   move, so frames on boards keep working.
 - Deleting a folder deletes nothing in it: what it held moves up one level. `rename`, `move`, `order` and `delete` work the same in
-  both groups.
+  all three.
 - **No command deletes a page or moves it between production and prototype.** Change `kind` in `dev/canvas/pages.js` for that, and
   only when the person asks. A new page goes to the top of its list unless you put it in a folder.
 
@@ -95,7 +100,7 @@ npx desos do '...' --dry-run            # see the result, write nothing
 
 Commands cover the whole interface: adding and changing frames and their dials, moving, copying and deleting, aligning,
 distributing and setting gaps, measuring, sections (create, wrap, fit, set), texts, arrows (ends, kind, route, style),
-decisions, the order of Layers, boards (create, duplicate, rename, move, delete, order, folders), canvases (create, rename, duplicate, delete, export, import, folders) and the folders of pages and states. Run
+decisions, the order of Layers, boards (create, duplicate, rename, move, delete, order, folders), canvases (create, rename, duplicate, delete, export, import, folders) and the folders of pages, states and components. Run
 `desos schema` for the list and each argument; `src/document/parity.js` maps every row of Hotkeys and the Guide to its command.
 
 ## Placing things
@@ -201,8 +206,9 @@ A host that serves the canvas answers `/desos/api/canvases` (list with the folde
 `/desos/api/canvases/<canvas>` (read, rename, delete; `/duplicate`, `/export`, `/version`, `/events`, `/order`, `/folders`),
 `/desos/api/canvases/<canvas>/boards` (create, restore) and `/boards/<board>` (read, `PUT` with `{ state, base }`, rename or move
 with `PATCH`, delete, `/duplicate`, `/commands` to POST a batch, `/describe`, `/sources`), `/desos/api/commands` (a batch of
-`canvas.*`, `canvasFolder.*` and `pageFolder.*` commands: the home screen's), `/desos/api/pages` (every page and state with the page
-folders; `/pages/version` changes when any of them does) and `/desos/api/schema`. A canvas's `/version` is
+`canvas.*`, `canvasFolder.*`, `pageFolder.*`, `component.*` and `componentFolder.*` commands: the home screen's), `/desos/api/pages` (every page and state with the page
+folders; `/pages/version` changes when any of them does), `/desos/api/components` (the same for components, with `/version` and
+`/usage`) and `/desos/api/schema`. A canvas's `/version` is
 `{ boards: { <id>: hash }, structure }`, cheap enough to ask every second; `/events` is a server-sent events stream that says
 `changed` the moment anything in the boards folder changes. A `PUT` with a stale `base` answers 409, and the tab then merges its own
 unsaved change with the file instead of dropping either (`client/state-merge.js`). `/desos/api/state/boot` and

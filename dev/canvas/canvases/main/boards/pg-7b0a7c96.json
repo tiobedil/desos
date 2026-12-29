@@ -8,7 +8,7 @@
   "state": {
     "version": 1,
     "objectOrder": [
-      "screen:f25ea40b-194a-4f0e-ad9a-ad921700bca5"
+      "screen:205cf76b-2c64-46d0-bf62-63c669864322"
     ],
     "arrows": [],
     "decisions": [],
@@ -16,7 +16,7 @@
     "sections": [],
     "sectionParents": {},
     "order": [
-      "f25ea40b-194a-4f0e-ad9a-ad921700bca5"
+      "205cf76b-2c64-46d0-bf62-63c669864322"
     ],
     "removedSources": [
       "home",
@@ -29,24 +29,35 @@
       "edge-glow",
       "toolbar-motion",
       "loading-frames",
-      "wallpaper-dither"
+      "wallpaper-dither",
+      "missing-frame-note",
+      "changelog-views"
     ],
     "instances": [
       {
-        "id": "f25ea40b-194a-4f0e-ad9a-ad921700bca5",
-        "sourceId": "home",
+        "id": "205cf76b-2c64-46d0-bf62-63c669864322",
+        "sourceId": "component:button",
         "number": 0,
-        "title": "Home"
+        "title": "Button"
       }
     ],
     "screens": {
-      "f25ea40b-194a-4f0e-ad9a-ad921700bca5": {
-        "x": 666,
-        "y": 383,
-        "width": 1440,
-        "height": 900,
-        "preset": "laptop",
-        "title": "Home"
+      "205cf76b-2c64-46d0-bf62-63c669864322": {
+        "x": 29209,
+        "y": 22327,
+        "width": 1100,
+        "height": 600,
+        "preset": "custom",
+        "title": "Button",
+        "props": {
+          "text": "Add pages",
+          "variant": "secondary",
+          "size": "md",
+          "tone": "none",
+          "icon": "none",
+          "pressed": false,
+          "disabled": false
+        }
       }
     }
   }

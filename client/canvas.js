@@ -21,6 +21,7 @@ import { createSmartHandles } from './smart-handles.js';
 import { arrangeScreens, arrangeShortcut } from './arrange.js';
 import { Spotlight } from './ui/index.js';
 import { createPlacer } from './place-frames.js';
+import { createUsage } from './component-usage.js';
 import { createMeasure } from './measure.js';
 import { enableScrub } from './scrub.js';
 import { emptyPages, emptyComponents } from './pages-empty.js';
@@ -34,8 +35,8 @@ import { layerShortcut, reorderLevels, dropLayers } from './layer-order.js';
 import { createScreenLoader } from './screen-loader.js';
 import { createLoadQueue } from './load-queue.js';
 import { showFrameGlow } from './frame-glow.js';
-import { screens, components, componentIssues as scanIssues, componentScan, states, presets, screenKinds, storageKey, pageFolders } from './screens.js';
-import { componentSourceId, componentThumbnailId, normalizeControls, componentProps, stateSource, stateThumbnailId } from './registry.js';
+import { screens, components, componentIssues as scanIssues, componentScan, states, presets, screenKinds, storageKey, pageFolders, componentFolders } from './screens.js';
+import { componentSourceId, normalizeControls, componentProps, stateSource } from './registry.js';
 import { bootUrl, isStateOrigin } from './state/names.js';
 import { Icon } from './ui/icons.js';
 import { createDialFloat } from './dial-float.js';
@@ -71,7 +72,13 @@ const stateSources = states.filter(state => screens.some(screen => screen.id ===
 const sources = [...screens, ...componentSources, ...stateSources];
 const isComponent = model => model.kind === 'component';
 const isState = model => model.kind === 'state';
-const thumbnailOf = id => `/desos/thumbnails/${encodeURIComponent(id.startsWith('component:') ? componentThumbnailId(id.slice('component:'.length)) : id.startsWith('state:') ? stateThumbnailId(id) : id)}.webp`;
+// Where each component is used and what it is made of: two tabs beside its dials.
+const usage = createUsage({ components, pages: screens,
+  present: () => new Set(entries.filter(entry => !entry.model.missing).map(sourceOf)),
+  go: sourceId => goToSource(sourceId),
+  open: url => window.open(new URL(url, location.origin).href, '_blank', 'noopener') });
+// Pages, states and components are told apart by an icon; there are no pictures of them.
+const iconOf = id => id.startsWith('component:') ? 'component' : id.startsWith('state:') ? 'state' : 'window';
 // Where the canvas talks to a frame's page: its own origin for a state frame, this one for every other frame.
 const frameOrigin = entry => entry.stateOrigin ?? location.origin;
 const rootToken = name => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
@@ -81,6 +88,9 @@ const initialInset=parseFloat(getComputedStyle(document.documentElement).getProp
 const initialX=$('#layers').getBoundingClientRect().right+initialInset-(screens[0]?.x??0)*.8;
 const camera = { x: finite(saved.camera?.x, initialX, -extent.width * 2, extent.width), y: finite(saved.camera?.y, 60, -extent.height * 2, extent.height), scale: finite(saved.camera?.scale, .8, MIN_ZOOM_FLOOR, 2) };
 let objectOrder=Array.isArray(saved.objectOrder)?saved.objectOrder.filter(id=>typeof id==='string'):[],objectRanks=new Map();
+// The frames jumped from through a component's Uses and Used in lists, so the chip can go back; forgotten once something
+// else is chosen than the frame last jumped to.
+let trail = [], landed = null;
 let selected = null, gesture = null, frameRequest = 0, saveTimer, pendingMove = null, discardSaves = false;
 let cachedWorkArea = null, cameraMotion = null, arrowTool, textTool, sectionTool, measure;
 const selectedEntries = new Set();
@@ -148,7 +158,8 @@ function createEntry(definition, loadSaved = true) {
     stateOrigin = new URL(model.frameSrc).origin;
     // Left of the name: which frame this is a state of.
     stateMark = h('span', { class: 'screen-state', 'data-tooltip': `State of ${model.parentTitle}`, 'aria-label': `State of ${model.parentTitle}` }, Icon('state'));
-    element.style.setProperty('--state-thumbnail', `url("${thumbnailOf(model.sourceId)}")`);
+    // Shown while its page does not run (only a dozen state frames keep a live page); the page covers it.
+    element.append(h('span', { class: 'screen-resting', 'aria-hidden': 'true' }, Icon('state')));
   }
   // The header strip above a frame holds its title and icons. Pressing anywhere on it selects
   // and moves the frame, like the title; it is darker than a section so it shows inside one.
@@ -208,8 +219,9 @@ function createEntry(definition, loadSaved = true) {
   title.addEventListener('click', event => { if (!title.isContentEditable && event.detail === 0) select(entry, event.shiftKey); });
   title.addEventListener('dblclick',event=>{event.preventDefault();beginRename(entry);});
   if (controls) {
-    const dials = DialPanel({ title: sources.find(source => source.id === (model.sourceId ?? model.id))?.title ?? model.title, controls, values: model.props, minimized: model.dialsMinimized });
-    element.append(dials); entry.dials = dials; entry.dialFloat = createDialFloat(dials);
+    const lists = usage.lists((model.sourceId ?? model.id).slice('component:'.length));
+    const dials = DialPanel({ title: sources.find(source => source.id === (model.sourceId ?? model.id))?.title ?? model.title, controls, values: model.props, minimized: model.dialsMinimized, tabs: lists.tabs });
+    element.append(dials); entry.dials = dials; entry.dialFloat = createDialFloat(dials); lists.bind(dials);
     // A press on the dials selects their frame, so it is clear which component they drive.
     dials.addEventListener('pointerdown', event => { if (event.button === 0 && !document.body.hasAttribute('data-space') && !preview.entry && !selectedEntries.has(entry)) select(entry); });
     // A value that is still changing (typing, a slider on the move) is one edit: it is committed when it settles.
@@ -644,6 +656,7 @@ function save() {
 // The file is not taken over a change of this canvas that is still waiting its 150ms to be saved.
 holdWhile(()=>Boolean(saveTimer));
 function persist() {
+  usage.render();
   clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = 0; save(); }, 150);
 }
 // A change made in the last 150ms would be lost if the tab closed now.
@@ -747,7 +760,7 @@ function render(now) {
     const visible = preview.entry ? preview.entry===entry : x+m.width*camera.scale > 0 && y+m.height*camera.scale > 0 && x < innerWidth && y < innerHeight;
     if (visible && !entry.iframe) {
       if (mayLoad(entry)) mount(entry);
-      // A page waiting for its turn shows the loading glow already. A state frame shows its picture instead.
+      // A page waiting for its turn shows the loading glow already. A state frame shows its icon instead.
       else if (!isState(m) && !m.missing) entry.glow??=glowFor(entry);
     }
     notifyInput(entry);
@@ -878,7 +891,7 @@ function mayLoad(entry){
   return lookOnly || (loads.still() && loads.free());
 }
 // Light with many states: a state frame runs its page only while it is big enough on screen to see (smaller, it shows
-// its picture), and at most MAX_LIVE_STATES keep a live page; past that, the one out of view longest goes back to its picture.
+// an icon), and at most MAX_LIVE_STATES keep a live page; past that, the one out of view longest goes back to its icon.
 const MAX_LIVE_STATES=12,STATE_MIN_PIXELS=180;
 const mountedStates=(()=>{
   const live=[];
@@ -918,6 +931,7 @@ function syncGroupUi(){
 }
 function updateSelection(preserveArrows=false) {
   closeSelectMenus();
+  refreshJump();
   if(selectedEntries.size && !preserveArrows){arrowTool?.clearSelection();textTool?.clearSelection();sectionTool?.clearSelection();}
   selected = selectedEntries.size === 1 ? [...selectedEntries][0] : null;
   for (const item of entries) {
@@ -945,6 +959,52 @@ function select(entry, toggle = false) {
   updateSelection(toggle);
 }
 function sourceOf(entry) { return entry.model.sourceId ?? entry.model.id; }
+// Going somewhere from the Uses and Used in lists (see `trail` above).
+// In a fullscreen preview the next frame takes its place there, and the canvas is already on it for when you leave.
+function show(entry) {
+  const fullscreen = Boolean(preview.entry);
+  if (fullscreen) preview.exit();
+  if (entry.dials && entry.model.dialsMinimized) { entry.model.dialsMinimized = false; syncComponent(entry); persist(); }
+  select(entry); fitEntries([entry], { maxScale: 1, animated: !fullscreen });
+  if (fullscreen) preview.enter(entry);
+}
+function goToSource(sourceId) {
+  const from = preview.entry ?? entries.find(entry => entry.element.contains(document.activeElement)) ?? selected;
+  stop();
+  const centre = entry => ({ x: entry.model.x + entry.model.width / 2, y: entry.model.y + entry.model.height / 2 });
+  const distance = entry => from ? Math.hypot(centre(entry).x - centre(from).x, centre(entry).y - centre(from).y) : 0;
+  let target = entries.filter(entry => sourceOf(entry) === sourceId && !entry.model.missing).sort((a, b) => distance(a) - distance(b))[0];
+  if (!target) {
+    const source = sources.find(item => item.id === sourceId);
+    if (!source) return;
+    if (sourceCount() >= 200) { $('#canvas-status').textContent = 'The canvas is full. Remove frames to add more.'; return; }
+    const size = frameSize(source, source.preset, null, presets), origin = from?.model ?? { x: snapView().x, y: snapView().y, width: 0, height: 0 };
+    // Beside the frame it was asked from, where nothing else is.
+    const offset = duplicateOffset({ x: origin.x, y: origin.y, ...size }, entries.map(entry => entry.model), extent) ?? { x: 0, y: origin.height + 100 };
+    const before = history.checkpoint(), number = nextNumber(source.id);
+    target = createEntry({ ...source, ...size, id: crypto.randomUUID(), sourceId: source.id, number, title: titleFor(source, number), x: Math.round(origin.x + offset.x), y: Math.round(origin.y + offset.y) }, false);
+    entries.push(target);
+    landed = target; select(target); commitEdit(before);
+    $('#canvas-status').textContent = `Added “${source.title}” to this board.`;
+  }
+  if (from && from !== target) trail.push(from);
+  landed = target;
+  // Walking through components stays on the tab you were reading.
+  if (from?.dials) target.dials?.setTab(from.dials.tab);
+  show(target);
+}
+function refreshJump() {
+  const chip = $('#jump-back');
+  if (landed && !(selectedEntries.size === 1 && selectedEntries.has(landed))) { trail = []; landed = null; }
+  const back = trail.at(-1);
+  chip.hidden = !back || !entries.includes(back);
+  if (!chip.hidden) chip.querySelector('span').textContent = `Back to ${back.model.name ?? back.model.title}`;
+}
+$('#jump-back').addEventListener('click', () => {
+  const back = trail.pop();
+  if (!back) return;
+  landed = back; show(back); refreshJump();
+});
 // Nothing of this page on the canvas yet: the first frame has no number. Otherwise count on from the highest.
 function nextNumber(sourceId) {
   const same = entries.filter(entry => sourceOf(entry) === sourceId);
@@ -1457,7 +1517,7 @@ function absorbIntoSections(){
   arrowTool?.deselectInside(kept.map(id=>sectionTool.find(id)).filter(Boolean));
   if(changed)updateSelection(true);
 }
-function fitEntries(targets,{fullViewport=false,animated=true}={}) {
+function fitEntries(targets,{fullViewport=false,animated=true,maxScale=2}={}) {
   if(!targets.length)return;
   const models=targets.map(target=>target.model);
   const minX=Math.min(...models.map(m=>m.x)),maxX=Math.max(...models.map(m=>m.x+m.width)),maxY=Math.max(...models.map(m=>m.y+m.height));
@@ -1465,7 +1525,7 @@ function fitEntries(targets,{fullViewport=false,animated=true}={}) {
   // A section's header sits above it and keeps its size on frame, so how much canvas it takes up depends on the zoom being found: settle on it in a few rounds.
   const topAt=scale=>Math.min(...targets.map(target=>target.model.y-(target.lift??0)/scale));
   let scale=1;
-  for(let round=0;round<5;round++)scale=clamp(Math.min((availableWidth-160)/(maxX-minX),(innerHeight-280)/(maxY-topAt(scale))),minScale(),2);
+  for(let round=0;round<5;round++)scale=clamp(Math.min((availableWidth-160)/(maxX-minX),(innerHeight-280)/(maxY-topAt(scale))),minScale(),maxScale);
   const minY=topAt(scale);
   const to={scale,
     x:clamp(availableLeft+(availableWidth-(maxX-minX)*scale)/2-minX*scale,innerWidth-extent.width*scale,availableLeft),
@@ -1531,12 +1591,15 @@ watchComponents(components.map(component=>component.id),changes=>{componentChang
 const componentGroups=[...new Set(componentSources.map(source=>source.group))];
 // The page folders as the page loaded them, then as the dev server has them each time the panel opens (the Page Manager or an
 // agent may have moved pages since). A published copy has no server: it keeps what it was built with.
-let liveFolders=pageFolders;
+let liveFolders=pageFolders,liveComponentFolders=componentFolders;
 function refreshFolders(){
-  fetch('/desos/api/pages',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(body=>{
-    if(!body?.trees||JSON.stringify(body.trees)===JSON.stringify(liveFolders))return;
-    liveFolders=body.trees;addPanel.refresh();
-  }).catch(()=>{});
+  const read=url=>fetch(url,{cache:'no-store'}).then(response=>response.ok?response.json():null).then(body=>body?.trees).catch(()=>null);
+  Promise.all([read('/desos/api/pages'),read('/desos/api/components')]).then(([pages,parts])=>{
+    let changed=false;
+    if(pages&&JSON.stringify(pages)!==JSON.stringify(liveFolders)){liveFolders=pages;changed=true;}
+    if(parts&&JSON.stringify(parts)!==JSON.stringify(liveComponentFolders)){liveComponentFolders=parts;changed=true;}
+    if(changed)addPanel.refresh();
+  });
 }
 const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeholder:'Search',trigger:$('#add'),
   tabs:[
@@ -1548,13 +1611,15 @@ const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeh
         ...stateSources.filter(state=>state.parent===source.id).map(state=>({id:state.id,key:state.stateName,group:source.kind,title:state.stateTitle,parent:source.id}))]),
       trees:()=>liveFolders,
       nested:['state','states'],
-      thumbnail:item=>thumbnailOf(item.id),
+      icon:item=>iconOf(item.id),
       count:id=>entries.filter(entry=>sourceOf(entry)===id).length,
       empty:emptyPages()},
     {id:'components',label:'Components',noun:['component','components'],
       groups:componentGroups.map(group=>({id:group,label:group})),
-      items:componentSources.map(source=>({id:source.id,group:source.group,title:source.title})),
-      thumbnail:item=>`/desos/thumbnails/${encodeURIComponent(componentThumbnailId(item.id.slice('component:'.length)))}.webp`,
+      // Components sit in the folders the Component Manager keeps, one list per group (component-folders.json).
+      items:componentSources.map(source=>({id:source.id,key:source.id.slice('component:'.length),group:source.group,title:source.title})),
+      trees:()=>liveComponentFolders,
+      icon:()=>'component',
       count:id=>entries.filter(entry=>sourceOf(entry)===id).length,
       empty:emptyComponents(componentScan),
       // What the scan could not settle: one notice, one prompt that covers all of it.
@@ -1571,7 +1636,7 @@ const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeh
   onDrag(ids,tabId,event){if(sourceCount()+ids.length>200)return false;placer.begin(ids,tabId,{x:event.clientX,y:event.clientY},true);return true;}
 });
 const placer=createPlacer({viewport,pan:event=>start('pan',event),
-  thumbnail:thumbnailOf,
+  icon:iconOf,
   place(ids,tabId,clientX,clientY){
     const added=ids.map(id=>sources.find(source=>source.id===id)).filter(Boolean);
     if(!added.length || sourceCount()+added.length>200)return false;

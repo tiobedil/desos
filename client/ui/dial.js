@@ -3,6 +3,7 @@ import { Icon } from './icons.js';
 import { Button } from './button.js';
 import { Input } from './field.js';
 import { SelectField } from './select.js';
+import { SegmentedControl } from './segmented.js';
 
 /**
  * An on/off switch.
@@ -86,6 +87,7 @@ let dialCount = 0;
  * folds away into a round floating button. A choice is a select menu and text is
  * a field, each under its name; a switch, a slider or a number sits beside its name.
  *   const panel = DialPanel({ title: 'Button', controls, values, minimized: false })
+ *   tabs       [{ id, label, content }] more panes beside the controls ("Properties"); without any there is no row of tabs
  *   controls   from normalizeControls() in registry.js: [{ name, label, type, value, options, min, max, step }]
  *   values     { name: value } to show; a missing name shows the control's default
  * Events (bubbling, with detail):
@@ -94,8 +96,10 @@ let dialCount = 0;
  *   dial-reset                       Reset was pressed; the caller sets the values
  *   dial-minimize  { minimized }     the panel folded or unfolded
  * panel.setValues(values), panel.setMinimized(boolean); panel.button is the floating button.
+ * panel.tab is the pane in view ('properties' or a tab's id), panel.setTab(id) shows one, panel.setTabCount(id, number)
+ * puts a number badge after its name, and panel.showTabs(false) leaves the controls alone.
  */
-export function DialPanel({ title, controls = [], values = {}, minimized = false, className } = {}) {
+export function DialPanel({ title, controls = [], values = {}, minimized = false, className, tabs = [] } = {}) {
   const key = `ui-dial-${++dialCount}`;
   const setters = new Map();
   const emit = (target, type, detail) => target.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
@@ -135,9 +139,13 @@ export function DialPanel({ title, controls = [], values = {}, minimized = false
   });
   const reset = Button({ variant: 'ghost', tone: 'muted', size: 'sm', icon: 'undo', iconOnly: true, label: `Reset ${title}`, tooltip: 'Reset' });
   const minimize = Button({ variant: 'ghost', tone: 'muted', size: 'sm', icon: 'minus', iconOnly: true, label: `Minimize the controls of ${title}`, tooltip: 'Minimize' });
-  const body = h('div', { class: 'ui-dial-body' }, ...(rows.length ? rows : [h('p', { class: 'ui-dial-empty' }, 'This component has no controls.')]));
+  const all = [{ id: 'properties', label: 'Properties', content: rows.length ? rows : h('p', { class: 'ui-dial-empty' }, 'This component has no controls.') }, ...tabs];
+  const tabbed = tabs.length > 0;
+  const panes = all.map(tab => h('div', { class: 'ui-dial-pane', id: `${key}-pane-${tab.id}`, dataset: { tab: tab.id }, ...(tabbed ? { role: 'tabpanel', 'aria-labelledby': `${key}-tab-${tab.id}` } : {}) }, ...[tab.content].flat()));
+  const switcher = tabbed ? SegmentedControl({ label: `Sections of ${title}`, tabs: true, value: 'properties', options: all.map(tab => ({ value: tab.id, label: tab.label, id: `${key}-tab-${tab.id}`, controls: `${key}-pane-${tab.id}` })) }) : null;
+  const body = h('div', { class: 'ui-dial-body' }, ...panes);
   const card = h('div', { class: 'ui-dial-card', role: 'group', 'aria-label': `Controls of ${title}` },
-    h('header', { class: 'ui-dial-header' }, h('span', { class: 'ui-dial-title' }, title), rows.length ? reset : null, minimize), body);
+    h('header', { class: 'ui-dial-header' }, h('span', { class: 'ui-dial-title' }, title), rows.length ? reset : null, minimize), switcher ? h('div', { class: 'ui-dial-tabs' }, switcher) : null, body);
   const button = h('button', { type: 'button', class: 'ui-dial-button', 'aria-label': `Show the controls of ${title}`, 'aria-expanded': 'true', hidden: true }, Icon('sliders'));
   const panel = h('div', { class: cx('ui-dial-panel', className) }, card, button);
 
@@ -147,6 +155,24 @@ export function DialPanel({ title, controls = [], values = {}, minimized = false
     panel.toggleAttribute('data-minimized', value);
     button.setAttribute('aria-expanded', String(!value));
   };
+  let current = 'properties';
+  panel.setTab = id => {
+    const next = all.some(tab => tab.id === id) ? id : 'properties';
+    if (next !== current) body.scrollTop = 0;
+    current = next;
+    switcher?.setValue(current);
+    for (const pane of panes) pane.hidden = pane.dataset.tab !== current;
+    reset.hidden = current !== 'properties';
+  };
+  panel.setTabCount = (id, count) => {
+    const tab = switcher?.querySelector(`[data-value="${id}"]`);
+    const { label } = all.find(item => item.id === id) ?? {};
+    tab?.replaceChildren(...(count === null ? [label] : [`${label} `, h('span', { class: 'ui-dial-tab-count' }, String(count))]));
+  };
+  panel.showTabs = shown => { if (!switcher) return; switcher.parentElement.hidden = !shown; if (!shown) panel.setTab('properties'); };
+  switcher?.addEventListener('change', event => panel.setTab(event.detail));
+  Object.defineProperty(panel, 'tab', { get: () => current });
+  panel.setTab(current);
   Object.assign(panel, { button, card });
   reset.addEventListener('click', () => emit(panel, 'dial-reset'));
   minimize.addEventListener('click', () => { panel.setMinimized(true); emit(panel, 'dial-minimize', { minimized: true }); button.focus({ preventScroll: true }); });

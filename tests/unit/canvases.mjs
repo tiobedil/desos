@@ -157,7 +157,7 @@ try {
 
   // The home screen's apps: the Page Manager's listing, and the project commands they run.
   const listing = (await call("GET", "/desos/api/pages")).body;
-  assert.deepEqual(listing.pages.map(item => [item.id, item.kind, item.thumbnail]), [["home", "production", "/desos/thumbnails/home.webp"]]);
+  assert.deepEqual(listing.pages.map(item => [item.id, item.kind]), [["home", "production"]]);
   assert.deepEqual([listing.states, listing.trees, listing.config], [[], {}, path.join("dev", "canvas", "screens.js")]);
   assert.equal(listing.warnings.length, 2, "an old config says so to the Page Manager too");
   const version = (await call("GET", "/desos/api/pages/version")).body.version;

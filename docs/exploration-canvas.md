@@ -49,7 +49,7 @@ A project may list components next to its frames (`export const components`, see
 - One row per control, in the order the project wrote them. A choice is a select menu (`SelectField`) and text is a field, each under its name; a boolean is a `Switch` and a number is a `Slider` when it has both ends and a number field otherwise, each beside its name. The header has Reset (back to the defaults) and Minimize. `DialPanel`, `Switch` and `Slider` are the canvas's own components in `client/ui/dial.js`; DialKit is not used.
 - A dial changes the frame at once (`desos:component` message with the props and the theme). Values are saved per frame with the layout and are part of undo and redo; a value that is still changing (typing, a slider on the move) is one edit. A frame asks for its props when its script runs (`desos:component-ready`), so a reload or refresh never flashes the defaults. A saved value that no longer fits its control falls back to the default.
 - Minimized, the dials become a round floating button (dark, 44px). On the canvas it stays in the frame's top right corner. In fullscreen the dials keep that corner of the preview, and the minimized button sits in a corner, is dragged to another, and never shares a corner with the menu tab or Interface Kit (`client/dial-float.js`, `corners.js`).
-- In the Layers drawer a component frame has its own icon. Component thumbnails are 200px squares of the component scaled up to fill them.
+- In the Layers drawer a component frame has its own icon. Lists and the Add pages panel show pages, states and components as plain icons; nothing is pictured.
 
 ## Arrows
 

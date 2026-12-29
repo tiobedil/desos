@@ -22,12 +22,12 @@ export function marked(text, range) {
  *   const spotlight = Spotlight({ id: 'add-pages', label: 'Add pages', trigger: button,
  *     groups: [{ id: 'production', label: 'Production' }],
  *     items: [{ id, group, title }],
- *     thumbnail: item => url, count: item => n, remaining: () => slots left,
+ *     icon: item => name, count: item => n, remaining: () => slots left,
  *     onAdd: ids => true | false, empty: node })
  *   document.body.append(spotlight)
  *
  * Several lists share one panel as tabs: pass `tabs` in place of groups and items.
- *   tabs: [{ id: 'pages', label: 'Pages', noun: ['page', 'pages'], groups, items, thumbnail, count, empty, banner, isNew, nested }]
+ *   tabs: [{ id: 'pages', label: 'Pages', noun: ['page', 'pages'], groups, items, icon, count, empty, banner, isNew, nested }]
  * An item with a `parent` is nested under that item: the parent's row has a pill that counts them (`nested` names
  * them, ['state', 'states']) and unfolds them, one level in. A query that finds a nested item unfolds its parent.
  * With an empty query, Right and Left unfold and fold the highlighted row.
@@ -58,9 +58,9 @@ export function marked(text, range) {
  *               are the host's to follow.
  * The returned element has open(), close(), toggle() and refresh().
  */
-export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, items, thumbnail, count, empty, noun, remaining = () => Infinity, onAdd, onDrag, trigger, enabled = () => true, onOpen, onClose }) {
+export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, items, icon, count, empty, noun, remaining = () => Infinity, onAdd, onDrag, trigger, enabled = () => true, onOpen, onClose }) {
   // One pane per tab: its list, its rows, its own highlight and selection.
-  const panes = (tabs ?? [{ id: 'items', label, groups, items, thumbnail, count, empty, noun }]).map(tab => ({
+  const panes = (tabs ?? [{ id: 'items', label, groups, items, icon, count, empty, noun }]).map(tab => ({
     count: () => 0, noun: ['page', 'pages'], nested: ['item', 'items'], ...tab, state: createSpotlightState(), rows: new Map(), folderRows: new Map(), entries: new Map(), unfolded: false, open: new Set(), folded: new Set(),
     order: tab.groups.flatMap(group => tab.items.filter(item => item.group === group.id)).map(item => item.id),
   }));
@@ -95,12 +95,8 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
   const root = h('div', { id, class: 'ui-spotlight', popover: 'manual', role: 'dialog', 'aria-label': label },
     h('div', { class: 'ui-spotlight-search' }, Icon('search'), input, addButton), tabBar, bannerEl, notice, hiddenBar, list, emptyEl);
 
-  // One row per item, built once and moved as the query changes (so thumbnails do not reload).
-  // A thumbnail is asked for only when its row is first shown.
+  // One row per item, built once and moved as the query changes.
   for (const pane of panes) pane.items.forEach((item, index) => {
-    const url = pane.thumbnail?.(item);
-    const image = url ? h('img', { src: url, alt: '', loading: 'lazy', decoding: 'async', draggable: false }) : null;
-    image?.addEventListener('error', () => image.remove(), { once: true });
     const row = {
       item, title: h('span', { class: 'ui-spotlight-title' }), pill: Pill({ hidden: true, className: 'ui-spotlight-count' }), fresh: Pill({ hidden: true }, 'New'),
       check: Checkbox({ label: `Select ${item.title}`, tabIndex: -1, 'aria-hidden': 'true' }),
@@ -109,7 +105,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     const nested = pane.items.filter(other => other.parent === item.id).length;
     if (nested) { row.foldText = h('span', {}); row.fold = h('button', { type: 'button', class: 'ui-pill ui-spotlight-nested', tabIndex: -1, 'aria-expanded': 'false' }, row.foldText, Chevron()); }
     row.el = h('div', { class: 'ui-row ui-spotlight-row', role: 'option', id: `${id}-option-${pane.id}-${index}`, dataset: { id: item.id, ...(item.parent ? { depth: '1' } : {}) } },
-      row.check, h('span', { class: 'ui-spotlight-thumb', 'aria-hidden': 'true' }, image),
+      row.check, h('span', { class: 'ui-spotlight-icon', 'aria-hidden': 'true' }, Icon(pane.icon?.(item) ?? 'document')),
       h('span', { class: 'ui-spotlight-label' }, row.title, row.path = h('span', { class: 'ui-spotlight-path', hidden: true })), row.fresh, row.pill, ...(row.fold ? [row.fold] : []));
     pane.rows.set(item.id, row);
   });
@@ -120,7 +116,7 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     if (row) return row;
     row = { title: h('span', { class: 'ui-spotlight-title' }), count: h('span', { class: 'ui-spotlight-folder-count' }), chevron: Chevron() };
     row.el = h('div', { class: 'ui-row ui-spotlight-row ui-spotlight-folder', role: 'option', id: `${id}-folder-${pane.id}-${pane.folderRows.size}`, 'aria-selected': 'false', dataset: { id: folder.key, folder: 'true' } },
-      h('span', { class: 'ui-spotlight-folder-chevron', 'aria-hidden': 'true' }, row.chevron), h('span', { class: 'ui-spotlight-thumb ui-spotlight-folder-icon', 'aria-hidden': 'true' }, Icon('folder-fill')),
+      h('span', { class: 'ui-spotlight-folder-chevron', 'aria-hidden': 'true' }, row.chevron), h('span', { class: 'ui-spotlight-icon ui-spotlight-folder-icon', 'aria-hidden': 'true' }, Icon('folder-fill')),
       h('span', { class: 'ui-spotlight-label' }, row.title), row.count);
     pane.folderRows.set(folder.key, row);
     return row;

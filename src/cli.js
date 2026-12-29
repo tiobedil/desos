@@ -22,7 +22,6 @@ Words (they changed in 2.0, so read them before trusting an older note):
   desos screenshot [--out file] [--base http://localhost:3000]
                                       a picture of the canvas (needs Chrome, Chromium or Edge; --base draws the real pages)
   desos mcp                      serve the canvas to an AI agent over MCP (stdio)
-  desos thumbnails ...           make the pictures of pages and components
   desos state <action> ...       the states of the pages (agents only; read \`desos skill states\` first):
       state list                      every state, its recipe file and where it is placed
       state add <page> <name> --title "Wrong password" [--start /login] [--from recipe.mjs] [--replace]
@@ -62,7 +61,7 @@ export function parseArgs(argv) {
   return { positional, flags };
 }
 
-const OPTION_NAMES = new Set(["root", "config", "canvases", "canvas", "board", "thumbnails", "dry-run", "zoom", "no-scan", "file", "out", "help", "pretty", "states"]);
+const OPTION_NAMES = new Set(["root", "config", "canvases", "canvas", "board", "dry-run", "zoom", "no-scan", "file", "out", "help", "pretty", "states"]);
 
 /** A flag's text as the command's argument needs it. */
 function coerce(spec, name, raw) {
@@ -104,7 +103,7 @@ export async function commandsFrom({ positional, flags }, readStdin) {
 
 const canvasOptions = flags => ({
   root: flags.root ? String(flags.root) : undefined, config: flags.config ? String(flags.config) : undefined, canvases: flags.canvases ? String(flags.canvases) : undefined,
-  thumbnails: flags.thumbnails ? String(flags.thumbnails) : undefined, states: flags.states ? String(flags.states) : undefined, scan: flags["no-scan"] ? false : true,
+  states: flags.states ? String(flags.states) : undefined, scan: flags["no-scan"] ? false : true,
 });
 /** Where a command works: the canvas and the board named by --canvas and --board (by id or name). */
 const placeOptions = flags => (refuseOldBoardOption(flags), { canvas: flags.canvas ? String(flags.canvas) : undefined, board: flags.board ? String(flags.board) : undefined });
@@ -137,7 +136,8 @@ export async function main(argv, io = {}) {
     }
     if (command === "screenshot") { const { screenshotCommand } = await import("./render.js"); return await screenshotCommand({ flags, options: canvasOptions(flags), print, err }); }
     if (command === "mcp") { const { serveMcp } = await import("./mcp.js"); await serveMcp(canvasOptions(flags)); return 0; }
-    if (command === "thumbnails") { process.argv.splice(2, 1); await import("./thumbnails.js"); return 0; }
+    // Thumbnails are gone; a script that still asks for them must not fail.
+    if (command === "thumbnails") { out("desOS no longer makes thumbnails: pages and components show an icon. Remove this command from your scripts.\n"); return 0; }
     if (command === "state") {
       const { stateArgs } = await import("./states/cli.js"), { runStateAction } = await import("./states/commands.js");
       const [action, ...words] = rest, result = await runStateAction(action, canvasOptions(flags), await stateArgs(action, words, flags));

@@ -1,14 +1,8 @@
-// Takes small snapshots of pages with a Chromium that is already on this
-// computer (no browser dependency is added). Used by the dev server, which makes
-// a missing thumbnail on demand, and by `desos thumbnails`.
+// Finds and drives a Chromium that is already on this computer (no browser dependency is added).
+// Used by `desos screenshot`, `desos state` and the browser tests.
 import { spawn } from "node:child_process";
 import { access, readdir, mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { setTimeout as sleep } from "node:timers/promises";
-
-/** The short side of a thumbnail, in pixels. A row shows it at 28px, so this stays sharp on a 2x screen and weighs about a kilobyte. */
-export const THUMBNAIL_SIZE = 96;
-const QUALITY = 60;
 
 /** A Chromium to drive: $CHROME_BIN, the Playwright cache, or an installed Chrome. Null when there is none. */
 export async function findChrome() {
@@ -39,7 +33,7 @@ export async function findChrome() {
 export async function launchChrome(binary) {
   const exe = binary ?? await findChrome();
   if (!exe) throw new Error("No Chromium found. Install one or set CHROME_BIN.");
-  const profile = await mkdtemp(`${tmpdir()}/canvas-thumbnails-`);
+  const profile = await mkdtemp(`${tmpdir()}/desos-chrome-`);
   const chrome = spawn(exe, ["--headless", "--disable-gpu", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   let socket;
   const stop = async () => {
@@ -86,54 +80,4 @@ export async function launchChrome(binary) {
     await stop();
     throw error;
   }
-}
-
-/**
- * One headless Chromium, started on the first snapshot and stopped after `idle`
- * milliseconds without one, so it costs nothing while you work.
- *   const shots = createCapturer({ binary, idle: 4000 })
- *   const webp = await shots.capture({ src, width, height }, 'http://localhost:4400')
- * Snapshots are taken one at a time.
- */
-export function createCapturer({ binary, idle = 4000 } = {}) {
-  let session, timer, queue = Promise.resolve();
-
-  const start = () => launchChrome(binary);
-
-  async function take(source, base) {
-    session ??= start();
-    const { send } = await session.catch(error => { session = undefined; throw error; });
-    await send("Emulation.setDeviceMetricsOverride", { width: source.width, height: source.height, deviceScaleFactor: 1, mobile: false });
-    const url = new URL(source.src, base);
-    // A state frame (source.done) goes through its boot page to another address; it is ready once `done` is true.
-    if (!source.done) url.searchParams.set("canvasScreen", "1");
-    await send("Page.navigate", { url: url.href });
-    let ready = false;
-    const expression = source.done ? `Boolean(${source.done}) && document.readyState !== "loading"` : `location.href === ${JSON.stringify(url.href)} && document.readyState !== "loading"`;
-    for (let attempt = 0; attempt < 100; attempt++) {
-      await sleep(100);
-      const result = await send("Runtime.evaluate", { expression, returnByValue: true }).catch(() => ({ result: { value: false } }));
-      if (result.result.value) { ready = true; break; }
-    }
-    if (!ready) throw new Error(`Page did not load: ${source.src}`);
-    const settled = await send("Runtime.evaluate", { expression: "(async()=>{await window.__canvasComponentReady;await document.fonts.ready;await Promise.race([Promise.all([...document.images].map(image=>image.decode().catch(()=>{}))),new Promise(resolve=>setTimeout(resolve,4000))]);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));return true})()", awaitPromise: true, returnByValue: true });
-    if (settled.exceptionDetails) throw new Error(`Page did not settle: ${source.src}`);
-    const { data } = await send("Page.captureScreenshot", { format: "webp", quality: QUALITY, clip: { x: 0, y: 0, width: source.width, height: source.height, scale: THUMBNAIL_SIZE / Math.min(source.width, source.height) } });
-    return Buffer.from(data, "base64");
-  }
-
-  async function close() {
-    clearTimeout(timer);
-    const current = session; session = undefined;
-    if (current) await (await current.catch(() => null))?.stop();
-  }
-
-  return {
-    capture(source, base) {
-      const run = queue.then(() => take(source, base));
-      queue = run.catch(() => {}).then(() => { clearTimeout(timer); timer = setTimeout(close, idle); timer.unref?.(); });
-      return run;
-    },
-    close,
-  };
 }

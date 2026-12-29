@@ -1,7 +1,7 @@
 {
   "format": "desos-product-changelog",
   "version": 2,
-  "reviewedThrough": "fe6e7f58dd46e322e9e03f9772ce3a2e6b7757ac",
+  "reviewedThrough": "cdf980241f864a0e7b36a578139159a251415902",
   "names": {},
   "changes": {
     "2026-11-08": [
@@ -1015,6 +1015,38 @@
         "type": "new",
         "title": "New changes counted on the dock",
         "detail": "The Product change log icon shows how many changes you have not seen yet."
+      }
+    ],
+    "2026-12-29": [
+      {
+        "id": "e1e8f9",
+        "type": "new",
+        "title": "A Component Manager in the dock",
+        "detail": "Your components by group, with folders, search, drag and drop and undo, like the Page Manager."
+      },
+      {
+        "id": "cc064b",
+        "type": "new",
+        "title": "See what a component uses and where it is used",
+        "detail": "A component panel has Properties, Uses and Used in tabs, in fullscreen too. Click a component or page to go there, and back again."
+      },
+      {
+        "id": "5c795a",
+        "type": "improved",
+        "title": "Icons instead of small pictures",
+        "detail": "Pages, states and components show as a plain icon everywhere, like canvases."
+      },
+      {
+        "id": "c77d88",
+        "type": "faster",
+        "title": "No pictures made in the background",
+        "detail": "Opening lists no longer starts a hidden browser."
+      },
+      {
+        "id": "ade134",
+        "type": "improved",
+        "title": "Page Manager has the page icon",
+        "detail": "Its dock icon is the same window icon as pages, instead of a folder."
       }
     ]
   }

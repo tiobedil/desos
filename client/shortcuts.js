@@ -79,7 +79,7 @@ const sections = [
     ['Move the canvas while holding them (they stay in hand)', [['Space', drag]]],
     ['Put back what is in hand', [['Esc']]],
   ]],
-  ['Home screen · Canvas and Page Manager', [
+  ['Home screen · Canvas, Page and Component Manager', [
     ['Bring a window to the front', [[{ g: 'Click it, or its icon in the dock' }]]],
     ['Move or resize a window', [[{ g: 'Drag its title bar, or an edge or corner' }]]],
     ['Snap a window to the left or right half', [[{ g: 'Drag its title bar to the edge' }]]],

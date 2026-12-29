@@ -1,12 +1,10 @@
 import path from "node:path";
-import { access, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolveProject, loadProject, DEFAULT_STORAGE_KEY } from "./project.js";
 import { parseChangelog } from "./product-changelog.js";
-import { createCapturer } from "./capture.js";
-import { componentThumbnailId } from "../client/registry.js";
-import { componentWatchDirs, resolveModule } from "./component-scan.js";
+import { componentWatchDirs } from "./component-scan.js";
 import { componentErrorModule } from "./component-bundle.js";
 import { BoardError } from "./boards.js";
 import { defaultBoardName } from "../client/board-file.js";
@@ -15,16 +13,15 @@ import { PROJECT_GROUPS } from "./document/commands/index.js";
 
 const PRODUCT_CHANGELOG_READS = new Set(["productChangelog.list", "productChangelog.get", "productChangelog.search"]);
 import { cleanTree } from "../client/folder-tree.js";
-import { createFolderFile, PAGE_FOLDERS_FORMAT } from "./folder-file.js";
+import { createFolderFile, PAGE_FOLDERS_FORMAT, COMPONENT_FOLDERS_FORMAT } from "./folder-file.js";
+import { analyzeUsage } from "./component-usage.js";
 import { DocumentError } from "./document/format.js";
 import { stateRoute, STATE_PATH } from "./states/routes.js";
-import { bootUrl, CANVAS_HOST } from "./states/recipe.js";
-import { stateSource, stateThumbnailId } from "../client/registry.js";
+import { CANVAS_HOST } from "./states/recipe.js";
 
 const CLIENT = fileURLToPath(new URL("../client", import.meta.url));
 const DEFAULT_STORAGE_EXPORT = /export\s+(?:const|let|var)\s+storageKey\b|export\s*\{[^}]*\bstorageKey\b/;
 
-const THUMBNAIL_FRAME = 200;
 // The canvas is served under /desos. Its old address, /canvas, is still answered: it redirects here (see layoutsApi).
 const OLD_BASE_PATH = "/canvas";
 const API_PATH = "/desos/api";
@@ -68,27 +65,6 @@ function localProblem(request, write) {
   return null;
 }
 
-/** Components as the thumbnail maker sees them: a page to open and a size. */
-export function componentFrames(components) {
-  return components.map(component => ({
-    id: componentThumbnailId(component.id),
-    src: `/desos/component.html?component=${encodeURIComponent(component.id)}&thumbnail=1`,
-    // A small square, not the frame's own size, and the component scaled up to
-    // fill it (component-runtime.js): in a picture of the whole frame a button would be a dot.
-    width: THUMBNAIL_FRAME, height: THUMBNAIL_FRAME,
-  }));
-}
-
-/** States as the thumbnail maker sees them: the state's boot page on a host of its own, done when the state is reached. */
-export function stateFrames(screens, states, origin) {
-  const { port, protocol } = new URL(origin);
-  return states.filter(state => !state.error).map(state => {
-    const source = stateSource(state, screens.find(screen => screen.id === state.page));
-    return { id: stateThumbnailId(state.id), width: source.width, height: source.height, done: "window.__desosState !== undefined",
-      src: bootUrl({ protocol, port, instance: `thumbnail-${state.page}-${state.name}`, state: state.id }) };
-  });
-}
-
 /**
  * The canvas as seen by a development server.
  *
@@ -103,9 +79,6 @@ export function stateFrames(screens, states, origin) {
  *   interfaceKitBundle()     the development-only Interface Kit script
  *   componentModule(id)      the script of one component frame, for
  *                            /desos/components/<id>.js (locate() names the id)
- *   ensureThumbnail(pathname, origin)
- *                            before serving /desos/thumbnails/<id>.webp: makes it
- *                            when the screen has none yet (see below)
  *   layoutsApi(request, response)
  *                            answers /desos/api/..., where the canvases, their boards
  *                            and folders are kept in the project; resolves true when it answered
@@ -115,30 +88,11 @@ export function stateFrames(screens, states, origin) {
 export function createCanvasHost(options = {}) {
   const project = resolveProject(options);
   let kit;
-  // Thumbnails are made on demand, one browser at a time, and a failure is not retried for a while.
-  const shots = createCapturer();
-  const making = new Map(), failed = new Map();
   // The canvas page asks for project.js, then for every frame on it at once. The frames
   // reuse that scan instead of each scanning again; one it does not name scans afresh.
   let lastLoad = null;
   const load = () => (lastLoad = loadProject(project).catch(error => { lastLoad = null; throw error; }));
   const recent = () => lastLoad ?? load();
-
-  /** A component thumbnail is stale once the component's file changed after it was made. */
-  async function stale(id, file) {
-    const component = (await recent()).components.find(item => componentThumbnailId(item.id) === id);
-    if (!component || component.render) return false;
-    const target = await resolveModule(project.projectDir, component.module);
-    if (!target.file) return false;
-    const [picture, source] = await Promise.all([stat(file), stat(target.file)]);
-    return source.mtimeMs > picture.mtimeMs;
-  }
-
-  /** What a thumbnail id pictures: a screen, or a component in its frame. */
-  async function thumbnailSource(id, origin) {
-    const find = ({ screens, components, states }) => screens.find(screen => screen.id === id) ?? componentFrames(components).find(frame => frame.id === id) ?? stateFrames(screens, states, origin).find(frame => frame.id === id);
-    return find(await recent()) ?? find(await load());
-  }
 
   const canvasDocument = async () => createCanvasDocument(project, await recent());
 
@@ -150,8 +104,8 @@ export function createCanvasHost(options = {}) {
     const loaded = given ?? await loadProject(project, { scan: false });
     const doc = createCanvasDocument(project, loaded);
     const { trees, hash } = await doc.pageFolders.read();
-    const pages = loaded.screens.map(page => ({ id: page.id, title: page.title, kind: page.kind, src: page.src, preset: page.preset, width: page.width, height: page.height, thumbnail: `/desos/thumbnails/${encodeURIComponent(page.id)}.webp` }));
-    const states = loaded.states.map(({ id, page, name, title, description, error }) => ({ id, page, name, title: title ?? name, ...(description ? { description } : {}), ...(error ? { error } : {}), thumbnail: `/desos/thumbnails/${encodeURIComponent(stateThumbnailId(id))}.webp` }));
+    const pages = loaded.screens.map(page => ({ id: page.id, title: page.title, kind: page.kind, src: page.src, preset: page.preset, width: page.width, height: page.height }));
+    const states = loaded.states.map(({ id, page, name, title, description, error }) => ({ id, page, name, title: title ?? name, ...(description ? { description } : {}), ...(error ? { error } : {}) }));
     const kept = Object.fromEntries(Object.entries(trees).map(([name, tree]) => [name, cleanTree(tree)]));
     return { pages, states, trees: kept, hash, warnings: loaded.warnings ?? [], config: path.relative(project.root, project.configFile), file: path.relative(project.root, project.pageFoldersFile) };
   }
@@ -164,6 +118,24 @@ export function createCanvasHost(options = {}) {
     await walk(project.statesDir);
     return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 16);
   }
+
+  /** What the Component Manager needs beside the components themselves (the canvas's project.js lists those): their folders. */
+  async function componentsListing() {
+    const { trees } = await createCanvasDocument(project, await loadProject(project, { scan: false })).componentFolders.read();
+    return { trees: Object.fromEntries(Object.entries(trees).map(([name, tree]) => [name, cleanTree(tree)])), file: path.relative(project.root, project.componentFoldersFile) };
+  }
+  /** Changes when pages.js, the component folders or a file where components live change. */
+  async function componentsVersion() {
+    const parts = [];
+    const add = async file => { const info = await stat(file).catch(() => null); parts.push(`${file}:${info ? `${info.size}:${info.mtimeMs}` : "-"}`); };
+    await add(project.configFile); await add(project.componentFoldersFile);
+    const walk = async folder => { for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) { if (entry.name === "node_modules" || entry.name.startsWith(".")) continue; const full = path.join(folder, entry.name); if (entry.isDirectory()) await walk(full); else await add(full); } };
+    for (const folder of componentWatchDirs(project)) await walk(folder);
+    return createHash("sha256").update(parts.join("|")).digest("hex").slice(0, 16);
+  }
+  // Reading the source of every page takes a moment on a large project: requests that arrive together share one reading.
+  let reading = null;
+  const usage = () => (reading ??= load().then(loaded => analyzeUsage(project, loaded)).finally(() => { reading = null; }));
 
   /** A fingerprint of what the Product change log app shows: the pages, and the change log's own file. */
   async function changelogVersion() {
@@ -205,6 +177,9 @@ export function createCanvasHost(options = {}) {
    *   GET    /desos/api/product-changelog/ids          { stamp, ids }: the id of every change, for the count on the dock icon; only { stamp } when ?stamp= is current
    *   GET    /desos/api/product-changelog/version      { version }: changes when a page, a state, the page folders or the change log change
    *   GET    /desos/api/pages/version                  { version }: changes when pages.js, a state or the page folders change
+   *   GET    /desos/api/components                     { trees, file, version }: the component folders
+   *   GET    /desos/api/components/version             { version }: changes when a component's source or the folders change
+   *   GET    /desos/api/components/usage               { uses, pages, unmapped, error? }: what each component uses, and on which pages it is
    *   GET    /desos/api/schema
    * A folder's path is its names joined by "/", percent-encoded as one piece.
    */
@@ -218,8 +193,9 @@ export function createCanvasHost(options = {}) {
       const body = await readJson(request) ?? {};
       const commands = Array.isArray(body.commands) ? body.commands : [];
       if (commands.some(entry => typeof entry?.command === "string" && entry.command.startsWith("productChangelog.") && !PRODUCT_CHANGELOG_READS.has(entry.command))) throw new BoardError(403, "Only an agent writes the product change log (desos do), never the canvas.");
-      if (!commands.length || !commands.every(entry => typeof entry?.command === "string" && PROJECT_GROUPS.has(entry.command.split(".")[0]))) throw new BoardError(400, "Only canvas.*, canvasFolder.* and pageFolder.* commands run here; a board's commands go to its own address.");
-      const fresh = createCanvasDocument(project, await loadProject(project, { scan: false }));
+      if (!commands.length || !commands.every(entry => typeof entry?.command === "string" && PROJECT_GROUPS.has(entry.command.split(".")[0]))) throw new BoardError(400, "Only canvas.*, component.* and folder commands run here; a board's commands go to its own address.");
+      // Only the component commands need the components found in the source.
+      const fresh = createCanvasDocument(project, await loadProject(project, { scan: commands.some(entry => entry.command.startsWith("component")) }));
       reply(response, 200, await fresh.apply(commands));
       return;
     }
@@ -227,6 +203,13 @@ export function createCanvasHost(options = {}) {
       if (canvasId === "version") reply(response, 200, { version: await pagesVersion() });
       else if (canvasId === undefined) reply(response, 200, { ...(await pagesListing()), version: await pagesVersion() });
       else throw new BoardError(404, "That is not something the pages can do.");
+      return;
+    }
+    if (first === "components" && method === "GET") {
+      if (canvasId === "version") reply(response, 200, { version: await componentsVersion() });
+      else if (canvasId === "usage") reply(response, 200, await usage());
+      else if (canvasId === undefined) reply(response, 200, { ...(await componentsListing()), version: await componentsVersion() });
+      else throw new BoardError(404, "That is not something the components can do.");
       return;
     }
     if (first === "product-changelog" && method === "GET") {
@@ -347,7 +330,6 @@ export function createCanvasHost(options = {}) {
       if (local === "/project.js") return { directory: project.projectDir, localPath: `/${path.basename(project.configFile)}`, project: true };
       const component = /^\/components\/([a-z0-9][a-z0-9-]*)\.js$/.exec(local);
       if (component) return { directory: CLIENT, localPath: local, component: component[1] };
-      if (local.startsWith("/thumbnails/")) return { directory: project.thumbnailsDir, localPath: local.slice("/thumbnails".length) };
       return { directory: CLIENT, localPath: local };
     },
 
@@ -362,7 +344,8 @@ export function createCanvasHost(options = {}) {
       const storage = DEFAULT_STORAGE_EXPORT.test(source) ? "" : `export const storageKey = ${JSON.stringify(DEFAULT_STORAGE_KEY)};\n`;
       // The page folders (the Page Manager's), so the Add pages panel shows the same folders.
       const folders = (await createFolderFile({ file: project.pageFoldersFile, format: PAGE_FOLDERS_FORMAT }).read()).trees;
-      return `${source}\n${storage}export const autoComponents = ${JSON.stringify(autoComponents)};\nexport const componentIssues = ${JSON.stringify(componentIssues)};\nexport const componentScan = ${JSON.stringify(componentScan)};\nexport const states = ${JSON.stringify(states.map(({ recipe, file, ...state }) => state))};\nexport const pageFolders = ${JSON.stringify(folders)};\n`;
+      const componentFolders = (await createFolderFile({ file: project.componentFoldersFile, format: COMPONENT_FOLDERS_FORMAT }).read()).trees;
+      return `${source}\n${storage}export const autoComponents = ${JSON.stringify(autoComponents)};\nexport const componentIssues = ${JSON.stringify(componentIssues)};\nexport const componentScan = ${JSON.stringify(componentScan)};\nexport const states = ${JSON.stringify(states.map(({ recipe, file, ...state }) => state))};\nexport const pageFolders = ${JSON.stringify(folders)};\nexport const componentFolders = ${JSON.stringify(componentFolders)};\n`;
     },
 
     /** `bridge` goes into every framed screen; `tools` only into one framed by the canvas itself. */
@@ -373,36 +356,8 @@ export function createCanvasHost(options = {}) {
       return { bridge, tools };
     },
 
-    /**
-     * Make the thumbnail a request asks for, when it is missing and the screen exists.
-     * Returns true when the file is there afterwards. Without a Chromium on this
-     * computer it returns false and the canvas simply shows no picture.
-     *   origin  where the dev server is, for example "http://localhost:4400"
-     */
-    async ensureThumbnail(pathname, origin) {
-      const match = /^\/desos\/thumbnails\/([^/]+)\.webp$/.exec(pathname);
-      if (!match) return false;
-      const id = match[1];
-      const file = path.join(project.thumbnailsDir, `${id}.webp`);
-      let had = false;
-      try {
-        await access(file); had = true;
-        // A screen's picture stays until refreshed by hand; a component's is redrawn once its source changed.
-        if (!id.startsWith("component-") || !(await stale(id, file).catch(() => false))) return true;
-      } catch { /* missing: make it */ }
-      // The old picture is better than none while a new one cannot be made.
-      if (Date.now() - (failed.get(id) ?? 0) < 30000) return had;
-      if (!making.has(id)) {
-        making.set(id, (async () => {
-          const source = await thumbnailSource(id, origin);
-          if (!source) return had;
-          await mkdir(project.thumbnailsDir, { recursive: true });
-          await writeFile(file, await shots.capture(source, origin));
-          return true;
-        })().catch(() => { failed.set(id, Date.now()); return had; }).finally(() => making.delete(id)));
-      }
-      return making.get(id);
-    },
+    /** desOS makes no thumbnails any more. Kept so a host that still calls it keeps serving; it does nothing. */
+    async ensureThumbnail() { return false; },
 
     /**
      * The canvases, their boards and folders, over HTTP (see `canvasesRoute` above for the routes). Pass every request to it before the

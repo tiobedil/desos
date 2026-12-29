@@ -1,5 +1,6 @@
-// The home screen (/desos/ without a canvas in the address): a desktop (a faded dithered photo, home/wallpaper.js) with a dock of four apps, Canvas (every canvas of
-// the project), Page Manager (the project's pages and their states, in folders), Product change log (what changed in the product, per page) and Settings (theme, change log, install guide). No window is open when it loads; each
+// The home screen (/desos/ without a canvas in the address): a desktop (a faded dithered photo, home/wallpaper.js) with a dock of five apps, Canvas (every canvas of
+// the project), Page Manager (the project's pages and their states, in folders), Component Manager (its components, in
+// folders), Product change log (what changed in the product, per page) and Settings (theme, change log, install guide). No window is open when it loads; each
 // app opens in a window that moves, resizes and closes (home/windows.js). Desktop only: a phone gets the device notice.
 import './legacy-storage.js';
 import { h, Icon } from './ui/index.js';
@@ -8,6 +9,7 @@ import { call, API } from './canvas-api.js';
 import { createDesktop } from './home/windows.js';
 import { CanvasApp } from './home/canvas-app.js';
 import { PageManager } from './home/page-manager.js';
+import { ComponentManager } from './home/component-manager.js';
 import { SettingsApp } from './home/settings-app.js';
 import { ChangelogApp } from './home/changelog-app.js';
 import { updateAvailable, onUpdateChange, watchForUpdates } from './home/update-state.js';
@@ -37,7 +39,8 @@ const layer = h('div', { class: 'os-windows' });
 const browsers = new Map();
 const apps = [
   { id: 'canvas', title: 'Canvas', icon: 'canvas', make: () => CanvasApp({ say, storageKey, run }) },
-  { id: 'pages', title: 'Page Manager', icon: 'folder', make: () => PageManager({ say, storageKey, run }) },
+  { id: 'pages', title: 'Page Manager', icon: 'window', make: () => PageManager({ say, storageKey, run }) },
+  { id: 'components', title: 'Component Manager', icon: 'component', make: () => ComponentManager({ say, storageKey, run }) },
   { id: 'changelog', title: 'Product change log', icon: 'changelog', make: () => ChangelogApp({ storageKey }) },
   { id: 'settings', title: 'Settings', icon: 'gear', make: () => SettingsApp({ storageKey }) },
 ].map(app => ({
@@ -53,8 +56,8 @@ const apps = [
 }));
 const dockButtons = new Map(apps.map(app => [app.id, h('button', { type: 'button', class: 'os-dock-app', id: `os-dock-${app.id}`, dataset: { app: app.id, tooltip: app.title, tooltipPlacement: 'top' }, 'aria-label': app.title, 'aria-pressed': 'false' },
   h('span', { class: 'os-dock-icon', dataset: { app: app.id } }, Icon(app.icon)), h('span', { class: 'os-dock-dot', 'aria-hidden': 'true' }))]));
-// A line sets Settings apart from the two apps that hold your work.
-const dock = h('nav', { class: 'os-dock', 'aria-label': 'Apps' }, dockButtons.get('canvas'), dockButtons.get('pages'), dockButtons.get('changelog'), h('span', { class: 'os-dock-divider', role: 'separator', 'aria-orientation': 'vertical' }), dockButtons.get('settings'));
+// A line sets Settings apart from the apps that hold your work.
+const dock = h('nav', { class: 'os-dock', 'aria-label': 'Apps' }, dockButtons.get('canvas'), dockButtons.get('pages'), dockButtons.get('components'), dockButtons.get('changelog'), h('span', { class: 'os-dock-divider', role: 'separator', 'aria-orientation': 'vertical' }), dockButtons.get('settings'));
 const desktop = h('main', { class: 'os-desktop', 'aria-label': 'Home screen' }, layer, toast, dock);
 mountWallpaper(desktop);
 document.body.append(desktop,

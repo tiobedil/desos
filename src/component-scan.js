@@ -106,7 +106,7 @@ export async function readSource(file, source) {
 
 // ---- Reading props from TypeScript ----------------------------------------------
 
-function loadTypeScript(root) {
+export function loadTypeScript(root) {
   try { return createRequire(path.join(root, "package.json"))("typescript"); } catch { return null; }
 }
 

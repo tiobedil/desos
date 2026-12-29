@@ -1,18 +1,20 @@
 // Placing new frames: after picking pages or components in Add pages, a small card rides at the
-// bottom right of the pointer (the page's thumbnail, or the count when there are several) until
+// bottom right of the pointer (its icon, with the count when there are several) until
 // the person clicks the canvas, or, when they dragged rows out of the panel, lets go over it.
 // The frames then land with their top left where that happened. Escape, or a click anywhere
 // that is not the canvas, puts them back. Moving the canvas does not: the wheel, Space+drag and the
 // middle button pan it as always, and so does a plain press that turns into a drag (it is a click,
 // and so a placement, only when the pointer is let go close to where it went down).
 //
-//   const placer = createPlacer({ viewport, thumbnail: id => url, place: (ids, tabId, x, y) => boolean, pan: pointerEvent => void })
+//   const placer = createPlacer({ viewport, icon: id => name, place: (ids, tabId, x, y) => boolean, pan: pointerEvent => void })
 //   placer.begin(ids, tabId, { x, y }, dragging)
 //   placer.active     true while a card follows the pointer
+import { Icon } from './ui/index.js';
+
 export const GHOST_OFFSET = 12;
 const DRAG_DISTANCE = 4;
 
-export function createPlacer({ viewport, thumbnail, place, pan }) {
+export function createPlacer({ viewport, icon, place, pan }) {
   let current = null, pointer = null, press = null;
   addEventListener('pointermove', event => {
     pointer = { x: event.clientX, y: event.clientY };follow();
@@ -38,13 +40,7 @@ export function createPlacer({ viewport, thumbnail, place, pan }) {
     end();
     current = { ids, tabId, dragging };
     pointer = at ?? pointer ?? { x: innerWidth / 2, y: innerHeight / 2 };
-    const url = ids.length === 1 ? thumbnail(ids[0]) : null;
-    ghost.replaceChildren();ghost.dataset.count = ids.length > 1 ? 'true' : 'false';
-    if (url) {
-      const image = document.createElement('img');image.src = url;image.alt = '';image.draggable = false;
-      image.addEventListener('error', () => image.remove(), { once: true });
-      ghost.append(image);
-    } else if (ids.length > 1) ghost.textContent = String(ids.length);
+    ghost.replaceChildren(Icon(icon(ids[0])), ...(ids.length > 1 ? [String(ids.length)] : []));ghost.dataset.count = ids.length > 1 ? 'true' : 'false';
     ghost.hidden = false;follow();
     document.body.toggleAttribute('data-placing', true);
   }

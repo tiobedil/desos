@@ -13,8 +13,15 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'The home screen has a new app, Component Manager, which sorts your components into folders the way the Page Manager does for pages. A component frame now says what it uses and which pages use it, and takes you there. Pictures of pages and components are gone: each shows as a simple icon.',
+    items: [
+      { type: 'new', text: 'A new Component Manager in the dock: your components by group, with folders, search, drag and drop, Move to and undo, like the Page Manager.' },
+      { type: 'new', text: 'The panel of a component frame has Properties, Uses and Used in tabs with a count on each list, in fullscreen too: see the components it is built from and the pages it is on, click one to go to it, and back again.' },
+      { type: 'improved', text: 'The Components tab of Add pages shows the same folders as the Component Manager.' },
+      { type: 'improved', text: 'Pages, states and components show as a plain icon everywhere, like canvases, instead of a small picture in a box.' },
+      { type: 'improved', text: 'The Page Manager has the same window icon as pages, in the dock and on its window, instead of a folder.' },
+      { type: 'faster', text: 'No pictures are made in the background any more, so opening lists no longer starts a hidden browser.' },
+    ],
   },
   {
     version: '3.0.5',

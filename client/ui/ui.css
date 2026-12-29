@@ -261,9 +261,9 @@ body:has(.ui-menu:popover-open) iframe { pointer-events: none !important; }
 }
 .ui-segment:hover { background: var(--canvas-button-hover); color: var(--canvas-text); }
 .ui-segment:active { background: var(--canvas-button-pressed); transform: scale(.97); }
-.ui-segment[aria-checked="true"] { background: var(--canvas-button); box-shadow: var(--canvas-shadow-button); color: var(--canvas-text); }
-.ui-segment[aria-checked="true"]:hover { background: var(--canvas-button-hover); }
-.ui-segment[aria-checked="true"]:active { background: var(--canvas-button-pressed); }
+.ui-segment:is([aria-checked="true"], [aria-selected="true"]) { background: var(--canvas-button); box-shadow: var(--canvas-shadow-button); color: var(--canvas-text); }
+.ui-segment:is([aria-checked="true"], [aria-selected="true"]):hover { background: var(--canvas-button-hover); }
+.ui-segment:is([aria-checked="true"], [aria-selected="true"]):active { background: var(--canvas-button-pressed); }
 .ui-segment:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: 1px; }
 
 /* ---- Row, checkbox, disclosure -----------------------------------------------
@@ -422,8 +422,8 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
 .ui-spotlight-row[data-active][data-checked="true"] { background: var(--canvas-selected); }
 .ui-spotlight-row[data-disabled] { opacity: .5; cursor: default; }
 .ui-spotlight-row[data-disabled]:hover { background: transparent; }
-.ui-spotlight-thumb { flex: none; width: var(--canvas-spotlight-thumb); aspect-ratio: 1; overflow: hidden; border: var(--canvas-border) solid transparent; border-radius: var(--canvas-checkbox-radius); background: var(--canvas-button); box-shadow: var(--canvas-shadow-button); pointer-events: none; }
-.ui-spotlight-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.ui-spotlight-icon { flex: none; width: var(--canvas-spotlight-icon); aspect-ratio: 1; display: inline-flex; align-items: center; justify-content: center; color: var(--canvas-muted); pointer-events: none; }
+.ui-spotlight-icon .ui-icon, .ui-spotlight-icon svg { width: 18px; height: 18px; }
 .ui-spotlight-label { flex: 1; min-width: 0; }
 /* How many of a row are on the canvas: the number alone, accent on a faded accent. */
 .ui-spotlight-count[hidden] { display: none; }
@@ -437,8 +437,7 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
 .ui-spotlight-folder-chevron .ui-chevron { rotate: -90deg; transition: rotate var(--tactile-in) var(--tactile-ease); }
 .ui-spotlight-folder[aria-expanded="true"] .ui-spotlight-folder-chevron .ui-chevron { rotate: 0deg; }
 /* A folder is the solid, tinted folder of the file manager, with no box around it. */
-.ui-spotlight-folder-icon { display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; box-shadow: none; color: color-mix(in oklch, var(--canvas-accent) 62%, white); }
-.ui-spotlight-folder-icon .ui-icon, .ui-spotlight-folder-icon svg { width: 18px; height: 18px; }
+.ui-spotlight-folder-icon { color: color-mix(in oklch, var(--canvas-accent) 62%, white); }
 .ui-spotlight-folder-count { flex: none; color: var(--canvas-muted); font-variant-numeric: tabular-nums; padding-inline-end: calc(var(--canvas-padding) / 2); }
 /* With a query, which folders a row sits in. */
 .ui-spotlight-path[hidden] { display: none; }
@@ -516,6 +515,11 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
 .ui-dial-header { display: flex; align-items: center; gap: 2px; flex: none; padding: 6px 6px 6px 14px; border-bottom: var(--canvas-hairline) solid var(--canvas-line); }
 .ui-dial-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .ui-dial-header .ui-button { width: 28px; height: 28px; padding: 0; }
+.ui-dial-tabs { flex: none; padding: 6px 10px; border-bottom: var(--canvas-hairline) solid var(--canvas-line); }
+.ui-dial-tabs[hidden], .ui-dial-pane[hidden], .ui-dial-header .ui-button[hidden] { display: none; }
+.ui-dial-tabs .ui-segment { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; white-space: nowrap; }
+.ui-dial-tab-count { box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--canvas-accent); background: color-mix(in oklab, var(--canvas-accent) 14%, transparent); }
+.ui-dial-pane { display: flex; flex: none; flex-direction: column; }
 .ui-dial-body { display: flex; flex-direction: column; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 4px 14px 8px; }
 .ui-dial-row { display: flex; align-items: center; gap: var(--canvas-gap); flex: none; min-height: 36px; }
 .ui-dial-row[data-layout="stacked"] { flex-direction: column; align-items: stretch; gap: 4px; padding-block: 6px; }
@@ -527,6 +531,23 @@ body:has(.ui-spotlight:popover-open) iframe { pointer-events: none !important; }
 .ui-dial-row .ui-select [data-field-label] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-dial-row[data-type="number"] .ui-dial-input { flex: none; width: 72px; text-align: right; }
 .ui-dial-empty { margin: 0; padding: var(--canvas-padding) 0; color: var(--canvas-muted); }
+/* Below a component's controls: what it uses and the pages it is on (component-usage.js). */
+.cu { flex: none; display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+.cu [hidden] { display: none; }
+.cu > .ui-input-wrap { position: sticky; top: 0; z-index: 1; margin-bottom: 2px; background: var(--canvas-panel); }
+.cu-list { display: flex; flex-direction: column; margin: 0 -8px; padding: 0; list-style: none; }
+.cu-row { position: relative; display: flex; align-items: center; border-radius: 6px; content-visibility: auto; contain-intrinsic-height: auto 32px; }
+.cu-row:hover, .cu-row:focus-within { background: var(--canvas-button-hover); }
+.cu-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: var(--canvas-text); font: inherit; text-align: left; cursor: pointer; }
+.cu-go:focus-visible { outline: var(--canvas-ring) solid var(--canvas-focus); outline-offset: -2px; }
+.cu-go .ui-icon { flex: none; width: 15px; height: 15px; color: var(--canvas-muted); }
+.cu-name { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 16px; }
+.cu-row[data-here="true"] .cu-go .cu-mark { color: var(--canvas-accent); }
+.cu-go .cu-mark { margin-left: 28px; }
+.cu-row > .cu-open { position: absolute; right: 29px; opacity: 0; }
+.cu-row:hover > .cu-open, .cu-row:focus-within > .cu-open { opacity: 1; }
+@media (hover: none) { .cu-row > .cu-open { opacity: 1; } }
+.cu-note { margin: 0; padding: 2px 0 4px; color: var(--canvas-muted); line-height: 16px; text-wrap: pretty; }
 .ui-dial-button { display: grid; place-items: center; width: var(--canvas-float-size); height: var(--canvas-float-size); padding: 0; border: 0; border-radius: 50%; background: var(--canvas-float-surface); color: var(--canvas-float-ink); cursor: pointer; touch-action: none; user-select: none; transition: transform var(--tactile-press) var(--tactile-ease), background-color var(--tactile-press) var(--tactile-ease); }
 .ui-dial-button .ui-icon { width: var(--canvas-float-icon); height: var(--canvas-float-icon); }
 .ui-dial-button:active { transform: scale(.97); }

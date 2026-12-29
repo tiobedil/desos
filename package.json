@@ -39,7 +39,6 @@
     "./server": "./src/server.js",
     "./build": "./src/build.js",
     "./project": "./src/project.js",
-    "./thumbnails": "./src/thumbnails.js",
     "./document": "./src/document/index.js",
     "./state-preload": "./src/states/preload.js",
     "./bin/desos.mjs": "./bin/desos.mjs",

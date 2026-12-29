@@ -43,7 +43,6 @@ export const presets = {
 // options, min, max, step }. A number with both min and max is a slider.
 export const componentFrameworks = ['react', 'dom'];
 export const componentSourceId = id => `component:${id}`;
-export const componentThumbnailId = id => `component-${id}`;
 const controlTypes = ['select', 'boolean', 'text', 'number'];
 const primitive = value => ['string', 'number', 'boolean'].includes(typeof value);
 
@@ -114,7 +113,6 @@ export function validateComponents(components) {
 
 // A state of a page (see src/states): the page, put into one state by a recipe. It is a source like a component: added
 // from the panel (nested under its page) and placed as many times as wanted, each frame of it on a host of its own.
-export const stateThumbnailId = id => `state-${id.slice('state:'.length).replace('/', '--')}`;
 /** The source a state frame comes from: its page's size and group. Its title names the page and the state ("Sign in - Empty"),
  * so a state frame says what it is a state of; `stateTitle` is the state's own (the Add pages panel nests it under its page). */
 export function stateSource(state, page) {

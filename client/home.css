@@ -7,7 +7,7 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 
 :root {
   --os-dock-icon: 40px; --os-dock-pad: 10px; --os-dock-gap: 10px; --os-dock-icon-radius: 10px;
-  --os-indigo: oklch(0.52 0.19 275); --os-amber: oklch(0.8 0.15 75); --os-amber-ink: oklch(0.36 0.08 60); --os-graphite: oklch(0.5 0.015 260); --os-emerald: oklch(0.62 0.15 160); --os-window-radius: 12px; --os-titlebar: 48px; --os-sidebar: 188px;
+  --os-indigo: oklch(0.52 0.19 275); --os-amber: oklch(0.8 0.15 75); --os-amber-ink: oklch(0.36 0.08 60); --os-graphite: oklch(0.5 0.015 260); --os-emerald: oklch(0.62 0.15 160); --os-rose: oklch(0.6 0.19 15); --os-window-radius: 12px; --os-titlebar: 48px; --os-sidebar: 188px;
   --os-close: 14px; --os-close-color: oklch(0.68 0.19 25); --os-tile: 132px; --os-row: 40px;
 }
 
@@ -30,6 +30,7 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
   box-shadow: inset 0 1px 0 color-mix(in oklch, white 45%, transparent), inset 0 -1px 0 color-mix(in oklch, black 18%, transparent), 0 0 0 .5px color-mix(in oklch, var(--tone) 60%, black), 0 1px 2px color-mix(in oklch, black 22%, transparent), 0 3px 8px color-mix(in oklch, var(--tone) 30%, transparent); }
 .os-dock-icon .ui-icon { width: 22px; height: 22px; filter: drop-shadow(0 1px 0 color-mix(in oklch, black 22%, transparent)); }
 .os-dock-icon[data-app="pages"] { --tone: var(--os-amber); color: var(--os-amber-ink); }
+.os-dock-icon[data-app="components"] { --tone: var(--os-rose); }
 .os-dock-icon[data-app="changelog"] { --tone: var(--os-emerald); }
 .os-dock-icon[data-app="settings"] { --tone: var(--os-graphite); }
 .os-dock-icon[data-app="pages"] .ui-icon { filter: drop-shadow(0 1px 0 color-mix(in oklch, white 40%, transparent)); }
@@ -130,7 +131,8 @@ body { margin: 0; overflow: hidden; font: var(--canvas-font)/1.5 system-ui, sans
 .fm-sidebar { flex: none; width: var(--os-sidebar); display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: var(--canvas-hairline) solid var(--canvas-line); background: color-mix(in oklch, var(--canvas-surface) 55%, var(--canvas-panel)); min-height: 0; overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; }
 .fm-space { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: var(--canvas-radius); background: none; color: var(--canvas-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .fm-space .ui-icon { width: 16px; height: 16px; color: var(--canvas-muted); }
-.fm-space span:first-of-type { flex: 1; }
+.fm-space { flex: none; }
+.fm-space span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-space-count { color: var(--canvas-muted); font-variant-numeric: tabular-nums; font-size: var(--canvas-font); }
 .fm-space:hover { background: var(--canvas-button-hover); }
 /* The list you are on looks like the open board in the Layers panel of a canvas: the same chosen look as every pressed row (ui.css, .ui-row[aria-pressed="true"]), sunk into a well, in the regular weight. */
@@ -154,15 +156,12 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 /* On a chosen row the arrow's hover is a deeper shade of that row's accent, not grey. */
 .fm-entry[aria-selected="true"] .fm-twisty[data-fold]:hover { background: color-mix(in oklab, var(--canvas-accent) 22%, var(--canvas-panel)); }
 
-/* Big pictures */
+/* Big icons */
 .fm[data-view="grid"] .fm-list { display: grid; grid-template-columns: repeat(auto-fill, var(--os-tile)); gap: 12px; align-content: start; justify-content: start; }
 .fm-entry { position: relative; border-radius: 10px; cursor: default; user-select: none; -webkit-user-select: none; }
-/* A tile's edge is the picture's corner plus the same gap on every side, so the two curves stay concentric. */
+/* A tile's edge is the icon box's corner plus the same gap on every side, so the two curves stay concentric. */
 .fm[data-view="grid"] .fm-entry { --tile-gap: 8px; --tile-pic-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: var(--tile-gap); border-radius: calc(var(--tile-pic-radius) + var(--tile-gap)); text-align: center; }
-.fm[data-view="grid"] .fm-icon, .fm[data-view="grid"] .fm-thumb { width: 100%; aspect-ratio: 4 / 3; display: grid; place-items: center; border-radius: var(--tile-pic-radius); overflow: hidden; }
-.fm[data-view="grid"] .fm-thumb { background: var(--canvas-well); box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge); }
-.fm[data-view="grid"] .fm-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-.fm[data-view="grid"] .fm-thumb > .ui-icon { width: 36px; height: 36px; color: var(--canvas-muted); }
+.fm[data-view="grid"] .fm-icon { width: 100%; aspect-ratio: 4 / 3; display: grid; place-items: center; border-radius: var(--tile-pic-radius); overflow: hidden; }
 .fm[data-view="grid"] .fm-icon .ui-icon { width: 48px; height: 48px; color: var(--canvas-muted); }
 .fm[data-view="grid"] .fm-folder-icon .ui-icon { width: 56px; height: 56px; color: color-mix(in oklch, var(--canvas-accent) 62%, white); }
 .fm-text { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
@@ -193,10 +192,8 @@ html[data-tabbing] .fm-list:focus-visible .fm-entry[data-active], .fm[data-keybo
 /* List */
 .fm[data-view="list"] .fm-list { display: flex; flex-direction: column; gap: 1px; }
 .fm[data-view="list"] .fm-entry { display: flex; align-items: center; gap: 10px; min-height: var(--os-row); padding: 4px 10px; border-radius: var(--canvas-radius); }
-.fm[data-view="list"] .fm-icon, .fm[data-view="list"] .fm-thumb { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; overflow: hidden; }
-.fm[data-view="list"] .fm-thumb { background: var(--canvas-well); box-shadow: 0 0 0 var(--canvas-edge-w) var(--canvas-edge); }
-.fm[data-view="list"] .fm-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-.fm[data-view="list"] .fm-icon .ui-icon, .fm[data-view="list"] .fm-thumb > .ui-icon { width: 18px; height: 18px; color: var(--canvas-muted); }
+.fm[data-view="list"] .fm-icon { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; overflow: hidden; }
+.fm[data-view="list"] .fm-icon .ui-icon { width: 18px; height: 18px; color: var(--canvas-muted); }
 .fm[data-view="list"] .fm-folder-icon .ui-icon { color: color-mix(in oklch, var(--canvas-accent) 62%, white); }
 .fm[data-view="list"] .fm-text { flex: 1; flex-direction: row; align-items: baseline; gap: 12px; }
 .fm[data-view="list"] .fm-name { flex: 1 1 auto; }

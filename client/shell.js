@@ -169,7 +169,7 @@ function menus() {
       MenuItem({ id: 'fit', icon: 'fit-all', tooltip: 'See everything on the canvas at once', shortcut: 'shift+1', 'aria-keyshortcuts': 'Shift+1', 'data-tooltip-disabled': 'Add something to the canvas to use this.' }, 'Fit all'),
       MenuItem({ id: 'fit-screen', icon: 'fit-selection', tooltip: 'Fill the window with what you selected', shortcut: 'shift+2', 'aria-keyshortcuts': 'Shift+2', 'data-tooltip-disabled': 'Select something to use this.' }, 'Fit to frame')),
     Menu({ id: 'layers-menu', label: 'More' },
-      MenuItem({ id: 'home-menu-open', icon: 'home', as: 'a', href: '/desos/', tooltip: 'Every canvas of the project, and the Page Manager' }, 'Home screen'),
+      MenuItem({ id: 'home-menu-open', icon: 'home', as: 'a', href: '/desos/', tooltip: 'Every canvas, page and component of the project' }, 'Home screen'),
       MenuItem({ id: 'export-canvas', icon: 'download', tooltip: 'Download this canvas, with all its boards, as one file' }, 'Export canvas file'),
       Divider({ orientation: 'horizontal' }),
       MenuItem({ id: 'theme', icon: 'sun-moon' }, h('span', { id: 'theme-label' }, 'Dark mode')),
@@ -200,6 +200,7 @@ export function buildShell() {
   return [
     h('main', { id: 'viewport', 'aria-label': 'Exploration canvas', tabIndex: 0 }, h('div', { id: 'world' }), arrowInspector(), textInspector(), selection(), h('div', { id: 'offscreen-selection', hidden: true, 'aria-hidden': 'true' })),
     ...tools(), layersDrawer(), previewControls(), ...dialogs(), ...menus(), deviceGate(),
+    h('button', { type: 'button', id: 'jump-back', class: 'ui-enter', hidden: true }, Icon('arrow-left'), h('span', {})),
     h('div', { id: 'canvas-toast', class: 'ui-enter', hidden: true },
       h('p', { id: 'canvas-status', role: 'status' }),
       Button({ id: 'canvas-toast-undo', size: 'sm', hidden: true }, 'Undo'),

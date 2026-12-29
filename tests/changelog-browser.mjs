@@ -81,7 +81,7 @@ try {
   // ---- The app: the dock, one list ----
   await send("Page.navigate", { url: `${server.url}/desos/` });
   await until("the home screen is ready", () => evaluate("document.body.hasAttribute('data-ready')"));
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager", "Product change log", "Settings"], "the app sits right of the Page Manager");
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('.os-dock-app')].map(b => b.getAttribute('aria-label'))"), ["Canvas", "Page Manager", "Component Manager", "Product change log", "Settings"], "the app sits right of the managers");
   const tone = await evaluate("getComputedStyle(document.querySelector('.os-dock-icon[data-app=changelog]')).getPropertyValue('--tone').trim()");
   assert.match(tone, /^oklch\(0\.62 0\.15 160\)$|var\(--os-emerald\)/, `the icon is emerald: ${tone}`);
   const W = "#os-window-changelog";

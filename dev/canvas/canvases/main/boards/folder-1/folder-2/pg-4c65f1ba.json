@@ -415,8 +415,8 @@
       "toolbar-motion",
       "loading-frames",
       "wallpaper-dither",
-      "all-changes",
-      "missing-frame-note"
+      "missing-frame-note",
+      "changelog-views"
     ],
     "instances": [
       {

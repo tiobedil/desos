@@ -55,9 +55,9 @@ you. These are the problems this tool exists to solve:
 - **Canvases and boards.** A project holds canvases, and a canvas holds boards, like the pages of a design file. Each
   board has its own file, in folders that are real folders in your repository, so a team shares them through git. Open one
   canvas in two tabs, one on each board, and both stay in step. Export a whole canvas as one file.
-- **A home screen like a desktop.** The home screen has a dock with four apps, Canvas, Page Manager, Product change log and Settings, each in a window
+- **A home screen like a desktop.** The home screen has a dock with five apps, Canvas, Page Manager, Component Manager, Product change log and Settings, each in a window
   you can move, resize, snap to half the screen or make full screen. Canvas lists your canvases like files, in folders. Page Manager sorts your production and
-  prototype pages, and the states of each page, into folders, so a project with hundreds of pages stays easy to search. Product change log is one list of what changed in the product you are building and when, with the pages each change
+  prototype pages, and the states of each page, into folders, so a project with hundreds of pages stays easy to search. Component Manager does the same for components, and a component on a board says what it uses and which pages use it. Product change log is one list of what changed in the product you are building and when, with the pages each change
   touched, written by an agent from your git history.
 - **Agents can use it too.** The canvas lives in files in your project, and an AI agent can read and change all of it from the
   command line or over MCP, with nothing running. See [Letting an AI agent work on the canvas](docs/agents.md).
@@ -171,8 +171,7 @@ npm install --save-dev @tiodihan/desos@latest
 
 ## Something more advanced?
 
-Letting an AI agent edit the canvas without a browser ([`docs/agents.md`](docs/agents.md)), using your own dev server, publishing the canvas with your site, page
-thumbnails, and working on the package itself are covered in
+Letting an AI agent edit the canvas without a browser ([`docs/agents.md`](docs/agents.md)), using your own dev server, publishing the canvas with your site, and working on the package itself are covered in
 [`docs/integration.md`](docs/integration.md).
 
 ## Questions people ask

@@ -168,6 +168,8 @@ export const parity = {
   "Folders for canvases": by("canvasFolder.list", "canvasFolder.create", "canvasFolder.rename", "canvasFolder.move", "canvasFolder.delete", "canvasFolder.put"),
   "Undo, Redo a change to folders or canvases": by("pageFolder.set", "canvasFolder.set", "canvas.restore", "canvas.delete", "canvas.rename"),
   "Undo and Redo on the home screen": by("pageFolder.set", "canvasFolder.set", "canvas.restore", "canvas.delete", "canvas.rename"),
+  "Folders for components": by("component.list", "componentFolder.create", "componentFolder.rename", "componentFolder.move", "componentFolder.delete", "componentFolder.put", "componentFolder.order", "componentFolder.set"),
+  "Where a component is used": by("component.usage", "frame.add"),
   "Folders for pages": by("pageFolder.list", "pageFolder.create", "pageFolder.rename", "pageFolder.move", "pageFolder.delete", "pageFolder.put"),
   "States in folders": by("pageFolder.create", "pageFolder.put"),
   "Search the files": view("finding a file is a way of looking; pageFolder.list and canvasFolder.list give every item with its folder"),
