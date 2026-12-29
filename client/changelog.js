@@ -13,6 +13,12 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
+    summary: '',
+    items: [],
+  },
+  {
+    version: '3.0.6',
+    date: '2026-12-29T09:29:19.853Z',
     summary: 'The home screen has a new app, Component Manager, which sorts your components into folders the way the Page Manager does for pages. A component frame now says what it uses and which pages use it, and takes you there. Pictures of pages and components are gone: each shows as a simple icon.',
     items: [
       { type: 'new', text: 'A new Component Manager in the dock: your components by group, with folders, search, drag and drop, Move to and undo, like the Page Manager.' },
