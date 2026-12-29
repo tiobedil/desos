@@ -43,6 +43,7 @@ export function marked(text, range) {
  * another tab, and it is still there when you come back. Enter adds from the tab
  * in view only, and onAdd gets that tab's id as its second argument.
  *
+ * A group with an empty label shows no heading (a list that needs none).
  * A query matches an item's title or a group's name. There is no footer: the keys are in the Guide. Up and Down move the
  * highlight, Shift with them selects a range, Enter adds the selection (or the
  * highlighted row), Escape clears the selection, then the query, then closes.
@@ -149,8 +150,8 @@ export function Spotlight({ id, label, placeholder = 'Search', tabs, groups, ite
     list.setAttribute('aria-labelledby', current.tab.id);
     const full = remaining() <= 0;
     reachable = full ? [] : results.flatMap(group => group.items.map(entryId));
-    list.replaceChildren(...results.map(({ group, range, items: found }) => h('div', { class: 'ui-spotlight-group', role: 'group', 'aria-labelledby': `${id}-group-${group.id}` },
-      h('div', { id: `${id}-group-${group.id}`, class: 'ui-spotlight-heading' }, h('span', {}, ...marked(group.label, range)), h('span', { class: 'ui-spotlight-heading-count' }, String(found.filter(entry => entry.item && !entry.item.parent).length))),
+    list.replaceChildren(...results.map(({ group, range, items: found }) => h('div', { class: 'ui-spotlight-group', role: 'group', 'aria-labelledby': group.label ? `${id}-group-${group.id}` : undefined },
+      ...(group.label ? [h('div', { id: `${id}-group-${group.id}`, class: 'ui-spotlight-heading' }, h('span', {}, ...marked(group.label, range)), h('span', { class: 'ui-spotlight-heading-count' }, String(found.filter(entry => entry.item && !entry.item.parent).length)))] : []),
       ...found.map(({ item, folder, range: at, open, children, depth, path, count: inside }) => {
         if (folder) {
           const row = folderRow(current, folder);

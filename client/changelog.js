@@ -13,8 +13,11 @@ import { h, Section, Button, DialogFooter } from './ui/index.js';
 export const entries = [
   {
     unreleased: true,
-    summary: '',
-    items: [],
+    summary: 'Components are now organised in folders of your own, like pages. Your component groups start as folders, and the Component Manager and Add pages show the same ones.',
+    items: [
+      { type: 'improved', text: 'The Component Manager has folders instead of a sidebar of groups: each group starts as a folder, which you can rename, move or delete, and a component can go in any folder.' },
+      { type: 'improved', text: 'The Components tab of Add pages shows the same folders, folded until you open them, like the Pages tab.' },
+    ],
   },
   {
     version: '3.0.6',

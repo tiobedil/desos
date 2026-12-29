@@ -6,7 +6,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openCanvas } from "../../src/document/index.js";
 import { routeScore } from "../../src/component-usage.js";
+import { componentTree, groupFolder } from "../../client/component-tree.js";
 
+assert.deepEqual(["Module · Task", "Forms/Fields", "Components"].map(groupFolder), ["Module/Task", "Forms/Fields", ""]);
 assert.equal(routeScore("/tasks/*", "/tasks") !== null, true);
 assert.equal(routeScore("/tasks/*", "/staff"), null);
 assert.ok(routeScore("/a/create", "/a/create") > routeScore("/a/:id", "/a/create"), "a fixed part beats a parameter");
@@ -65,33 +67,54 @@ export const components = [${components.join(", ")}];
   assert.deepEqual(ids((await usage("button")).pages), ["login", "told"], "used through another component; the route table is not read through");
   await assert.rejects(usage("nope"), /not a component/);
 
-  let list = await run({ command: "component.list" });
-  assert.deepEqual(Object.keys(list.groups), ["Forms", "Content"]);
-  assert.equal((await run({ command: "componentFolder.create", in: "Forms", path: "Basics/Small" })).path, "Basics/Small");
-  await run({ command: "componentFolder.put", items: ["button", "field"], folder: "Basics" });
-  await run({ command: "componentFolder.rename", in: "Forms", path: "Basics", name: "Core" });
-  await run({ command: "componentFolder.create", in: "Forms", path: "Spare" });
-  await run({ command: "componentFolder.move", in: "Forms", path: "Spare", parent: "Core" });
-  await run({ command: "componentFolder.order", in: "Forms", folder: "Core", keys: ["field", "button"] });
-  list = await run({ command: "component.list" });
-  assert.deepEqual(list.groups.Forms.items.filter(item => item.folder === "Core").map(item => item.id), ["field", "button"]);
-  assert.deepEqual(list.groups.Forms.folders, ["Core", "Core/Small", "Core/Spare"]);
-  await assert.rejects(run({ command: "componentFolder.put", in: "Forms", items: ["icon"], folder: "Core" }), /stays in its own group/);
-  await assert.rejects(run({ command: "componentFolder.put", items: ["icon", "button"], folder: "" }), /different groups/);
-  // A host that groups its own way shows "icon" under Forms: the Component Manager says so.
-  await run({ command: "componentFolder.put", in: "Forms", items: ["icon"], folder: "Core", shown: true });
-  assert.equal((await run({ command: "component.list" })).groups.Forms.items.find(item => item.id === "icon").folder, "Core");
-  await run({ command: "componentFolder.put", in: "Forms", items: ["icon"], folder: "", shown: true });
-  await run({ command: "componentFolder.delete", in: "Forms", path: "Core" });
-  list = await run({ command: "component.list" });
-  assert.deepEqual(list.groups.Forms.items.map(item => item.id).sort(), ["button", "field", "plain"], "deleting a folder deletes no component");
-  await run({ command: "componentFolder.set", in: "Forms", tree: { folders: ["Again"], place: { plain: "Again" }, order: {} } });
+  // Every component starts in the folder of its group; folders are one tree for all of them.
+  const at = async () => Object.fromEntries((await run({ command: "component.list" })).items.map(item => [item.id, item.folder]));
+  const folders = async () => (await run({ command: "component.list" })).folders;
+  assert.deepEqual(await at(), { button: "Forms", field: "Forms", plain: "Forms", icon: "Content" });
+  assert.deepEqual(await folders(), ["Content", "Forms"]);
+  assert.equal((await run({ command: "componentFolder.create", path: "Basics/Small" })).path, "Basics/Small");
+  await run({ command: "componentFolder.put", items: ["button", "component:icon"], folder: "Basics" });
+  assert.deepEqual(await at(), { button: "Basics", field: "Forms", plain: "Forms", icon: "Basics" }, "components of any group share a folder");
+  assert.deepEqual(await folders(), ["Basics", "Basics/Small", "Content", "Forms"], "an emptied group folder stays");
+  await run({ command: "componentFolder.put", items: ["field"], folder: "" });
+  assert.equal((await at()).field, "", "moved to the top stays at the top");
+  await run({ command: "componentFolder.rename", path: "Forms", name: "Inputs" });
+  assert.equal((await at()).plain, "Inputs", "a renamed group folder stays renamed");
+  await run({ command: "componentFolder.move", path: "Inputs", parent: "Basics" });
+  assert.equal((await at()).plain, "Basics/Inputs");
+  await run({ command: "componentFolder.order", folder: "Basics", keys: ["icon", "Inputs/", "button"] });
+  assert.deepEqual((await run({ command: "component.list" })).order.Basics, ["icon", "Inputs/", "button"]);
+  await run({ command: "componentFolder.delete", path: "Basics" });
+  assert.deepEqual(await at(), { button: "", field: "", plain: "Inputs", icon: "" }, "deleting a folder deletes no component");
+  await run({ command: "componentFolder.delete", path: "Content" });
+  assert.deepEqual(await folders(), ["Inputs", "Small"], "a deleted group folder does not come back");
+  await assert.rejects(run({ command: "componentFolder.put", items: ["nope"], folder: "" }), /not a component/);
+
+  const before = (await run({ command: "component.list" })).stored;
+  await run({ command: "componentFolder.delete", path: "Inputs" });
+  const after = (await run({ command: "component.list" })).stored;
+  await run({ command: "componentFolder.set", tree: before, expect: after });
+  assert.equal((await at()).plain, "Inputs", "set puts back what was kept, renames of group folders too");
+  await assert.rejects(run({ command: "componentFolder.set", tree: before, expect: after }), /changed since/);
+
+  // A host that groups its own way says which group each component is shown in.
+  const groups = { button: "Global", field: "Module · Task", plain: "Module · Task", icon: "Global" };
+  await run({ command: "componentFolder.rename", path: "Module/Task", name: "Tasks", groups });
+  const stored = (await run({ command: "component.list" })).stored;
+  assert.deepEqual(componentTree(stored, Object.entries(groups).map(([id, group]) => ({ id, group }))).place, { plain: "Module/Tasks" }, "what was moved by hand stays where it was put");
+
   const kept = JSON.parse(await readFile(path.join(root, "dev/canvas/component-folders.json"), "utf8"));
   assert.equal(kept.format, "desos-component-folders");
-  assert.equal(kept.version, 1);
-  assert.deepEqual(kept.trees.Forms.place, { plain: "Again" });
-  await assert.rejects(canvas.apply([{ command: "componentFolder.create", in: "Forms", path: "Gone" }, { command: "componentFolder.rename", in: "Forms", path: "Missing", name: "x" }]));
-  assert.deepEqual((await run({ command: "component.list" })).groups.Forms.folders, ["Again"], "a batch that fails changes nothing");
+  assert.equal(kept.version, 2);
+  assert.ok(!Object.keys(kept.trees.components.place).includes("plain"), "only what someone moved is written down");
+  await assert.rejects(canvas.apply([{ command: "componentFolder.create", path: "Gone" }, { command: "componentFolder.rename", path: "Missing", name: "x" }]));
+  assert.ok(!(await folders()).includes("Gone"), "a batch that fails changes nothing");
+
+  // A file of the older kind (a tree per group) is read as one tree.
+  await file("dev/canvas/component-folders.json", JSON.stringify({ format: "desos-component-folders", version: 1, trees: {
+    Forms: { folders: ["Basics"], place: { button: "Basics" }, order: { "": ["field", "Basics/"] } } } }));
+  assert.deepEqual(await at(), { button: "Forms/Basics", field: "Forms", plain: "Forms", icon: "Content" });
+  assert.deepEqual((await run({ command: "component.list" })).order, { Forms: ["field", "Basics/"] });
   console.log("PASS component folders, component.list, component.usage (barrels, lazy routes, layouts, unknown pages)");
 } finally {
   await rm(root, { recursive: true, force: true });

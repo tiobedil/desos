@@ -33,7 +33,7 @@ export function resolveProject({ root = process.cwd(), config: given, canvases, 
     canvasesDir: path.resolve(root, canvases ?? path.join(path.dirname(config), "canvases")),
     // How the pages are sorted into folders, for the Page Manager on the home screen (see page-folders.js). Beside the config.
     pageFoldersFile: path.resolve(root, pageFolders ?? path.join(path.dirname(config), "page-folders.json")),
-    // The same for its components, for the Component Manager: one list per component group.
+    // The same for its components, for the Component Manager: one tree for all of them.
     componentFoldersFile: path.resolve(root, componentFolders ?? path.join(path.dirname(config), "component-folders.json")),
     // What changed in the product, by day, with the pages each change touched (see product-changelog.js). Beside the config; only agents write it.
     productChangelogFile: path.resolve(root, productChangelog ?? path.join(path.dirname(config), "product-changelog.json")),
