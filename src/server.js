@@ -13,7 +13,8 @@ import { PROJECT_GROUPS } from "./document/commands/index.js";
 
 const PRODUCT_CHANGELOG_READS = new Set(["productChangelog.list", "productChangelog.get", "productChangelog.search"]);
 import { cleanTree } from "../client/folder-tree.js";
-import { createFolderFile, PAGE_FOLDERS_FORMAT, COMPONENT_FOLDERS_FORMAT } from "./folder-file.js";
+import { cleanStored } from "../client/component-tree.js";
+import { createFolderFile, PAGE_FOLDERS_FORMAT, COMPONENT_FOLDERS_FORMAT, COMPONENT_TREE } from "./folder-file.js";
 import { analyzeUsage } from "./component-usage.js";
 import { DocumentError } from "./document/format.js";
 import { stateRoute, STATE_PATH } from "./states/routes.js";
@@ -122,7 +123,7 @@ export function createCanvasHost(options = {}) {
   /** What the Component Manager needs beside the components themselves (the canvas's project.js lists those): their folders. */
   async function componentsListing() {
     const { trees } = await createCanvasDocument(project, await loadProject(project, { scan: false })).componentFolders.read();
-    return { trees: Object.fromEntries(Object.entries(trees).map(([name, tree]) => [name, cleanTree(tree)])), file: path.relative(project.root, project.componentFoldersFile) };
+    return { tree: cleanStored(trees[COMPONENT_TREE]), file: path.relative(project.root, project.componentFoldersFile) };
   }
   /** Changes when pages.js, the component folders or a file where components live change. */
   async function componentsVersion() {
@@ -177,7 +178,7 @@ export function createCanvasHost(options = {}) {
    *   GET    /desos/api/product-changelog/ids          { stamp, ids }: the id of every change, for the count on the dock icon; only { stamp } when ?stamp= is current
    *   GET    /desos/api/product-changelog/version      { version }: changes when a page, a state, the page folders or the change log change
    *   GET    /desos/api/pages/version                  { version }: changes when pages.js, a state or the page folders change
-   *   GET    /desos/api/components                     { trees, file, version }: the component folders
+   *   GET    /desos/api/components                     { tree, file, version }: the component folders (client/component-tree.js)
    *   GET    /desos/api/components/version             { version }: changes when a component's source or the folders change
    *   GET    /desos/api/components/usage               { uses, pages, unmapped, error? }: what each component uses, and on which pages it is
    *   GET    /desos/api/schema
@@ -344,7 +345,7 @@ export function createCanvasHost(options = {}) {
       const storage = DEFAULT_STORAGE_EXPORT.test(source) ? "" : `export const storageKey = ${JSON.stringify(DEFAULT_STORAGE_KEY)};\n`;
       // The page folders (the Page Manager's), so the Add pages panel shows the same folders.
       const folders = (await createFolderFile({ file: project.pageFoldersFile, format: PAGE_FOLDERS_FORMAT }).read()).trees;
-      const componentFolders = (await createFolderFile({ file: project.componentFoldersFile, format: COMPONENT_FOLDERS_FORMAT }).read()).trees;
+      const componentFolders = await createFolderFile({ file: project.componentFoldersFile, format: COMPONENT_FOLDERS_FORMAT }).tree(COMPONENT_TREE);
       return `${source}\n${storage}export const autoComponents = ${JSON.stringify(autoComponents)};\nexport const componentIssues = ${JSON.stringify(componentIssues)};\nexport const componentScan = ${JSON.stringify(componentScan)};\nexport const states = ${JSON.stringify(states.map(({ recipe, file, ...state }) => state))};\nexport const pageFolders = ${JSON.stringify(folders)};\nexport const componentFolders = ${JSON.stringify(componentFolders)};\n`;
     },
 

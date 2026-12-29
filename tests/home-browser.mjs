@@ -89,6 +89,14 @@ try {
   const folderLook = await evaluate(`(() => { const box = document.querySelector('#add-pages-list .ui-spotlight-folder-icon'), icon = box.querySelector('.ui-icon'), page = getComputedStyle(document.querySelector('#add-pages-list .ui-spotlight-icon:not(.ui-spotlight-folder-icon)') ?? box); const c = getComputedStyle(box); return { fill: icon.dataset.icon, box: c.boxShadow, background: c.backgroundColor, border: c.borderTopWidth, color: c.color }; })()`);
   assert.deepEqual([folderLook.fill, folderLook.box, folderLook.background, folderLook.border], ["folder-fill", "none", "rgba(0, 0, 0, 0)", "0px"], `a folder in the panel is the file manager's solid folder with no box: ${JSON.stringify(folderLook)}`);
   await shot("spotlight-folders");
+  // The Components tab: the same folders as the Component Manager, with no heading over them.
+  await evaluate("document.querySelector('#add-pages [data-tab=components]').click()");
+  assert.deepEqual(await rows(), ["Actions/+", "Forms/+"], "the component groups are folders");
+  assert.equal(await evaluate("document.querySelectorAll('#add-pages-list .ui-spotlight-heading').length"), 0);
+  await evaluate("document.querySelector('#add-pages-list .ui-spotlight-folder').click()");
+  assert.deepEqual(await rows(), ["Actions/-", "  Button", "  Icon", "Forms/+"]);
+  await shot("spotlight-components");
+  await evaluate("document.querySelector('#add-pages [data-tab=pages]').click()");
   await type("reset");
   await until("the search runs", async () => (await rows()).length === 3);
   assert.deepEqual(await rows(), ["Auth/-", "  Recovery/-", "    Reset password @Auth / Recovery"], "a found page shows with its folders and its path");
@@ -557,31 +565,41 @@ try {
   const M = "#os-window-components";
   const partNames = () => evaluate(`[...document.querySelectorAll('${M} .fm-entry')].map(e => e.querySelector('.fm-name').textContent + (e.dataset.kind === 'folder' ? '/' : ''))`);
   await click(...await center("#os-dock-components"));
-  await until("the Component Manager opens", async () => (await partNames()).join() === "Button,Icon");
-  assert.deepEqual(await evaluate(`[...document.querySelectorAll('${M} .fm-space')].map(b => b.textContent)`), ["Actions2", "Forms1"], "the groups are the lists of the sidebar");
+  await until("the Component Manager opens", async () => (await partNames()).join() === "Actions/,Forms/");
+  assert.equal(await evaluate(`document.querySelectorAll('${M} .fm-sidebar, ${M} .fm-space').length`), 0, "no sidebar: the groups are folders");
+  await shot("component-manager");
+  const openFolder = async name => { await click(...await center(`${M} .fm-entry[aria-label="Folder ${name}"]`), { count: 2 }); };
+  await openFolder("Actions");
+  await until("inside a group folder", async () => (await partNames()).join() === "Button,Icon");
   const partLook = await evaluate(`(() => { const e = document.querySelector('${M} .fm-entry .fm-icon'), c = getComputedStyle(e); return [e.querySelector('.ui-icon').dataset.icon, c.boxShadow, c.backgroundColor, document.querySelectorAll('.fm-thumb, .fm-entry img').length]; })()`);
   assert.deepEqual(partLook, ["component", "none", "rgba(0, 0, 0, 0)", 0], "a component is just its icon: no box and no picture");
-  await shot("component-manager");
   await click(...await center(`${M} .fm-new-folder`));
   await until("a folder is being named", () => evaluate(`Boolean(document.querySelector('${M} .fm-rename'))`));
   await type("Basics"); await key("Enter", "Enter", 13);
   await until("the folder is there", async () => (await partNames()).includes("Basics/"));
   await drag(await center(`${M} .fm-entry[aria-label="Button"]`), await center(`${M} .fm-entry[aria-label="Folder Basics"]`));
   await until("the component went into the folder", async () => (await partNames()).join() === "Basics/,Icon");
-  assert.deepEqual(JSON.parse(await readFile(path.join(root, "dev/canvas/component-folders.json"), "utf8")).trees.Actions.place, { button: "Basics" });
+  const keptParts = async () => JSON.parse(await readFile(path.join(root, "dev/canvas/component-folders.json"), "utf8")).trees.components;
+  assert.deepEqual((await keptParts()).place, { button: "Actions/Basics" });
   await key("z", "KeyZ", 90, 4);
   await until("undo brings it out", async () => (await partNames()).includes("Button"));
   await key("z", "KeyZ", 90, 12);
   await until("redo puts it back", async () => !(await partNames()).includes("Button"));
-  await click(...await center(`${M} .fm-space[data-space="Forms"]`));
-  await until("the other group", async () => (await partNames()).join() === "Field");
-  await click(...await center(`${M} .fm-space[data-space="Actions"]`));
+  // Across groups: back to the top, and Field into Actions.
+  await click(...await center(`${M} .os-crumb`));
+  await until("the top", async () => (await partNames()).join() === "Actions/,Forms/");
+  await openFolder("Forms");
+  await until("the other group folder", async () => (await partNames()).join() === "Field");
+  await drag(await center(`${M} .fm-entry[aria-label="Field"]`), await center(`${M} .os-crumb`));
+  await until("Field left Forms", async () => (await partNames()).join() === "");
+  await click(...await center(`${M} .os-crumb`));
+  await until("Field is at the top; the emptied folder stays", async () => (await partNames()).join() === "Actions/,Forms/,Field");
   await click(...await center(`${M} input[type=search]`));
   await type("basics");
   await until("a folder name brings what it holds", async () => (await partNames()).join() === "Basics/,Button");
   await key("Escape", "Escape", 27);
   await click(...await center(`${M} .os-close`));
-  console.log("Component Manager: groups, icons only, new folder, drag in, undo and redo, search");
+  console.log("Component Manager: group folders without a sidebar, icons only, new folder, drag in and across groups, undo and redo, search");
 
   // ---- The Canvas app ----
   const C = "#os-window-canvas";

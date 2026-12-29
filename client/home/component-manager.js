@@ -1,15 +1,16 @@
-// The Component Manager app of the home screen: the project's components by group (the groups of the Components tab of Add
-// pages), sorted into folders. It is the Page Manager for components, with the same rules: folders are names kept in
-// dev/canvas/component-folders.json, a component never changes, never moves to another group and is never deleted here.
+// The Component Manager app of the home screen: the project's components in folders. It is the Page Manager for components,
+// with one tree (client/component-tree.js) kept in dev/canvas/component-folders.json: a component starts in the folder named
+// after its group, and is never deleted here. The Components tab of Add pages shows the same folders.
 import { call, ApiError, API } from '../canvas-api.js';
 import { h } from '../ui/index.js';
-import { emptyTree, cleanTree } from '../folder-tree.js';
+import { componentTree, cleanStored, storedKey } from '../component-tree.js';
 import { FileBrowser } from './files.js';
 import { NO_RESULTS } from '../ui/spotlight-model.js';
 
-export function ComponentManager({ say, storageKey, run }) {
-  let components = [], trees = {}, groups = [], connected = true, loaded = false, version = null, config = 'dev/canvas/pages.js';
+const SPACE = 'components';
 
+export function ComponentManager({ say, storageKey, run }) {
+  let components = [], stored = cleanStored(null), tree = componentTree(stored, components), connected = true, loaded = false, version = null, config = 'dev/canvas/pages.js';
   async function load() {
     let listing = null;
     try { listing = await call('GET', `${API}/components`); connected = true; }
@@ -22,31 +23,30 @@ export function ComponentManager({ say, storageKey, run }) {
     if (!loaded || listing?.version !== version) {
       const project = await import(`../project.js?components=${listing?.version ?? 'static'}`);
       components = [...(project.components ?? []), ...(project.autoComponents ?? [])].map(item => ({ ...item, group: item.group ?? 'Components' }));
-      groups = [...new Set(components.map(item => item.group))];
-      if (!listing) trees = project.componentFolders ?? {};
+      if (!listing) stored = cleanStored(project.componentFolders);
     }
-    if (listing) { trees = listing.trees; version = listing.version; }
+    if (listing) { stored = cleanStored(listing.tree); version = listing.version; }
+    tree = componentTree(stored, components);
     loaded = true;
   }
 
   const source = {
-    // The groups are known once loaded, so where the window starts is read then.
-    get start() { return { space: groups[0] ?? '', folder: '' }; },
-    get spaces() { return groups.map(group => ({ id: group, label: group, icon: 'package' })); },
+    start: { space: SPACE, folder: '' },
     load,
     editable: () => connected,
-    has: space => groups.includes(space),
-    tree: space => trees[space] ? cleanTree(trees[space]) : emptyTree(),
-    topName: space => space || 'Components',
-    items: space => components.filter(item => item.group === space).map(item => ({ id: item.id, title: item.title, meta: item.module.replace(/^(\.\.?\/)+/, ''), icon: 'component', component: item })),
+    has: space => space === SPACE,
+    tree: () => tree,
+    snapshot: () => stored,
+    snapshotKey: storedKey,
+    topName: () => 'Components',
+    items: () => components.map(item => ({ id: item.id, title: item.title, meta: item.module.replace(/^(\.\.?\/)+/, ''), icon: 'component', component: item })),
     crumbs(place) {
-      const out = [{ label: place.space || 'Components', place: { space: place.space, folder: '' } }];
+      const out = [{ label: 'Components', place: { space: SPACE, folder: '' } }];
       let path = '';
-      for (const part of place.folder ? place.folder.split('/') : []) { path = path ? `${path}/${part}` : part; out.push({ label: part, place: { space: place.space, folder: path } }); }
+      for (const part of place.folder ? place.folder.split('/') : []) { path = path ? `${path}/${part}` : part; out.push({ label: part, place: { space: SPACE, folder: path } }); }
       return out;
     },
-    scope: space => ({ group: 'componentFolder', args: { in: space } }),
-    refuseSpace: () => 'A component stays in its own group here. The group comes from its source.',
+    scope: () => ({ group: 'componentFolder', args: {} }),
     open(entry) {
       // A component opens alone, drawn with its default props, like its frame on a board.
       window.open(`/desos/component.html?component=${encodeURIComponent(entry.item.id)}`, '_blank', 'noopener');
@@ -63,8 +63,11 @@ export function ComponentManager({ say, storageKey, run }) {
     },
     version: async () => connected ? (await call('GET', `${API}/components/version`)).version : 'static',
   };
-  // What is dragged here stays in its group on screen; a host may group differently from the command (see componentFolder.put).
-  const asShown = commands => run(commands.map(entry => entry.command === 'componentFolder.put' ? { ...entry, shown: true } : entry));
+  // A host may group components its own way (in project.js), so a change says which group each is shown in.
+  const asShown = commands => {
+    const groups = Object.fromEntries(components.map(item => [item.id, item.group]));
+    return run(commands.map(entry => entry.command === 'componentFolder.set' ? entry : { ...entry, groups }));
+  };
   const browser = FileBrowser({ id: 'component-manager', label: 'Component Manager', source, run: asShown, say, viewKey: `${storageKey}:component-manager-view` });
   return browser;
 }

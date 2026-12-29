@@ -17,6 +17,7 @@ const DRAG_START = 5;
  *   source.load()                  fetches what it lists (again); throws an ApiError when it cannot
  *   source.start                   the first place: { space, folder }
  *   source.tree(space), source.items(space)    the folder tree and the items ({ id, key?, title, meta?, icon, badge? })
+ *   source.snapshot(space), source.snapshotKey(snapshot)   what Undo sets back and how two are compared (the tree, by default)
  *   source.crumbs(place)           [{ label, place }] from the top to where you are
  *   source.scope(space)            { group, args } of the folder commands for that list
  *   source.open(entry, place, { newTab })   what opening an item does; returns a place to go into, or nothing
@@ -372,12 +373,15 @@ export function FileBrowser({ id, label, source, run, say, viewKey, defaultView 
   const LABELS = { create: 'the new folder', rename: 'the rename', move: 'the move', put: 'the move', order: 'the new order', delete: 'the folder delete' };
   async function send(commands, done) {
     if (!commands.length) return true;
-    const at = { ...place }, { group, args } = source.scope(at.space), before = source.tree(at.space);
+    const at = { ...place }, { group, args } = source.scope(at.space);
+    // What Undo sets back: the tree, or what the source keeps of it (the Component Manager's is more than what it shows).
+    const kept = () => source.snapshot?.(at.space) ?? source.tree(at.space), keyOf = source.snapshotKey ?? treeKey;
+    const before = kept();
     try {
       const answer = await run(commands);
       await refresh();
-      const after = source.tree(at.space);
-      if (treeKey(before) !== treeKey(after)) {
+      const after = kept();
+      if (keyOf(before) !== keyOf(after)) {
         const set = (tree, expect) => run([{ command: `${group}.set`, ...args, tree, expect }]);
         // A drop is a put and an order together: it is still "the move".
         const kinds = new Set(commands.map(entry => entry.command.split('.').pop()));

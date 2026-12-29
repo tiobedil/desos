@@ -161,8 +161,10 @@ try {
   // The Add pages panel and what rides the pointer: icons, no pictures.
   await evaluate("document.querySelector('#add').click()");
   await evaluate("document.querySelector('[data-tab=\"components\"]').click()");
-  assert.deepEqual(await evaluate("[...new Set([...document.querySelectorAll('#add-pages-list .ui-spotlight-icon .ui-icon')].map(i => i.dataset.icon))]"), ["component"]);
-  await evaluate("document.querySelector('#add-pages-list .ui-spotlight-row').click()");
+  // Components sit in folders, folded at first: unfold each to reach them.
+  await evaluate("[...document.querySelectorAll('#add-pages-list .ui-spotlight-folder[aria-expanded=false]')].forEach(row => row.click())");
+  assert.deepEqual(await evaluate("[...new Set([...document.querySelectorAll('#add-pages-list .ui-spotlight-row:not([data-folder]) .ui-spotlight-icon .ui-icon')].map(i => i.dataset.icon))]"), ["component"]);
+  await evaluate("document.querySelector('#add-pages-list .ui-spotlight-row:not([data-folder])').click()");
   assert.deepEqual(await evaluate("[document.querySelector('.place-ghost .ui-icon')?.dataset.icon, document.querySelectorAll('.place-ghost img, #add-pages img').length]"), ["component", 0]);
   assert.deepEqual(await evaluate("window.__errors"), [], "no page threw");
   console.log("PASS the component panel in a browser: tabs, uses, used in, unknown pages, go there, back, fullscreen, undo, filter, icons");

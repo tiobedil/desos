@@ -138,12 +138,15 @@ other one only brings it to the front. Which windows are open, where each was, a
   elsewhere): `{ "format": "desos-page-folders", "version": 1, "trees": { "production": {...}, "prototype": {...},
   "states:<page id>": {...} } }`, each tree `{ "folders": [...], "place": { "<id>": "<folder>" }, "order": {...} }`. Page ids
   never change because of folders. Commit the file.
-- **Component Manager** (the rose shapes) is the Page Manager for components. The sidebar lists their groups; inside a group you
-  make folders, drag components in, rename, reorder and delete folders, search, and open one alone in a new tab. A component
-  never moves to another group (its group comes from the source folder or its entry) and is never deleted. The folders are kept
-  in `dev/canvas/component-folders.json` beside the pages file (`componentFolders: 'some/file.json'` on `createCanvasHost` puts
-  it elsewhere): `{ "format": "desos-component-folders", "version": 1, "trees": { "<group>": {...} } }`. Commit it. The
-  Components tab of Add pages shows the same folders.
+- **Component Manager** (the rose shapes) is the Page Manager for components: one set of folders, with no sidebar. A
+  component starts in the folder named after its group (a "/" or " · " in a group name nests folders; a component with no group
+  sits at the top). From there you make, rename, move and delete folders, drag components anywhere (the group folders too),
+  search, and open one alone in a new tab. A component is never deleted, and a renamed or deleted group folder stays that way.
+  What you changed is kept in `dev/canvas/component-folders.json` beside the pages file (`componentFolders: 'some/file.json'` on
+  `createCanvasHost` puts it elsewhere): `{ "format": "desos-component-folders", "version": 2, "trees": { "components":
+  { "folders": [...], "place": {...}, "order": {...}, "moved": [["<from>", "<to>"]] } } }`. A version 1 file (a tree per group) is
+  carried over on its own. Commit it. The Components tab of Add pages shows the same folders. A host that regroups components
+  in `project.js` sees its own groups as the starting folders; `desos do component.list` sees the groups desOS reads.
 - **Product change log** (the emerald clock) shows what changed in the *product the project builds*, as one list, newest day
   first: each change once, with its title, its detail and the pages and states it touched. The title bar narrows it to some
   days, some words or one page; a page chip does the same, and "+N" opens everything a change touched. What you have not seen

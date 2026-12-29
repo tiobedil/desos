@@ -12,7 +12,7 @@ import { DocumentError } from "../format.js";
 import { command } from "./define.js";
 
 const KINDS = ["production", "prototype"];
-const guard = async work => {
+export const guard = async work => {
   try { return await work(); } catch (error) { if (error instanceof FolderError) throw new DocumentError(error.message); throw error; }
 };
 const pageStore = ctx => { if (!ctx.pageFolders) throw new DocumentError("Page folders are not available here."); return ctx.pageFolders; };

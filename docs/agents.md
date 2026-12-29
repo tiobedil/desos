@@ -49,10 +49,10 @@ npx desos do pageFolder.create --in prototype --path "Onboarding/Variant A"   # 
 npx desos do pageFolder.put --in prototype --items '["onboarding-a1","onboarding-a2"]' --folder "Onboarding/Variant A"
 npx desos do pageFolder.create --in states:login --path Error          # folders for the states of one page
 npx desos do pageFolder.put --in states:login --items '["wrong-password","locked"]' --folder Error
-npx desos do component.list                                           # every component by group, with its folder
+npx desos do component.list                                           # the component folders, and every component with its folder
 npx desos do component.usage --id button                              # what it uses, and which pages use it
-npx desos do componentFolder.create --in Forms --path Inputs          # --in is the component group
-npx desos do componentFolder.put --items '["text-field","select"]' --folder Inputs
+npx desos do componentFolder.create --path Forms/Inputs               # one set of folders for all components
+npx desos do componentFolder.put --items '["text-field","select"]' --folder Forms/Inputs
 npx desos do canvasFolder.create --path Clients
 npx desos do canvas.create --name "Checkout flow" --folder Clients
 npx desos do canvas.delete --id checkout-flow                           # answers { restore, folder }

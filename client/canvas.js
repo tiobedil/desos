@@ -36,6 +36,7 @@ import { createScreenLoader } from './screen-loader.js';
 import { createLoadQueue } from './load-queue.js';
 import { showFrameGlow } from './frame-glow.js';
 import { screens, components, componentIssues as scanIssues, componentScan, states, presets, screenKinds, storageKey, pageFolders, componentFolders } from './screens.js';
+import { componentTree } from './component-tree.js';
 import { componentSourceId, normalizeControls, componentProps, stateSource } from './registry.js';
 import { bootUrl, isStateOrigin } from './state/names.js';
 import { Icon } from './ui/icons.js';
@@ -1588,13 +1589,14 @@ const sourceCount=()=>entries.filter(entry=>entry.model.sourceId).length;
 const seenComponents=createSeen(storageKey,componentSources.map(source=>source.id));
 let componentChanges=null;
 watchComponents(components.map(component=>component.id),changes=>{componentChanges=changes;$('#add .ui-badge').hidden=false;});
-const componentGroups=[...new Set(componentSources.map(source=>source.group))];
+// Components as the folders see them (component-tree.js): their id and the group each starts in.
+const componentEntries=componentSources.map(source=>({id:source.id.slice('component:'.length),group:source.group}));
 // The page folders as the page loaded them, then as the dev server has them each time the panel opens (the Page Manager or an
 // agent may have moved pages since). A published copy has no server: it keeps what it was built with.
 let liveFolders=pageFolders,liveComponentFolders=componentFolders;
 function refreshFolders(){
-  const read=url=>fetch(url,{cache:'no-store'}).then(response=>response.ok?response.json():null).then(body=>body?.trees).catch(()=>null);
-  Promise.all([read('/desos/api/pages'),read('/desos/api/components')]).then(([pages,parts])=>{
+  const read=(url,key)=>fetch(url,{cache:'no-store'}).then(response=>response.ok?response.json():null).then(body=>body?.[key]).catch(()=>null);
+  Promise.all([read('/desos/api/pages','trees'),read('/desos/api/components','tree')]).then(([pages,parts])=>{
     let changed=false;
     if(pages&&JSON.stringify(pages)!==JSON.stringify(liveFolders)){liveFolders=pages;changed=true;}
     if(parts&&JSON.stringify(parts)!==JSON.stringify(liveComponentFolders)){liveComponentFolders=parts;changed=true;}
@@ -1615,10 +1617,10 @@ const addPanel=Spotlight({id:'add-pages',label:'Add pages and components',placeh
       count:id=>entries.filter(entry=>sourceOf(entry)===id).length,
       empty:emptyPages()},
     {id:'components',label:'Components',noun:['component','components'],
-      groups:componentGroups.map(group=>({id:group,label:group})),
-      // Components sit in the folders the Component Manager keeps, one list per group (component-folders.json).
-      items:componentSources.map(source=>({id:source.id,key:source.id.slice('component:'.length),group:source.group,title:source.title})),
-      trees:()=>liveComponentFolders,
+      // One list with no heading: components sit in the folders the Component Manager keeps (component-folders.json).
+      groups:[{id:'components',label:''}],
+      items:componentSources.map(source=>({id:source.id,key:source.id.slice('component:'.length),group:'components',title:source.title})),
+      trees:()=>({components:componentTree(liveComponentFolders,componentEntries)}),
       icon:()=>'component',
       count:id=>entries.filter(entry=>sourceOf(entry)===id).length,
       empty:emptyComponents(componentScan),
